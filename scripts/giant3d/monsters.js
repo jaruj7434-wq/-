@@ -1,0 +1,200 @@
+// 巨大生物3体（骨組み＋ポーズ）。正面は -Z（プレイヤー側）。
+import * as THREE from 'three';
+import { PI, lerp, STD, cloneSet } from './lib.js';
+import * as TX from './textures.js';
+
+const grp = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; };
+const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+const sph = (r, m, seg = 32) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, seg, seg * 0.75 | 0), m); o.castShadow = true; return o; };
+const cyl = (r1, r2, h, m, seg = 20) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, seg), m); o.castShadow = true; return o; };
+const cone = (r, h, m) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), m); return o; };
+const eyeMat = (c, i = 2.5) => STD({ color: 0x050505, emissive: c, emissiveIntensity: i, roughness: 0.1 });
+
+// ================= ゴリラ =================
+export function makeGorilla() {
+  const furT = TX.furSkin();
+  const fur = STD({ ...cloneSet(furT, 3, 3), color: 0x6a5a52, roughness: 1 });
+  const skin = STD({ ...cloneSet(furT, 1, 1), color: 0x3a302c, roughness: 0.75 });
+  const tooth = STD({ color: 0xe8e0c8, roughness: 0.4 });
+  const root = grp(null);
+  const hips = grp(root, 0, 10, 0);
+  const torso = grp(hips); torso.rotation.x = -0.5;
+  const chest = at(sph(1, fur), 0, 7, 0); chest.scale.set(7, 8, 5.5); torso.add(chest);
+  const belly = at(sph(1, fur), 0, 2.5, 0.5); belly.scale.set(6, 5, 5); torso.add(belly);
+  const pecs = at(sph(1, skin), 0, 8, -4.2); pecs.scale.set(4.8, 4.2, 1.6); torso.add(pecs);
+  const traps = at(sph(1, fur), 0, 12.5, 0.5); traps.scale.set(8, 3, 4.5); torso.add(traps);
+  const neck = grp(torso, 0, 14, -1.5);
+  const head = grp(neck);
+  const skull = at(sph(3.4, fur), 0, 0.6, 0.4); skull.scale.set(1, 1.1, 1); head.add(skull);
+  const crest = at(sph(1, fur), 0, 3, 1); crest.scale.set(2, 2, 2.6); head.add(crest);
+  const face = at(sph(1, skin), 0, -0.3, -2.4); face.scale.set(2.6, 2.4, 1.4); head.add(face);
+  const brow = at(sph(1, skin), 0, 1.2, -2.9); brow.scale.set(2.8, 0.7, 0.9); head.add(brow);
+  const muzzle = at(sph(1, skin), 0, -1.3, -3.0); muzzle.scale.set(2.2, 1.5, 1.4); head.add(muzzle);
+  [-1, 1].forEach((sd) => { const n = at(sph(0.35, STD({ color: 0x111111 }), 12), sd * 0.6, -0.9, -4.3); head.add(n); });
+  const jaw = grp(head, 0, -1.9, -1.4);
+  const jm = at(sph(1, skin), 0, -0.6, -1.6); jm.scale.set(2, 0.9, 1.4); jaw.add(jm);
+  for (let i = 0; i < 6; i++) jaw.add(at(cone(0.22, 0.7, tooth), -1.1 + i * 0.44, 0.1, -2.7));
+  [-1.1, 1.1].forEach((x) => { const f = at(cone(0.3, 1.4, tooth), x, -1.9, -3.5); f.rotation.x = PI; head.add(f); });
+  head.add(at(sph(0.5, eyeMat(0xff2a10), 16), -1.15, 0.55, -3.3)); head.add(at(sph(0.5, eyeMat(0xff2a10), 16), 1.15, 0.55, -3.3));
+  const arms = [-1, 1].map((sd) => {
+    const sh = grp(torso, sd * 7.5, 11, -0.5);
+    sh.add(at(sph(3.4, fur), 0, -0.5, 0));
+    const ua = at(cyl(2.6, 2.1, 10, fur), 0, -5, 0); sh.add(ua);
+    const el = grp(sh, 0, -10, 0);
+    el.add(at(sph(2.2, fur), 0, 0, 0));
+    el.add(at(cyl(2.3, 1.9, 10, fur), 0, -5, 0));
+    const hand = grp(el, 0, -10.5, 0);
+    const palm = at(sph(1, skin), 0, 0, 0); palm.scale.set(2.6, 2.2, 3); hand.add(palm);
+    for (let i = 0; i < 4; i++) { const f = at(cyl(0.6, 0.5, 2.6, skin, 10), -1.5 + i, -1.6, -1.8); f.rotation.x = 0.9; hand.add(f); }
+    return { sh, el, hand };
+  });
+  const legs = [-1, 1].map((sd) => {
+    const hp = grp(hips, sd * 4, 0, 0);
+    hp.add(at(cyl(3, 2.4, 6, fur), 0, -3, 0));
+    const kn = grp(hp, 0, -6, 0);
+    kn.add(at(cyl(2.4, 2, 5, fur), 0, -2.5, 0));
+    const ft = at(sph(1, skin), 0, -5, -1.2); ft.scale.set(1.9, 0.8, 3); kn.add(ft);
+    return { hp, kn };
+  });
+  return { root, hips, torso, head, neck, jaw, arms, legs };
+}
+export function poseGorilla(g, t, o) {
+  const ph = o.phase * 2 * PI, w = o.walkAmt ?? 1;
+  g.hips.position.y = 10 + Math.abs(Math.sin(ph)) * 0.8 * w - (o.crouch || 0) * 9;
+  g.torso.rotation.x = -0.5 - (o.crouch || 0) * 0.5;
+  g.jaw.rotation.x = 0; g.neck.rotation.x = 0.4; g.neck.rotation.y = 0.15 * Math.sin(t * 0.5);
+  g.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.sh.rotation.set(-0.35 + 0.55 * Math.sin(ph + i * PI) * w, 0, sd * 0.25); a.el.rotation.set(-0.2, 0, 0); });
+  g.legs.forEach((l, i) => { l.hp.rotation.x = 0.45 * Math.sin(ph + i * PI + PI) * w; l.kn.rotation.x = 0.3 + 0.3 * Math.max(0, Math.sin(ph + i * PI)) * w; });
+  if (o.roar) {
+    const r = o.roar;
+    g.neck.rotation.x = lerp(0.4, 1.0, r);
+    g.jaw.rotation.x = -0.7 * r * (0.8 + 0.2 * Math.sin(t * 30));
+    g.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.sh.rotation.set(lerp(a.sh.rotation.x, -1.2, r), 0, lerp(a.sh.rotation.z, sd * 1.3, r)); a.el.rotation.x = lerp(-0.2, -1.0, r); });
+  }
+  if (o.beat) {
+    const b = o.beat;
+    g.jaw.rotation.x = -0.5 * b; g.neck.rotation.x = lerp(0.4, 0.8, b);
+    g.arms.forEach((a, i) => {
+      const hit = Math.max(0, Math.sin(t * 2 * PI * 2.2 + i * PI)), sd = i ? 1 : -1;
+      a.sh.rotation.set(lerp(a.sh.rotation.x, -1.3 - 0.4 * hit, b), 0, lerp(a.sh.rotation.z, -sd * 0.5, b));
+      a.el.rotation.x = lerp(-0.2, -2.2 + 0.6 * hit, b);
+    });
+  }
+  if (o.swipe) {
+    const a = g.arms[o.swipeSide > 0 ? 1 : 0], u = o.swipe;
+    a.sh.rotation.set(lerp(a.sh.rotation.x, -1.9, u), 0, o.swipeSide * lerp(0.25, -0.6 + 1.6 * o.swipeU, u));
+    a.el.rotation.x = lerp(-0.2, -0.05, u);
+    g.jaw.rotation.x = -0.4 * u;
+  }
+}
+
+// ================= ティラノサウルス =================
+export function makeTrex() {
+  const scT = TX.scales();
+  const sk = STD({ ...cloneSet(scT, 4, 4), color: 0xa8a890, roughness: 0.8 });
+  const skHead = STD({ ...cloneSet(scT, 2, 2), color: 0xa8a890, roughness: 0.75 });
+  const belly = STD({ ...cloneSet(scT, 3, 3), color: 0xd8cfa0, roughness: 0.8 });
+  const tooth = STD({ color: 0xf0e8d0, roughness: 0.35 });
+  const mouth = STD({ color: 0x5a1a1a, roughness: 0.5 });
+  const root = grp(null);
+  const hips = grp(root, 0, 11, 0);
+  const body = at(sph(1, sk), 0, 1, -3); body.scale.set(5, 5.5, 10); hips.add(body);
+  const bel = at(sph(1, belly), 0, -1.6, -5); bel.scale.set(3.8, 3, 7); hips.add(bel);
+  const tail = []; let par = hips, r = 4;
+  for (let i = 0; i < 8; i++) {
+    const g = grp(par, 0, i === 0 ? 1.5 : 0, i === 0 ? 6 : 3.4);
+    const m = at(sph(1, sk, 20), 0, 0, 1.8); m.scale.set(r, r * 1.05, 2.4); g.add(m);
+    tail.push(g); par = g; r *= 0.78;
+  }
+  const neck = grp(hips, 0, 3, -11);
+  const nk = at(cyl(3, 3.8, 7, sk), 0, 1.5, -1); nk.rotation.x = -0.9; neck.add(nk);
+  const head = grp(neck, 0, 4, -3.5);
+  const skull = at(sph(1, skHead), 0, 0.4, -3.4); skull.scale.set(2.5, 2.2, 5); head.add(skull);
+  const snout = at(sph(1, skHead), 0, -0.4, -6.4); snout.scale.set(1.9, 1.5, 2.6); head.add(snout);
+  const palate = at(sph(1, mouth), 0, -1.6, -4); palate.scale.set(1.9, 0.4, 4.2); head.add(palate);
+  [-1, 1].forEach((sd) => { const ridge = at(sph(1, skHead), sd * 1.5, 1.9, -2.6); ridge.scale.set(0.7, 0.6, 1.4); head.add(ridge); });
+  for (let i = 0; i < 9; i++) [-1, 1].forEach((sd) => { const c = at(cone(0.28, 1.1, tooth), sd * (1.75 - i * 0.06), -2.0, -1.2 - i * 0.82); c.rotation.x = PI; head.add(c); });
+  const jaw = grp(head, 0, -1.8, 0.2);
+  const jm = at(sph(1, skHead), 0, -0.6, -3.6); jm.scale.set(2.1, 0.9, 4.6); jaw.add(jm);
+  const tongue = at(sph(1, mouth), 0, -0.1, -3.4); tongue.scale.set(1.4, 0.35, 3.6); jaw.add(tongue);
+  for (let i = 0; i < 8; i++) [-1, 1].forEach((sd) => jaw.add(at(cone(0.24, 0.9, tooth), sd * (1.6 - i * 0.06), 0.35, -1.2 - i * 0.8)));
+  head.add(at(sph(0.55, eyeMat(0xffb000, 2.2), 16), -2.2, 1.35, -2.0)); head.add(at(sph(0.55, eyeMat(0xffb000, 2.2), 16), 2.2, 1.35, -2.0));
+  [-1, 1].forEach((sd) => { const a = grp(hips, sd * 3.2, -1, -10); a.add(at(cyl(0.6, 0.45, 3, sk, 8), 0, -1.3, -0.4)); a.rotation.x = -0.8; });
+  const legs = [-1, 1].map((sd) => {
+    const hp = grp(hips, sd * 3.8, 0, 0);
+    const th = at(sph(1, sk, 24), 0, -3, -0.5); th.scale.set(2.5, 4.4, 3.5); hp.add(th);
+    const kn = grp(hp, 0, -6.5, 0.8);
+    kn.add(at(cyl(1.4, 1.1, 5, sk, 14), 0, -2.3, 0));
+    const ft = at(sph(1, sk, 16), 0, -4.7, -1.4); ft.scale.set(1.5, 0.6, 2.8); kn.add(ft);
+    for (let i = -1; i <= 1; i++) { const cl = at(cone(0.25, 1, tooth), i * 0.8, -4.8, -4.2); cl.rotation.x = -PI / 2; kn.add(cl); }
+    return { hp, kn };
+  });
+  return { root, hips, tail, neck, head, jaw, legs };
+}
+export function poseTrex(g, t, o) {
+  const ph = o.phase * 2 * PI, w = o.walkAmt ?? 1;
+  g.hips.position.y = 11 + 0.6 * Math.abs(Math.sin(ph)) * w;
+  g.hips.rotation.z = 0.05 * Math.sin(ph) * w;
+  g.legs.forEach((l, i) => { l.hp.rotation.x = 0.5 * Math.sin(ph + i * PI) * w; l.kn.rotation.x = -0.1 + 0.4 * Math.max(0, Math.sin(ph + i * PI + 0.6)) * w; });
+  g.tail.forEach((s, i) => { s.rotation.y = 0.1 * Math.sin(ph * 0.5 + i * 0.5 + t); s.rotation.x = 0.04; });
+  g.neck.rotation.set(0, 0.1 * Math.sin(t * 0.4), 0); g.head.rotation.set(0.15, 0, 0); g.jaw.rotation.x = -0.1 - 0.05 * Math.sin(t * 2);
+  if (o.roar) { const r = o.roar; g.neck.rotation.x = 0.3 * r; g.head.rotation.x = 0.15 + 0.45 * r; g.jaw.rotation.x = -0.1 - 0.8 * r * (0.85 + 0.15 * Math.sin(t * 35)); }
+  if (o.sniff) {
+    const s = o.sniff;
+    g.neck.rotation.x = lerp(g.neck.rotation.x, -1.0, s); g.neck.rotation.y = 0.35 * Math.sin(t * 0.6) * s;
+    g.head.rotation.x = lerp(g.head.rotation.x, 0.75 + 0.05 * Math.sin(t * 6), s); g.jaw.rotation.x = lerp(g.jaw.rotation.x, -0.05, s);
+  }
+  if (o.bite) {
+    const b = o.bite;
+    g.neck.rotation.x = lerp(g.neck.rotation.x, -1.05, b); g.neck.rotation.y = o.biteSide * 0.35 * b;
+    g.head.rotation.x = lerp(g.head.rotation.x, 0.55, b); g.jaw.rotation.x = lerp(g.jaw.rotation.x, -0.9 * (1 - o.biteSnap), b);
+  }
+  if (o.stomp != null) { const l = g.legs[o.stompLeg]; l.hp.rotation.x = -0.9 * o.stomp; l.kn.rotation.x = 0.9 * o.stomp; }
+}
+
+// ================= 巨大タコ =================
+export function makeOcto() {
+  const osT = TX.octoSkin();
+  const sk = STD({ ...cloneSet(osT, 3, 3), roughness: 0.35, color: 0xffffff });
+  const skT = STD({ ...cloneSet(osT, 1, 4), roughness: 0.35, color: 0xffffff });
+  const sucker = STD({ color: 0xe8b0b8, roughness: 0.4 });
+  const root = grp(null);
+  const body = grp(root, 0, 24, 0);
+  const mantle = at(sph(1, sk, 40), 0, 10, 5); mantle.scale.set(11, 14, 13); mantle.rotation.x = 0.35; body.add(mantle);
+  const headM = at(sph(1, sk, 32), 0, 0, -2); headM.scale.set(10, 7, 9); body.add(headM);
+  [-1, 1].forEach((sd) => {
+    const lid = at(sph(3.8, sk, 24), sd * 6.3, 2.2, -7.6); body.add(lid);
+    body.add(at(sph(3.2, STD({ color: 0xd8c060, emissive: 0x806010, emissiveIntensity: 0.6, roughness: 0.05 }), 24), sd * 6.5, 2, -8.6));
+    const p = at(sph(1, STD({ color: 0x030303, roughness: 0.05 }), 16), sd * 6.7, 2, -11.5); p.scale.set(1.8, 0.7, 0.5); body.add(p);
+  });
+  const tents = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * 2 * PI + PI / 8;
+    const base = grp(body, Math.sin(a) * 7, -4, Math.cos(a) * 7);
+    base.rotation.y = a;
+    const segs = []; let par = base, r = 2.6;
+    for (let i = 0; i < 16; i++) {
+      const g = grp(par, 0, i === 0 ? 0 : -2.3, 0);
+      g.add(at(cyl(r, r * 0.92, 2.5, skT, 14), 0, -1.15, 0));
+      if (i % 2 === 0) g.add(at(sph(r * 0.32, sucker, 10), 0, -1.15, -r * 0.85));
+      segs.push(g); par = g; r *= 0.9;
+    }
+    tents.push({ base, segs, a });
+  }
+  return { root, body, tents, skT };
+}
+export function poseOcto(g, t, o) {
+  g.body.position.y = 24 + 1.5 * Math.sin(t * 1.3) + (o.rise ?? 0);
+  g.body.rotation.x = -0.1 + (o.lean || 0);
+  g.tents.forEach((tn, k) => tn.segs.forEach((s, i) => {
+    const w = Math.sin(t * 1.8 + i * 0.45 + k * 1.3);
+    s.rotation.x = (i === 0 ? 0.9 : 0.06) + 0.12 * w; s.rotation.z = 0.08 * Math.cos(t * 1.4 + i * 0.4 + k);
+  }));
+  if (o.reach) [3, 4].forEach((k) => g.tents[k].segs.forEach((s, i) => { s.rotation.x = lerp(s.rotation.x, (i === 0 ? 1.4 : -0.05) + 0.05 * Math.sin(t * 3 + i), o.reach); }));
+}
+// 単体の触手（なぎ払い・叩きつけ用）
+export function makeTentacle(mat, n = 18, r0 = 1.6, len = 2.6) {
+  const g = new THREE.Group(); let r = r0;
+  for (let i = 0; i < n; i++) { const c = cyl(r, r * 0.95, len, mat, 14); c.position.set(0, i * len * 0.96, 0); g.add(c); r *= 0.94; }
+  return g;
+}

@@ -28,7 +28,7 @@ async function openPage(browser, port, w, h) {
   page.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
   await page.goto(`http://127.0.0.1:${port}/index.html?w=${w}&h=${h}`);
-  await page.waitForFunction(() => window.READY === true, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.READY === true, null, { timeout: 900000 });
   return page;
 }
 const frame = async (page, t) => Buffer.from((await page.evaluate((t) => window.renderAt(t), t)).split(',')[1], 'base64');
