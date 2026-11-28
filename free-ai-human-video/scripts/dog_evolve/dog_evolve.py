@@ -51,7 +51,7 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 NAMES = [d["name"] for d in DOGS]
 SHORT = ["チワワ", "ポメ", "柴犬", "コーギー", "ビーグル", "ゴールデン", "セントバーナード"]   # 進化表用の短い名前
 GOAL = len(NAMES) - 1
-RADII = [22, 31, 44, 61, 82, 108, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
+RADII = [float(x) for x in os.environ.get("RADII", "18,28,44,66,96,134,180").split(",")]   # 犬の大きさ(半径)。進化するほどぐんと大きい(チワワの10倍)
 COLORS = [d["base"] for d in DOGS[:-1]] + [None]
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
@@ -67,7 +67,7 @@ DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
 BALL_E, BALL_F = 0.35, 0.4
 GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 49.45))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 47.85))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
