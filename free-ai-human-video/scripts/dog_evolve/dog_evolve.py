@@ -2,7 +2,8 @@
 同じ犬どうしが触れると次の犬に進化(合体)する物理ショート。
 
 - 進化の順番(7段階):チワワ → ポメラニアン → 柴犬 → コーギー → ビーグル → ゴールデンレトリバー → セントバーナード(ゴール)
-  段階が上がるほど大きくなる。犬の絵はプログラムで描いたオリジナル(common/dog_face.py)。転がると一緒に回る。
+  段階が上がるほど大きくなる。犬は本物そっくりの顔写真(Higgs Field の Seedream 5.0 Pro で生成・背景透明・AI生成)。
+  転がると一緒に回る。写真は assets/source/dog_evolve/(git 管理外)。fetch_assets.py でダウンロードする。
 - 落ちてくるのはいつもチワワ。落ちる間隔はだんだん短くなる。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。
 - 合体は「同じ犬どうしが触れたら」必ず起きる(1回の接触で1回)。
@@ -35,7 +36,7 @@ from jumpscare import DURATION as SCARE_DUR, GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
 from pachinko import RainbowFever, kyuin_music  # noqa: E402
 from dog_bark import bark  # noqa: E402
-from dog_face import DOGS, draw_dog  # noqa: E402
+from dog_face import DOGS  # noqa: E402   (名前だけ使う)
 from flashy import PALETTE, chic, draw_ball as shiny_ball, giragira, horror, kyuin_one  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "glass_spiral"))
 import jackpot_end as JP  # noqa: E402
@@ -335,8 +336,37 @@ def _path(ctx, pts):
     ctx.close_path()
 
 
+IMG_DIR = os.path.join(HERE, "..", "..", "assets", "source", "dog_evolve")
+_PHOTOS = {}
+
+
+def photo(st):
+    """犬の写真(Higgs Field で生成・背景透明)。余白を切って、首の下の切れ目をふわっと消し、cairo の絵にする。"""
+    if st not in _PHOTOS:
+        from PIL import Image
+        path = os.path.join(IMG_DIR, f"dog{st + 1}.png")
+        if not os.path.exists(path):
+            raise SystemExit(f"写真がありません: {path}\n先に python fetch_assets.py を実行してください")
+        im = Image.open(path).convert("RGBA")
+        im = im.crop(im.getchannel("A").getbbox())
+        a = np.asarray(im).astype(float)
+        h = a.shape[0]
+        y = np.arange(h)[:, None]
+        fade = np.clip((h - 1 - y) / (0.16 * h), 0, 1)          # 下の16%をふわっと消す
+        a[:, :, 3] *= fade
+        rgb = a[:, :, :3] * (a[:, :, 3:4] / 255.0)               # cairo は「かけ算ずみ」のBGRA
+        bgra = np.dstack([rgb[:, :, 2], rgb[:, :, 1], rgb[:, :, 0], a[:, :, 3]]).astype(np.uint8)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, bgra.shape[1], bgra.shape[0])
+        st_ = surf.get_stride() // 4
+        buf = np.ndarray((bgra.shape[0], st_, 4), np.uint8, surf.get_data())
+        buf[:, :bgra.shape[1]] = bgra
+        surf.mark_dirty()
+        _PHOTOS[st] = surf
+    return _PHOTOS[st]
+
+
 def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0):
-    """犬の玉(顔のイラスト)。ang で回る。k はふくらみ。"""
+    """犬の玉(本物そっくりの顔写真)。ang で回る。k はふくらみ。"""
     r *= k
     if st == GOAL:   # ゴールの犬はまわりが虹色に光る
         for j in range(3):
@@ -346,11 +376,16 @@ def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0):
             ctx.arc(x, y, r * (1.5 + 0.2 * j), 0, 2 * math.pi)
             ctx.set_source(g)
             ctx.fill()
+    p = photo(st)
+    w, h = p.get_width(), p.get_height()
+    sc = 2.25 * r / max(w, h)
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(ang)
-    ctx.scale(r * 0.92, r * 0.92)
-    draw_dog(ctx, st, blink=((t * 0.7 + st * 0.37 + x * 0.001) % 3.3) < 0.12)
+    ctx.scale(sc, sc)
+    ctx.set_source_surface(p, -w / 2, -h / 2 - h * 0.03)
+    ctx.get_source().set_filter(cairo.FILTER_GOOD)
+    ctx.paint()
     ctx.restore()
 
 
