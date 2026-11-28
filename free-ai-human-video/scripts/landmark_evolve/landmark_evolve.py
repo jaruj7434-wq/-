@@ -8,8 +8,9 @@
   一列につながってとぎれなく流れ落ちてくる。首を出たあとは自然に落ちる(出口でほんの少し横にぶれる)。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。
 - 合体は「同じものどうしが触れたら」必ず起きる(1回の接触で1回)。
-- 進化するたびに「アー」という歌うような声(プログラムで合成したオリジナル common/choir_ah.py)。
-  段階が上がるほど大きく・ゆっくり・低くなる。前の声が鳴っている間は、それより上の段階のときだけ重ねる。
+- 進化するたびに、参考動画から切り抜いた歌うような声(cut_ref_sfx.py で作る ref_sfx.wav)を鳴らす。
+  段階が上がるほど大きく・ゆっくり(低く・長く)再生する。前の声が鳴っている間は、それより上の段階のときだけ重ねる。
+  ref_sfx.wav がなければ、合成した「アー」(common/choir_ah.py)を使う。
 - スカイツリーができれば成功(大当たり演出)、首までつまってあふれるか時間切れなら失敗(幽霊 → 暗くなって「Failed...」)。
 
 使い方:
@@ -38,6 +39,26 @@ from jumpscare import DURATION as SCARE_DUR, GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
 from pachinko import RainbowFever, kyuin_music  # noqa: E402
 from choir_ah import choir_ah  # noqa: E402
+
+REF_SFX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "landmark_evolve", "ref_sfx.wav")
+SFX_SLOW = float(os.environ.get("SFX_SLOW", 0.88))   # 1段ごとの再生の速さ(ゆっくり・低く)
+_SFX = {}
+
+
+def evolve_voice(st, sr):
+    """進化の声。参考動画から切り抜いた声(cut_ref_sfx.py)があればそれを、段階が上がるほどゆっくり(低く・長く)再生する。
+    なければ合成した「アー」(choir_ah)。"""
+    if not os.path.exists(REF_SFX):
+        return choir_ah(st, sr)
+    if st not in _SFX:
+        with wave.open(REF_SFX) as w:
+            x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
+            r0 = w.getframerate()
+        rate = SFX_SLOW ** st
+        n = int(len(x) / rate * sr / r0)
+        y = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x)
+        _SFX[st] = y / (np.abs(y).max() + 1e-9)
+    return _SFX[st]
 from flashy import PALETTE, chic, draw_ball as shiny_ball, giragira, horror, kyuin_one  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "glass_spiral"))
 import jackpot_end as JP  # noqa: E402
@@ -882,7 +903,7 @@ def synth_audio(res, duration, path):
             # 進化するたびに「アー」(段階が上がるほど大きく・ゆっくり・低く)。前の声が鳴っている間は、
             # それより上の段階のときだけ重ねる
             if t >= laugh_end or st > laugh_st:
-                lg = choir_ah(st, SR)
+                lg = evolve_voice(st, SR)
                 add(lg, t + 0.02, 0.2 * 1.38 ** st)
                 laugh_end, laugh_st = t + 0.02 + len(lg) / SR * 0.6, st
     wet = out.copy()

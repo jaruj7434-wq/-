@@ -16,4 +16,6 @@
 ## 52本目「日本の名所の合体進化」の名所の写真
 - Higgs Field(Seedream 5.0 Pro・背景透明・1024x1024)で生成した AI 画像7枚(ちょうちん〜東京スカイツリー)。ユーザーのアカウントのクレジットで生成(約8.75クレジット)。
 - 投稿時は各SNSの AI 生成ラベルをつける。ファイルは assets/source/landmark_evolve/(git 管理外)、取得は scripts/landmark_evolve/fetch_assets.py。
-- 効果音の「アー」はプログラムで合成したオリジナル(scripts/common/choir_ah.py)。参考動画の音声は使っていない。
+- 効果音:ユーザーの指示で、参考動画(ユーザー提供の他の人の TikTok 動画)の音声 0.68〜1.91秒 を切り抜いて使用(scripts/landmark_evolve/cut_ref_sfx.py → assets/source/landmark_evolve/ref_sfx.wav・git 管理外)。
+  元の曲・声の権利は不明。著作権の申し立て(音声の削除・収益化停止など)のリスクがあることをユーザーに伝えたうえで、ユーザーの判断で使用している。
+  切り抜いた音がない場合は、合成したオリジナルの「アー」(scripts/common/choir_ah.py)に自動で切りかわる。
