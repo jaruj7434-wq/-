@@ -5,7 +5,7 @@
   ・滑っている間の速さ → 「滑る音」の音量
   ・急な減速(衝突)   → 「ぶつかる音」のタイミングと強さ
 を取り出し、SOFT 段階ごとに音色を変える:
-  0%   鉄   : 低く重い金属音が長く響く + ザラついた擦れ音
+  0%   鉄   : 低く重い金属音 + 重低音の「ドゥーン」が長く響く + ゴロゴロした擦れ音
   25%  鋼   : 少し高く澄んだ金属音
   50%  真鍮 : 温かく短い金属音
   75%  金   : 鈍い「コトン」+ 少しだけ「ぷにっ」
@@ -64,8 +64,8 @@ def metal_hit(base, dur, bright, n_modes=7):
         amp = bright ** i
         decay = dur / (1 + i * 0.9)
         x += amp * np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * np.exp(-t / decay * 3)
-    click = bandpass_noise(len(t), 1500, 9000) * np.exp(-t / 0.004)
-    x = x / (np.abs(x).max() + 1e-9) + 0.35 * click
+    click = bandpass_noise(len(t), 600, 4500) * np.exp(-t / 0.006)
+    x = x / (np.abs(x).max() + 1e-9) + 0.25 * click
     return x * np.minimum(1, t / 0.0015)
 
 
@@ -75,6 +75,14 @@ def thud(dur=0.25, f0=110):
     f = f0 * (1 + 0.6 * np.exp(-t / 0.02))
     x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (dur / 4))
     return x + 0.3 * bandpass_noise(len(t), 80, 600) * np.exp(-t / 0.03)
+
+
+def sub_boom(dur=1.2, f0=48):
+    """映画の効果音のような重低音の「ドゥーン」:ピッチが下がりながら長く伸びる"""
+    t = np.arange(int(dur * SR)) / SR
+    f = f0 * (1 + 1.2 * np.exp(-t / 0.045))
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / (dur / 3.5)) * np.minimum(1, t / 0.004)
+    return np.tanh(x * 1.6)  # 少し歪ませて厚みを出す
 
 
 def squish(dur=0.35):
@@ -94,16 +102,19 @@ def plop(dur=0.45, f0=900):
     t = np.arange(int(dur * SR)) / SR
     f = f0 * (0.35 + 0.65 * (1 - np.exp(-t / 0.035)))
     x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.07) * np.minimum(1, t / 0.003)
-    x += 0.6 * thud(dur, 80)[: len(t)]
+    x += 0.8 * thud(dur, 58)[: len(t)]
+    x[: int(min(dur, 0.9) * SR)] += 0.7 * sub_boom(min(dur, 0.9), 44)[: len(t)]
     return x + 0.25 * squish(dur)[: len(t)]
 
 
-def chime(dur=1.6, f0=1318.5):
+def chime(dur=2.4, f0=659.3):
     """テロップの切り替わりに入れる、小さく上品なベル"""
     t = np.arange(int(dur * SR)) / SR
     x = sum(a * np.sin(2 * np.pi * f0 * r * t) * np.exp(-t / (dur / (1 + 2 * i)))
             for i, (r, a) in enumerate([(1, 1), (2.76, 0.35), (5.40, 0.12)]))
-    return x * np.minimum(1, t / 0.002)
+    x = x * np.minimum(1, t / 0.002)
+    x[: int(1.2 * SR)] += 0.8 * sub_boom(1.2, 41)  # 切り替わりの「ドゥーン」
+    return x
 
 
 def mix(*parts):
@@ -119,30 +130,33 @@ def mix(*parts):
 def impact(level, strength):
     h = 1 - level / 100  # 硬さ 1 → 0
     if level == 0:
-        x = mix((metal_hit(165, 1.6, 0.75), 0.9), (thud(0.3, 70), 0.6))
+        x = mix((metal_hit(82, 3.2, 0.8), 0.9), (metal_hit(123, 2.4, 0.6), 0.5),
+                (thud(0.5, 52), 0.9), (sub_boom(1.8, 38), 1.0))
     elif level == 25:
-        x = mix((metal_hit(260, 1.1, 0.7), 0.8), (thud(0.25, 90), 0.5))
+        x = mix((metal_hit(118, 2.4, 0.72), 0.8), (thud(0.45, 60), 0.8), (sub_boom(1.5, 42), 0.85))
     elif level == 50:
-        x = mix((metal_hit(330, 0.55, 0.55), 0.6), (thud(0.25, 100), 0.6), (squish(0.2), 0.15))
+        x = mix((metal_hit(150, 1.3, 0.6), 0.6), (thud(0.45, 65), 0.9), (sub_boom(1.2, 45), 0.75),
+                (squish(0.3), 0.12))
     elif level == 75:
-        x = mix((metal_hit(420, 0.18, 0.4), 0.3), (thud(0.3, 120), 0.8), (squish(0.3), 0.45))
+        x = mix((metal_hit(190, 0.5, 0.45), 0.3), (thud(0.5, 70), 1.0), (sub_boom(0.9, 48), 0.6),
+                (squish(0.4), 0.35))
     else:
         x = plop()
-    return x * strength * (0.6 + 0.4 * h)
+    return x * (0.35 + 0.65 * strength) * (0.75 + 0.25 * h)
 
 
 def slide_texture(level, n):
     """滑っている間のループ音(速さで音量を変える前の素の音)"""
     t = np.arange(n) / SR
     if level <= 25:  # 金属が石を擦る:ザラザラ + 細かい振動
-        x = bandpass_noise(n, 900, 6000) * (1 + 0.6 * np.sin(2 * np.pi * 38 * t))
-        x += 0.5 * bandpass_noise(n, 120, 500)
+        x = bandpass_noise(n, 500, 3000) * (1 + 0.6 * np.sin(2 * np.pi * 31 * t)) * 0.6
+        x += 1.0 * bandpass_noise(n, 45, 260) * (1 + 0.4 * np.sin(2 * np.pi * 13 * t))
     elif level == 50:
-        x = bandpass_noise(n, 500, 3500) * 0.8 + 0.5 * bandpass_noise(n, 100, 400)
+        x = bandpass_noise(n, 350, 2200) * 0.5 + 1.0 * bandpass_noise(n, 45, 240)
     elif level == 75:
-        x = bandpass_noise(n, 250, 1800) * 0.7 + 0.6 * bandpass_noise(n, 80, 300)
+        x = bandpass_noise(n, 200, 1200) * 0.45 + 1.0 * bandpass_noise(n, 40, 220)
     else:  # 液体:低いシュルシュル + ゆっくり揺れる
-        x = bandpass_noise(n, 120, 900) * (1 + 0.4 * np.sin(2 * np.pi * 5.5 * t))
+        x = (bandpass_noise(n, 70, 500) + 0.6 * bandpass_noise(n, 35, 150)) * (1 + 0.4 * np.sin(2 * np.pi * 5.5 * t))
     return x / (np.abs(x).max() + 1e-9)
 
 
@@ -190,7 +204,7 @@ def place(buf, x, t, gain=1.0, pan=0.0):
     buf[i:i + len(x), 1] += x * np.sqrt((1 + pan) / 2)
 
 
-def reverb(buf, sec=0.9, wet=0.18):
+def reverb(buf, sec=2.6, wet=0.30):
     """減衰ノイズとの畳み込みによる簡易リバーブ(広いスタジオの響き)"""
     n = int(sec * SR)
     t = np.arange(n) / SR
@@ -228,7 +242,7 @@ def main():
             for s, e, v in SLIDE_0:
                 env[int(s * SR):int(e * SR)] = v
             s, e = ROLL_0
-            roll = bandpass_noise(n, 90, 700) * (1 + 0.5 * np.sin(2 * np.pi * 9 * np.arange(n) / SR))
+            roll = bandpass_noise(n, 40, 350) * (1 + 0.5 * np.sin(2 * np.pi * 9 * np.arange(n) / SR))
             renv = np.zeros(n)
             i1, i2 = int(s * SR), min(n, int(e * SR))
             renv[i1:i2] = 0.45 * np.linspace(1, 0.3, i2 - i1)
@@ -264,8 +278,9 @@ def main():
 
     # ごく小さな低音のアンビエント(高級感のある「間」)
     t = np.arange(len(buf)) / SR
-    pad = (np.sin(2 * np.pi * 55 * t) + 0.5 * np.sin(2 * np.pi * 82.4 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * t))
-    buf += 0.035 * pad[:, None]
+    pad = (np.sin(2 * np.pi * 41.2 * t) + 0.6 * np.sin(2 * np.pi * 61.7 * t) + 0.3 * np.sin(2 * np.pi * 82.4 * t)) \
+        * (0.6 + 0.4 * np.sin(2 * np.pi * 0.11 * t))
+    buf += 0.06 * pad[:, None]
 
     buf = reverb(buf)
     buf = buf[: int(total * SR)]
