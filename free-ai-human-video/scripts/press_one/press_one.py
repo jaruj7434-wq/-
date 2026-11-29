@@ -41,7 +41,7 @@ import jackpot_end as JP  # noqa: E402
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = 16
+SUBSTEPS = 24
 SR = 48000
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
@@ -83,8 +83,8 @@ PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0
            (1.0, 0.35, 0.55), (0.65, 0.45, 1.0)]
 
 
-RATE0 = float(os.environ.get("RATE0", 1.25))    # はじめのプレスの速さ(リズムの進む速さ)
-RATE1 = float(os.environ.get("RATE1", 2.5))     # 60秒のときの速さ(終わりに近づくほどどんどん速く)
+RATE0 = float(os.environ.get("RATE0", 1.6))    # はじめのプレスの速さ(リズムの進む速さ)
+RATE1 = float(os.environ.get("RATE1", 3.6))     # 60秒のときの速さ(終わりに近づくほどどんどん速く)
 
 
 def rate(t):
@@ -985,6 +985,20 @@ def bell(midi, seed=0):
     return y * np.minimum(1, t / 0.003)
 
 
+def multiply_note(midi, seed):
+    """増えた1個ぶんの音:ぷくっとふくらむ泡の「ポン」+ やわらかい鈴の余韻(気持ちよく、重ねてもにごらない)。"""
+    rng = np.random.default_rng(seed)
+    t = _t(0.7)
+    f = midi_hz(midi) * (1 + 0.003 * rng.standard_normal())
+    sweep = f * (0.78 + 0.22 * (1 - np.exp(-t / 0.012)))           # 少し下からふわっと上がる(泡の「ポン」)
+    ph = 2 * np.pi * np.cumsum(sweep) / SR
+    pop = np.sin(ph) * np.exp(-t * 14)
+    tail = (0.5 * np.sin(2 * np.pi * f * 2 * t + rng.uniform(0, 6.28)) * np.exp(-t * 6)
+            + 0.18 * np.sin(2 * np.pi * f * 3.01 * t) * np.exp(-t * 9)
+            + 0.1 * np.sin(2 * np.pi * f * 4.02 * t) * np.exp(-t * 12))   # キラッとした鈴の余韻
+    return (pop + tail) * np.minimum(1, t / 0.004)
+
+
 def scale_note(step):
     """ペンタトニック(どの音を重ねてもきれいにひびく音階)の step 番目の音。"""
     return 67 + 12 * (step // 5) + PENTA[step % 5]
@@ -1034,10 +1048,14 @@ def synth_audio(res, duration, path):
             continue
         add(slam_sound(k, d[1] > 0), t, 0.75 if d[1] else 0.55)
         k += 1
-        if d[1]:   # 増えた!:数が増えるほど高くなっていく、鈴のアルペジオ(ふえた数だけ、最大6音)
-            base = int(2 * math.log2(max(2, d[2])))
-            for j in range(min(d[1], 6)):
-                add(bell(scale_note(base + j), k + j), t + 0.05 + 0.055 * j, 0.55 * 0.85 ** j)
+        if d[1]:   # 増えた!:増えた数だけ音が重なって鳴る(数が多いほど厚く「シャララ」と広がる)。全体の数が増えるほど高くなる
+            n = d[1]
+            base = min(8, int(1.0 * math.log2(max(2, d[2]))))   # 2個→1段、1000個→8段まで上がる
+            spread = min(0.32, 0.012 * n)               # たくさん増えたときは少しずつずらして重ねる
+            g_each = 0.5 / math.sqrt(n)                  # 重なった合計がうるさくなりすぎないように
+            for j in range(n):
+                step = base + (j % 8)                    # ペンタトニック:どの音を重ねてもきれいにひびく
+                add(multiply_note(scale_note(step) - 7, k * 100 + j), t + 0.04 + rng.uniform(0, spread), g_each)
     wet = out.copy()
     for dd, g_ in ((0.061, 0.18), (0.097, 0.1)):
         kk = int(dd * SR)
