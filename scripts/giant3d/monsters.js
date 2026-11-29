@@ -202,3 +202,57 @@ export function makeTentacle(mat, n = 18, r0 = 1.6, len = 2.6) {
   for (let i = 0; i < n; i++) { const c = cyl(r, r * 0.95, len, mat, 14); c.position.set(0, i * len * 0.96, 0); g.add(c); r *= 0.94; }
   return g;
 }
+
+// ================= なぎ払い用のリアルなゴリラの腕 =================
+// 軸は +Y（肩→手）。手のひらは +X 向き。毛はシェル法（法線方向に少しずつ膨らませた半透明の層）。
+function furStrands() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
+  let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 9000; i++) { const v = 120 + R() * 135 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(R() * 256, R() * 256, 1.3, 1.3); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(10, 14); return t;
+}
+export function makeSwipeArm() {
+  const furT = TX.furSkin();
+  const furM = STD({ ...cloneSet(furT, 4, 6), color: 0x6e5e56, roughness: 1 });
+  const skinT = TX.furSkin();
+  const skin = STD({ ...cloneSet(skinT, 2, 2), color: 0x2a2422, roughness: 0.62, metalness: 0 });
+  const nail = STD({ color: 0x6a625a, roughness: 0.35 });
+  const root = new THREE.Group(), inner = grp(root);
+  // 腕の断面プロファイル（y, 半径）：三角筋・上腕二頭筋・ひじ・太い前腕・手首
+  const prof = [[-0.5, 0.2], [0, 3.0], [1.2, 3.7], [3, 3.5], [5, 3.0], [6.8, 3.35], [8.6, 2.9], [9.8, 2.45], [11, 2.85], [12.6, 3.05], [14.6, 2.6], [16.6, 2.05], [17.6, 1.95], [18.2, 1.6]];
+  const curve = new THREE.SplineCurve(prof.map(([y, r]) => new THREE.Vector2(r, y)));
+  const lg = new THREE.LatheGeometry(curve.getPoints(60), 40);
+  { const p = lg.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.z, v.x), y = v.y;
+      // 筋肉の凹凸と、前腕の少し扁平な断面
+      const k = 1 + 0.07 * Math.sin(a * 3 + y * 0.6) + 0.05 * Math.sin(a * 5 - y * 1.3) + (y > 10 ? -0.12 * Math.cos(2 * a) : 0);
+      p.setXYZ(i, v.x * k, y, v.z * (y > 10 ? k * 0.88 : k)); }
+    lg.computeVertexNormals(); }
+  const arm = new THREE.Mesh(lg, furM); arm.castShadow = true; inner.add(arm);
+  // 毛のシェル
+  const strands = furStrands();
+  for (let i = 1; i <= 7; i++) {
+    const m = STD({ color: new THREE.Color(0x6e5e56).multiplyScalar(0.8 + i * 0.05), roughness: 1, alphaMap: strands, transparent: true, alphaTest: 0.25 + i * 0.07, depthWrite: false, side: THREE.DoubleSide });
+    const sh = new THREE.Mesh(lg, m); const sc = 1 + i * 0.022; sh.scale.set(sc, 1, sc); inner.add(sh);
+  }
+  // 手（甲は毛、手のひら・指は黒い革のような皮膚）
+  const hand = grp(inner, 0, 18.4, 0);
+  const palm = at(sph(1, skin, 28), 0, 1.8, 0); palm.scale.set(1.3, 2.4, 2.4); hand.add(palm);
+  const back = at(sph(1, furM, 24), -0.45, 1.6, 0); back.scale.set(1.05, 2.2, 2.3); hand.add(back);
+  // 指4本（3関節、少し曲げる）
+  for (let f = 0; f < 4; f++) {
+    const z = (f - 1.5) * 1.15, len = [1.6, 1.85, 1.8, 1.45][f];
+    let par = grp(hand, 0.15, 3.9, z); par.rotation.z = 0.25;
+    for (let j = 0; j < 3; j++) {
+      const r = 0.62 - j * 0.07, seg = new THREE.Mesh(new THREE.CapsuleGeometry(r, len - r, 6, 14), skin); seg.position.y = len / 2; seg.castShadow = true; par.add(seg);
+      const kn = at(sph(r * 1.05, skin, 14), 0, 0, 0); par.add(kn);
+      if (j === 2) { const n = at(sph(1, nail, 12), -r * 0.55, len - 0.25, 0); n.scale.set(0.25, 0.42, r * 0.85); par.add(n); }
+      const nx = grp(par, 0, len, 0); nx.rotation.z = 0.32 + j * 0.08; par = nx;
+    }
+  }
+  // 親指
+  { let par = grp(hand, 0.6, 1.2, -2.0); par.rotation.set(-0.9, 0, 0.5);
+    for (let j = 0; j < 2; j++) { const seg = new THREE.Mesh(new THREE.CapsuleGeometry(0.68, 1.3, 6, 14), skin); seg.position.y = 0.9; par.add(seg); const nx = grp(par, 0, 1.8, 0); nx.rotation.z = 0.35; par = nx; } }
+  return { root, inner };
+}

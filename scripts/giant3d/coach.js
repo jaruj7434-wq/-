@@ -89,20 +89,22 @@ const cyc = (t, hz, A, B) => blend(A, B, 0.5 - 0.5 * Math.cos(t * hz * 2 * Math.
 
 function poseFor(type, s, t, sideDir) {
   switch (type) {
-    case 'run': case 'stairs': return cyc(t, 1.5, POSE.runA, POSE.runB);
-    case 'sprint': case 'finale': return cyc(t, 2.1, POSE.runA, POSE.runB);
-    case 'highknees': return cyc(t, 1.7, POSE.hkA, POSE.hkB);
+    case 'run': case 'stairs': return cyc(t, 1.2, POSE.runA, POSE.runB);
+    case 'sprint': case 'finale': return cyc(t, 1.6, POSE.runA, POSE.runB);
+    case 'highknees': return cyc(t, 1.25, POSE.hkA, POSE.hkB);
     case 'jump': case 'roofjump': {
       const big = type === 'roofjump', A = big ? POSE.bigAir : POSE.air;
       const e = s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]), d = t - e;
-      return keys(d, [[-0.8, POSE.stand], [-0.35, POSE.crouch], [-0.12, blend(POSE.crouch, A, 0.6)], [0.05, A], [0.3, POSE.crouch], [0.65, POSE.stand]]);
+      const k = keys(d, [[-0.8, POSE.stand], [-0.35, POSE.crouch], [-0.12, blend(POSE.crouch, A, 0.6)], [0.05, A], [0.3, POSE.crouch], [0.65, POSE.stand]]);
+      return { ...k, vArrow: d > -0.45 && d < 0.1 ? 1 : 0 };
     }
     case 'duck': {
       const e = s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]);
-      return keys(t - e, [[-0.6, POSE.stand], [-0.12, POSE.duck], [0.55, POSE.duck], [0.95, POSE.stand]]);
+      const k = keys(t - e, [[-0.6, POSE.stand], [-0.12, POSE.duck], [0.55, POSE.duck], [0.95, POSE.stand]]);
+      return { ...k, vArrow: t - e > -0.7 && t - e < 0.4 ? -1 : 0 };
     }
-    case 'squat': { const p = frac((t - s.t0) / s.period); return blend(POSE.stand, POSE.squat, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)); }
-    case 'pushup': { const p = frac((t - s.t0) / s.period); return blend(POSE.pushTop, POSE.pushBot, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)); }
+    case 'squat': { const p = frac((t - s.t0) / s.period); return { ...blend(POSE.stand, POSE.squat, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)), vArrow: p < 0.5 ? -1 : 1 }; }
+    case 'pushup': { const p = frac((t - s.t0) / s.period); return { ...blend(POSE.pushTop, POSE.pushBot, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)), vArrow: p < 0.5 ? -1 : 1 }; }
     case 'airchair': { const b = Math.sin(t * 1.3) * 0.02; return { ...POSE.chair, lift: b, wall: true }; }
     case 'plank': return { ...POSE.plank, lift: Math.sin(t * 1.2) * 0.012 };
     case 'burpee': {
@@ -144,6 +146,55 @@ function joints(p) {
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 export { rrect };
 
+// ピクトグラム風の人形を描く（白一色・太い線・影つき。奥側の手足は少し暗く）
+function drawFigure(ctx, pose, gx, gy, sc, u, alpha = 1, outline = false) {
+  if (alpha <= 0) return;
+  const J = joints(pose), pts = [J.pl, J.sc, J.head, ...J.ln, ...J.lf, ...J.an, ...J.af];
+  const minY = Math.min(...pts.map((q) => q.y));
+  const cx = pose.front ? 0 : (J.pl.x + J.sc.x + J.ln[2].x + J.lf[2].x) / 4;
+  const k = sc / (100 * u);
+  const X = (q) => gx + (q.x - cx + (pose.shift || 0)) * sc, Y = (q) => gy - (q.y - minY + Math.max(0, pose.lift)) * sc;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  const sh = 1 - clamp(pose.lift * 1.5, 0, 0.6);
+  ctx.fillStyle = `rgba(0,0,0,${0.45 * sh})`; ctx.beginPath(); ctx.ellipse(gx + (pose.shift || 0) * sc, gy + 4 * k * u, (pose.front ? 50 : 70) * k * u * sh, 8 * k * u, 0, 0, 2 * Math.PI); ctx.fill();
+  if (pose.wall) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(X(J.pl) - 30 * k * u, gy - 200 * k * u, 10 * k * u, 200 * k * u); }
+  const W = (w) => w * k * u;
+  const strokes = [
+    ['af', 'f', 13], ['lf', 'f', 15], ['torso', 'n', 22], ['ln', 'n', 16], ['an', 'n', 14],
+  ];
+  const path = (key) => { ctx.beginPath();
+    if (key === 'torso') { ctx.moveTo(X(J.pl), Y(J.pl)); ctx.lineTo(X(J.sc), Y(J.sc));
+      if (J.front) { ctx.moveTo(X(J.ln[0]), Y(J.ln[0])); ctx.lineTo(X(J.lf[0]), Y(J.lf[0])); ctx.moveTo(X(J.an[0]), Y(J.an[0])); ctx.lineTo(X(J.af[0]), Y(J.af[0])); } }
+    else { const a = J[key]; ctx.moveTo(X(a[0]), Y(a[0])); ctx.lineTo(X(a[1]), Y(a[1])); ctx.lineTo(X(a[2]), Y(a[2])); } };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // 縁取り（背景が明るくても見えるように）
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  for (const [key, , w] of strokes) { ctx.lineWidth = W(w + (outline ? 12 : 6)); path(key); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), HR * sc + W(outline ? 6 : 3), 0, 2 * Math.PI); ctx.fill();
+  for (const [key, d, w] of strokes) { ctx.strokeStyle = d === 'f' ? '#b8bcc4' : '#ffffff'; ctx.lineWidth = W(w); path(key); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), HR * sc, 0, 2 * Math.PI); ctx.fill();
+  // 方向の矢印（上下・左右）
+  const arrow = (ax, ay, dx, dy) => { const L = W(34); ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = '#ffcc00'; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = W(4);
+    ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L * 0.2, -L * 0.6); ctx.lineTo(L * 0.2, -L * 0.25); ctx.lineTo(-L, -L * 0.25); ctx.lineTo(-L, L * 0.25); ctx.lineTo(L * 0.2, L * 0.25); ctx.lineTo(L * 0.2, L * 0.6); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); };
+  if (pose.arrow) arrow(gx + pose.arrow * W(130), gy - W(120), pose.arrow, 0);
+  if (pose.vArrow) arrow(gx + W(pose.front ? 110 : 120), gy - W(110), 0, -pose.vArrow);
+  ctx.restore();
+}
+// ジャンプ／しゃがむ／よける の合図のとき、画面中央に大きく出す時間帯の強さ(0〜1)
+const CENTER_WIN = { jump: [-1.0, 0.7], roofjump: [-1.1, 0.8], duck: [-0.95, 0.9], side: [-0.85, 0.75] };
+export function centerAlpha(type, s, t) {
+  const w = CENTER_WIN[type]; if (!w || !s.ev) return 0;
+  let best = 0;
+  for (const e of s.ev) { const d = t - e; if (d > w[0] && d < w[1]) best = Math.max(best, Math.min(ss((d - w[0]) / 0.15), 1 - ss((d - w[1] + 0.15) / 0.15))); }
+  return best;
+}
+export function drawCenterMove(ctx, t, s, u, W, H, sideDir) {
+  const type = s.type, a = centerAlpha(type, s, t); if (a <= 0) return;
+  const pose = poseFor(type, s, t, sideDir);
+  drawFigure(ctx, pose, W / 2, H * 0.67, 240 * u, u, a, true);
+}
+
 // 左下のお手本パネル
 export function drawCoach(ctx, t, s, u, H, sideDir) {
   const type = ALIAS[s.type] || s.type, info = INFO[type];
@@ -160,34 +211,10 @@ export function drawCoach(ctx, t, s, u, H, sideDir) {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   ctx.font = `${26 * u}px ${F_NUM}`; ctx.fillStyle = '#ffcc00'; ctx.letterSpacing = `${4 * u}px`; ctx.fillText('HOW TO MOVE', x0 + 28 * u, y0 + 42 * u);
   ctx.letterSpacing = '0px'; ctx.font = `${38 * u}px ${F_BIG}`; ctx.fillStyle = '#fff'; ctx.fillText(info[0], x0 + 28 * u, y0 + 80 * u);
-  // 人形
-  const pose = poseFor(type, s, t, sideDir), J = joints(pose);
-  const pts = [J.pl, J.sc, J.head, ...J.ln, ...J.lf, ...J.an, ...J.af];
-  const minY = Math.min(...pts.map((q) => q.y)) - (pose.front ? 0 : 0);
-  const cx = pose.front ? 0 : (J.pl.x + J.sc.x + J.ln[2].x + J.lf[2].x) / 4;
-  const sc = 100 * u, gx = x0 + pw / 2, gy = y0 + 330 * u;
-  const X = (q) => gx + (q.x - cx + (pose.shift || 0)) * sc, Y = (q) => gy - (q.y - minY + Math.max(0, pose.lift)) * sc;
-  // 床と影
+  // 人形（中央に大きく出ている間はパネル側は省略）
+  const pose = poseFor(type, s, t, sideDir), gx = x0 + pw / 2, gy = y0 + 330 * u;
   ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.moveTo(x0 + 30 * u, gy + 2 * u); ctx.lineTo(x0 + pw - 30 * u, gy + 2 * u); ctx.stroke();
-  const sh = 1 - clamp(pose.lift * 1.5, 0, 0.6);
-  ctx.fillStyle = `rgba(0,0,0,${0.45 * sh})`; ctx.beginPath(); ctx.ellipse(gx + (pose.shift || 0) * sc, gy + 4 * u, (pose.front ? 50 : 70) * u * sh, 8 * u, 0, 0, 2 * Math.PI); ctx.fill();
-  if (pose.wall) { ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(X(J.pl) - 30 * u, gy - 200 * u, 10 * u, 200 * u); }
-  if (pose.arrow) { // 方向矢印
-    const ax = gx + pose.arrow * 120 * u, ay = gy - 190 * u;
-    ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.moveTo(ax + pose.arrow * 22 * u, ay); ctx.lineTo(ax - pose.arrow * 6 * u, ay - 18 * u); ctx.lineTo(ax - pose.arrow * 6 * u, ay + 18 * u); ctx.fill();
-    ctx.fillRect(Math.min(ax - pose.arrow * 40 * u, ax - pose.arrow * 6 * u), ay - 6 * u, 34 * u, 12 * u);
-  }
-  if (pose.lift > 0.05) { // ジャンプの上向きモーション線
-    ctx.strokeStyle = 'rgba(255,204,0,0.6)'; ctx.lineWidth = 3 * u;
-    [-28, 0, 28].forEach((dx) => { ctx.beginPath(); ctx.moveTo(gx + dx * u, gy - 6 * u); ctx.lineTo(gx + dx * u, gy - 6 * u - pose.lift * 60 * u); ctx.stroke(); });
-  }
-  const limb = (arr, col, w) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(X(arr[0]), Y(arr[0])); ctx.lineTo(X(arr[1]), Y(arr[1])); ctx.lineTo(X(arr[2]), Y(arr[2])); ctx.stroke(); };
-  const far = 'rgba(255,204,0,0.75)', near = '#ffffff';
-  limb(J.af, far, 13 * u); limb(J.lf, far, 15 * u);
-  ctx.strokeStyle = near; ctx.lineWidth = 22 * u; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(J.pl), Y(J.pl)); ctx.lineTo(X(J.sc), Y(J.sc)); ctx.stroke();
-  if (J.front) { ctx.lineWidth = 16 * u; ctx.beginPath(); ctx.moveTo(X(J.ln[0]), Y(J.ln[0])); ctx.lineTo(X(J.lf[0]), Y(J.lf[0])); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X(J.an[0]), Y(J.an[0])); ctx.lineTo(X(J.af[0]), Y(J.af[0])); ctx.stroke(); }
-  limb(J.ln, near, 16 * u); limb(J.an, near, 14 * u);
-  ctx.fillStyle = near; ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), HR * sc, 0, 2 * Math.PI); ctx.fill();
+  drawFigure(ctx, pose, gx, gy, 100 * u, u, 1 - centerAlpha(type, s, t));
   // 説明
   ctx.textAlign = 'left'; ctx.font = `800 ${25 * u}px ${F_SUB}`; ctx.fillStyle = 'rgba(255,255,255,0.92)';
   ctx.fillText('・' + info[1], x0 + 24 * u, y0 + 368 * u); ctx.fillText('・' + info[2], x0 + 24 * u, y0 + 402 * u);

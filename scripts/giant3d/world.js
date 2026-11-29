@@ -5,7 +5,7 @@ import * as TX from './textures.js';
 import { Z, T_CLIFF, YR, T_FALL, YP, Y2, Y3, ROOF, T_SPLASH1, T_SPLASH2, STOMPS, zAt, seg1, segsOf, speedAt } from './player.js';
 import { GAPS } from './timeline.js';
 import { lin } from './lib.js';
-import { makeGorilla, poseGorilla, makeTrex, poseTrex, makeOcto, poseOcto, makeTentacle } from './monsters.js';
+import { makeSwipeArm, makeGorilla, poseGorilla, makeTrex, poseTrex, makeOcto, poseOcto, makeTentacle } from './monsters.js';
 
 const R = rng(20261128);
 const grp = (parent) => { const g = new THREE.Group(); parent.add(g); return g; };
@@ -201,7 +201,7 @@ export function buildWorld(scene) {
   }
   // 振り払う巨大な手
   const hand = grp(G1);
-  { const gm = makeGorilla(); const arm = gm.arms[1]; arm.sh.removeFromParent(); hand.add(arm.sh); arm.sh.position.set(0, 0, 0); arm.sh.rotation.set(0, 0, PI / 2 - 0.15); W.handArm = arm; }
+  const swArm = makeSwipeArm(); hand.add(swArm.root); swArm.inner.rotation.order = 'YXZ'; swArm.root.rotation.x = -PI / 2; hand.rotation.order = 'YXZ';
   hand.visible = false;
   // 滝
   const fallsH = YR - YP + 4;
@@ -242,10 +242,12 @@ export function buildWorld(scene) {
         o.swipe = Math.max(o.swipe || 0, ss((u + 0.6) / 0.5) * (1 - ss((u - 1) / 0.4))); o.swipeSide = side; o.swipeU = clamp(u);
         if (u > 0 && u < 1) {
           hand.visible = true;
-          const x = side * lerp(20, -20, ss(u));
-          hand.position.set(x * 0.9 + side * 3, 4.2 + 1.5 * Math.abs(x) / 20, cam.z - 10); hand.scale.setScalar(0.75);
-          hand.rotation.set(0, side > 0 ? 0 : PI, 0);
-          W.handArm.el.rotation.set(-0.2, 0, 0);
+          // 肩はカメラの斜め後ろ上。腕が前方へ伸び、頭上を横切るように弧を描いてなぎ払う
+          const su = ss(u);
+          hand.position.set(cam.x + side * 3, cam.y + 16, cam.z + 14);
+          hand.rotation.set(-0.53 - 0.06 * Math.sin(PI * su), side * lerp(-0.9, 0.9, su), side * -0.25);
+          hand.scale.setScalar(0.95);
+          swArm.inner.rotation.y = side > 0 ? PI : 0; // 手のひらを進行方向へ
         }
       }
     });

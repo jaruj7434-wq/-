@@ -9,7 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { DUR, STAGES, SEGS } from './timeline.js';
 import { PI, ss, lerp, frac, lin } from './lib.js';
-import { F_BIG, F_SUB, F_NUM, drawCoach, drawKcal, drawResult } from './coach.js';
+import { F_BIG, F_SUB, F_NUM, drawCoach, drawKcal, drawResult, drawCenterMove } from './coach.js';
 import { cameraState, stageAt, T_SPLASH1, T_SPLASH2 } from './player.js';
 import { buildWorld } from './world.js';
 import { nightSky, volcanoSky } from './textures.js';
@@ -171,10 +171,10 @@ function hud(t, cam) {
     case 'sprint': big('全力ダッシュ！！', '#ff5030', H * 0.8, 100); sub(remain(s.t1 - t)); break;
     case 'jump': case 'roofjump': {
       const nxt = s.ev.find((e) => e > t - 0.25);
-      if (nxt != null && nxt - t < 0.6) big(s.type === 'jump' ? 'ジャンプ！' : '大ジャンプ！', '#ffe000', H * 0.78, 140); else if (nxt != null) txt('準備…', W / 2, H * 0.8, 64 * u);
+      if (nxt != null && nxt - t < 0.95) big(s.type === 'jump' ? 'ジャンプ！' : '大ジャンプ！', '#ffe000', H * 0.8, 140);
       sub(`のこり ${s.ev.filter((e) => e > t - 0.25).length} 回`); break;
     }
-    case 'duck': { const nxt = s.ev.find((e) => e > t - 0.3); if (nxt != null && nxt - t < 0.7) big('しゃがむ！', '#ff7020', H * 0.78, 140); sub(`のこり ${s.ev.filter((e) => e > t - 0.3).length} 回`); break; }
+    case 'duck': { const nxt = s.ev.find((e) => e > t - 0.3); if (nxt != null && nxt - t < 0.9) big('しゃがむ！', '#ff7020', H * 0.8, 140); sub(`のこり ${s.ev.filter((e) => e > t - 0.3).length} 回`); break; }
     case 'squat': case 'pushup': case 'burpee': {
       const k = (t - s.t0) / s.period, n = Math.min(s.reps, Math.floor(k) + 1), name = { squat: 'スクワット', pushup: '腕立て伏せ', burpee: 'バーピー' }[s.type];
       if (k < s.reps) { const p = frac(k); big(s.type === 'burpee' ? (p < 0.22 ? '伏せて！' : p < 0.62 ? 'キープ' : p < 0.72 ? '起きて！' : 'ジャンプ！') : (p < 0.5 ? '下へ ↓' : '上へ ↑'), '#ffe000', H * 0.76, 110); }
@@ -185,7 +185,7 @@ function hud(t, cam) {
     case 'plank': big(t < 229 ? '石柱の下へ！プランク！' : 'プランク キープ！', '#ffe000', H * 0.78, 90); sub(remain(s.t1 - t)); break;
     case 'side': {
       const nxt = s.ev.find((e) => e > t - 0.3);
-      if (nxt != null && nxt - t < 0.6) { const i = s.ev.indexOf(nxt), right = (i % 2 === 0 ? 1 : -1) * Math.cos(cam.yaw) > 0; big(right ? 'よけろ 右へ →' : '← 左へ よけろ', '#ffe000', H * 0.78, 110); }
+      if (nxt != null && nxt - t < 0.8) { const i = s.ev.indexOf(nxt), right = (i % 2 === 0 ? 1 : -1) * Math.cos(cam.yaw) > 0; big(right ? 'よけろ 右へ →' : '← 左へ よけろ', '#ffe000', H * 0.78, 110); }
       sub(`のこり ${s.ev.filter((e) => e > t - 0.3).length} 回`); break;
     }
     case 'cliff': if (t < 115.3) big('胸を叩いてる…！', '#fff', H * 0.8, 72); else if (t < 118) big('崖だ！飛び込め！！', '#ff3020', H * 0.8, 100); break;
@@ -200,6 +200,7 @@ function hud(t, cam) {
   }
   const ns = SEGS.find((x) => x.t0 > t && x.t0 - t < 3 && EXC.has(x.type));
   if (ns && !EXC.has(s.type)) txt(`NEXT ▶ ${ns.label}`, W - 40 * u, H - 50 * u, 40 * u, '#ffcc00', 'rgba(0,0,0,0.8)', 'right', 800);
+  drawCenterMove(ctx, t, s, u, W, H, (i) => ((i % 2 === 0 ? 1 : -1) * Math.cos(cam.yaw) > 0 ? 1 : -1));
   drawCoach(ctx, t, s, u, H, (i) => ((i % 2 === 0 ? 1 : -1) * Math.cos(cam.yaw) > 0 ? 1 : -1));
 }
 
