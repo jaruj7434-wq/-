@@ -379,9 +379,11 @@ export function buildWorld(scene) {
   const lamps = [];
   for (let z = Z.subway; z > Z.stairs0 - 4; z -= 7) [-5.3, 5.3].forEach((x) => { const l = mesh(new THREE.BoxGeometry(0.2, 0.25, 1.2), lampM, { recv: false }); l.position.set(x, Y2 + 4.6, z); G3.add(l); lamps.push(l.position); });
   // 放置された電車
-  { const car = grp(G3); const body = mesh(new THREE.BoxGeometry(3, 3.6, 19), STD({ color: 0x8a9090, metalness: 0.6, roughness: 0.5 }), { cast: true }); body.position.y = 2.2; car.add(body);
-    const stripe = mesh(new THREE.BoxGeometry(3.05, 0.4, 19.05), STD({ color: 0x2a6a40, roughness: 0.5 })); stripe.position.y = 1.4; car.add(stripe);
-    for (let i = 0; i < 7; i++) [-1, 1].forEach((sd) => { const w = mesh(new THREE.PlaneGeometry(1.6, 1), STD({ color: 0x0a0c10, emissive: 0x405060, emissiveIntensity: 0.4, roughness: 0.1 })); w.position.set(sd * 1.53, 2.8, -7.5 + i * 2.5); w.rotation.y = sd * PI / 2; car.add(w); });
+  { const car = grp(G3); const tsT = TX.trainSide();
+    const side = STD({ map: tsT, metalness: 0.5, roughness: 0.6 }), plain = STD({ color: 0x5a6064, metalness: 0.5, roughness: 0.7 });
+    const body = mesh(new THREE.BoxGeometry(3, 3.6, 19), [side, side, plain, plain, plain, plain], { cast: true }); body.position.y = 2.2; car.add(body);
+    const roof = mesh(new THREE.CylinderGeometry(1.6, 1.6, 19, 20, 1, false, -PI / 2, PI), plain); roof.rotation.x = PI / 2; roof.scale.set(0.94, 1, 0.25); roof.position.y = 4; car.add(roof);
+    [-6.5, 6.5].forEach((z) => { const bg = mesh(new THREE.BoxGeometry(2.4, 0.7, 3), STD({ color: 0x1a1a1a, roughness: 0.9 })); bg.position.set(0, 0.35, z); car.add(bg); });
     car.position.set(2.4, Y2, subZ - 2); G3.add(car); }
   // 階段
   const stairM = STD({ ...cloneSet(T.tiles, 1, 1), roughness: 0.5 }), wallM = STD({ ...cloneSet(T.tiles, 2, 2), roughness: 0.4 });

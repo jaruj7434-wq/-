@@ -175,8 +175,8 @@ export function facade(seed, style = 0) {
     const x = k * mx + mx * 0.15, y = r * my + my * 0.2, w = mx * 0.7, h = my * 0.6;
     g.fillStyle = 'rgb(20,24,32)'; g.fillRect(x, y, w, h);
     g.fillStyle = 'rgba(120,140,170,0.25)'; g.fillRect(x, y, w * 0.4, h);
-    if (R() < 0.42) {
-      const warm = R() < 0.7, lv = R.r(0.5, 1);
+    if (R() < 0.3) {
+      const warm = R() < 0.7, lv = R.r(0.25, 0.85);
       ge.fillStyle = warm ? `rgba(255,${190 + R.r(0, 50) | 0},${110 + R.r(0, 60) | 0},${lv})` : `rgba(170,210,255,${lv})`;
       ge.fillRect(x, y, w, h);
       if (R() < 0.4) { ge.fillStyle = 'rgba(0,0,0,0.6)'; ge.fillRect(x + w * R.r(0.2, 0.7), y, w * 0.2, h); }
@@ -206,4 +206,21 @@ export function nightSky() {
   g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
   for (let i = 0; i < 900; i++) { const y = R.r(0, 240); g.fillStyle = `rgba(255,255,255,${R.r(0.2, 0.9) * (1 - y / 260)})`; g.fillRect(R.r(0, 1024), y, 1.2, 1.2); }
   const t = tex(c, { wrap: false }); t.mapping = THREE.EquirectangularReflectionMapping; return t;
+}
+
+// 廃電車の側面（汚れ・錆・窓・ドア）
+export function trainSide() {
+  const R = rng(77), W = 1024, H = 256, c = canvas(W, H), g = c.getContext('2d');
+  g.fillStyle = '#8d9396'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '40,34,28' : '120,70,40'},${R.r(0, 0.12)})`; g.fillRect(R.r(0, W), R.r(0, H), R.r(1, 5), R.r(1, 4)); }
+  for (let i = 0; i < 160; i++) { const x = R.r(0, W), y = R.r(60, 200); const gr = g.createLinearGradient(0, y, 0, y + R.r(30, 90)); gr.addColorStop(0, 'rgba(90,50,25,0.35)'); gr.addColorStop(1, 'rgba(90,50,25,0)'); g.fillStyle = gr; g.fillRect(x, y, R.r(2, 6), 90); }
+  g.fillStyle = '#2a6a40'; g.fillRect(0, 168, W, 18);
+  g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 186, W, 3);
+  for (let d = 0; d < 3; d++) { const x = 140 + d * 330; g.fillStyle = '#7a8084'; g.fillRect(x, 40, 70, 196); g.strokeStyle = '#2a2c2e'; g.lineWidth = 3; g.strokeRect(x, 40, 70, 196); g.beginPath(); g.moveTo(x + 35, 40); g.lineTo(x + 35, 236); g.stroke(); g.fillStyle = '#0c1014'; g.fillRect(x + 6, 56, 24, 70); g.fillRect(x + 40, 56, 24, 70); }
+  for (let i = 0; i < 9; i++) { const x = 20 + i * 112; if ([1, 4, 7].includes(i)) continue; g.fillStyle = '#0b0e12'; g.fillRect(x, 50, 90, 70); g.fillStyle = 'rgba(160,180,200,0.12)'; g.fillRect(x, 50, 30, 70); g.strokeStyle = '#3a3e42'; g.lineWidth = 4; g.strokeRect(x, 50, 90, 70); }
+  const gc = ['#c84a8a', '#3ab0d0', '#e0c040', '#ffffff'];
+  for (let i = 0; i < 14; i++) { g.strokeStyle = gc[i % 4]; g.globalAlpha = 0.55; g.lineWidth = R.r(4, 9); g.beginPath(); let x = R.r(0, W), y = R.r(130, 230); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += R.r(-30, 40); y += R.r(-20, 20); g.lineTo(x, y); } g.stroke(); }
+  g.globalAlpha = 1;
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(0.2, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,20,10,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  return tex(c, { wrap: false });
 }

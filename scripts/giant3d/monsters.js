@@ -162,10 +162,14 @@ export function makeOcto() {
   const body = grp(root, 0, 24, 0);
   const mantle = at(sph(1, sk, 40), 0, 10, 5); mantle.scale.set(11, 14, 13); mantle.rotation.x = 0.35; body.add(mantle);
   const headM = at(sph(1, sk, 32), 0, 0, -2); headM.scale.set(10, 7, 9); body.add(headM);
+  const eyeM = new THREE.MeshPhysicalMaterial({ color: 0xa8842a, emissive: 0x3a2400, emissiveIntensity: 0.5, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const pupM = STD({ color: 0x020202, roughness: 0.05 });
   [-1, 1].forEach((sd) => {
-    const lid = at(sph(3.8, sk, 24), sd * 6.3, 2.2, -7.6); body.add(lid);
-    body.add(at(sph(3.2, STD({ color: 0xd8c060, emissive: 0x806010, emissiveIntensity: 0.6, roughness: 0.05 }), 24), sd * 6.5, 2, -8.6));
-    const p = at(sph(1, STD({ color: 0x030303, roughness: 0.05 }), 16), sd * 6.7, 2, -11.5); p.scale.set(1.8, 0.7, 0.5); body.add(p);
+    const sock = at(sph(3.1, sk, 24), sd * 6.4, 1.6, -7.6); sock.scale.set(1, 0.9, 0.8); body.add(sock);
+    const eye = at(sph(2.1, eyeM, 32), sd * 6.6, 1.5, -8.6); body.add(eye);
+    const p = at(sph(1, pupM, 16), sd * 6.7, 1.45, -10.55); p.scale.set(1.05, 0.24, 0.25); body.add(p);
+    const lid = at(sph(2.5, sk, 24), sd * 6.6, 2.75, -8.5); lid.scale.set(1.05, 0.55, 1); lid.rotation.z = sd * 0.15; body.add(lid);
+    const low = at(sph(2.4, sk, 24), sd * 6.6, 0.1, -8.4); low.scale.set(1.05, 0.45, 1); body.add(low);
   });
   const tents = [];
   for (let k = 0; k < 8; k++) {
