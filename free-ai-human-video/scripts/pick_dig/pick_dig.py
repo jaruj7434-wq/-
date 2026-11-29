@@ -1,10 +1,12 @@
-"""「ツルハシで掘って、いちばん下の宝石に届く?(爆弾ブロックあり)」
+"""「ツルハシで掘って、当たりの宝箱を開けられる?(爆弾ブロックあり)」
 縦に深い容器に、ドット絵のブロックが何段も積まれている(上から 土 → 木 → 石 → 銅 → 鉄 → 金 → ダイヤ → 最強合金・下ほど硬い)。
 上からツルハシ(15本目と同じオリジナルのドット絵)が1本ずつ落ちてきて、当たったブロックを1個ずつ掘る。
 ツルハシの本数は種類ごとに最初から決まっている(木・石・鉄・金・ダイヤ)。落ちてくる順番だけがシードで変わる。
 強いツルハシほど本数が少ない。ツルハシは当たるたびに耐久が減り、0になると「パキッ」と折れる。
 ところどころに爆弾ブロック(オリジナルの絵)があり、割ると少しして爆発、まわりのブロックをまとめて壊す(となりの爆弾にも誘爆)。
-宝石まで届けば成功(大当たり演出)、ツルハシを全部使い切っても届かなければ失敗(幽霊 → 暗くなって「Failed...」)。
+いちばん下には宝箱が各列に1個(10個)。ダイヤが入った当たりは1個だけ(どれかはシードで決まり、開けるまでわからない)。
+ツルハシが宝箱に当たると開く。ハズレなら空っぽで続き、当たりを開けるまで終わらない。
+当たりを開ければ成功(大当たり演出)、その前にツルハシを全部使い切ったら失敗(幽霊 → 暗くなって「Failed...」)。
 
 - 物理エンジン pymunk(重力・反発・摩擦)。ねらい・補正なし。
 - ツルハシは勢いよく(V_MIN 以上で)当たったときだけ打つ。1回打つとブロックの「あと何回」がツルハシの強さだけ減る。
@@ -56,19 +58,19 @@ NC = 10
 TOP = 640.0
 ROW_MAT = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7]      # 段ごとの素材(MATS の番号)
 NR = len(ROW_MAT)
-MAT_HP = [int(x) for x in os.environ.get("MAT_HP", "1,2,3,4,5,6,8,10").split(",")]
+MAT_HP = [int(x) for x in os.environ.get("MAT_HP", "1,2,2,3,3,4,5,6").split(",")]
 BOMBS = [(1, 6), (3, 2), (5, 7), (7, 3), (9, 6), (11, 1), (11, 8)]   # 爆弾ブロックの(段, 列)
 EXP_R = float(os.environ.get("EXP_R", 1.6)) * TS           # 爆発の半径
 EXP_DMG = int(os.environ.get("EXP_DMG", 8))                 # 爆発のダメージ
 FUSE = 0.45                                                 # 割れてから爆発まで
-GEM = (540.0, TOP + NR * TS + 40)
-GEM_R = 24.0
+CHEST_Y0 = TOP + NR * TS + 6          # 宝箱(各列に1個)の上
+CHEST_H = 52.0
 # ツルハシ:名前, 本数, 強さ, 耐久, 刃の色, ふちの色
-PICKS = [("木", 8, 1, 6, (0.72, 0.53, 0.30), (0.45, 0.30, 0.15)),
+PICKS = [("木", 9, 1, 6, (0.72, 0.53, 0.30), (0.45, 0.30, 0.15)),
          ("石", 7, 2, 6, (0.62, 0.62, 0.62), (0.35, 0.35, 0.38)),
          ("鉄", 5, 3, 7, (0.92, 0.92, 0.95), (0.55, 0.55, 0.60)),
-         ("金", 4, 4, 5, (1.00, 0.85, 0.25), (0.75, 0.52, 0.08)),
-         ("ダイヤ", 3, 6, 8, (0.45, 0.95, 0.95), (0.15, 0.55, 0.60))]
+         ("金", 5, 4, 5, (1.00, 0.85, 0.25), (0.75, 0.52, 0.08)),
+         ("ダイヤ", 4, 6, 8, (0.45, 0.95, 0.95), (0.15, 0.55, 0.60))]
 if os.environ.get("PICK_N"):
     PICKS = [(p[0], int(n), *p[2:]) for p, n in zip(PICKS, os.environ["PICK_N"].split(","))]
 PR = 24.0                                      # ツルハシの当たり判定(円)の半径
@@ -117,11 +119,20 @@ class Game:
                 self.tiles[s] = (r, c)
                 self.shape_of[(r, c)] = s
                 self.hp[(r, c)] = 1 if (r, c) in BOMBS else MAT_HP[ROW_MAT[r]]
-        gem = pymunk.Circle(st, GEM_R, GEM)
-        gem.collision_type = 3
-        sp.add(gem)
+        # 宝箱:各列に1個。ダイヤが入った当たりは1個だけ(どれかはシードで決まり、開けるまで見えない)
+        self.win_col = int(self.rng.integers(NC))
+        self.opened = [False] * NC
+        self.chest_of = {}
+        for c in range(NC):
+            x0, _, x1, _ = tile_rect(NR - 1, c)
+            s = pymunk.Poly(st, [(x0 + 4, CHEST_Y0), (x1 - 4, CHEST_Y0), (x1 - 4, CHEST_Y0 + CHEST_H), (x0 + 4, CHEST_Y0 + CHEST_H)],
+                            radius=0.5)
+            s.elasticity, s.friction = 0.4, 0.5
+            s.collision_type = 3
+            sp.add(s)
+            self.chest_of[s] = c
         sp.on_collision(1, 2, begin=self._hit)
-        sp.on_collision(1, 3, begin=self._gem)
+        sp.on_collision(1, 3, begin=self._chest)
         # ツルハシの順番(本数は種類ごとに決まっている。順番だけランダム)
         self.order = [int(k) for k in self.rng.permutation([k for k, p in enumerate(PICKS) for _ in range(p[1])])]
         self.left = [p[1] for p in PICKS]
@@ -171,10 +182,17 @@ class Game:
         self.events.append(("hit", self.t, (key[0], key[1], min(1.0, vn / 1000))))
         return True
 
-    def _gem(self, arb, space, data):
-        if self.result is None:
+    def _chest(self, arb, space, data):
+        c = self.chest_of.get(arb.shapes[1])
+        if c is None or self.opened[c] or self.result is not None:
+            return True
+        self.opened[c] = True
+        if c == self.win_col:
+            self.events.append(("win", self.t, c))
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
+        else:
+            self.events.append(("empty", self.t, c))
         return True
 
     def explode(self, key):
@@ -246,13 +264,7 @@ class Game:
             self.events.append(("fail", self.t, None))
 
     def depth(self):
-        best = 0
-        for c in (NC // 2 - 1, NC // 2):   # 宝石の真上の2列
-            r = 0
-            while r < NR and self.hp[(r, c)] <= 0:
-                r += 1
-            best = max(best, r)
-        return best / NR
+        return sum(self.opened) / NC
 
 
 def simulate(seed, record=False):
@@ -263,7 +275,7 @@ def simulate(seed, record=False):
         for _ in range(SUBSTEPS):
             g.step(dt)
         if record:
-            frames.append({"t": g.t, "hp": dict(g.hp), "depth": g.depth(), "left": list(g.left),
+            frames.append({"t": g.t, "hp": dict(g.hp), "depth": g.depth(), "left": list(g.left), "opened": list(g.opened),
                            "fuses": [(ft, k) for ft, k in g.fuses],
                            "picks": [(o["id"], o["kind"], *o["body"].position, o["body"].angle, o["dur"]) for o in g.picks]})
         if g.result is not None:
@@ -271,13 +283,13 @@ def simulate(seed, record=False):
             if not record or g.t > g.result_t + extra:
                 break
     return {"events": g.events, "frames": frames, "result": g.result, "result_t": g.result_t,
-            "depth": g.depth(), "left": g.left}
+            "depth": g.depth(), "left": g.left, "win_col": g.win_col, "opened": g.opened}
 
 
 def score(seed):
     r = simulate(seed)
     used = sum(p[1] for p in PICKS) - sum(r["left"])
-    return seed, r["result"], round(r["result_t"], 2), round(r["depth"], 2), used
+    return seed, r["result"], round(r["result_t"], 2), sum(r["opened"]), used
 
 
 def search(n):
@@ -344,50 +356,79 @@ def background():
     return s
 
 
-def draw_gem(ctx, t, glow):
-    x, y = GEM
-    for k in range(3):
-        rr = GEM_R * (1.8 + 0.9 * k) * (1 + 0.6 * glow)
-        g = cairo.RadialGradient(x, y, 2, x, y, rr)
-        g.add_color_stop_rgba(0, 1, 0.9, 0.4, (0.3 + 0.5 * glow) / (k + 1))
-        g.add_color_stop_rgba(1, 1, 0.7, 0.2, 0)
-        ctx.arc(x, y, rr, 0, 2 * math.pi)
+def draw_chest(ctx, c, opened, win, t, reveal):
+    """オリジナルのドット絵の宝箱。opened で、ふたが開いて中身(当たりはダイヤ・ハズレは空っぽ)が見える。"""
+    x0, _, x1, _ = tile_rect(NR - 1, c)
+    x0, x1 = x0 + 4, x1 - 4
+    y0, y1 = CHEST_Y0, CHEST_Y0 + CHEST_H
+    w = x1 - x0
+    wood, dark, gold = (0.6, 0.36, 0.16), (0.32, 0.18, 0.08), (1.0, 0.8, 0.25)
+    if win and opened:   # 当たり:光の柱
+        k = 0.6 + 0.4 * math.sin(t * 8)
+        g = cairo.LinearGradient(0, y0 - 260, 0, y0)
+        g.add_color_stop_rgba(0, 1, 0.95, 0.6, 0)
+        g.add_color_stop_rgba(1, 1, 0.95, 0.6, 0.7 * k)
+        ctx.rectangle(x0 - 6, y0 - 260, w + 12, 260)
         ctx.set_source(g)
         ctx.fill()
-    r = GEM_R * 1.25
-    top = [(x - r, y - r * 0.2), (x - r * 0.5, y - r * 0.75), (x + r * 0.5, y - r * 0.75), (x + r, y - r * 0.2)]
-    ctx.move_to(*top[0])
-    for p in top[1:]:
-        ctx.line_to(*p)
-    ctx.line_to(x, y + r)
-    ctx.close_path()
-    g = cairo.LinearGradient(x - r, y - r, x + r, y + r)
-    g.add_color_stop_rgb(0, 1.0, 0.98, 0.75)
-    g.add_color_stop_rgb(0.5, 1.0, 0.78, 0.2)
-    g.add_color_stop_rgb(1, 0.75, 0.45, 0.05)
-    ctx.set_source(g)
-    ctx.fill_preserve()
-    ctx.set_source_rgba(1, 1, 0.9, 0.9)
-    ctx.set_line_width(2)
-    ctx.stroke()
-    for a, b in ((top[0], top[3]), (top[1], (x - r * 0.25, y - r * 0.2)), (top[2], (x + r * 0.25, y - r * 0.2)),
-                 ((x - r * 0.25, y - r * 0.2), (x, y + r)), ((x + r * 0.25, y - r * 0.2), (x, y + r))):
-        ctx.move_to(*a)
-        ctx.line_to(*b)
-    ctx.set_source_rgba(1, 1, 1, 0.55)
-    ctx.set_line_width(1.2)
-    ctx.stroke()
-    s = 0.5 + 0.5 * math.sin(t * 5)
-    for dx, dy, k in ((-0.45, -0.5, 1.0), (0.35, -0.1, 0.7)):
-        cx, cy = x + dx * r, y + dy * r
-        L = 10 * k * (0.6 + 0.6 * s)
-        ctx.move_to(cx - L, cy)
-        ctx.line_to(cx + L, cy)
-        ctx.move_to(cx, cy - L)
-        ctx.line_to(cx, cy + L)
-        ctx.set_source_rgba(1, 1, 1, 0.9)
-        ctx.set_line_width(2)
-        ctx.stroke()
+    ctx.rectangle(x0, y0 + 18, w, y1 - y0 - 18)        # 箱
+    ctx.set_source_rgb(*wood)
+    ctx.fill()
+    for yy in (y0 + 30, y0 + 42):
+        ctx.rectangle(x0, yy, w, 2)
+        ctx.set_source_rgb(*dark)
+        ctx.fill()
+    ctx.rectangle(x0, y0 + 18, 4, y1 - y0 - 18)
+    ctx.rectangle(x1 - 4, y0 + 18, 4, y1 - y0 - 18)
+    ctx.set_source_rgb(*gold)
+    ctx.fill()
+    if not opened:
+        ctx.rectangle(x0, y0, w, 18)                     # ふた
+        ctx.set_source_rgb(*wood)
+        ctx.fill()
+        ctx.rectangle(x0, y0, w, 3)
+        ctx.rectangle(x0, y0 + 15, w, 3)
+        ctx.set_source_rgb(*gold)
+        ctx.fill()
+        ctx.rectangle(x0 + w / 2 - 5, y0 + 12, 10, 12)  # かぎ
+        ctx.set_source_rgb(*gold)
+        ctx.fill()
+        ctx.rectangle(x0 + w / 2 - 1.5, y0 + 16, 3, 5)
+        ctx.set_source_rgb(0.1, 0.07, 0.05)
+        ctx.fill()
+    else:
+        ctx.rectangle(x0, y0 + 14, w, 6)                 # 中(暗い)
+        ctx.set_source_rgb(0.08, 0.05, 0.03)
+        ctx.fill()
+        ctx.save()                                       # 開いたふた(うしろにたおれる)
+        ctx.translate(x0, y0 + 16)
+        ctx.scale(1, -0.55)
+        ctx.rectangle(0, 0, w, 18)
+        ctx.set_source_rgb(*dark)
+        ctx.fill()
+        ctx.rectangle(0, 15, w, 3)
+        ctx.set_source_rgb(*gold)
+        ctx.fill()
+        ctx.restore()
+        if win:   # ダイヤ(ドット)
+            cx, cy = x0 + w / 2, y0 + 8 - 10 * min(1.0, reveal / 0.4)
+            pts = [(0, -9), (8, -2), (0, 11), (-8, -2)]
+            ctx.move_to(cx + pts[0][0] * 1.5, cy + pts[0][1] * 1.5)
+            for px, py in pts[1:]:
+                ctx.line_to(cx + px * 1.5, cy + py * 1.5)
+            ctx.close_path()
+            ctx.set_source_rgb(0.55, 0.97, 1.0)
+            ctx.fill_preserve()
+            ctx.set_source_rgb(0.15, 0.55, 0.65)
+            ctx.set_line_width(2)
+            ctx.stroke()
+        elif reveal < 0.8:   # ハズレ:「×」がふわっと出る
+            ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            ctx.set_font_size(34)
+            e = ctx.text_extents("×")
+            ctx.move_to(x0 + w / 2 - e.width / 2 - e.x_bearing, y0 - 6 - 40 * reveal)
+            ctx.set_source_rgba(1, 0.4, 0.4, 1 - reveal / 0.8)
+            ctx.show_text("×")
 
 
 
@@ -483,6 +524,7 @@ def render(seed):
     btex = bomb_tex()
     prng = np.random.default_rng(seed + 9)
     bits, booms, snaps = [], [], []
+    open_t = {}
     ev_i = 0
     frozen = None
     shake = 0.0
@@ -503,6 +545,8 @@ def render(seed):
             elif kind == "boom":
                 booms.append([et, d[0], d[1]])
                 shake = max(shake, 14)
+            elif kind in ("empty", "win"):
+                open_t[d] = et
             elif kind == "snap":
                 snaps.append([et, d[0], d[1], d[2]])
             ev_i += 1
@@ -528,7 +572,9 @@ def render(seed):
         ctx.paint()
         ctx.save()
         ctx.translate(dx, dy)
-        draw_gem(ctx, t, fr["depth"] if not (fail and over) else 0.0)
+        for c in range(NC):
+            ot = open_t.get(c)
+            draw_chest(ctx, c, fr["opened"][c], c == res["win_col"], t, (t - ot) if ot is not None else 9.0)
         fuse_on = {k: ft for ft, k in fr["fuses"]}
         for (r, c), h in fr["hp"].items():
             x0, y0, x1, y1 = tile_rect(r, c)
@@ -617,13 +663,14 @@ def render(seed):
         snaps = keep
         ctx.restore()
         # 文字とツルハシの残り
-        chic(ctx, "宝石まで掘れる？", W / 2, 190, 64, rgb=(1, 0.88, 0.6))
+        chic(ctx, "当たりの宝箱を開けられる？", W / 2, 190, 58, rgb=(1, 0.88, 0.6))
         for k, p in enumerate(PICKS):
             x = 160 + k * 190
             draw_pick(ctx, x, 290, 0, k, 70, 1.0 if fr["left"][k] > 0 else 0.3)
             chic(ctx, f"×{fr['left'][k]}", x + 62, 312, 38, rgb=(1, 1, 1) if fr["left"][k] > 0 else (0.5, 0.5, 0.55),
                  weight="Medium")
-        chic(ctx, f"深さ {min(100, int(fr['depth'] * 100))}%", W / 2, 410, 44, rgb=(0.75, 0.82, 0.95), weight="Medium")
+        chic(ctx, f"ハズレ ×{sum(fr['opened']) - (1 if (not fail and over) else 0)}", W / 2, 410, 44, rgb=(0.75, 0.82, 0.95),
+             weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1700, 74, t)
         if over and fail:
@@ -666,7 +713,7 @@ def render(seed):
          "-shortest", "-movflags", "+faststart", final], check=True)
     os.remove(silent)
     os.remove(wav)
-    print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} 深さ {res['depth']:.2f} / {end_t:.2f}秒 / 長さ {duration:.1f}秒)")
+    print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} 開けた箱 {sum(res['opened'])} / {end_t:.2f}秒 / 長さ {duration:.1f}秒)")
 
 
 # ---------------------------------------------------------------- 音
@@ -727,6 +774,9 @@ def synth_audio(res, duration, path):
             add(boom_sound(k), t, 1.6)
         elif kind == "snap":
             add(item_break(k), t, 0.7)
+        elif kind == "empty":   # ハズレの「ポコッ」(低くしょんぼり)
+            tt = _t(0.4)
+            add(0.7 * np.sin(2 * np.pi * np.cumsum(260 - 120 * tt / 0.4) / SR) * np.exp(-tt / 0.12), t)
     if not fail:
         t2 = _t(1.6)
         ch = sum(np.sin(2 * np.pi * midi_hz(m) * t2) * np.exp(-t2 / 0.6) for m in (84, 88, 91, 96))
