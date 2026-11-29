@@ -36,3 +36,8 @@
 3. 映像と合わせる: `ffmpeg -i spiral_4k.mp4 -i sfx.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k out.mp4`
 - 滑る音は棒の速さに合わせて大きくなる。衝突の音は、軌跡で急に減速したフレームに置く
 - 0% は剛体のため軌跡 CSV が取れないので、4K の書き出し画像から計測したタイミングを使う(`EVENTS_0`)
+
+## 効果音 ASMR版(本物の録音素材を使用: `scripts/mix_sfx.py`)
+- 素材は Epidemic Sound の効果音(Higgs Field 経由で取得)。一覧とライセンスは `docs/licenses.md` に記録
+- 組み立て: `python mix_sfx.py 素材フォルダ trk sfx.wav` → ffmpeg で映像と合わせる
+- 硬いほど金属を擦る音を低いピッチで、柔らかいほどスライムの音を多く混ぜる。衝突音も段階ごとに素材を変えている
