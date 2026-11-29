@@ -64,6 +64,13 @@ DROP = float(os.environ.get("DROP", 0.5))       # 落ちるのにかかる時間
 HOLD = float(os.environ.get("HOLD", 0.4))      # 下で止まっている時間
 RISE = float(os.environ.get("RISE", 1.3))      # 上がるのにかかる時間
 PBLK = 160.0                                    # プレスのかたまりの高さ
+T_SIDE = float(os.environ.get("T_SIDE", 21.2))  # この時間(大きいプレスがドスンした瞬間)から、左右のプレスが加わる
+C2 = 3.6                                        # 左右のプレスが加わってからの1回分の時間(大きいプレス→左右のプレス)
+S_IN, S_SHUT, S_OPEN, S_DONE = 1.7, 2.2, 2.5, 3.05   # 左右のプレス:閉じはじめ・くっつく・開きはじめ・開ききる
+SB0, SB1 = 1230.0, 1430.0                       # 左右のプレスの高さのはんい
+S_INTRO = 1.5                                   # 左右のプレスの機械が画面の外から出てくる時間
+DMAX = (X1 - X0) / 2 - BR * 0.8                 # 左右のプレスが進むきょり(まん中でくっつく)
+SLEN = DMAX + 80                                # 左右のプレスのかたまりの長さ(かべの中からのびる)
 TOPGAP = 70.0                                   # 上で待つときの、天井とプレスの上のすきま
 ROOF = float(os.environ.get("ROOF", 80.0))     # プレスの上の屋根の高さ
 OUTRO = 4.2
@@ -73,12 +80,35 @@ PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0
            (1.0, 0.35, 0.55), (0.65, 0.45, 1.0)]
 
 
+def vphase(t):
+    """大きいプレスの「ドスンからの時間」と1回分の長さ。左右のプレスが加わったあとは1回が長くなる。"""
+    if t >= T_SIDE:
+        return (t - T_SIDE) % C2, C2
+    return (t - T_FIRST) % PERIOD, PERIOD
+
+
+def side_d(t):
+    """左右のプレスが、かべから中へ進んだきょり(0 = かべと同じ面)。大きいプレスが上にいるあいだだけ動く。"""
+    if t < T_SIDE:
+        return 0.0
+    u = (t - T_SIDE) % C2
+    if S_IN <= u < S_SHUT:            # 閉じる(だんだん速く)
+        k = (u - S_IN) / (S_SHUT - S_IN)
+        return DMAX * k * k
+    if S_SHUT <= u < S_OPEN:          # くっついたまま
+        return DMAX
+    if S_OPEN <= u < S_DONE:          # ゆっくり開く
+        k = (u - S_OPEN) / (S_DONE - S_OPEN)
+        return DMAX * (0.5 + 0.5 * math.cos(math.pi * k))
+    return 0.0
+
+
 def press_y(t):
     """プレスの下の面の高さ(画面の y)。決まったリズムで、ドスン!と落ちて、ゆっくり上がる。"""
     top, bot = Y0 + TOPGAP + PBLK, Y1 - BR * 1.6   # 上で待つときも部屋の中に見えている
     if t < T_FIRST - DROP:
         return top
-    u = (t - T_FIRST) % PERIOD
+    u, PERIOD = vphase(t)
     if u < HOLD:                      # ドスン(下で止まる)
         return bot
     if u < HOLD + RISE:               # ゆっくり上がる
@@ -98,8 +128,8 @@ class Game:
         sp.iterations = 10
         self.space = sp
         st = sp.static_body
-        for a, b in (((X0, Y0), (X1, Y0)),
-                     ((X1, Y0), (X1, Y1)), ((X1, Y1), (X0, Y1)), ((X0, Y1), (X0, Y0))):
+        for a, b in (((X0, Y0), (X1, Y0)), ((X1, Y1), (X0, Y1)),   # 左右のかべは、左右のプレスが出てくるところだけあいている
+                     ((X1, Y0), (X1, SB0)), ((X1, SB1), (X1, Y1)), ((X0, Y0), (X0, SB0)), ((X0, SB1), (X0, Y1))):
             s = pymunk.Segment(st, a, b, 4)
             s.elasticity, s.friction = 1.0, 0.0
             sp.add(s)
@@ -118,10 +148,25 @@ class Game:
         self.press = pb
         self.press_shape = ps
         self.crushed = []   # はさまれた(プレスと床のあいだでつぶれた)ボール
+        self.side_crushed = []   # 左右のプレスにはさまれたボール
+        self.next_side = T_SIDE + S_SHUT
+        self.sides = []
+        for sgn in (-1, 1):   # 左右のプレス(かべの中からのびる長い鉄のかたまり。はじめはかべと同じ面)
+            sb = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
+            sb.position = self._side_pos(sgn, 0.0)
+            ss = pymunk.Poly.create_box(sb, (SLEN, SB1 - SB0))
+            ss.elasticity, ss.friction = 1.0, 0.0
+            sp.add(sb, ss)
+            self.sides.append((sgn, sb))
         for _ in range(START):
             x, y = rng.uniform(X0 + 40, X1 - 40), rng.uniform(Y0 + 320, Y0 + 640)
             b = rng.uniform(0, 2 * math.pi)
             self.add(x, y, SPEED * math.cos(b), SPEED * math.sin(b), 0)
+
+    @staticmethod
+    def _side_pos(sgn, d):
+        cx = (X0 + d - SLEN / 2) if sgn < 0 else (X1 - d + SLEN / 2)
+        return (cx, (SB0 + SB1) / 2)
 
     def add(self, x, y, vx, vy, g):
         b = pymunk.Body(1, float("inf"))
@@ -136,6 +181,9 @@ class Game:
     def step(self, dt):
         y1 = press_y(self.t + dt) - PBLK / 2
         self.press.velocity = (0, (y1 - self.press.position.y) / dt)   # プレスはいつも本物のかたい物体
+        d1 = side_d(self.t + dt)
+        for sgn, sb in self.sides:
+            sb.velocity = ((self._side_pos(sgn, d1)[0] - sb.position.x) / dt, 0)
 
         self.t += dt
         self.space.step(dt)
@@ -169,7 +217,7 @@ class Game:
                     self.space.remove(o["b"], o["s"])
                     self.crushed.append((x, o["g"]))
         if self.t >= self.next_snap and self.result is None:   # ドスン!(床まで落ちきった)
-            self.next_snap += PERIOD
+            self.next_snap += PERIOD if self.next_snap < T_SIDE - 1e-6 else C2
             caught = self.crushed
             self.crushed = []
             for sgn in (-1, 1):   # つぶれたボールは、次の色2個になってプレスの左右のすきまから飛び出す
@@ -179,6 +227,26 @@ class Game:
                              SPEED * math.cos(a), SPEED * math.sin(a), g + 1)
             self.split_now += len(caught)
             self.events.append(("snap", self.t, (0, len(caught), len(self.balls), [x for x, _ in caught])))
+        gap = (X1 - X0) - 2 * side_d(self.t)
+        if gap < 2 * BR + 1 and self.result is None:   # 左右のプレスのすきまがボールより小さくなった → あいだにいたボールはつぶされる
+            for o in list(self.balls):
+                x, y = o["b"].position
+                if SB0 < y < SB1 and abs(x - PX) < gap / 2 + BR * 0.3:
+                    self.balls.remove(o)
+                    self.space.remove(o["b"], o["s"])
+                    self.side_crushed.append((y, o["g"]))
+        if self.t >= self.next_side and self.result is None:   # バシン!(左右のプレスがくっついた)
+            self.next_side += C2
+            caught = self.side_crushed
+            self.side_crushed = []
+            for sgn in (-1, 1):   # つぶれたボールは、次の色2個になって、くっついたプレスの上へ飛び出す
+                for k, (y, g) in enumerate(caught):
+                    a = -math.pi / 2 + sgn * self.rng.uniform(0.3, 0.9)
+                    kx, ky = k % 16, k // 16   # プレスの上に横にならべる
+                    self.add(PX + sgn * (BR + 2 + kx * (2 * BR + 3)), SB0 - BR - 3 - ky * (2 * BR + 3),
+                             SPEED * math.cos(a), SPEED * math.sin(a), g + 1)
+            self.split_now += len(caught)
+            self.events.append(("snap", self.t, (1, len(caught), len(self.balls), [y for y, _ in caught])))
         if self.result is None:
             if len(self.balls) >= TARGET:
                 self.result, self.result_t = "success", self.t
@@ -513,6 +581,98 @@ def draw_press(ctx, y_bot, warn):
     ctx.restore()
 
 
+_SIDE = {}
+
+
+def _side_sprite():
+    """左右のプレスのかたまり(左がわ用。右は左右反転して使う)。右はしが進む面。"""
+    if "s" in _SIDE:
+        return _SIDE["s"]
+    hh = int(SB1 - SB0)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(SLEN), hh)
+    c = cairo.Context(s)
+    _steel(c, 0, 0, SLEN - 30, hh, base=PAINT, horiz=False, seed=12)
+    c.rectangle(0, 0, SLEN - 30, 6)
+    c.set_source_rgba(1, 1, 1, 0.18)
+    c.fill()
+    c.rectangle(0, hh - 6, SLEN - 30, 6)
+    c.set_source_rgba(0, 0, 0, 0.35)
+    c.fill()
+    for xx in np.arange(SLEN - 60, 0, -70):   # ボルトの列
+        _bolt(c, xx, 18, 6)
+        _bolt(c, xx, hh - 18, 6)
+    _steel(c, SLEN - 30, 0, SLEN - 10, hh, base=(0.6, 0.62, 0.66), horiz=False, seed=13)   # 金型
+    c.save()   # いちばん前の面の黄色と黒
+    c.rectangle(SLEN - 10, 0, 10, hh)
+    c.clip()
+    c.set_source_rgb(0.95, 0.75, 0.08)
+    c.paint()
+    for k in range(-2, 30):
+        c.move_to(SLEN - 10, k * 24)
+        c.line_to(SLEN - 10, k * 24 + 12)
+        c.line_to(SLEN, k * 24 + 20)
+        c.line_to(SLEN, k * 24 + 8)
+        c.close_path()
+    c.set_source_rgb(0.08, 0.08, 0.08)
+    c.fill()
+    c.restore()
+    c.rectangle(0, 0, SLEN, hh)
+    c.set_source_rgba(0, 0, 0, 0.5)
+    c.set_line_width(2)
+    c.stroke()
+    _SIDE["s"] = s
+    return s
+
+
+def draw_sides(ctx, d, t):
+    """左右のプレス(部屋の中に出ている部分だけ見える)。"""
+    if t < T_SIDE - S_INTRO or d <= 0.5:
+        return
+    s = _side_sprite()
+    ctx.save()
+    ctx.rectangle(X0, Y0, X1 - X0, Y1 - Y0)
+    ctx.clip()
+    ctx.set_source_surface(s, X0 + d - SLEN, SB0)
+    ctx.paint()
+    ctx.translate(X1 - d + SLEN, SB0)   # 右がわは左右反転
+    ctx.scale(-1, 1)
+    ctx.set_source_surface(s, 0, 0)
+    ctx.paint()
+    ctx.restore()
+
+
+def draw_side_housings(ctx, t):
+    """左右のかべについている、左右のプレスの油圧の箱。途中で画面の外からすべりこんでくる。"""
+    if t < T_SIDE - S_INTRO:
+        return
+    k = min(1.0, (t - (T_SIDE - S_INTRO)) / (S_INTRO * 0.7))
+    k = 1 - (1 - k) ** 3
+    off = (1 - k) * (X0 + 40)
+    for sgn in (-1, 1):
+        ctx.save()
+        if sgn > 0:
+            ctx.translate(W, 0)
+            ctx.scale(-1, 1)
+        ctx.translate(-off, 0)
+        _steel(ctx, 8, SB0 - 34, X0, SB1 + 34, base=(0.46, 0.48, 0.52), horiz=False, seed=14)
+        _steel(ctx, 0, SB0 - 14, 26, SB1 + 14, base=(0.55, 0.57, 0.6), horiz=False, seed=15)
+        for yy in np.linspace(SB0 - 18, SB1 + 18, 6):
+            _bolt(ctx, 40, yy, 6)
+            _bolt(ctx, X0 - 20, yy, 6)
+        ctx.move_to(14, SB0 - 14)   # 油のホース
+        ctx.curve_to(14, SB0 - 90, 60, SB0 - 120, 70, SB0 - 200)
+        ctx.set_source_rgb(0.05, 0.05, 0.06)
+        ctx.set_line_width(14)
+        ctx.stroke_preserve()
+        ctx.set_source_rgba(1, 1, 1, 0.12)
+        ctx.set_line_width(3)
+        ctx.stroke()
+        ctx.rectangle(X0 - 4, SB0, 4, SB1 - SB0)   # 出口(かべのあな)
+        ctx.set_source_rgba(0, 0, 0, 0.6)
+        ctx.fill()
+        ctx.restore()
+
+
 def draw_lamp(ctx, warn, t):
     """クラウンの上の回転灯(落ちる前に光る)。"""
     for lx in (PX - 175, PX + 175):
@@ -621,22 +781,26 @@ def render(seed):
         dx, dy = (math.sin(t * 61) * shake, math.cos(t * 53) * shake) if shake > 0.4 and not over else (0, 0)
         ctx.save()
         ctx.translate(dx, dy)
-        u = (tt - T_FIRST) % PERIOD
-        to_next = (T_FIRST - tt) if tt < T_FIRST else (PERIOD - u)   # 次に落ちるまでの時間
+        u, per = vphase(tt)
+        to_next = (T_FIRST - tt) if tt < T_FIRST else (per - u)   # 次に落ちるまでの時間
         warn = max(0.0, 1 - to_next / WARN) if (to_next < WARN and not over) else 0.0
+        to_side = (S_IN - u) if (tt >= T_SIDE and u < S_IN) else 9.0   # 左右のプレスが閉じるまでの時間
+        warn_s = max(0.0, 1 - to_side / WARN) if (to_side < WARN and not over) else 0.0
         for x, y, gg in fr["b"]:
             ctx.set_source_surface(ball_sprite(int(gg)), x - BR - 2, y - BR - 2)
             ctx.paint()
         draw_press(ctx, press_y(tt), warn)
+        draw_sides(ctx, side_d(tt), tt)
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()
-        draw_lamp(ctx, warn, t)
+        draw_side_housings(ctx, t)
+        draw_lamp(ctx, max(warn, warn_s), t)
         ctx.restore()
         keep = []
         for p in pops:   # はさんだ!「×2」
             age = t - p[0]
             if age < 0.7:
-                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, Y1 - PBLK - 150 - 60 * age, 90 + 10 * min(p[2], 5),
+                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, (SB0 - 170 if p[1] == 1 else Y1 - PBLK - 150) - 60 * age, 90 + 10 * min(p[2], 5),
                      rgb=(1, 0.9, 0.4), alpha=1 - age / 0.7)
                 keep.append(p)
         pops = keep
