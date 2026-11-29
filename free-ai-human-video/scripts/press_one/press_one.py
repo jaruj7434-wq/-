@@ -3,7 +3,8 @@
 部屋の下のまん中に、巨大プレスが1台だけ。PERIOD 秒に1回だけ落ちてくる(落ちる前に影で予告)。
 プレスは本当にボールを押す物体。落ちてくるあいだだけは下のボールを押しのけず、床まで落ちたときに
 プレスと床のあいだ(またはプレスの中)にいたボールが、はさまれて次の色のボール2個になって飛び出す。
-上がるときはボールを押し上げ、上の三角の屋根に乗ったボールは横へすべり落ちる。左右には丸いバンパー。
+上がるときはボールを押し上げ、上のななめの補強板に乗ったボールは横へすべり落ちる。
+見た目は本物の油圧プレス機(本体フレーム・クロームのロッド・ボルト留めのラム・下の金型・回転灯)。
 いなければ空振り。TIME_LIMIT 秒以内に TARGET 個になれば成功(大当たり演出)、ならなければ失敗(幽霊 → 暗くなって「Failed...」)。
 
 - 物理エンジン pymunk。ねらい・補正なし。プレスのリズムは決まっていて、シードで変わるのは、はじめのボールの位置と向きだけ。
@@ -45,20 +46,22 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 X0, X1, Y0, Y1 = 120.0, 960.0, 520.0, 1540.0   # 部屋
 BR = float(os.environ.get("BR", 14.0))           # ボールの半径
-SPEED = float(os.environ.get("SPEED", 1300.0))
+SPEED = float(os.environ.get("SPEED", 950.0))
 START = int(os.environ.get("START", 1))
 TARGET = int(os.environ.get("TARGET", 32))
 TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 41.5))
 SPRAY = 500.0
-GRAV = float(os.environ.get("GRAV", 1200.0))
-PW = float(os.environ.get("PW", 520.0))         # プレスの横はば
+GRAV = float(os.environ.get("GRAV", 700.0))
+PW = float(os.environ.get("PW", 600.0))         # プレスの横はば
 PH = float(os.environ.get("PH", 300.0))         # はさまれる高さ(床からここまで)
 PX = (X0 + X1) / 2
-PERIOD = float(os.environ.get("PERIOD", 2.0))   # プレスが落ちる間かく
+PERIOD = float(os.environ.get("PERIOD", 2.6))   # プレスが落ちる間かく
 T_FIRST = 3.0                                   # 最初に落ちる時間
 WARN = 1.0                                      # 落ちる前の影の予告
 VMAX = 1800.0
-DROP = float(os.environ.get("DROP", 0.3))       # 落ちるのにかかる時間
+DROP = float(os.environ.get("DROP", 0.5))       # 落ちるのにかかる時間
+HOLD = float(os.environ.get("HOLD", 0.4))      # 下で止まっている時間
+RISE = float(os.environ.get("RISE", 1.3))      # 上がるのにかかる時間
 PBLK = 160.0                                    # プレスのかたまりの高さ
 ROOF = float(os.environ.get("ROOF", 80.0))     # プレスの上の屋根の高さ
 OUTRO = 4.2
@@ -68,19 +71,16 @@ PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0
            (1.0, 0.35, 0.55), (0.65, 0.45, 1.0)]
 
 
-BUMPERS = [(X0 + 150, Y0 + 330, 46), (X1 - 150, Y0 + 330, 46), (X0 + 120, Y1 - 260, 40), (X1 - 120, Y1 - 260, 40)]
-
-
 def press_y(t):
     """プレスの下の面の高さ(画面の y)。決まったリズムで、ドスン!と落ちて、ゆっくり上がる。"""
     top, bot = Y0, Y1 - BR * 1.6
     if t < T_FIRST - PERIOD:
         return top
     u = (t - T_FIRST) % PERIOD
-    if u < 0.35:                      # ドスン(下で止まる)
+    if u < HOLD:                      # ドスン(下で止まる)
         return bot
-    if u < 1.4:                       # ゆっくり上がる
-        k = (u - 0.35) / 1.05
+    if u < HOLD + RISE:               # ゆっくり上がる
+        k = (u - HOLD) / RISE
         return bot + (top - bot) * (0.5 - 0.5 * math.cos(math.pi * k))
     if u > PERIOD - DROP:             # 落ちる
         k = (PERIOD - u) / DROP
@@ -101,10 +101,6 @@ class Game:
             s = pymunk.Segment(st, a, b, 4)
             s.elasticity, s.friction = 1.0, 0.0
             sp.add(s)
-        for bx, by, r in BUMPERS:   # 丸いバンパー(当たるたびに向きが変わり、ボールの通り道が毎回ちがう)
-            c = pymunk.Circle(st, r, (bx, by))
-            c.elasticity, c.friction = 1.0, 0.0
-            sp.add(c)
         self.balls = []
         self.t = 0.0
         self.events = []
@@ -287,52 +283,286 @@ def failed_text(ctx, s, x, y, size, alpha):
 
 
 
-def draw_press(ctx, y_bot, warn):
-    """巨大プレス:上から油圧のロッド+鉄のかたまり。下の面は黄色と黒のしましま。"""
-    x0, x1 = PX - PW / 2, PX + PW / 2
-    if warn > 0:   # 落ちる前の影の予告
-        ctx.rectangle(x0, Y1 - PH, PW, PH)
-        ctx.set_source_rgba(0, 0, 0, 0.35 * warn)
-        ctx.fill()
-    ctx.rectangle(PX - 40, Y0 - 120, 80, y_bot - 150 - (Y0 - 120))
-    g = cairo.LinearGradient(PX - 40, 0, PX + 40, 0)
-    g.add_color_stop_rgb(0, 0.45, 0.47, 0.52)
-    g.add_color_stop_rgb(0.5, 0.92, 0.93, 0.96)
-    g.add_color_stop_rgb(1, 0.4, 0.42, 0.47)
+def _steel(ctx, x0, y0, x1, y1, base=(0.55, 0.57, 0.6), horiz=True, seed=0):
+    """ヘアライン仕上げの鋼の面(グラデーション+細い筋)。"""
+    if horiz:
+        g = cairo.LinearGradient(x0, 0, x1, 0)
+        stops = ((0, 0.62), (0.18, 0.95), (0.42, 0.72), (0.7, 1.05), (1, 0.6))
+    else:
+        g = cairo.LinearGradient(0, y0, 0, y1)
+        stops = ((0, 1.08), (0.25, 0.9), (0.6, 0.75), (1, 0.55))
+    for k, m in stops:
+        g.add_color_stop_rgb(k, *(min(1, c * m) for c in base))
+    ctx.rectangle(x0, y0, x1 - x0, y1 - y0)
     ctx.set_source(g)
     ctx.fill()
-    def body():
-        ctx.move_to(x0, y_bot)
-        ctx.line_to(x1, y_bot)
-        ctx.line_to(x1, y_bot - PBLK + ROOF)
-        ctx.line_to(PX, y_bot - PBLK)
-        ctx.line_to(x0, y_bot - PBLK + ROOF)
-        ctx.close_path()
-    body()
-    g = cairo.LinearGradient(0, y_bot - 160, 0, y_bot)
-    g.add_color_stop_rgb(0, 0.75, 0.77, 0.82)
-    g.add_color_stop_rgb(1, 0.35, 0.37, 0.42)
-    ctx.set_source(g)
-    ctx.fill()
+    r = np.random.default_rng(seed)
+    ctx.set_line_width(1)
+    for _ in range(int((y1 - y0) / 3) if horiz else int((x1 - x0) / 3)):
+        a = r.uniform(0.02, 0.07)
+        ctx.set_source_rgba(1, 1, 1, a) if r.random() < 0.5 else ctx.set_source_rgba(0, 0, 0, a)
+        if horiz:
+            yy = r.uniform(y0, y1)
+            ctx.move_to(x0, yy)
+            ctx.line_to(x1, yy)
+        else:
+            xx = r.uniform(x0, x1)
+            ctx.move_to(xx, y0)
+            ctx.line_to(xx, y1)
+        ctx.stroke()
+
+
+def _bolt(ctx, x, y, r=9):
+    """六角ボルトの頭。"""
     ctx.save()
-    ctx.rectangle(x0, y_bot - 34, PW, 34)
-    ctx.clip()
-    for k in range(-2, 20):
-        ctx.move_to(x0 + k * 40, y_bot)
-        ctx.line_to(x0 + k * 40 + 20, y_bot)
-        ctx.line_to(x0 + k * 40 + 54, y_bot - 34)
-        ctx.line_to(x0 + k * 40 + 34, y_bot - 34)
-        ctx.close_path()
-    ctx.set_source_rgb(0.1, 0.1, 0.1)
+    ctx.translate(x, y)
+    ctx.move_to(r, 0)
+    for k in range(1, 6):
+        ctx.line_to(r * math.cos(k * math.pi / 3), r * math.sin(k * math.pi / 3))
+    ctx.close_path()
+    g = cairo.LinearGradient(-r, -r, r, r)
+    g.add_color_stop_rgb(0, 0.85, 0.86, 0.88)
+    g.add_color_stop_rgb(1, 0.25, 0.26, 0.28)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(0, 0, 0, 0.6)
+    ctx.set_line_width(1.2)
+    ctx.stroke()
+    ctx.arc(0, 0, r * 0.38, 0, 2 * math.pi)
+    ctx.set_source_rgba(0, 0, 0, 0.35)
     ctx.fill()
     ctx.restore()
-    ctx.rectangle(x0, y_bot - 34, PW, 34)
-    ctx.set_source_rgba(1, 0.85, 0.1, 0.55)
+
+
+PAINT = (0.16, 0.36, 0.52)       # 工場の機械の塗装(青みのグレー)
+FX0, FX1 = 26, W - 26            # 本体フレームの左右の外がわ
+CROWN_Y = 392                    # 上の頭(クラウン)の上の面
+BED_Y1 = 1610                    # 下の台(ベッド)の下の面
+
+
+def _painted(ctx, x0, y0, x1, y1, shade=1.0, vertical=False):
+    g = cairo.LinearGradient(x0, 0, x1, 0) if vertical else cairo.LinearGradient(0, y0, 0, y1)
+    for k, m in ((0, 1.25), (0.08, 1.05), (0.5, 0.9), (0.92, 0.7), (1, 0.5)):
+        g.add_color_stop_rgb(k, *(min(1, c * m * shade) for c in PAINT))
+    ctx.rectangle(x0, y0, x1 - x0, y1 - y0)
+    ctx.set_source(g)
     ctx.fill()
-    body()
-    ctx.set_source_rgba(1, 1, 1, 0.5)
+    ctx.rectangle(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2)
+    ctx.set_source_rgba(1, 1, 1, 0.12)
     ctx.set_line_width(2)
     ctx.stroke()
+
+
+def draw_frame_back(bc):
+    """本体フレームのうしろがわ(部屋の奥の壁・左右の柱のかげ)。"""
+    g = cairo.LinearGradient(0, Y0, 0, Y1)
+    g.add_color_stop_rgb(0, 0.07, 0.08, 0.1)
+    g.add_color_stop_rgb(1, 0.12, 0.13, 0.15)
+    bc.rectangle(X0, Y0, X1 - X0, Y1 - Y0)
+    bc.set_source(g)
+    bc.fill()
+    bc.set_line_width(1)
+    for k in range(1, 7):   # 奥の壁の鉄板のつなぎ目
+        x = X0 + (X1 - X0) * k / 7
+        bc.move_to(x, Y0)
+        bc.line_to(x, Y1)
+        bc.set_source_rgba(0, 0, 0, 0.35)
+        bc.stroke()
+        bc.move_to(x + 1.5, Y0)
+        bc.line_to(x + 1.5, Y1)
+        bc.set_source_rgba(1, 1, 1, 0.04)
+        bc.stroke()
+    g = cairo.LinearGradient(0, Y1 - 200, 0, Y1)   # 床の近くのかげ
+    g.add_color_stop_rgba(0, 0, 0, 0, 0)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0.35)
+    bc.rectangle(X0, Y1 - 200, X1 - X0, 200)
+    bc.set_source(g)
+    bc.fill()
+
+
+def make_front():
+    """手前がわ:上の頭(クラウン)・左右の柱・下の台(ベッド)。プレスはクラウンの中から出てくる。"""
+    fg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c = cairo.Context(fg)
+    # 左右の柱(ハウジング)
+    for xa, xb in ((FX0, X0), (X1, FX1)):
+        _painted(c, xa, CROWN_Y + 40, xb, BED_Y1 - 30, vertical=True)
+        for yy in range(CROWN_Y + 140, BED_Y1 - 100, 150):
+            _bolt(c, (xa + xb) / 2, yy, 8)
+    # 上の頭(クラウン)
+    _painted(c, FX0 - 6, CROWN_Y, FX1 + 6, Y0, shade=1.05)
+    c.rectangle(FX0 - 6, Y0 - 20, FX1 - FX0 + 12, 20)
+    c.set_source_rgba(0, 0, 0, 0.25)
+    c.fill()
+    for xx in np.linspace(FX0 + 30, FX1 - 30, 12):
+        _bolt(c, xx, CROWN_Y + 22, 9)
+    # 油圧シリンダーのふた(クラウンの上に出っぱる)と、油のホース
+    _steel(c, PX - 130, CROWN_Y - 46, PX + 130, CROWN_Y + 4, base=(0.5, 0.52, 0.55), seed=3)
+    for xx in np.linspace(PX - 112, PX + 112, 8):
+        _bolt(c, xx, CROWN_Y - 22, 7)
+    for sgn in (-1, 1):
+        c.move_to(PX + sgn * 130, CROWN_Y - 20)
+        c.curve_to(PX + sgn * 230, CROWN_Y - 60, PX + sgn * 320, CROWN_Y - 10, PX + sgn * 360, CROWN_Y + 4)
+        c.set_source_rgb(0.05, 0.05, 0.06)
+        c.set_line_width(16)
+        c.stroke_preserve()
+        c.set_source_rgba(1, 1, 1, 0.12)
+        c.set_line_width(4)
+        c.stroke()
+    # 下の台(ベッド)
+    _painted(c, FX0 - 6, Y1, FX1 + 6, BED_Y1, shade=0.95)
+    _steel(c, PX - PW / 2 - 30, Y1, PX + PW / 2 + 30, Y1 + 30, base=(0.48, 0.5, 0.53), seed=4)   # 下の金型(ボルスター)
+    c.new_path()   # 金型のふちの黄色と黒(ここにいるとはさまれる)
+    c.save()
+    c.rectangle(PX - PW / 2 - 30, Y1 + 30, PW + 60, 14)
+    c.clip()
+    c.set_source_rgb(0.95, 0.75, 0.08)
+    c.paint()
+    for k in range(-2, 40):
+        c.move_to(PX - PW / 2 - 30 + k * 30, Y1 + 44)
+        c.line_to(PX - PW / 2 - 30 + k * 30 + 15, Y1 + 44)
+        c.line_to(PX - PW / 2 - 30 + k * 30 + 29, Y1 + 30)
+        c.line_to(PX - PW / 2 - 30 + k * 30 + 14, Y1 + 30)
+        c.close_path()
+    c.set_source_rgb(0.08, 0.08, 0.08)
+    c.fill()
+    c.restore()
+    for xx in np.linspace(FX0 + 30, FX1 - 30, 12):
+        if abs(xx - PX) > PW / 2 + 40:
+            _bolt(c, xx, BED_Y1 - 22, 9)
+    # 部屋のガラス(うすい反射)
+    g = cairo.LinearGradient(X0, Y0, X1, Y1)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.0)
+    g.add_color_stop_rgba(0.35, 1, 1, 1, 0.035)
+    g.add_color_stop_rgba(0.42, 1, 1, 1, 0.0)
+    g.add_color_stop_rgba(0.7, 1, 1, 1, 0.02)
+    g.add_color_stop_rgba(1, 1, 1, 1, 0.0)
+    c.rectangle(X0, Y0, X1 - X0, Y1 - Y0)
+    c.set_source(g)
+    c.fill()
+    return fg
+
+
+_RAM = {}
+
+
+def _ram_sprite():
+    """動くプレス(ラム)の絵を1回だけ作っておく。下の面の高さ = 画像の下。"""
+    if "s" in _RAM:
+        return _RAM["s"]
+    hh = int(PBLK + 900)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(PW + 40), hh)
+    c = cairo.Context(s)
+    ox, yb = 20, hh            # ラムの左はし・下の面
+    x0, x1 = ox, ox + PW
+    cx = ox + PW / 2
+    # ピストンロッド(クロームメッキ)
+    rw = 120
+    g = cairo.LinearGradient(cx - rw / 2, 0, cx + rw / 2, 0)
+    for k, v in ((0, 0.35), (0.12, 0.75), (0.3, 1.0), (0.38, 0.85), (0.6, 0.55), (0.85, 0.8), (1, 0.3)):
+        g.add_color_stop_rgb(k, v, v * 1.01, v * 1.03)
+    c.rectangle(cx - rw / 2, 0, rw, yb - PBLK + 10)
+    c.set_source(g)
+    c.fill()
+    # 上の補強板(三角の屋根:リブつき)
+    c.move_to(x0, yb - PBLK + ROOF)
+    c.line_to(cx - 110, yb - PBLK)
+    c.line_to(cx + 110, yb - PBLK)
+    c.line_to(x1, yb - PBLK + ROOF)
+    c.close_path()
+    g = cairo.LinearGradient(0, yb - PBLK, 0, yb - PBLK + ROOF)
+    for k, m in ((0, 1.2), (1, 0.75)):
+        g.add_color_stop_rgb(k, *(min(1, cc * m) for cc in PAINT))
+    c.set_source(g)
+    c.fill()
+    for k in (-0.75, -0.42, 0.42, 0.75):   # 補強のリブ
+        xx = cx + k * PW / 2
+        ytop = yb - PBLK + ROOF * min(1, max(0, (abs(xx - cx) - 110) / (PW / 2 - 110)))
+        c.rectangle(xx - 7, ytop, 14, yb - PBLK + ROOF - ytop)
+        c.set_source_rgba(0, 0, 0, 0.3)
+        c.fill()
+        c.rectangle(xx - 7, ytop, 4, yb - PBLK + ROOF - ytop)
+        c.set_source_rgba(1, 1, 1, 0.18)
+        c.fill()
+    # ロッドの根元のフランジ
+    _steel(c, cx - 110, yb - PBLK - 22, cx + 110, yb - PBLK + 4, base=(0.6, 0.62, 0.65), seed=6)
+    for xx in np.linspace(cx - 92, cx + 92, 6):
+        _bolt(c, xx, yb - PBLK - 9, 6)
+    # スライド本体(塗装)
+    _painted(c, x0, yb - PBLK + ROOF, x1, yb - 34, shade=1.1)
+    for xx in np.linspace(x0 + 24, x1 - 24, 9):
+        _bolt(c, xx, yb - PBLK + ROOF + 18, 7)
+    # 上の金型(鋼・下の面)
+    _steel(c, x0, yb - 34, x1, yb - 8, base=(0.6, 0.62, 0.66), seed=7)
+    c.save()   # いちばん下のふちの黄色と黒
+    c.rectangle(x0, yb - 8, PW, 8)
+    c.clip()
+    c.set_source_rgb(0.95, 0.75, 0.08)
+    c.paint()
+    for k in range(-2, 40):
+        c.move_to(x0 + k * 24, yb)
+        c.line_to(x0 + k * 24 + 12, yb)
+        c.line_to(x0 + k * 24 + 20, yb - 8)
+        c.line_to(x0 + k * 24 + 8, yb - 8)
+        c.close_path()
+    c.set_source_rgb(0.08, 0.08, 0.08)
+    c.fill()
+    c.restore()
+    c.rectangle(x0, yb - PBLK + ROOF, PW, PBLK - ROOF)
+    c.set_source_rgba(0, 0, 0, 0.5)
+    c.set_line_width(2)
+    c.stroke()
+    _RAM["s"] = s
+    return s
+
+
+def draw_press(ctx, y_bot, warn):
+    """油圧プレスのラム(スライド)。クラウンの中のシリンダーから、クロームのロッドで押し出される。"""
+    x0 = PX - PW / 2
+    near = max(0.0, min(1.0, 1 - (Y1 - y_bot) / (Y1 - Y0)))   # 床に近いほど影がこい
+    g = cairo.LinearGradient(0, Y1 - 60, 0, Y1)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0.15 + 0.55 * near ** 2)
+    ctx.rectangle(x0 - 30 * (1 - near), Y1 - 60, PW + 60 * (1 - near), 60)
+    ctx.set_source(g)
+    ctx.fill()
+    if warn > 0:   # 落ちる前の予告(下の金型のあたりが赤く光る)
+        g = cairo.LinearGradient(0, Y1 - PH, 0, Y1)
+        g.add_color_stop_rgba(0, 1, 0.2, 0.1, 0)
+        g.add_color_stop_rgba(1, 1, 0.2, 0.1, 0.22 * warn)
+        ctx.rectangle(x0, Y1 - PH, PW, PH)
+        ctx.set_source(g)
+        ctx.fill()
+    s = _ram_sprite()
+    ctx.save()
+    ctx.rectangle(0, CROWN_Y + 10, W, H)   # クラウンより上には出さない(シリンダーの中)
+    ctx.clip()
+    ctx.set_source_surface(s, x0 - 20, y_bot - s.get_height())
+    ctx.paint()
+    ctx.restore()
+
+
+def draw_lamp(ctx, warn, t):
+    """クラウンの上の回転灯(落ちる前に光る)。"""
+    for lx in (FX0 + 70, FX1 - 70):
+        ctx.rectangle(lx - 26, CROWN_Y - 14, 52, 14)
+        ctx.set_source_rgb(0.12, 0.12, 0.13)
+        ctx.fill()
+        on = warn > 0
+        ctx.arc(lx, CROWN_Y - 34, 24, math.pi, 2 * math.pi)
+        ctx.line_to(lx + 24, CROWN_Y - 14)
+        ctx.line_to(lx - 24, CROWN_Y - 14)
+        ctx.close_path()
+        ctx.set_source_rgba(1, 0.55, 0.05, 0.95 if on else 0.45)
+        ctx.fill()
+        if on:
+            b = 0.5 + 0.5 * math.sin(t * 25)
+            g = cairo.RadialGradient(lx, CROWN_Y - 30, 4, lx, CROWN_Y - 30, 110)
+            g.add_color_stop_rgba(0, 1, 0.7, 0.2, 0.55 * b)
+            g.add_color_stop_rgba(1, 1, 0.5, 0.1, 0)
+            ctx.arc(lx, CROWN_Y - 30, 110, 0, 2 * math.pi)
+            ctx.set_source(g)
+            ctx.fill()
 
 
 def render(seed):
@@ -382,33 +612,8 @@ def render(seed):
     g.add_color_stop_rgba(1, 0, 0, 0, 0)
     bc.set_source(g)
     bc.paint()
-    bc.save()   # 床のしるし(ここにいるとはさまれる)
-    bc.rectangle(PX - PW / 2, Y1 - 14, PW, 14)
-    bc.clip()
-    for k in range(-2, 20):
-        bc.move_to(PX - PW / 2 + k * 30, Y1)
-        bc.line_to(PX - PW / 2 + k * 30 + 15, Y1)
-        bc.line_to(PX - PW / 2 + k * 30 + 29, Y1 - 14)
-        bc.line_to(PX - PW / 2 + k * 30 + 14, Y1 - 14)
-        bc.close_path()
-    bc.set_source_rgb(1, 0.82, 0.1)
-    bc.fill()
-    bc.restore()
-    for bx, by, r in BUMPERS:   # 丸いバンパー
-        g = cairo.RadialGradient(bx - r * 0.35, by - r * 0.35, r * 0.1, bx, by, r)
-        g.add_color_stop_rgb(0, 0.75, 0.8, 0.95)
-        g.add_color_stop_rgb(1, 0.2, 0.22, 0.32)
-        bc.arc(bx, by, r, 0, 2 * math.pi)
-        bc.set_source(g)
-        bc.fill_preserve()
-        bc.set_source_rgba(0.85, 0.93, 1.0, 0.8)
-        bc.set_line_width(3)
-        bc.stroke()
-    for wd, al in ((22, 0.1), (8, 0.2), (4, 0.95)):
-        bc.rectangle(X0 - 2, Y0 - 2, X1 - X0 + 4, Y1 - Y0 + 4)
-        bc.set_source_rgba(0.85, 0.93, 1.0, al)
-        bc.set_line_width(wd)
-        bc.stroke()
+    draw_frame_back(bc)
+    front = make_front()
     shake = 0.0
     pops, misses = [], []
     ev_i = 0
@@ -453,12 +658,15 @@ def render(seed):
             ctx.set_source_surface(ball_sprite(int(gg)), x - BR - 2, y - BR - 2)
             ctx.paint()
         draw_press(ctx, press_y(tt), warn)
+        ctx.set_source_surface(front, 0, 0)
+        ctx.paint()
+        draw_lamp(ctx, warn, t)
         ctx.restore()
         keep = []
         for p in pops:   # はさんだ!「×2」
             age = t - p[0]
             if age < 0.7:
-                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, Y1 - PH - 200 - 60 * age, 90 + 10 * min(p[2], 5),
+                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, Y0 + 170 - 60 * age, 90 + 10 * min(p[2], 5),
                      rgb=(1, 0.9, 0.4), alpha=1 - age / 0.7)
                 keep.append(p)
         pops = keep
@@ -466,7 +674,7 @@ def render(seed):
         for m in misses:   # 空振り「スカッ」
             age = t - m[0]
             if age < 0.6:
-                chic(ctx, "スカッ", PX, Y1 - PH - 200 - 30 * age, 60, rgb=(0.7, 0.75, 0.85), alpha=0.85 * (1 - age / 0.6), weight="Medium")
+                chic(ctx, "スカッ", PX, Y0 + 170 - 30 * age, 60, rgb=(0.7, 0.75, 0.85), alpha=0.85 * (1 - age / 0.6), weight="Medium")
                 keep.append(m)
         misses = keep
         n = min(fr["n"], TARGET)
@@ -475,7 +683,7 @@ def render(seed):
         lft = max(0.0, TIME_LIMIT - tt)
         chic(ctx, f"{lft:4.1f}", W / 2 + 140, 335, 44, rgb=(1, 0.45, 0.45) if lft < 5 else (0.7, 0.75, 0.85), weight="Medium")
         if not over:
-            horror(ctx, "失敗したら…", W / 2, 1660, 74, t)
+            horror(ctx, "失敗したら…", W / 2, 1720, 74, t)
         if over and fail:
             ctx.set_operator(cairo.OPERATOR_HSL_SATURATION)
             ctx.set_source_rgba(0.5, 0.5, 0.5, min(1.0, after / 0.8))
