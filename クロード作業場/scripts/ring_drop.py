@@ -7,7 +7,7 @@ SOFT が上がるほど玉が 鉄 → 鋼 → 真鍮 → 金 → 液体の金 �
   0%  : 1 つ目のリングで「ガチン」と止まる
   25% : 1 つ目を「むにゅっ」と抜け、2 つ目で止まる
   50% : 2 つ抜けて、3 つ目で止まる
-  75% : 3 つ抜けて、最後の一番小さいリングから垂れ下がったまま落ちない(焦らし)
+  75% : 3 つ抜けて、最後の一番小さいリングの穴にはまり、じわじわ垂れ下がる(焦らし)
   100%: 全部ちゅるんと抜けて、下の金の器へ
 
 使い方:
@@ -46,6 +46,10 @@ ap.add_argument("--bend", type=float, default=None)
 ap.add_argument("--press", type=float, default=None)
 ap.add_argument("--mass", type=float, default=None)
 ap.add_argument("--fric", type=float, default=None)
+ap.add_argument("--x0", type=float, default=None)
+ap.add_argument("--y0", type=float, default=None)
+ap.add_argument("--z0", type=float, default=None)
+ap.add_argument("--rest", type=float, default=None)
 args = ap.parse_args(argv)
 SOFT = max(0.0, min(100.0, args.soft)) / 100.0
 lerp, loglerp = lux.lerp, lux.loglerp
@@ -144,7 +148,7 @@ lux.bevel(cup, 0.008)
 TABLE = {  # SOFT%: (硬さ k, 曲げ b, 圧力, 質量, 摩擦)
     25: (0.4, 0.02, 2.0, 3.0, 0.2),       # 鋼: 1 つ目を抜け、2 つ目で止まる
     50: (0.15, 0.0075, 1.6, 3.0, 0.2),    # 真鍮: 2 つ抜けて、3 つ目にはまる
-    75: (0.01, 0.0005, 1.0, 3.0, 0.2),    # 金: 3 つ抜け、最後のリングから垂れ下がったまま落ちない(焦らし)
+    75: (0.01, 0.0005, 1.0, 3.0, 0.2),    # 金: 3 つ抜け、最後のリングの穴にはまってじわじわ垂れる(焦らし)
     100: (0.01, 0.0005, 1.0, 6.0, 0.05),  # 液体の金: 全部ちゅるんと抜けて器へ
 }
 lvl = min(TABLE, key=lambda v: abs(v - SOFT * 100))
@@ -159,10 +163,16 @@ bmesh.ops.create_icosphere(bm, subdivisions=4, radius=BALL_R)
 ball = lux.mesh_obj("Ball", bm)
 lux.shade_smooth(ball)
 lux.assign(ball, lux.mat_object(SOFT))
-ball.location = (0.006, -0.004, START_Z)
+# 0% は画面の外の高い所から落として「ガチン」と強く当てる。
+# 75% はリングの真ん中に落として、最後のリングの穴にはまったまま垂れ下がるようにする
+x0, y0, z0 = (0.0, 0.0, START_Z) if SOFT * 100 == 75 else (0.006, -0.004, 5.2 if SOFT <= 0 else START_Z)
+ball.location = (args.x0 if args.x0 is not None else x0,
+                 args.y0 if args.y0 is not None else y0,
+                 args.z0 if args.z0 is not None else z0)
 
 if SOFT <= 0.0:
-    lux.make_rigid(ball, colliders, args.frames, mass=4.0, restitution=0.35, friction=0.3)
+    lux.make_rigid(ball, colliders, args.frames, mass=4.0,
+                   restitution=args.rest if args.rest is not None else 0.55, friction=0.3)
 else:
     k, bend, press, mass, _ = TABLE[lvl]
     k = args.k if args.k is not None else k
