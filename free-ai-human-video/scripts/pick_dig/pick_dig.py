@@ -5,8 +5,9 @@
 強いツルハシほど本数が少ない。ツルハシは当たるたびに耐久が減り、0になると「パキッ」と折れる。
 ところどころに爆弾ブロック(オリジナルの絵)があり、割ると少しして爆発、まわりのブロックをまとめて壊す(となりの爆弾にも誘爆)。
 いちばん下には宝箱が各列に1個(10個)。ダイヤが入った当たりは1個だけ(どれかはシードで決まり、開けるまでわからない)。
-ツルハシが宝箱に当たると開く。ハズレなら空っぽで続き、当たりを開けるまで終わらない。
-当たりを開ければ成功(大当たり演出)、その前にツルハシを全部使い切ったら失敗(幽霊 → 暗くなって「Failed...」)。
+ツルハシが宝箱に当たると開く。9個はハズレ(骨・長ぐつ・石ころなどのハズレの物が出てくる)で、
+最後に残った1個に当たりのダイヤが入っている(当たりの場所は「最後に開いた箱」。開く順番は物理どおりで、結果はいじらない)。
+10個全部開けられれば成功(大当たり演出)、その前にツルハシを全部使い切ったら失敗(幽霊 → 暗くなって「Failed...」)。
 
 - 物理エンジン pymunk(重力・反発・摩擦)。ねらい・補正なし。
 - ツルハシは勢いよく(V_MIN 以上で)当たったときだけ打つ。1回打つとブロックの「あと何回」がツルハシの強さだけ減る。
@@ -58,7 +59,7 @@ NC = 10
 TOP = 640.0
 ROW_MAT = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7]      # 段ごとの素材(MATS の番号)
 NR = len(ROW_MAT)
-MAT_HP = [int(x) for x in os.environ.get("MAT_HP", "1,2,2,3,3,4,5,6").split(",")]
+MAT_HP = [int(x) for x in os.environ.get("MAT_HP", "1,1,2,2,3,3,4,4").split(",")]
 BOMBS = [(1, 6), (3, 2), (5, 7), (7, 3), (9, 6), (11, 1), (11, 8)]   # 爆弾ブロックの(段, 列)
 EXP_R = float(os.environ.get("EXP_R", 1.6)) * TS           # 爆発の半径
 EXP_DMG = int(os.environ.get("EXP_DMG", 8))                 # 爆発のダメージ
@@ -66,11 +67,11 @@ FUSE = 0.45                                                 # 割れてから爆
 CHEST_Y0 = TOP + NR * TS + 6          # 宝箱(各列に1個)の上
 CHEST_H = 52.0
 # ツルハシ:名前, 本数, 強さ, 耐久, 刃の色, ふちの色
-PICKS = [("木", 9, 1, 6, (0.72, 0.53, 0.30), (0.45, 0.30, 0.15)),
-         ("石", 7, 2, 6, (0.62, 0.62, 0.62), (0.35, 0.35, 0.38)),
-         ("鉄", 5, 3, 7, (0.92, 0.92, 0.95), (0.55, 0.55, 0.60)),
-         ("金", 5, 4, 5, (1.00, 0.85, 0.25), (0.75, 0.52, 0.08)),
-         ("ダイヤ", 4, 6, 8, (0.45, 0.95, 0.95), (0.15, 0.55, 0.60))]
+PICKS = [("木", 14, 1, 6, (0.72, 0.53, 0.30), (0.45, 0.30, 0.15)),
+         ("石", 11, 2, 6, (0.62, 0.62, 0.62), (0.35, 0.35, 0.38)),
+         ("鉄", 8, 3, 7, (0.92, 0.92, 0.95), (0.55, 0.55, 0.60)),
+         ("金", 7, 4, 5, (1.00, 0.85, 0.25), (0.75, 0.52, 0.08)),
+         ("ダイヤ", 6, 6, 8, (0.45, 0.95, 0.95), (0.15, 0.55, 0.60))]
 if os.environ.get("PICK_N"):
     PICKS = [(p[0], int(n), *p[2:]) for p, n in zip(PICKS, os.environ["PICK_N"].split(","))]
 PR = 24.0                                      # ツルハシの当たり判定(円)の半径
@@ -120,9 +121,10 @@ class Game:
                 self.shape_of[(r, c)] = s
                 self.hp[(r, c)] = 1 if (r, c) in BOMBS else MAT_HP[ROW_MAT[r]]
         # 宝箱:各列に1個。ダイヤが入った当たりは1個だけ(どれかはシードで決まり、開けるまで見えない)
-        self.win_col = int(self.rng.integers(NC))
+        self.win_col = None      # 当たりは「最後に残った宝箱」(10個全部開けたときの最後の1個)
         self.opened = [False] * NC
         self.chest_of = {}
+        self.junk = {}
         for c in range(NC):
             x0, _, x1, _ = tile_rect(NR - 1, c)
             s = pymunk.Poly(st, [(x0 + 4, CHEST_Y0), (x1 - 4, CHEST_Y0), (x1 - 4, CHEST_Y0 + CHEST_H), (x0 + 4, CHEST_Y0 + CHEST_H)],
@@ -187,12 +189,15 @@ class Game:
         if c is None or self.opened[c] or self.result is not None:
             return True
         self.opened[c] = True
-        if c == self.win_col:
+        n = sum(self.opened)
+        if n == NC:              # 最後の1個 = 当たり(ダイヤ)
+            self.win_col = c
             self.events.append(("win", self.t, c))
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
-        else:
+        else:                    # ハズレ(ハズレの物が出てくる)
             self.events.append(("empty", self.t, c))
+            self.junk[c] = (n - 1) % len(JUNK)
         return True
 
     def explode(self, key):
@@ -283,7 +288,7 @@ def simulate(seed, record=False):
             if not record or g.t > g.result_t + extra:
                 break
     return {"events": g.events, "frames": frames, "result": g.result, "result_t": g.result_t,
-            "depth": g.depth(), "left": g.left, "win_col": g.win_col, "opened": g.opened}
+            "depth": g.depth(), "left": g.left, "win_col": g.win_col, "opened": g.opened, "junk": g.junk}
 
 
 def score(seed):
@@ -356,7 +361,34 @@ def background():
     return s
 
 
-def draw_chest(ctx, c, opened, win, t, reveal):
+JUNK = [   # ハズレの物(オリジナルの8×8ドット絵):名前, 絵, 色
+    ("骨", ["........", ".OO..OO.", ".OWWWWO.", "..OWWO..", "..OWWO..", ".OWWWWO.", ".OO..OO.", "........"],
+     {"W": (0.95, 0.93, 0.85), "O": (0.35, 0.3, 0.25)}),
+    ("長ぐつ", ["..OOO...", "..OBO...", "..OBO...", "..OBO...", "..OBBOO.", ".OBBBBBO", ".OOOOOOO", "........"],
+     {"B": (0.35, 0.25, 0.15), "O": (0.15, 0.1, 0.06)}),
+    ("石ころ", ["........", "...OOO..", "..OGGGO.", ".OGgGGGO", ".OGGGgGO", "..OGGGO.", "...OOO..", "........"],
+     {"G": (0.55, 0.55, 0.55), "g": (0.4, 0.4, 0.42), "O": (0.2, 0.2, 0.22)}),
+    ("空きかん", ["..OOOO..", ".OSSSSO.", ".ORRRRO.", ".ORWWRO.", ".ORRRRO.", ".ORRRRO.", ".OSSSSO.", "..OOOO.."],
+     {"S": (0.75, 0.75, 0.78), "R": (0.8, 0.2, 0.2), "W": (1, 1, 1), "O": (0.25, 0.25, 0.28)}),
+    ("魚の骨", ["........", "O.......", "OO.W.W.W", "OWWWWWWO", "OO.W.W.W", "O.......", "........", "........"],
+     {"W": (0.92, 0.92, 0.88), "O": (0.6, 0.6, 0.58)}),
+    ("クモの巣", ["W..W..W.", ".W.W.W..", "..WWW...", "WWWOWWWW", "..WWW...", ".W.W.W..", "W..W..W.", "........"],
+     {"W": (0.85, 0.85, 0.9), "O": (0.1, 0.1, 0.1)}),
+]
+
+
+def draw_junk(ctx, k, x, y, size, alpha):
+    _, grid, cols = JUNK[k]
+    px = size / 8
+    for j, row in enumerate(grid):
+        for i, ch in enumerate(row):
+            if ch != ".":
+                ctx.rectangle(x - size / 2 + i * px, y - size / 2 + j * px, px + 0.3, px + 0.3)
+                ctx.set_source_rgba(*cols[ch], alpha)
+                ctx.fill()
+
+
+def draw_chest(ctx, c, opened, win, t, reveal, junk=None):
     """オリジナルのドット絵の宝箱。opened で、ふたが開いて中身(当たりはダイヤ・ハズレは空っぽ)が見える。"""
     x0, _, x1, _ = tile_rect(NR - 1, c)
     x0, x1 = x0 + 4, x1 - 4
@@ -422,13 +454,18 @@ def draw_chest(ctx, c, opened, win, t, reveal):
             ctx.set_source_rgb(0.15, 0.55, 0.65)
             ctx.set_line_width(2)
             ctx.stroke()
-        elif reveal < 0.8:   # ハズレ:「×」がふわっと出る
-            ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            ctx.set_font_size(34)
-            e = ctx.text_extents("×")
-            ctx.move_to(x0 + w / 2 - e.width / 2 - e.x_bearing, y0 - 6 - 40 * reveal)
-            ctx.set_source_rgba(1, 0.4, 0.4, 1 - reveal / 0.8)
-            ctx.show_text("×")
+        elif junk is not None:   # ハズレ:ハズレの物がぴょんと飛び出して、箱の上に残る
+            k = min(1.0, reveal / 0.5)
+            hop = 4 * k * (1 - k)
+            jy = y0 + 6 - 30 * k - 60 * hop
+            draw_junk(ctx, junk, x0 + w / 2, jy, 40, 1.0)
+            if reveal < 1.0:
+                ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+                ctx.set_font_size(26)
+                e = ctx.text_extents("ハズレ")
+                ctx.move_to(x0 + w / 2 - e.width / 2 - e.x_bearing, jy - 34 - 20 * k)
+                ctx.set_source_rgba(1, 0.45, 0.45, 1 - reveal)
+                ctx.show_text("ハズレ")
 
 
 
@@ -574,7 +611,8 @@ def render(seed):
         ctx.translate(dx, dy)
         for c in range(NC):
             ot = open_t.get(c)
-            draw_chest(ctx, c, fr["opened"][c], c == res["win_col"], t, (t - ot) if ot is not None else 9.0)
+            draw_chest(ctx, c, fr["opened"][c], c == res["win_col"], t, (t - ot) if ot is not None else 9.0,
+                       res["junk"].get(c) if fr["opened"][c] else None)
         fuse_on = {k: ft for ft, k in fr["fuses"]}
         for (r, c), h in fr["hp"].items():
             x0, y0, x1, y1 = tile_rect(r, c)
@@ -663,14 +701,13 @@ def render(seed):
         snaps = keep
         ctx.restore()
         # 文字とツルハシの残り
-        chic(ctx, "当たりの宝箱を開けられる？", W / 2, 190, 58, rgb=(1, 0.88, 0.6))
+        chic(ctx, "最後の宝箱まで開けられる？", W / 2, 190, 58, rgb=(1, 0.88, 0.6))
         for k, p in enumerate(PICKS):
             x = 160 + k * 190
             draw_pick(ctx, x, 290, 0, k, 70, 1.0 if fr["left"][k] > 0 else 0.3)
             chic(ctx, f"×{fr['left'][k]}", x + 62, 312, 38, rgb=(1, 1, 1) if fr["left"][k] > 0 else (0.5, 0.5, 0.55),
                  weight="Medium")
-        chic(ctx, f"ハズレ ×{sum(fr['opened']) - (1 if (not fail and over) else 0)}", W / 2, 410, 44, rgb=(0.75, 0.82, 0.95),
-             weight="Medium")
+        chic(ctx, f"宝箱 {sum(fr['opened'])} / {NC}", W / 2, 410, 44, rgb=(0.75, 0.82, 0.95), weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1700, 74, t)
         if over and fail:
