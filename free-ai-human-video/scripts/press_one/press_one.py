@@ -40,7 +40,7 @@ import jackpot_end as JP  # noqa: E402
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = 12
+SUBSTEPS = 16
 SR = 48000
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
@@ -51,20 +51,20 @@ START = int(os.environ.get("START", 1))
 TARGET = int(os.environ.get("TARGET", 1000))
 TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 60.0))
 SPRAY = 500.0
-GRAV = float(os.environ.get("GRAV", 700.0))
+GRAV = float(os.environ.get("GRAV", 0.0))
 PW = float(os.environ.get("PW", 420.0))         # プレスの横はば
 PH = float(os.environ.get("PH", 300.0))         # はさまれる高さ(床からここまで)
 PX = (X0 + X1) / 2
 PERIOD = float(os.environ.get("PERIOD", 2.6))   # プレスが落ちる間かく
 T_FIRST = 3.0                                   # 最初に落ちる時間
 WARN = 1.0                                      # 落ちる前の影の予告
-VMAX = 3200.0
+VMAX = 12000.0
 RELAX = float(os.environ.get("RELAX", 3.0))      # 押されて速くなった勢いがもどる早さ
 DROP = float(os.environ.get("DROP", 0.5))       # 落ちるのにかかる時間
 HOLD = float(os.environ.get("HOLD", 0.4))      # 下で止まっている時間
 RISE = float(os.environ.get("RISE", 1.3))      # 上がるのにかかる時間
 PBLK = 160.0                                    # プレスのかたまりの高さ
-T_SIDE = float(os.environ.get("T_SIDE", 21.2))  # この時間(大きいプレスがドスンした瞬間)から、左右のプレスが加わる
+T_SIDE = float(os.environ.get("T_SIDE", 26.4))  # このリズム時間(大きいプレスがドスンした瞬間)から、左右のプレスが加わる
 C2 = 3.6                                        # 左右のプレスが加わってからの1回分の時間(大きいプレス→左右のプレス)
 S_IN, S_SHUT, S_OPEN, S_DONE = 1.7, 2.2, 2.5, 3.05   # 左右のプレス:閉じはじめ・くっつく・開きはじめ・開ききる
 SB0, SB1 = 1230.0, 1430.0                       # 左右のプレスの高さのはんい
@@ -78,6 +78,25 @@ PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
 PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0.15), (0.97, 0.97, 1.0),
            (1.0, 0.35, 0.55), (0.65, 0.45, 1.0)]
+
+
+RATE0 = float(os.environ.get("RATE0", 1.25))    # はじめのプレスの速さ(リズムの進む速さ)
+RATE1 = float(os.environ.get("RATE1", 2.5))     # 60秒のときの速さ(終わりに近づくほどどんどん速く)
+
+
+def rate(t):
+    return RATE0 + (RATE1 - RATE0) * t / 60.0
+
+
+def phase(t):
+    """本当の時間 t → プレスのリズムの時間(だんだん速く進む)。プレスの動きはすべてこのリズムの時間で決まる。"""
+    return RATE0 * t + (RATE1 - RATE0) * t * t / 120.0
+
+
+def real_t(ph):
+    """リズムの時間 → 本当の時間。"""
+    a = (RATE1 - RATE0) / 120.0
+    return ph / RATE0 if a == 0 else (-RATE0 + math.sqrt(RATE0 ** 2 + 4 * a * ph)) / (2 * a)
 
 
 def vphase(t):
@@ -179,9 +198,9 @@ class Game:
         self.balls.append({"b": b, "s": s, "g": g})
 
     def step(self, dt):
-        y1 = press_y(self.t + dt) - PBLK / 2
+        y1 = press_y(phase(self.t + dt)) - PBLK / 2
         self.press.velocity = (0, (y1 - self.press.position.y) / dt)   # プレスはいつも本物のかたい物体
-        d1 = side_d(self.t + dt)
+        d1 = side_d(phase(self.t + dt))
         for sgn, sb in self.sides:
             sb.velocity = ((self._side_pos(sgn, d1)[0] - sb.position.x) / dt, 0)
 
@@ -216,7 +235,8 @@ class Game:
                     self.balls.remove(o)
                     self.space.remove(o["b"], o["s"])
                     self.crushed.append((x, o["g"]))
-        if self.t >= self.next_snap and self.result is None:   # ドスン!(床まで落ちきった)
+        ph = phase(self.t)
+        if ph >= self.next_snap and self.result is None:   # ドスン!(床まで落ちきった)
             self.next_snap += PERIOD if self.next_snap < T_SIDE - 1e-6 else C2
             caught = self.crushed
             self.crushed = []
@@ -227,7 +247,7 @@ class Game:
                              SPEED * math.cos(a), SPEED * math.sin(a), g + 1)
             self.split_now += len(caught)
             self.events.append(("snap", self.t, (0, len(caught), len(self.balls), [x for x, _ in caught])))
-        gap = (X1 - X0) - 2 * side_d(self.t)
+        gap = (X1 - X0) - 2 * side_d(ph)
         if gap < 2 * BR + 1 and self.result is None:   # 左右のプレスのすきまがボールより小さくなった → あいだにいたボールはつぶされる
             for o in list(self.balls):
                 x, y = o["b"].position
@@ -235,7 +255,7 @@ class Game:
                     self.balls.remove(o)
                     self.space.remove(o["b"], o["s"])
                     self.side_crushed.append((y, o["g"]))
-        if self.t >= self.next_side and self.result is None:   # バシン!(左右のプレスがくっついた)
+        if ph >= self.next_side and self.result is None:   # バシン!(左右のプレスがくっついた)
             self.next_side += C2
             caught = self.side_crushed
             self.side_crushed = []
@@ -626,7 +646,7 @@ def _side_sprite():
 
 def draw_sides(ctx, d, t):
     """左右のプレス(部屋の中に出ている部分だけ見える)。"""
-    if t < T_SIDE - S_INTRO or d <= 0.5:
+    if t < real_t(T_SIDE) - S_INTRO or d <= 0.5:
         return
     s = _side_sprite()
     ctx.save()
@@ -643,9 +663,10 @@ def draw_sides(ctx, d, t):
 
 def draw_side_housings(ctx, t):
     """左右のかべについている、左右のプレスの油圧の箱。途中で画面の外からすべりこんでくる。"""
-    if t < T_SIDE - S_INTRO:
+    t0 = real_t(T_SIDE) - S_INTRO
+    if t < t0:
         return
-    k = min(1.0, (t - (T_SIDE - S_INTRO)) / (S_INTRO * 0.7))
+    k = min(1.0, (t - t0) / (S_INTRO * 0.7))
     k = 1 - (1 - k) ** 3
     off = (1 - k) * (X0 + 40)
     for sgn in (-1, 1):
@@ -781,16 +802,17 @@ def render(seed):
         dx, dy = (math.sin(t * 61) * shake, math.cos(t * 53) * shake) if shake > 0.4 and not over else (0, 0)
         ctx.save()
         ctx.translate(dx, dy)
-        u, per = vphase(tt)
-        to_next = (T_FIRST - tt) if tt < T_FIRST else (per - u)   # 次に落ちるまでの時間
+        ph = phase(tt)
+        u, per = vphase(ph)
+        to_next = (T_FIRST - ph) if ph < T_FIRST else (per - u)   # 次に落ちるまでの時間(リズムの時間)
         warn = max(0.0, 1 - to_next / WARN) if (to_next < WARN and not over) else 0.0
-        to_side = (S_IN - u) if (tt >= T_SIDE and u < S_IN) else 9.0   # 左右のプレスが閉じるまでの時間
+        to_side = (S_IN - u) if (ph >= T_SIDE and u < S_IN) else 9.0   # 左右のプレスが閉じるまでの時間
         warn_s = max(0.0, 1 - to_side / WARN) if (to_side < WARN and not over) else 0.0
         for x, y, gg in fr["b"]:
             ctx.set_source_surface(ball_sprite(int(gg)), x - BR - 2, y - BR - 2)
             ctx.paint()
-        draw_press(ctx, press_y(tt), warn)
-        draw_sides(ctx, side_d(tt), tt)
+        draw_press(ctx, press_y(ph), warn)
+        draw_sides(ctx, side_d(ph), tt)
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()
         draw_side_housings(ctx, t)
