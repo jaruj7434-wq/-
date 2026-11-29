@@ -1,0 +1,24 @@
+{
+ "name": "20261129_gta6_giant_npc",
+ "source": "https://www.youtube.com/watch?v=bcv2e7NlDGM",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "narr_speed": 1.12,
+ "gap": 0.25,
+ "game_vol": 0.12,
+ "x": 0.5,
+ "title": ["GTA6", "謎の巨人NPCに遭遇"],
+ "hook": ["GTA6に", "巨人NPC!?"],
+ "outro": ["元動画は", "概要欄から!"],
+ "outro_sec": 3.0,
+ "credit": "素材: Tonhão da Silva (YouTube / CC BY)",
+ "segments": [
+  {"narr": "../03_edit/narr11/line1.mp3", "clips": [[49.5, 54.5]], "game_audio": false},
+  {"narr": "../03_edit/narr11/line2.mp3", "clips": [[2, 10]], "game_audio": false, "l1": "ブラジルの人気配信者", "l2": "うわさの巨人を探しに工場へ"},
+  {"narr": "../03_edit/narr11/line3.mp3", "clips": [[14, 20]], "game_audio": false, "l1": "現場は", "l2": "大パニック!"},
+  {"narr": "../03_edit/narr11/line4.mp3", "clips": [[44, 48]], "game_audio": false, "l1": "中に入ると…", "l2": "何かいる…!"},
+  {"narr": "../03_edit/narr11/line5.mp3", "clips": [[54.6, 56.2, 0.5, 1.4]], "game_audio": false, "l1": "いた!!", "l2": "とんでもなくデカい"},
+  {"narr": "../03_edit/narr11/line6.mp3", "clips": [[58.5, 64]], "game_audio": false, "l1": "まさかの", "l2": "ジャンプで一瞬で逃走!"},
+  {"narr": "../03_edit/narr11/line7.mp3", "clips": [[98, 106]], "game_audio": false, "l1": "出現場所", "l2": "マップのマークが黄色の時がチャンス"},
+  {"narr": "../03_edit/narr11/line8.mp3", "clips": [[116, 122]], "game_audio": false}
+ ]
+}

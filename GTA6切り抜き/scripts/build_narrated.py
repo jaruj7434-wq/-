@@ -45,13 +45,20 @@ def build(cfg, cfg_dir, src, outdir):
         clips = s["clips"]
         each = d / len(clips)
         vparts = []
-        for j, (c0, c1) in enumerate(clips):
-            ln = min(each, c1 - c0) if j < len(clips) - 1 else d - each * (len(clips) - 1)
+        for j, clip in enumerate(clips):
+            # clip: [開始, 終了] または [開始, 終了, 速度(0.5=1/2スロー), 拡大率(1.4=1.4倍ズーム)]
+            c0, c1 = clip[0], clip[1]
+            spd = clip[2] if len(clip) > 2 else 1.0
+            zm = clip[3] if len(clip) > 3 else 1.0
+            ln = min(each, (c1 - c0) / spd) if j < len(clips) - 1 else d - each * (len(clips) - 1)
             vp = os.path.join(tmp, f"v{i:02d}_{j}.mkv")
             vol = gvol if s.get("game_audio", True) else 0
-            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{c0:.3f}", "-t", f"{ln:.4f}", "-i", src,
-                 "-vf", "fps=30,format=yuv420p",
-                 "-af", f"volume={vol},aresample=48000,apad,atrim=0:{ln:.4f},afade=t=in:d=0.05,"
+            vf = f"setpts=PTS/{spd}," if spd != 1.0 else ""
+            if zm != 1.0:
+                vf += f"crop=iw/{zm}:ih/{zm},scale={sw}:{sh}:flags=lanczos,"
+            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{c0:.3f}", "-t", f"{ln * spd:.4f}", "-i", src,
+                 "-vf", vf + f"fps=30,format=yuv420p,tpad=stop_mode=clone:stop_duration={ln:.3f},trim=0:{ln:.4f}",
+                 "-af", f"atempo={max(0.5, spd)},volume={vol},aresample=48000,apad,atrim=0:{ln:.4f},afade=t=in:d=0.05,"
                         f"afade=t=out:st={max(0, ln-0.08):.4f}:d=0.08",
                  "-ac", "2", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-c:a", "pcm_s16le", vp])
             vparts.append(vp)
