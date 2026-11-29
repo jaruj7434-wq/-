@@ -1,5 +1,6 @@
 // ひと続きの世界：ジャングル → 川の峡谷 → 滝 → 火山の谷 → 溶岩洞窟 → 廃線の地下鉄 → 階段 → 夜の街
 import * as THREE from 'three';
+import { triplanar } from './lib.js';
 import { PI, clamp, ss, lerp, frac, fbm, rng, STD, xform, displace, mergeGeometries, chunkedInstances, cloneSet, win, canvas, tex } from './lib.js';
 import * as TX from './textures.js';
 import { Z, T_CLIFF, YR, T_FALL, YP, Y2, Y3, ROOF, T_SPLASH1, T_SPLASH2, STOMPS, zAt, seg1, segsOf, speedAt } from './player.js';
@@ -145,14 +146,28 @@ export function buildWorld(scene) {
   const canyonH = (x, z) => {
     const ax = Math.abs(x), w = canyonW(z);
     if (ax < w) return YR - 2.5;
-    const k = ax - w; return Math.min(YR - 2.5 + k * 3.2, 2 + 10 * fbm(x * 0.03, z * 0.03, 3)) + fbm(x * 0.15, z * 0.15, 3) * 3 * ss(k / 4);
+    const k = ax - w; return Math.min(YR - 2.5 + k * 3.2, 2 + 10 * fbm(x * 0.03, z * 0.03, 3)) + fbm(x * 0.15, z * 0.15, 3) * 3 * ss(k / 4)
+      + (fbm(z * 0.32, ax * 0.06, 4, 0, 31) - 0.5) * 5 * ss(k / 2) * (1 - ss((k - 14) / 6));   // 縦に走る浸食の溝
   };
-  const canyonMat = STD({ ...cloneSet(T.moss, 1, 1), roughness: 0.95 });
-  terrain(G1, { x0: -160, x1: 160, z0: Z.cliff, z1: Z.falls, step: 2, h: canyonH, mat: canyonMat, uv: 10 });
-  // 崖の壁（振り返ると見える）
-  { const g = new THREE.PlaneGeometry(90, 30, 60, 24); const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); pos.setXYZ(i, x, y + (YR + 0) / 2 - 1, -fbm(x * 0.12, y * 0.12, 4, 0, 7) * 4); }
-    g.computeVertexNormals(); const m = mesh(g, STD({ ...cloneSet(T.moss, 4, 2), roughness: 0.95 })); m.position.set(0, 0, Z.cliff - 1.5); G1.add(m); }
+  T.cliff = TX.cliffRock();
+  const rockMat = (wet = YR + 0.4) => triplanar(STD({ map: T.cliff.map, normalMap: T.cliff.normalMap, normalScale: new THREE.Vector2(1.4, 1.4), roughness: 0.92 }),
+    { scale: 0.07, top: T.moss, topScale: 0.12, wetY: wet, strata: 1 });
+  const canyonMat = rockMat();
+  terrain(G1, { x0: -160, x1: 160, z0: Z.cliff, z1: Z.falls, step: 1.5, h: canyonH, mat: canyonMat, uv: 10 });
+  // 切り立った崖の面（ジャングルの縁から川まで。-Z向き＝川から振り返ると見える）
+  const cliffWall = (zEdge, top, bot, { notchW = 0, x0 = -170, x1 = 170, step = 1.5, rows = 48, mat } = {}) => {
+    const g = new THREE.PlaneGeometry(x1 - x0, 1, Math.ceil((x1 - x0) / step), rows), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = -(pos.getX(i)) + (x0 + x1) / 2, v = 0.5 - pos.getY(i);             // v: 0=上端 1=下端
+      const ty = top(x), y = lerp(ty, bot, v);
+      const nk = notchW ? 1 - ss((Math.abs(x) - notchW + 1) / 4) : 0;
+      let bulge = (fbm(x * 0.07, y * 0.07, 5, 0, 61) - 0.5) * 7 + (fbm(x * 0.35, y * 0.025, 3, 0, 62) - 0.5) * 4 + v * v * v * 7;
+      bulge *= ss(v * 10) * (1 - nk);
+      pos.setXYZ(i, x, y, zEdge - bulge + nk * 2.5 * ss(v * 12));
+    }
+    g.computeVertexNormals(); const m = mesh(g, mat, { cast: true }); return m;
+  };
+  G1.add(cliffWall(Z.cliff, (x) => jungleH(x, Z.cliff + 0.3) + 0.2, YR - 4, { mat: rockMat() }));
   // 川
   const river = mesh(new THREE.PlaneGeometry(60, Z.cliff - Z.falls + 20), M.water); river.rotation.x = -PI / 2; river.position.set(0, YR, (Z.cliff + Z.falls) / 2 + 10); G1.add(river);
   // 急流の白波
@@ -203,18 +218,30 @@ export function buildWorld(scene) {
   const hand = grp(G1);
   const swArm = makeSwipeArm(); hand.add(swArm.root); swArm.inner.rotation.order = 'YXZ'; swArm.root.rotation.x = -PI / 2; hand.rotation.order = 'YXZ';
   hand.visible = false;
-  // 滝
-  const fallsH = YR - YP + 4;
-  { const g = new THREE.PlaneGeometry(320, fallsH + 30, 120, 40), pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); const yy = y + (YR + YP) / 2 + 13; pos.setXYZ(i, x, yy, (fbm(x * 0.06, y * 0.06, 4, 0, 9) - 0.5) * 8 - (Math.abs(x) < 16 ? 2 : 0)); }
-    g.computeVertexNormals(); const m = mesh(g, STD({ ...cloneSet(T.moss, 12, 3), roughness: 0.95 })); m.position.z = Z.falls - 3; G1.add(m); }
-  const fallMats = [0, 1].map((i) => { const t = T.streaks.clone(); t.needsUpdate = true; t.repeat.set(3, 2 + i); return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.9 - i * 0.3, depthWrite: false, side: THREE.DoubleSide, color: 0xeef6ff }); });
+  // 滝：台地の端（大断崖）＋ 川の切れ込みから落ちる、カーブした水のカーテン
+  const fallsH = YR - YP + 2, notchW = canyonW(Z.falls);
+  G1.add(cliffWall(Z.falls, (x) => (Math.abs(x) < notchW ? YR - 2.5 : canyonH(x, Z.falls + 0.4) + 0.3), YP - 8, { notchW, x0: -230, x1: 230, rows: 70, mat: rockMat(YP + 1) }));
+  const fallCurve = (u) => -3.8 * Math.sqrt(u) - 1.2 * u;      // 上から下へ：前へ少し張り出して落ちる
+  const fallMats = [0, 1, 2].map((i) => { const t = T.streaks.clone(); t.needsUpdate = true; t.repeat.set(4 + i, 1.5 + i * 0.6);
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: [0.95, 0.7, 0.5][i], depthWrite: false, side: THREE.DoubleSide, color: [0xf2f8ff, 0xdfeef8, 0xffffff][i], vertexColors: true, fog: true }); });
   const fallSheets = fallMats.map((m, i) => {
-    const g = new THREE.PlaneGeometry(32 - i * 4, fallsH, 16, 20), pos = g.attributes.position;
-    for (let k = 0; k < pos.count; k++) { const y = pos.getY(k), u = (fallsH / 2 - y) / fallsH; pos.setZ(k, -Math.sqrt(u) * 7 - i * 0.6); }
-    const s = mesh(g, m, { recv: false }); s.position.set(0, (YR + YP) / 2 + 1, Z.falls - 0.5); G1.add(s); return s;
+    const wd = notchW * 2 + 3 - i * 1.2, g = new THREE.PlaneGeometry(wd, fallsH, 40, 40), pos = g.attributes.position, col = [];
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k), y = pos.getY(k), u = (fallsH / 2 - y) / fallsH;
+      pos.setXYZ(k, x + Math.sin(u * 9 + x * 0.3 + i) * 0.4 * u, y, fallCurve(u) - i * 0.5 + (fbm(x * 0.2, u * 3, 2, 0, 70 + i) - 0.5) * 1.5 * u);
+      const edge = ss((wd / 2 - Math.abs(x)) / 3), top = ss(u / 0.02);
+      col.push(1, 1, 1, edge * top * (0.75 + 0.25 * fbm(x * 0.5, 0, 2, 0, 80 + i)));
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.computeVertexNormals();
+    const sm = mesh(g, m, { recv: false }); sm.position.set(0, YR + 0.1 - fallsH / 2, Z.falls - 0.3); sm.renderOrder = 2 + i; G1.add(sm); return sm;
   });
-  const mist = puffs(G1, [...Array(26).keys()].map((i) => ({ i, x: R.r(-18, 18), ph: R() })), T.puff, { color: 0xffffff, opacity: 0.45 });
+  // 滝口の白い泡
+  { const t = T.streaks.clone(); t.needsUpdate = true; t.repeat.set(6, 1);
+    const lip = mesh(new THREE.CylinderGeometry(0.55, 0.55, notchW * 2 + 2, 20, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.85, depthWrite: false, color: 0xffffff }), { recv: false });
+    lip.rotation.z = PI / 2; lip.position.set(0, YR + 0.15, Z.falls - 0.3); G1.add(lip); fallMats.push(lip.material); }
+  // 滝のまわりの岩
+  for (let i = 0; i < 12; i++) { const sd = i % 2 ? 1 : -1, sc = R.r(1.5, 4); const r = mesh(rockGeo(300 + i), M.moss, { cast: true }); r.scale.set(sc, sc * 0.8, sc); r.position.set(sd * (notchW + R.r(-1.5, 3)), YR - 1 + R.r(0, 1.5), Z.falls + R.r(0.5, 8)); r.rotation.y = R() * 6; G1.add(r); }
+  const mist = puffs(G1, [...Array(44).keys()].map((i) => ({ i, x: R.r(-notchW - 4, notchW + 4), ph: R(), big: R.r(0.8, 1.5) })), T.puff, { color: 0xffffff, opacity: 0.5 });
   // ゴリラ
   const gor = makeGorilla(); G1.add(gor.root);
   // ほこり（光の粒）
@@ -255,8 +282,8 @@ export function buildWorld(scene) {
     // 水
     M.water.normalMap.offset.set(0.02 * Math.sin(t * 0.1), t * 0.06);
     whiteM.opacity = 0.6 * ss((t - 130) / 4) * (t < 140 ? 1 : 0); T.streaks.offset.y = -t * 0.8;
-    fallMats.forEach((m, i) => { m.map.offset.y = t * (1.6 + i * 0.7); });
-    mist.forEach((p) => { const u = frac(t * 0.12 + p.ph); p.m.position.set(p.x + Math.sin(u * 6 + p.i) * 3, YP + 2 + u * 18, Z.falls - 6 - u * 10); p.m.scale.setScalar(8 + u * 18); p.m.material.opacity = 0.45 * Math.sin(PI * u); });
+    fallMats.forEach((m, i) => { m.map.offset.y = t * (1.4 + i * 0.6); });
+    mist.forEach((p) => { const u = frac(t * 0.1 + p.ph); p.m.position.set(p.x + Math.sin(u * 6 + p.i) * 3, YP + 1 + u * 16, Z.falls - 3 - u * 8); p.m.scale.setScalar((5 + u * 13) * p.big); p.m.material.opacity = 0.38 * Math.sin(PI * u) * ss((p.m.position.distanceTo(cam) - 6) / 18); });
     // 着水しぶき
     [[T_SPLASH1, YR], [T_SPLASH2, YP]].forEach(([ts, wy], j) => {
       const u = (t - ts) / 1.4;

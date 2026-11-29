@@ -192,7 +192,10 @@ export function centerAlpha(type, s, t) {
 export function drawCenterMove(ctx, t, s, u, W, H, sideDir) {
   const type = s.type, a = centerAlpha(type, s, t); if (a <= 0) return;
   const pose = poseFor(type, s, t, sideDir);
-  drawFigure(ctx, pose, W / 2, H * 0.67, 240 * u, u, a, true);
+  // 障害物（道の中央）と重ならないよう、画面右寄りに小さめに出す
+  const cx = W * 0.8, gy = H * 0.6;
+  ctx.save(); ctx.globalAlpha = a * 0.9; const gr = ctx.createRadialGradient(cx, gy - 130 * u, 10 * u, cx, gy - 130 * u, 230 * u); gr.addColorStop(0, "rgba(0,0,0,0.45)"); gr.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gr; ctx.fillRect(cx - 240 * u, gy - 370 * u, 480 * u, 480 * u); ctx.restore();
+  drawFigure(ctx, pose, cx, gy, 150 * u, u, a, true);
 }
 
 // 左下のお手本パネル

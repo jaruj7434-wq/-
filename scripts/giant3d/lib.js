@@ -144,3 +144,41 @@ export function chunkedInstances(parent, geo, mat, list, chunk = 80, { castShado
 }
 
 export const STD = (o) => new THREE.MeshStandardMaterial(o);
+
+// ---- トライプラナー（ワールド座標で3方向から貼る）：崖の縦面でもテクスチャが伸びない ----
+// top: 上向きの面だけ別の素材（苔など）に。wetY: その高さより下を濡れた暗い岩に。strata: 地層の縞。
+export function triplanar(mat, { scale = 0.12, top = null, topScale = scale, wetY = -1e9, strata = 0 } = {}) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTS = { value: scale }; sh.uniforms.uTopS = { value: topScale }; sh.uniforms.uWetY = { value: wetY }; sh.uniforms.uStrata = { value: strata };
+    sh.uniforms.uTopMap = { value: top?.map || mat.map }; sh.uniforms.uTopN = { value: top?.normalMap || mat.normalMap };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vTW; varying vec3 vTN; uniform float uTS, uTopS, uWetY, uStrata; uniform sampler2D uTopMap, uTopN;
+vec3 triW() { vec3 w = pow(abs(normalize(vTN)), vec3(6.0)); return w / (w.x + w.y + w.z); }
+float topK() { return smoothstep(0.55, 0.8, normalize(vTN).y); }`)
+      .replace('#include <map_fragment>', `{
+  vec3 w = triW(); float tk = topK();
+  vec4 cx = texture2D(map, vTW.zy * uTS), cy = texture2D(map, vTW.xz * uTS), cz = texture2D(map, vTW.xy * uTS);
+  vec4 c = cx * w.x + cy * w.y + cz * w.z;
+  vec4 ct = texture2D(uTopMap, vTW.xz * uTopS);
+  c = mix(c, ct, tk);
+  float band = 0.5 + 0.5 * sin(vTW.y * 0.35 + 2.0 * cz.r + 1.5 * cx.g + vTW.x * 0.02);
+  c.rgb *= mix(1.0, 0.85 + 0.25 * band, uStrata * (1.0 - tk));
+  c.rgb *= mix(0.5, 1.0, smoothstep(uWetY, uWetY + 2.5, vTW.y));
+  diffuseColor *= c;
+}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * mix(0.35, 1.0, smoothstep(uWetY, uWetY + 2.5, vTW.y));`)
+      .replace('#include <normal_fragment_maps>', `{
+  vec3 w = triW(); vec3 n = normalize(vTN); float tk = topK();
+  vec3 tx = texture2D(normalMap, vTW.zy * uTS).xyz * 2.0 - 1.0, ty = texture2D(normalMap, vTW.xz * uTS).xyz * 2.0 - 1.0, tz = texture2D(normalMap, vTW.xy * uTS).xyz * 2.0 - 1.0;
+  vec3 tt = texture2D(uTopN, vTW.xz * uTopS).xyz * 2.0 - 1.0; ty = mix(ty, tt, tk);
+  tx.xy *= normalScale; ty.xy *= normalScale; tz.xy *= normalScale;
+  tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x); ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y); tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+  vec3 wn = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+  normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
+}`);
+  };
+  mat.customProgramCacheKey = () => 'tri' + scale + (top ? 't' : '') + wetY + strata;
+  return mat;
+}

@@ -141,7 +141,9 @@ export function puff(soft = 1) {
 export function streaks() {
   const c = canvas(256, 512), g = c.getContext('2d'), im = g.createImageData(256, 512);
   for (let y = 0; y < 512; y++) for (let x = 0; x < 256; x++) {
-    const n = fbm(x / 6, y / 90, 4, 0, 121), m = fbm(x / 30, y / 30, 3, 0, 122);
+    // 上下左右がつながる（タイルの継ぎ目が出ない）ようにクロスフェード
+    const sm = (f) => { const wx = x / 256, wy = y / 512; return (f(x, y) * (1 - wx) + f(x - 256, y) * wx) * (1 - wy) + (f(x, y - 512) * (1 - wx) + f(x - 256, y - 512) * wx) * wy; };
+    const n = sm((a, b) => fbm(a / 6, b / 90, 4, 0, 121)), m = sm((a, b) => fbm(a / 30, b / 30, 3, 0, 122));
     const a = clamp((n - 0.3) * 2.2) * (0.5 + 0.5 * m);
     const i = (y * 256 + x) * 4; im.data[i] = 225 + 30 * n; im.data[i + 1] = 235 + 20 * n; im.data[i + 2] = 245; im.data[i + 3] = 255 * a;
   }
@@ -223,4 +225,13 @@ export function trainSide() {
   g.globalAlpha = 1;
   const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0.35)'); gr.addColorStop(0.2, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,20,10,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   return tex(c, { wrap: false });
+}
+// 峡谷の崖（層になった砂岩＋縦のひび）
+export function cliffRock() {
+  return pbrTextures(S, (u, v) => {
+    const layers = Math.abs(Math.sin((v + fbm(u * 3, v * 3, 3, 3, 141) * 0.15) * PI * 10)) ** 0.6;
+    const crack = Math.min(1, Math.abs(fbm(u * 14, v * 3, 3, 14, 142) - 0.5) * 9);
+    return layers * 0.1 + fbm(u * 10, v * 10, 6, 10, 143) * 0.65 + crack * 0.25;
+  }, (u, v, h) => { const t = fbm(u * 4, v * 8, 4, 4, 144); return mix3(mix3([78, 72, 64], [134, 126, 112], h), [88, 98, 80], ss((t - 0.55) * 4) * 0.55); },
+  { normalStrength: 4, roughFn: (u, v, h) => 0.8 + 0.15 * (1 - h) });
 }

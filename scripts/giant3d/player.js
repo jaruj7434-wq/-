@@ -41,8 +41,8 @@ function speedRaw(t, s) {
     case 'cliff': return t < 115.3 ? 2.5 : t < T_CLIFF ? 8 : 5;
     case 'river': return 3;
     case 'rapids': return lerp(3, 9, ss((t - s.t0) / (s.t1 - s.t0)));
-    case 'waterfall': return t < T_SPLASH2 ? 4 : 2;
-    case 'shore': return t < 143.5 ? 2.5 : t < 145 ? 1.5 : 0;
+    case 'waterfall': return 4;
+    case 'shore': return t < 143.5 ? 5 : t < 145 ? 2 : 0;
   }
   return 7;
 }
@@ -185,12 +185,12 @@ export function cameraState(t) {
   // 滝から落ちる → 滝つぼ → 岸へ
   if (t >= T_FALL && t < 145) {
     const u = t - T_FALL;
-    if (t < T_SPLASH2) { y = YR + 0.45 - 5 * u * u; pitch = -0.15 - 0.75 * ss(u / 1.2); roll = 0.1 * Math.sin(u * 3); }
+    if (t < T_SPLASH2) { y = YR + 0.45 - 5 * u * u; pitch = -0.12 - 0.42 * ss(u / 1.4); roll = 0.1 * Math.sin(u * 3); }
     else {
       const d = t - T_SPLASH2;
       y = YP + bob(0.1) - 1.4 * Math.sin(PI * clamp(d / 0.9));
       uw = clamp(1 - Math.abs(d - 0.45) / 0.45);
-      pitch = -0.9 * (1 - ss((d - 0.4) / 1.2)) + 0.02;
+      pitch = -0.9 * (1 - ss((d - 0.4) / 1.2)) + 0.02 + 0.32 * look;
       if (t > 143.5) { const c = ss((t - 143.5) / 1.5); y = lerp(y, Y2 + 1.6, c); pitch = lerp(pitch, -0.25, Math.sin(PI * c)); }
     }
   }
