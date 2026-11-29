@@ -17,3 +17,9 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 - face: Extreme close-up of a ghost woman's face, frontal, pale skin, hollow eyes, wet black hair, nurse cap, harsh light from above, black background
 - wall / floor / ceil / door: flat orthographic texture photos of an abandoned Japanese hospital, evenly lit
 - blood: dried blood splatter and bloody handprints, transparent background
+
+## 走るコマ(nurse_run.png)
+- 動画 job_id: 4700e003-6e6f-4813-9313-0f3f10131459(Seedance 2.5 / omni_reference / 720p / 5秒 / 音なし)
+- 最初のコマ:nurse.png を緑の背景(#00B140)に置いた画像(assets/source/tousou/nurse_green.jpg)
+- プロンプト要旨:固定カメラ、緑背景。看護師がその場でこちらに向かって全力で走る(ルームランナーのように位置は動かない)
+- 24fps で書き出した 81〜111 コマ目(つなぎ目が目立たない2歩分のループ)を緑抜きし、6x6 に並べた(30コマ使用)

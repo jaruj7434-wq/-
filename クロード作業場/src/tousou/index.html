@@ -107,7 +107,7 @@ import * as THREE from 'three';
     get(k, fb) { try { const v = localStorage.getItem(k); return v == null ? fb : JSON.parse(v); } catch (e) { return fb; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   };
-  let best = store.get('tousou-hospital-best', null);
+  let best = store.get('tousou-hospital-best2', null);
 
   // ---------- 音(すべてその場で合成) ----------
   let actx = null, master = null, muted = !!store.get('tousou-mute', false), noiseBuf = null;
@@ -533,15 +533,40 @@ import * as THREE from 'three';
   decal('C', 128, -1, 1.1, 1.0); decal('L', 160, 1, 1.2, 1.1); decal('L', 176, 0, 0, 1.7, bloodMat, 1.2); decal('L', 198, -1, 1.5, 1.0, scrawlMat);
   decal('R', 162, 0, 0, 1.5, bloodMat, 0.3); decal('R', 176, -1, 1.2, 1.0, bloodMat, 0.2); decal('R', 198, 1, 1.4, 1.0, scrawlMat);
 
-  place(gurney(), 'C', 34, -0.1, Math.PI / 2 + 0.15);
-  place(wheelchair(), 'C', 46, -0.85, Math.PI + 0.4);
-  place(ceilingCollapse(), 'C', 58);
+  function pipe() {   // 天井から外れて垂れた配管と電線
+    const g = new THREE.Group();
+    const pm = new THREE.MeshStandardMaterial({ color: 0x5b5148, roughness: 0.6, metalness: 0.5 });
+    const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, HW * 2.2, 10), pm); pp.rotation.z = Math.PI / 2 + 0.12; pp.position.y = 1.3; g.add(pp);
+    const cable = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6 });
+    for (const [x, len] of [[-1.2, 1.6], [-0.5, 1.5], [0.2, 1.7], [0.9, 1.45], [1.3, 1.6]]) g.add(cyl(0.012, len, cable, x, CH - len / 2, 0.15));
+    return g;
+  }
+  function ivStands() {   // 倒れた点滴台が数本
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Group(); st.position.set((i - 1) * 0.3, 0, (i % 2) * 0.3);
+      st.add(cyl(0.015, 1.9, M.steel, 0, 0.95, 0)); st.add(box(0.5, 0.03, 0.03, M.steel, 0, 1.85, 0));
+      const bag = box(0.12, 0.2, 0.04, new THREE.MeshStandardMaterial({ color: 0xc7d6c9, roughness: 0.3, transparent: true, opacity: 0.8 }), 0.2, 1.7, 0); st.add(bag);
+      for (let k = 0; k < 4; k++) st.add(box(0.3, 0.02, 0.02, M.steel, 0, 0.05, 0).rotateY(k * Math.PI / 4));
+      st.rotation.z = (i - 1) * 0.15; g.add(st);
+    }
+    return g;
+  }
+  // 合図の種類ごとに、障害物を順番に入れ替えて置く
+  const OBS_MAKE = {
+    up: [() => [gurney(), 0, Math.PI / 2 + 0.12], () => [cart(), 0, Math.PI / 2 - 0.1], () => [gurney(), 0.1, Math.PI / 2 - 0.2]],
+    down: [() => [ceilingCollapse(), 0, 0], () => [pipe(), 0, 0], () => [curtain(), 0, 0]],
+    side: [() => [bed(), 0.75, 0.2], () => [wheelchair(), 0.8, Math.PI + 0.4], () => [ivStands(), 0.75, 0], () => [bed(), 0.8, -0.25]],
+  };
+  const obsCount = { up: 0, down: 0, side: 0 };
+  function placeObstacle(route, e) {
+    const k = e.type === 'up' || e.type === 'down' ? e.type : 'side';
+    const [obj, la, yawAdd] = OBS_MAKE[k][obsCount[k]++ % OBS_MAKE[k].length]();
+    const lat = k === 'side' ? (e.type === 'left' ? 1 : -1) * la : la;   // 左によけるなら障害物は右側
+    place(obj, route, e.s, lat, yawAdd);
+  }
   place(locker(), 'C', 76, HW - 0.25);
-  place(bed(), 'C', 112, 0.75, 0.2);
-  place(cart(), 'L', 186, 0, Math.PI / 2 - 0.1);
   const hDoor = place(heavyDoor(), 'L', 150);
-  place(curtain(), 'R', 150);
-  place(bed(), 'R', 184, -0.8, -0.3);
 
   // ---------- 追ってくる看護師(実写の全身写真を、いつもこちらを向く板にして立たせる) ----------
   const NH = 2.02;   // 背の高さ(m)
@@ -551,7 +576,7 @@ import * as THREE from 'three';
   });
   function buildNurse() {
     const root = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ map: nurseFallback, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, emissive: 0xffffff, emissiveMap: nurseFallback, emissiveIntensity: 0.05 });
+    const mat = new THREE.MeshStandardMaterial({ map: nurseFallback, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, emissive: 0xffffff, emissiveMap: nurseFallback, emissiveIntensity: 0.12 });
     const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     sprite.scale.set(NH * 0.555, NH, 1); sprite.position.y = NH / 2;
     const pivot = new THREE.Group(); pivot.add(sprite); root.add(pivot);
@@ -568,13 +593,31 @@ import * as THREE from 'three';
   const nurseLight = new THREE.PointLight(0xa8c0ff, 2.2, 4.5, 2);
   scene.add(nurseLight);
   const NU = { mode: 'stand', phase: 0, s: -19, lat: 0.25, route: 'C', twitch: 0, glitch: 0, tilt: 0 };
+  // 走るコマ(動画から切り出した連番を1枚に並べた画像)。読み込めたら走るときに使う
+  const RUN = { file: 'nurse_run.png', cols: 6, rows: 6, n: 30, fps: 24, aspect: 0.5155, h: 1.05 };   // Higgsfield の動画から30コマ
+  let runTex = null, standMap = null;
+  loader.load('tex/' + RUN.file, tx => {
+    tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(1 / RUN.cols, 1 / RUN.rows); tx.anisotropy = 4;
+    runTex = tx;
+  }, undefined, () => {});
   function poseNurse(dt, t) {
-    const { sprite, pivot } = nurse.userData;
-    const m = NU.mode, run = m === 'run' || m === 'lunge', walk = m === 'walk';
+    const { sprite, pivot, mat } = nurse.userData;
+    const m = NU.mode, walk = m === 'walk';
+    const run = m === 'run' || m === 'lunge';
+    const film = run && runTex;   // 本物の走る動き
+    if (film && mat.map !== runTex) { standMap = mat.map; mat.map = runTex; mat.emissiveMap = runTex; }
+    if (!film && standMap && mat.map === runTex) { mat.map = standMap; mat.emissiveMap = standMap; }
+    if (film) {
+      NU.frame = (NU.frame || 0) + dt * RUN.fps * (m === 'lunge' ? 1.3 : 1);
+      const f = Math.floor(NU.frame) % RUN.n;
+      runTex.offset.set((f % RUN.cols) / RUN.cols, 1 - (Math.floor(f / RUN.cols) + 1) / RUN.rows);
+    }
     NU.phase += dt * (run ? 12 : walk ? 5 : 0);
     // 走り:上下にゆれ、左右に体をふる。ときどきコマ飛びのように「ずれる」
-    sprite.position.y = NH / 2 + (run ? Math.abs(Math.sin(NU.phase)) * 0.08 : walk ? Math.abs(Math.sin(NU.phase)) * 0.025 : Math.sin(t * 1.7) * 0.004);
-    sprite.position.x = run ? Math.sin(NU.phase * 0.5) * 0.06 : 0;
+    const hh = film ? NH * RUN.h : NH;
+    sprite.scale.y = hh;
+    sprite.position.y = hh / 2 + (run && !film ? Math.abs(Math.sin(NU.phase)) * 0.08 : walk ? Math.abs(Math.sin(NU.phase)) * 0.025 : film ? 0 : Math.sin(t * 1.7) * 0.004);
+    sprite.position.x = run && !film ? Math.sin(NU.phase * 0.5) * 0.06 : 0;
     NU.twitch -= dt;
     if (NU.twitch < 0) { NU.twitch = (run ? 0.25 : 0.8) + Math.random() * (run ? 0.6 : 2.2); NU.glitch = 0.07 + Math.random() * 0.06; NU.gx = (Math.random() - 0.5) * 0.3; NU.gr = (Math.random() - 0.5) * 0.25; }
     NU.glitch -= dt;
@@ -583,8 +626,8 @@ import * as THREE from 'three';
     const targetTilt = m === 'peek' ? 0.2 : m === 'stand' ? 0.07 : 0;
     NU.tilt += (targetTilt - NU.tilt) * Math.min(1, dt * 1.5);
     pivot.rotation.z = NU.tilt + (run ? Math.sin(NU.phase * 0.5) * 0.04 : 0) + (gl ? NU.gr : 0);
-    pivot.rotation.x = run ? -0.08 : 0;   // 前のめり
-    sprite.scale.x = NH * nurseAspect * (gl ? 1.08 : 1);
+    pivot.rotation.x = run && !film ? -0.08 : 0;   // 前のめり
+    sprite.scale.x = hh * (film ? RUN.aspect : nurseAspect) * (gl ? 1.08 : 1);
   }
   let nurseAspect = 0.555;
 
@@ -613,30 +656,49 @@ import * as THREE from 'three';
 
   // ---------- 遊びの流れ(イベント) ----------
   // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
+  // 障害物は 5〜6m おきに続けて並べる(1つ抜けても、すぐ次が来る)
+  const Z1 = [4.2, 1.5], Z2 = [3.8, 1.7], Z3 = [3.5, 1.8];
   const EVENTS = {
     C: [
-      { type: 'mash', s: 0.2, dur: 3.6, title: '逃げろ', glance: true },
-      { type: 'up', s: 34, title: '跳べ', zone: [4.2, 1.4] },
-      { type: 'right', s: 46, title: 'よけろ', zone: [4.2, 1.6] },
-      { type: 'down', s: 58, title: 'しゃがめ', zone: [3.9, 1.6] },
+      { type: 'mash', s: 0.2, dur: 3.4, title: '逃げろ', glance: true },
+      { type: 'up', s: 30, title: '跳べ', zone: Z1 },
+      { type: 'right', s: 36, title: 'よけろ', zone: Z1 },
+      { type: 'down', s: 42, title: 'しゃがめ', zone: Z1 },
+      { type: 'left', s: 51, title: 'よけろ', zone: Z1 },
+      { type: 'up', s: 57, title: '跳べ', zone: Z1 },
       { type: 'hide', s: 76, title: '隠れろ' },
-      { type: 'mash', s: 80, dur: 2.8, title: '走れ', glance: true },
-      { type: 'left', s: 112, title: 'よけろ', zone: [3.8, 1.7] },
-      { type: 'choice', s: 122, title: 'どっちに逃げる' },
+      { type: 'mash', s: 80, dur: 1.9, title: '走れ', glance: true },
+      { type: 'up', s: 106, title: '跳べ', zone: Z2 },
+      { type: 'left', s: 111, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 116, title: 'しゃがめ', zone: Z2 },
+      { type: 'right', s: 121, title: 'よけろ', zone: Z2 },
+      { type: 'choice', s: 125, title: 'どっちに逃げる' },
     ],
     L: [
       { type: 'circle', s: 150, title: '回せ', win: 4.5 },
-      { type: 'up', s: 186, title: '跳べ', zone: [3.6, 1.8] },
-      { type: 'mash', s: 190, dur: 2.4, title: '走れ', glance: true },
+      { type: 'up', s: 157, title: '跳べ', zone: Z2 },
+      { type: 'down', s: 162, title: 'しゃがめ', zone: Z2 },
+      { type: 'right', s: 177, title: 'よけろ', zone: Z3 },
+      { type: 'up', s: 182, title: '跳べ', zone: Z3 },
+      { type: 'left', s: 187, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 192, title: 'しゃがめ', zone: Z3 },
+      { type: 'mash', s: 195, dur: 1.8, title: '走れ', glance: true },
       { type: 'elev', s: 210.9, title: '閉めろ！' },
     ],
     R: [
-      { type: 'down', s: 150, title: 'しゃがめ', zone: [3.6, 1.8] },
-      { type: 'right', s: 184, title: 'よけろ', zone: [3.5, 1.8] },
-      { type: 'mash', s: 190, dur: 2.4, title: '走れ', glance: true },
+      { type: 'down', s: 143, title: 'しゃがめ', zone: Z2 },
+      { type: 'up', s: 148, title: '跳べ', zone: Z2 },
+      { type: 'left', s: 153, title: 'よけろ', zone: Z2 },
+      { type: 'right', s: 158, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 176, title: '跳べ', zone: Z3 },
+      { type: 'down', s: 181, title: 'しゃがめ', zone: Z3 },
+      { type: 'right', s: 186, title: 'よけろ', zone: Z3 },
+      { type: 'left', s: 191, title: 'よけろ', zone: Z3 },
+      { type: 'mash', s: 195, dur: 1.8, title: '走れ', glance: true },
       { type: 'elev', s: 210.9, title: '閉めろ！' },
     ],
   };
+  for (const r of ['C', 'L', 'R']) for (const e of EVENTS[r]) if (['up', 'down', 'left', 'right'].includes(e.type)) placeObstacle(r, e);
   const OBST = { up: 1, down: 1, left: 1, right: 1 };
   const PRE = { up: 9, down: 9, left: 9, right: 9, circle: 2.4 };   // 合図が出る距離(m)。スローにはしない
   const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ' };
@@ -662,16 +724,8 @@ import * as THREE from 'three';
   }
   function setState(st) { state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over'; }
 
-  function judge(r, e) {
-    const k = r < 0.4 ? 'PERFECT' : r < 0.7 ? 'GREAT' : 'GOOD';
-    const p = k === 'PERFECT' ? 1000 : k === 'GREAT' ? 700 : 450;
-    judges[k]++; pts += p;
-    popup = { text: k, sub: '+' + p, t: 0, color: k === 'PERFECT' ? C.gold : C.ink };
-    sfx.good();
-  }
   function succeed(e, r) {
     e.st = 'ok'; cur = null; timeScale = 1;
-    if (r != null) judge(r, e);
     if (OBST[e.type]) { sfx.whoosh(); e.actS = s; }
   }
   function die(e, why) {
@@ -790,7 +844,7 @@ import * as THREE from 'three';
     }
     if (state === 'run') {
       runTime += rdt;
-      vTarget = 6.4;
+      vTarget = route ? 7.0 : 6.4;   // 分かれ道の先は少し速い
       lookSpeed = 6;
       look = 0;
       // 合図の開始
@@ -945,23 +999,24 @@ import * as THREE from 'three';
     faceLight.intensity = state === 'dead' && stateT < 1.2 ? 2.2 : state === 'ending' && stateT > 4.2 && stateT < 7.0 ? 0.9 : 0;
   }
 
+  // 点数はなし。逃げ切った時間(速いほど上)と、どこまで行けたか(%)だけを記録する
   function finish() {
-    const timeBonus = Math.max(0, Math.round((80 - runTime) * 30));
-    const score = Math.max(0, pts + timeBonus);
-    const rank = score >= 11500 ? 'S' : score >= 9500 ? 'A' : score >= 7000 ? 'B' : 'C';
-    result = { score, rank, timeBonus, time: runTime };
-    newBest = !best || score > best.score;
-    if (newBest) { best = { score, rank }; store.set('tousou-hospital-best', best); }
-    const text = `逃走POV「深夜病棟」から逃げ切った。\nランク${rank} / ${score}点\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    const time = runTime;
+    result = { time };
+    newBest = !best || !best.time || time < best.time;
+    best = { time: newBest ? time : best.time, prog: 100 };
+    store.set('tousou-hospital-best2', best);
+    const text = `逃走POV「深夜病棟」から逃げ切った。\nタイム ${time.toFixed(1)}秒\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
     shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     copyBtn.dataset.text = text;
     setState('result');
   }
   function gameOver() {
-    const total = PATHS.R.total;
-    const prog = Math.min(99, Math.round(s / total * 100));
-    result = { over: true, prog, score: pts, why: DEATH_MSG[deadWhy] || '' };
-    const text = `逃走POV「深夜病棟」…${prog}%地点で、つかまった。\n${pts}点\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    const prog = Math.min(99, Math.round(s / PATHS.R.total * 100));
+    result = { over: true, prog, why: DEATH_MSG[deadWhy] || '' };
+    newBest = !best || (!best.time && prog > (best.prog || 0));
+    if (newBest) { best = { prog }; store.set('tousou-hospital-best2', best); }
+    const text = `逃走POV「深夜病棟」…${prog}%地点で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
     shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     copyBtn.dataset.text = text;
     setState('over');
@@ -1103,7 +1158,7 @@ import * as THREE from 'three';
       text('一度でもミスしたら、終わり。', W / 2, 300, 13, C.red, { w: 600, ls: 3, a: 0.9 });
       text('タップでスタート', W / 2, 500, 17, C.ink, { a: 0.55 + Math.sin(t * 3) * 0.4, ls: 3 });
       text('音が出ます。イヤホン推奨', W / 2, 532, 11, C.ink, { w: 600, a: 0.6 });
-      if (best) text('ハイスコア ' + best.score + '点 / ランク' + best.rank, W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
+      if (best) text(best.time ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : '最高到達 ' + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
       return;
     }
     if (state === 'intro' && stateT < 2.8) {
@@ -1143,9 +1198,9 @@ import * as THREE from 'three';
       text(result.why, W / 2, 190, 13, C.ink, { w: 600, a: 0.8, ls: 2 });
       text('到達', W / 2, 262, 12, C.ink, { w: 600, a: 0.7 });
       text(result.prog + '%', W / 2, 310, 56, C.ink);
+      if (newBest) text('最高到達を更新', W / 2, 432, 11, C.gold, { w: 600 });
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 356, W - 140, 3);
       ctx.fillStyle = C.red; ctx.fillRect(70, 356, (W - 140) * result.prog / 100, 3);
-      text(result.score + '点', W / 2, 400, 18, C.ink, { ls: 2 });
       text('ミスは1回まで。もう一度、最初から。', W / 2, 470, 12, C.ink, { w: 600, a: 0.75 });
       if (stateT > 1.2) text('画面をタップで、すぐにもう一度', W / 2, 500, 11, C.gold, { w: 600, a: 0.5 + Math.sin(t * 3) * 0.35 });
     }
@@ -1163,19 +1218,12 @@ import * as THREE from 'three';
     }
     if (state === 'result' && result) {
       ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, W, H);
-      text('SURVIVED', W / 2, 96, 34, C.green, { ls: 6, glow: 'rgba(116,224,168,0.7)' });
-      text('深夜病棟から、逃げ切った。', W / 2, 132, 12, C.ink, { w: 600, a: 0.8, ls: 2 });
-      text('ランク', W / 2, 186, 12, C.ink, { w: 600, a: 0.7 });
-      text(result.rank, W / 2, 236, 76, result.rank === 'S' ? C.gold : C.ink, { glow: result.rank === 'S' ? 'rgba(242,193,78,0.6)' : null });
-      text(result.score + '点', W / 2, 300, 26, C.ink, { ls: 2 });
-      if (newBest) text('ハイスコア更新', W / 2, 328, 12, C.gold, { w: 600 });
-      const rows = [['PERFECT', judges.PERFECT + '回'], ['GREAT', judges.GREAT + '回'], ['GOOD', judges.GOOD + '回'], ['リトライ', deaths + '回'], ['クリアタイム', result.time.toFixed(1) + '秒']];
-      rows.forEach(([k, val], i) => {
-        const y = 370 + i * 30;
-        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(60, y + 13, W - 120, 1);
-        text(k, 66, y, 13, C.ink, { w: 600, align: 'left', a: 0.85 });
-        text(val, W - 66, y, 14, C.ink, { align: 'right' });
-      });
+      text('SURVIVED', W / 2, 130, 34, C.green, { ls: 6, glow: 'rgba(116,224,168,0.7)' });
+      text('深夜病棟から、逃げ切った。', W / 2, 168, 12, C.ink, { w: 600, a: 0.8, ls: 2 });
+      text('クリアタイム', W / 2, 250, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.time.toFixed(1) + '秒', W / 2, 300, 48, C.ink, { ls: 2 });
+      text(newBest ? 'ベストタイム更新' : 'ベスト ' + best.time.toFixed(1) + '秒', W / 2, 346, 12, newBest ? C.gold : C.ink, { w: 600, a: 0.85 });
+      text('ルート:' + (route === 'L' ? '手術棟' : '病棟'), W / 2, 420, 12, C.ink, { w: 600, a: 0.7 });
     }
   }
 
