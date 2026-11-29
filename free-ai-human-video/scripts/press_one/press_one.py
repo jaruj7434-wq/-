@@ -45,14 +45,14 @@ SR = 48000
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 X0, X1, Y0, Y1 = 120.0, 960.0, 520.0, 1540.0   # 部屋
-BR = float(os.environ.get("BR", 14.0))           # ボールの半径
+BR = float(os.environ.get("BR", 9.0))           # ボールの半径
 SPEED = float(os.environ.get("SPEED", 700.0))
 START = int(os.environ.get("START", 1))
-TARGET = int(os.environ.get("TARGET", 16))
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 40.0))
+TARGET = int(os.environ.get("TARGET", 1000))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 60.0))
 SPRAY = 500.0
 GRAV = float(os.environ.get("GRAV", 700.0))
-PW = float(os.environ.get("PW", 760.0))         # プレスの横はば
+PW = float(os.environ.get("PW", 420.0))         # プレスの横はば
 PH = float(os.environ.get("PH", 300.0))         # はさまれる高さ(床からここまで)
 PX = (X0 + X1) / 2
 PERIOD = float(os.environ.get("PERIOD", 2.6))   # プレスが落ちる間かく
@@ -586,7 +586,7 @@ def render(seed):
     draw_frame_back(bc)
     front = make_front()
     shake = 0.0
-    pops, misses = [], []
+    pops = []
     ev_i = 0
     frozen = None
     for fi, fr in enumerate(frames):
@@ -614,8 +614,6 @@ def render(seed):
                 shake = 16 if d[1] else 9
                 if d[1]:
                     pops.append([et, d[0], d[1]])
-                else:
-                    misses.append([et, d[0]])
             ev_i += 1
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
@@ -642,13 +640,6 @@ def render(seed):
                      rgb=(1, 0.9, 0.4), alpha=1 - age / 0.7)
                 keep.append(p)
         pops = keep
-        keep = []
-        for m in misses:   # 空振り「スカッ」
-            age = t - m[0]
-            if age < 0.6:
-                chic(ctx, "スカッ", PX, Y1 - PBLK - 150 - 30 * age, 60, rgb=(0.7, 0.75, 0.85), alpha=0.85 * (1 - age / 0.6), weight="Medium")
-                keep.append(m)
-        misses = keep
         n = min(fr["n"], TARGET)
         chic(ctx, f"{TARGET}個いける？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
         chic(ctx, f"{n}", W / 2 - 110, 340, 90, rgb=(1, 1, 1), weight="Medium")
