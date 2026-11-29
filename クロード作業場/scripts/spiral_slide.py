@@ -30,6 +30,7 @@ ap.add_argument("--start", type=int, default=1, help="書き出し開始フレ�
 ap.add_argument("--render", type=str, default=None)
 ap.add_argument("--save", type=str, default=None)
 ap.add_argument("--report", action="store_true")
+ap.add_argument("--track", default=None, help="毎フレームの棒の位置を CSV に書き出す(効果音づくり用)")
 # 調整用
 ap.add_argument("--k", type=float, default=None)
 ap.add_argument("--bend", type=float, default=None)
@@ -553,12 +554,20 @@ def progress():
     return u, d, c.z, in_cup, c
 
 
-if args.report or args.render or args.still is not None or args.save:
+if args.report or args.track or args.render or args.still is not None or args.save:
+    trk = open(args.track, "w") if args.track else None
+    if trk:
+        trk.write("frame,u,off,x,y,z,in_cup\n")
     for fr in range(1, args.frames + 1):
         scene.frame_set(fr)
+        if trk:
+            u, d, z, inc, c = progress()
+            trk.write(f"{fr},{u:.4f},{d:.4f},{c.x:.4f},{c.y:.4f},{c.z:.4f},{int(inc)}\n")
         if args.report and (fr % 5 == 0 or fr == 1):
             u, d, z, inc, c = progress()
             print(f"REPORT f={fr} u={u:.2f} off={d:.2f} z={z:.2f} cup={int(inc)} x={c.x:.2f} y={c.y:.2f}")
+    if trk:
+        trk.close()
 scene.frame_start = max(1, args.start)
 if args.save:
     bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath(args.save))

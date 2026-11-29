@@ -28,3 +28,11 @@
 - 25〜50%: 金属が大理石を滑る音、落下音
 - 75%: 縁で揺れる「カタカタ」→「ポトン」
 - 100%: ぬるっと滑る音 →「ちゅぽん」(slime / squish / plop)
+
+## 効果音(実装済み: `scripts/make_sfx.py`)
+外部素材は使わず、numpy で音を合成している(ライセンス表記は不要)。
+1. 各段階の軌跡を書き出す: `spiral_slide.py --soft N --frames F --start 21 --track trk/sN.csv`
+2. 音を作る: `python make_sfx.py trk sfx.wav`
+3. 映像と合わせる: `ffmpeg -i spiral_4k.mp4 -i sfx.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k out.mp4`
+- 滑る音は棒の速さに合わせて大きくなる。衝突の音は、軌跡で急に減速したフレームに置く
+- 0% は剛体のため軌跡 CSV が取れないので、4K の書き出し画像から計測したタイミングを使う(`EVENTS_0`)
