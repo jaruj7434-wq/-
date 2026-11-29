@@ -1,10 +1,10 @@
 """「巨大プレスにはさまれると2倍に増えるボール、目標までいける?」
-部屋の中をボールがはね回る(重力あり・床や壁で弾性的にはね返る。エネルギー=速さと高さの合計はいつも同じ)。はじめはボール1個。
-部屋の下のまん中に、巨大プレスが1台だけ。PERIOD 秒に1回だけ落ちてくる(落ちる前に影で予告)。
-プレスは本当にボールを押す物体。落ちてくるあいだだけは下のボールを押しのけず、床まで落ちたときに
-プレスと床のあいだ(またはプレスの中)にいたボールが、はさまれて次の色のボール2個になって飛び出す。
-上がるときはボールを押し上げ、上のななめの補強板に乗ったボールは横へすべり落ちる。
-見た目は本物の油圧プレス機(本体フレーム・クロームのロッド・ボルト留めのラム・下の金型・回転灯)。
+鋼の部屋の中をボールがゆっくりはね回る(重力あり・床や壁で弾性的にはね返る。エネルギーはいつも同じで、
+プレスに押されて速くなっても少しずつ元の勢いにもどる)。はじめはボール1個。
+天井の油圧シリンダーから巨大プレスが1台だけ下がっていて、PERIOD 秒に1回、床まで落ちてくる(回転灯と赤い光で予告)。
+プレスはいつも本物のかたい物体(ボールをすり抜けない)。落ちてくるプレスの下にいたボールは床に押しつけられ、
+プレスと床のすきまがボールより小さくなるとつぶれて、次の色のボール2個になってプレスの左右のすきまから飛び出す。
+横へ逃げきったり、プレスの上に乗っていたりしたボールは助かる。
 いなければ空振り。TIME_LIMIT 秒以内に TARGET 個になれば成功(大当たり演出)、ならなければ失敗(幽霊 → 暗くなって「Failed...」)。
 
 - 物理エンジン pymunk。ねらい・補正なし。プレスのリズムは決まっていて、シードで変わるのは、はじめのボールの位置と向きだけ。
@@ -46,23 +46,25 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 X0, X1, Y0, Y1 = 120.0, 960.0, 520.0, 1540.0   # 部屋
 BR = float(os.environ.get("BR", 14.0))           # ボールの半径
-SPEED = float(os.environ.get("SPEED", 950.0))
+SPEED = float(os.environ.get("SPEED", 700.0))
 START = int(os.environ.get("START", 1))
-TARGET = int(os.environ.get("TARGET", 32))
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 41.5))
+TARGET = int(os.environ.get("TARGET", 16))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 40.0))
 SPRAY = 500.0
 GRAV = float(os.environ.get("GRAV", 700.0))
-PW = float(os.environ.get("PW", 600.0))         # プレスの横はば
+PW = float(os.environ.get("PW", 760.0))         # プレスの横はば
 PH = float(os.environ.get("PH", 300.0))         # はさまれる高さ(床からここまで)
 PX = (X0 + X1) / 2
 PERIOD = float(os.environ.get("PERIOD", 2.6))   # プレスが落ちる間かく
 T_FIRST = 3.0                                   # 最初に落ちる時間
 WARN = 1.0                                      # 落ちる前の影の予告
-VMAX = 1800.0
+VMAX = 3200.0
+RELAX = float(os.environ.get("RELAX", 3.0))      # 押されて速くなった勢いがもどる早さ
 DROP = float(os.environ.get("DROP", 0.5))       # 落ちるのにかかる時間
 HOLD = float(os.environ.get("HOLD", 0.4))      # 下で止まっている時間
 RISE = float(os.environ.get("RISE", 1.3))      # 上がるのにかかる時間
 PBLK = 160.0                                    # プレスのかたまりの高さ
+TOPGAP = 70.0                                   # 上で待つときの、天井とプレスの上のすきま
 ROOF = float(os.environ.get("ROOF", 80.0))     # プレスの上の屋根の高さ
 OUTRO = 4.2
 PRE = 0.7
@@ -73,8 +75,8 @@ PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0
 
 def press_y(t):
     """プレスの下の面の高さ(画面の y)。決まったリズムで、ドスン!と落ちて、ゆっくり上がる。"""
-    top, bot = Y0, Y1 - BR * 1.6
-    if t < T_FIRST - PERIOD:
+    top, bot = Y0 + TOPGAP + PBLK, Y1 - BR * 1.6   # 上で待つときも部屋の中に見えている
+    if t < T_FIRST - DROP:
         return top
     u = (t - T_FIRST) % PERIOD
     if u < HOLD:                      # ドスン(下で止まる)
@@ -96,7 +98,7 @@ class Game:
         sp.iterations = 10
         self.space = sp
         st = sp.static_body
-        for a, b in (((X0, Y0), (PX - PW / 2, Y0)), ((PX + PW / 2, Y0), (X1, Y0)),   # 天井(まん中はプレスが出入りする穴)
+        for a, b in (((X0, Y0), (X1, Y0)),
                      ((X1, Y0), (X1, Y1)), ((X1, Y1), (X0, Y1)), ((X0, Y1), (X0, Y0))):
             s = pymunk.Segment(st, a, b, 4)
             s.elasticity, s.friction = 1.0, 0.0
@@ -115,21 +117,11 @@ class Game:
         sp.add(pb, ps)
         self.press = pb
         self.press_shape = ps
-        ps.collision_type = 5
-        sp.on_collision(1, 5, pre_solve=self._squeeze)
-        self.squeezed = set()
+        self.crushed = []   # はさまれた(プレスと床のあいだでつぶれた)ボール
         for _ in range(START):
-            x, y = rng.uniform(X0 + 40, X1 - 40), rng.uniform(Y0 + 40, Y0 + 400)
+            x, y = rng.uniform(X0 + 40, X1 - 40), rng.uniform(Y0 + 320, Y0 + 640)
             b = rng.uniform(0, 2 * math.pi)
             self.add(x, y, SPEED * math.cos(b), SPEED * math.sin(b), 0)
-
-    def _squeeze(self, arb, space, data):
-        """プレスが床の近くまで落ちてきたときに、プレスの下の面に押されているボール=はさまれた。"""
-        b = arb.shapes[0].body
-        bot = self.press.position.y + PBLK / 2
-        if self.press.velocity.y > 1 and bot > Y1 - BR * 3.2 and b.position.y > bot - 4:
-            self.squeezed.add(b)
-        return True
 
     def add(self, x, y, vx, vy, g):
         b = pymunk.Body(1, float("inf"))
@@ -143,8 +135,7 @@ class Game:
 
     def step(self, dt):
         y1 = press_y(self.t + dt) - PBLK / 2
-        self.press.velocity = (0, (y1 - self.press.position.y) / dt)
-        self.press_shape.sensor = self.press.velocity.y > 1   # 落ちてくるあいだは、下のボールを押しのけずにはさむ
+        self.press.velocity = (0, (y1 - self.press.position.y) / dt)   # プレスはいつも本物のかたい物体
 
         self.t += dt
         self.space.step(dt)
@@ -155,7 +146,9 @@ class Game:
                 want = math.sqrt(max(SPEED ** 2 - 2 * GRAV * (Y1 - BR - b.position.y), 60.0 ** 2))
             else:
                 want = SPEED
-            b.velocity = v * (want / (v.length or 1.0))
+            sp_ = v.length or 1.0
+            k = (want / sp_) ** min(1.0, dt * RELAX)   # プレスに押されて速くなっても、少しずつ元の勢いにもどる(向きは変えない)
+            b.velocity = v * min(k, VMAX / sp_)
             x, y = b.position
             vx, vy = b.velocity
             if x < X0 + BR:
@@ -167,25 +160,25 @@ class Game:
             if y > Y1 - BR:
                 y, vy = Y1 - BR, -abs(vy)
             b.position, b.velocity = (x, y), (vx, vy)
-        if self.t >= self.next_snap and self.result is None:
+        bot = self.press.position.y + PBLK / 2
+        if bot > Y1 - 2 * BR - 1 and self.result is None:   # プレスの下の面と床のすきまがボールより小さくなった → 下にいたボールはつぶされる
+            for o in list(self.balls):
+                x, y = o["b"].position
+                if abs(x - PX) < PW / 2 and y > bot - BR * 0.3:
+                    self.balls.remove(o)
+                    self.space.remove(o["b"], o["s"])
+                    self.crushed.append((x, o["g"]))
+        if self.t >= self.next_snap and self.result is None:   # ドスン!(床まで落ちきった)
             self.next_snap += PERIOD
-            bot = self.press.position.y + PBLK / 2
-            caught = [o for o in self.balls if abs(o["b"].position.x - PX) < PW / 2 and
-                      (o["b"].position.y > bot or self.press_shape.point_query(o["b"].position).distance < 0)]
-            # 落ちてきたプレスの下(床とのあいだ)や、プレスの中にのみこまれたボール = はさまれた
-            self.squeezed = set()
-            for o in caught:
-                self.balls.remove(o)
-                self.space.remove(o["b"], o["s"])
-            for o in caught:
-                g = o["g"] + 1
-                x = o["b"].position.x
-                for sgn in (-1, 1):
+            caught = self.crushed
+            self.crushed = []
+            for sgn in (-1, 1):   # つぶれたボールは、次の色2個になってプレスの左右のすきまから飛び出す
+                for k, (x, g) in enumerate(caught):
                     a = -math.pi / 2 + sgn * self.rng.uniform(0.5, 1.1)
-                    v = self.rng.uniform(1300, 1800)
-                    self.add(x + sgn * BR, Y1 - BR - 2, v * math.cos(a), v * math.sin(a), g)
+                    self.add(PX + sgn * (PW / 2 + BR + 3), Y1 - BR - 2 - k * (2 * BR + 2),
+                             SPEED * math.cos(a), SPEED * math.sin(a), g + 1)
             self.split_now += len(caught)
-            self.events.append(("snap", self.t, (0, len(caught), len(self.balls))))
+            self.events.append(("snap", self.t, (0, len(caught), len(self.balls), [x for x, _ in caught])))
         if self.result is None:
             if len(self.balls) >= TARGET:
                 self.result, self.result_t = "success", self.t
@@ -334,10 +327,8 @@ def _bolt(ctx, x, y, r=9):
     ctx.restore()
 
 
-PAINT = (0.16, 0.36, 0.52)       # 工場の機械の塗装(青みのグレー)
-FX0, FX1 = 26, W - 26            # 本体フレームの左右の外がわ
-CROWN_Y = 392                    # 上の頭(クラウン)の上の面
-BED_Y1 = 1610                    # 下の台(ベッド)の下の面
+PAINT = (0.4, 0.42, 0.45)        # 鋼の色
+CROWN_Y = Y0 - 16                # 回転灯をのせる天井の上の面
 
 
 def _painted(ctx, x0, y0, x1, y1, shade=1.0, vertical=False):
@@ -381,65 +372,45 @@ def draw_frame_back(bc):
 
 
 def make_front():
-    """手前がわ:上の頭(クラウン)・左右の柱・下の台(ベッド)。プレスはクラウンの中から出てくる。"""
+    """手前がわ:かべ・天井(油圧シリンダーつき)・床の金型。"""
     fg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(fg)
-    # 左右の柱(ハウジング)
-    for xa, xb in ((FX0, X0), (X1, FX1)):
-        _painted(c, xa, CROWN_Y + 40, xb, BED_Y1 - 30, vertical=True)
-        for yy in range(CROWN_Y + 140, BED_Y1 - 100, 150):
-            _bolt(c, (xa + xb) / 2, yy, 8)
-    # 上の頭(クラウン)
-    _painted(c, FX0 - 6, CROWN_Y, FX1 + 6, Y0, shade=1.05)
-    c.rectangle(FX0 - 6, Y0 - 20, FX1 - FX0 + 12, 20)
-    c.set_source_rgba(0, 0, 0, 0.25)
-    c.fill()
-    for xx in np.linspace(FX0 + 30, FX1 - 30, 12):
-        _bolt(c, xx, CROWN_Y + 22, 9)
-    # 油圧シリンダーのふた(クラウンの上に出っぱる)と、油のホース
-    _steel(c, PX - 130, CROWN_Y - 46, PX + 130, CROWN_Y + 4, base=(0.5, 0.52, 0.55), seed=3)
-    for xx in np.linspace(PX - 112, PX + 112, 8):
-        _bolt(c, xx, CROWN_Y - 22, 7)
+    # 油圧シリンダー(天井の上)と、油のホース
+    _steel(c, PX - 120, Y0 - 150, PX + 120, Y0, base=(0.5, 0.52, 0.55), seed=3)
+    _steel(c, PX - 140, Y0 - 168, PX + 140, Y0 - 140, base=(0.58, 0.6, 0.63), seed=5)
+    for xx in np.linspace(PX - 122, PX + 122, 8):
+        _bolt(c, xx, Y0 - 154, 7)
     for sgn in (-1, 1):
-        c.move_to(PX + sgn * 130, CROWN_Y - 20)
-        c.curve_to(PX + sgn * 230, CROWN_Y - 60, PX + sgn * 320, CROWN_Y - 10, PX + sgn * 360, CROWN_Y + 4)
+        c.move_to(PX + sgn * 120, Y0 - 120)
+        c.curve_to(PX + sgn * 210, Y0 - 130, PX + sgn * 250, Y0 - 60, PX + sgn * 300, Y0 - 14)
         c.set_source_rgb(0.05, 0.05, 0.06)
         c.set_line_width(16)
         c.stroke_preserve()
         c.set_source_rgba(1, 1, 1, 0.12)
         c.set_line_width(4)
         c.stroke()
-    # 下の台(ベッド)
-    _painted(c, FX0 - 6, Y1, FX1 + 6, BED_Y1, shade=0.95)
-    _steel(c, PX - PW / 2 - 30, Y1, PX + PW / 2 + 30, Y1 + 30, base=(0.48, 0.5, 0.53), seed=4)   # 下の金型(ボルスター)
-    c.new_path()   # 金型のふちの黄色と黒(ここにいるとはさまれる)
+    # 天井・かべ・床(鋼の板)
+    _steel(c, X0 - 16, Y0 - 16, X1 + 16, Y0, base=(0.45, 0.47, 0.5), seed=8)
+    _steel(c, X0 - 16, Y0, X0, Y1, base=(0.42, 0.44, 0.47), horiz=False, seed=9)
+    _steel(c, X1, Y0, X1 + 16, Y1, base=(0.42, 0.44, 0.47), horiz=False, seed=10)
+    _steel(c, X0 - 16, Y1, X1 + 16, Y1 + 40, base=(0.42, 0.44, 0.47), seed=11)
+    # 下の金型(ここにいるとはさまれる)のふちの黄色と黒
     c.save()
-    c.rectangle(PX - PW / 2 - 30, Y1 + 30, PW + 60, 14)
+    c.rectangle(PX - PW / 2, Y1, PW, 12)
     c.clip()
     c.set_source_rgb(0.95, 0.75, 0.08)
     c.paint()
-    for k in range(-2, 40):
-        c.move_to(PX - PW / 2 - 30 + k * 30, Y1 + 44)
-        c.line_to(PX - PW / 2 - 30 + k * 30 + 15, Y1 + 44)
-        c.line_to(PX - PW / 2 - 30 + k * 30 + 29, Y1 + 30)
-        c.line_to(PX - PW / 2 - 30 + k * 30 + 14, Y1 + 30)
+    for k in range(-2, 60):
+        c.move_to(PX - PW / 2 + k * 30, Y1 + 12)
+        c.line_to(PX - PW / 2 + k * 30 + 15, Y1 + 12)
+        c.line_to(PX - PW / 2 + k * 30 + 27, Y1)
+        c.line_to(PX - PW / 2 + k * 30 + 12, Y1)
         c.close_path()
     c.set_source_rgb(0.08, 0.08, 0.08)
     c.fill()
     c.restore()
-    for xx in np.linspace(FX0 + 30, FX1 - 30, 12):
-        if abs(xx - PX) > PW / 2 + 40:
-            _bolt(c, xx, BED_Y1 - 22, 9)
-    # 部屋のガラス(うすい反射)
-    g = cairo.LinearGradient(X0, Y0, X1, Y1)
-    g.add_color_stop_rgba(0, 1, 1, 1, 0.0)
-    g.add_color_stop_rgba(0.35, 1, 1, 1, 0.035)
-    g.add_color_stop_rgba(0.42, 1, 1, 1, 0.0)
-    g.add_color_stop_rgba(0.7, 1, 1, 1, 0.02)
-    g.add_color_stop_rgba(1, 1, 1, 1, 0.0)
-    c.rectangle(X0, Y0, X1 - X0, Y1 - Y0)
-    c.set_source(g)
-    c.fill()
+    for xx in np.linspace(X0 + 10, X1 - 10, 12):
+        _bolt(c, xx, Y1 + 27, 7)
     return fg
 
 
@@ -535,7 +506,7 @@ def draw_press(ctx, y_bot, warn):
         ctx.fill()
     s = _ram_sprite()
     ctx.save()
-    ctx.rectangle(0, CROWN_Y + 10, W, H)   # クラウンより上には出さない(シリンダーの中)
+    ctx.rectangle(0, Y0 - 10, W, H)   # 天井より上には出さない(シリンダーの中)
     ctx.clip()
     ctx.set_source_surface(s, x0 - 20, y_bot - s.get_height())
     ctx.paint()
@@ -544,7 +515,7 @@ def draw_press(ctx, y_bot, warn):
 
 def draw_lamp(ctx, warn, t):
     """クラウンの上の回転灯(落ちる前に光る)。"""
-    for lx in (FX0 + 70, FX1 - 70):
+    for lx in (PX - 175, PX + 175):
         ctx.rectangle(lx - 26, CROWN_Y - 14, 52, 14)
         ctx.set_source_rgb(0.12, 0.12, 0.13)
         ctx.fill()
@@ -653,7 +624,8 @@ def render(seed):
         ctx.save()
         ctx.translate(dx, dy)
         u = (tt - T_FIRST) % PERIOD
-        warn = max(0.0, 1 - (PERIOD - u) / WARN) if (u > PERIOD - WARN and not over) else 0.0
+        to_next = (T_FIRST - tt) if tt < T_FIRST else (PERIOD - u)   # 次に落ちるまでの時間
+        warn = max(0.0, 1 - to_next / WARN) if (to_next < WARN and not over) else 0.0
         for x, y, gg in fr["b"]:
             ctx.set_source_surface(ball_sprite(int(gg)), x - BR - 2, y - BR - 2)
             ctx.paint()
@@ -666,7 +638,7 @@ def render(seed):
         for p in pops:   # はさんだ!「×2」
             age = t - p[0]
             if age < 0.7:
-                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, Y0 + 170 - 60 * age, 90 + 10 * min(p[2], 5),
+                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, Y1 - PBLK - 150 - 60 * age, 90 + 10 * min(p[2], 5),
                      rgb=(1, 0.9, 0.4), alpha=1 - age / 0.7)
                 keep.append(p)
         pops = keep
@@ -674,7 +646,7 @@ def render(seed):
         for m in misses:   # 空振り「スカッ」
             age = t - m[0]
             if age < 0.6:
-                chic(ctx, "スカッ", PX, Y0 + 170 - 30 * age, 60, rgb=(0.7, 0.75, 0.85), alpha=0.85 * (1 - age / 0.6), weight="Medium")
+                chic(ctx, "スカッ", PX, Y1 - PBLK - 150 - 30 * age, 60, rgb=(0.7, 0.75, 0.85), alpha=0.85 * (1 - age / 0.6), weight="Medium")
                 keep.append(m)
         misses = keep
         n = min(fr["n"], TARGET)
