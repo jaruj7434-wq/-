@@ -71,6 +71,8 @@ S_IN, S_SHUT, S_OPEN, S_DONE = 1.7, 2.2, 2.5, 3.05   # 左右のプレス:閉じ
 SB0, SB1 = 1230.0, 1430.0                       # 左右のプレスの高さのはんい
 S_INTRO = 1.5                                   # 左右のプレスの機械が画面の外から出てくる時間
 DMAX = (X1 - X0) / 2 - BR * 0.8                 # 左右のプレスが進むきょり(まん中でくっつく)
+PLT = 78.0                                      # 左右のプレスの前の金型の厚さ
+PIST_H = 170.0                                      # 左右のプレスのピストンの太さ
 SLEN = DMAX + 80                                # 左右のプレスのかたまりの長さ(かべの中からのびる)
 TOPGAP = 70.0                                   # 上で待つときの、天井とプレスの上のすきま
 ROOF = float(os.environ.get("ROOF", 80.0))     # プレスの上の屋根の高さ
@@ -174,9 +176,13 @@ class Game:
         for sgn in (-1, 1):   # 左右のプレス(かべの中からのびる長い鉄のかたまり。はじめはかべと同じ面)
             sb = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
             sb.position = self._side_pos(sgn, 0.0)
-            ss = pymunk.Poly.create_box(sb, (SLEN, SB1 - SB0))
-            ss.elasticity, ss.friction = 1.0, 0.0
-            sp.add(sb, ss)
+            hb, hp = (SB1 - SB0) / 2, PIST_H / 2   # 前の金型(帯の高さいっぱい)+うしろのピストン(少し細い。すきまはボールより小さい)
+            plat = pymunk.Poly(sb, [(0, -hb), (0, hb), (sgn * PLT, hb), (sgn * PLT, -hb)])
+            pist = pymunk.Poly(sb, [(sgn * PLT, -hp), (sgn * PLT, hp), (sgn * SLEN, hp), (sgn * SLEN, -hp)])
+            sp.add(sb)
+            for ss in (plat, pist):
+                ss.elasticity, ss.friction = 1.0, 0.0
+                sp.add(ss)
             self.sides.append((sgn, sb))
         for _ in range(START):
             x, y = rng.uniform(X0 + 40, X1 - 40), rng.uniform(Y0 + 320, Y0 + 640)
@@ -185,8 +191,7 @@ class Game:
 
     @staticmethod
     def _side_pos(sgn, d):
-        cx = (X0 + d - SLEN / 2) if sgn < 0 else (X1 - d + SLEN / 2)
-        return (cx, (SB0 + SB1) / 2)
+        return ((X0 + d) if sgn < 0 else (X1 - d), (SB0 + SB1) / 2)   # 前の面の位置
 
     def add(self, x, y, vx, vy, g):
         b = pymunk.Body(1, float("inf"))
@@ -196,7 +201,9 @@ class Game:
         s.elasticity, s.friction = 1.0, 0.0
         s.collision_type = 1
         self.space.add(b, s)
-        self.balls.append({"b": b, "s": s, "g": g})
+        self.n_born = getattr(self, "n_born", 0) + 1
+        hue = int(self.n_born * HUE_STEP) % N_HUE   # 生まれた順に虹の色が少しずつ変わる(いっしょに生まれた玉は近い色)
+        self.balls.append({"b": b, "s": s, "g": g, "h": hue})
 
     def step(self, dt):
         y1 = press_y(phase(self.t + dt)) - PBLK / 2
@@ -287,7 +294,7 @@ def simulate(seed, record=False):
             g.step(dt)
         if record:
             frames.append({"t": g.t, "n": len(g.balls), "split": g.split_now,
-                           "b": np.array([(o["b"].position.x, o["b"].position.y, o["g"]) for o in g.balls], np.float32)})
+                           "b": np.array([(o["b"].position.x, o["b"].position.y, o["h"]) for o in g.balls], np.float32)})
         if g.result is not None:
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (PRE + WIN_DUR)
             if not record or g.t > g.result_t + extra:
@@ -316,22 +323,36 @@ def gen_col(g):
     return PALETTE[g % len(PALETTE)]
 
 
-def ball_sprite(g):
-    if g not in _SPR:
-        n = int(BR * 2 + 4)
+N_HUE = 60
+HUE_STEP = 2.3
+
+
+def ball_sprite(h):
+    """虹色のつやつやした玉(色相 h / N_HUE)。まわりに同じ色のうすい光。"""
+    if h not in _SPR:
+        n = int(BR * 4 + 4)
         spr = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
         c = cairo.Context(spr)
-        col = gen_col(g)
+        col = colorsys.hsv_to_rgb(h / N_HUE, 0.85, 1.0)
         x = y = n / 2
-        gr = cairo.RadialGradient(x - BR * 0.35, y - BR * 0.4, BR * 0.1, x, y, BR)
-        gr.add_color_stop_rgb(0, *(min(1, k + 0.45) for k in col))
-        gr.add_color_stop_rgb(0.55, *col)
-        gr.add_color_stop_rgb(1, *(k * 0.6 for k in col))
+        gl = cairo.RadialGradient(x, y, BR * 0.6, x, y, BR * 2)   # 光
+        gl.add_color_stop_rgba(0, *col, 0.45)
+        gl.add_color_stop_rgba(1, *col, 0)
+        c.arc(x, y, BR * 2, 0, 2 * math.pi)
+        c.set_source(gl)
+        c.fill()
+        gr = cairo.RadialGradient(x - BR * 0.3, y - BR * 0.35, BR * 0.05, x, y, BR)
+        gr.add_color_stop_rgb(0, *(min(1, k * 0.4 + 0.75) for k in col))
+        gr.add_color_stop_rgb(0.45, *col)
+        gr.add_color_stop_rgb(1, *(k * 0.55 for k in col))
         c.arc(x, y, BR, 0, 2 * math.pi)
         c.set_source(gr)
         c.fill()
-        _SPR[g] = spr
-    return _SPR[g]
+        c.arc(x - BR * 0.35, y - BR * 0.4, BR * 0.28, 0, 2 * math.pi)   # 白いつや
+        c.set_source_rgba(1, 1, 1, 0.85)
+        c.fill()
+        _SPR[h] = spr
+    return _SPR[h]
 
 
 def reel_ball(ctx, kind, x, y, ang, r, t, alpha=1.0, rng=None):
@@ -499,7 +520,22 @@ def make_front():
     c.fill()
     c.restore()
     for xx in np.linspace(X0 + 10, X1 - 10, 12):
-        _bolt(c, xx, Y1 + 27, 7)
+        if abs(xx - PX) > PW / 2 + 30:
+            _bolt(c, xx, Y1 + 27, 7)
+    # 下の金型の台(ボルスター):T字のみぞと、四すみのボルト
+    _steel(c, PX - PW / 2 - 20, Y1 + 12, PX + PW / 2 + 20, Y1 + 58, base=(0.5, 0.52, 0.56), seed=17)
+    for xx in np.linspace(PX - PW / 2 + 40, PX + PW / 2 - 40, 5):
+        c.rectangle(xx - 7, Y1 + 12, 14, 30)
+        c.set_source_rgba(0, 0, 0, 0.55)
+        c.fill()
+        c.rectangle(xx - 12, Y1 + 30, 24, 10)
+        c.fill()
+    for xx in (PX - PW / 2 - 4, PX + PW / 2 + 4):
+        _bolt(c, xx, Y1 + 36, 8)
+    c.rectangle(PX - PW / 2 - 20, Y1 + 12, PW + 40, 46)
+    c.set_source_rgba(0, 0, 0, 0.5)
+    c.set_line_width(2)
+    c.stroke()
     return fg
 
 
@@ -605,40 +641,80 @@ def draw_press(ctx, y_bot, warn):
 _SIDE = {}
 
 
+def _chrome(c, x0, y0, x1, y1, seed=0):
+    """クロームメッキの丸い棒(横向き)。上下に明るい帯が入り、まわりの映りこみの筋もある。"""
+    g = cairo.LinearGradient(0, y0, 0, y1)
+    for k, v in ((0, 0.18), (0.08, 0.55), (0.2, 0.98), (0.27, 0.8), (0.42, 0.45), (0.58, 0.32),
+                 (0.72, 0.6), (0.82, 0.9), (0.9, 0.55), (1, 0.15)):
+        g.add_color_stop_rgb(k, v * 0.97, v, v * 1.04)
+    c.rectangle(x0, y0, x1 - x0, y1 - y0)
+    c.set_source(g)
+    c.fill()
+    r = np.random.default_rng(seed)
+    for _ in range(14):   # 映りこみの筋
+        yy = r.uniform(y0, y1)
+        c.rectangle(x0, yy, x1 - x0, r.uniform(0.6, 2.0))
+        c.set_source_rgba(1, 1, 1, r.uniform(0.03, 0.1)) if r.random() < 0.6 else c.set_source_rgba(0, 0, 0, 0.08)
+        c.fill()
+    c.rectangle(x0, y0 + (y1 - y0) * 0.86, x1 - x0, 3)   # 油のうすい膜
+    c.set_source_rgba(0.9, 0.75, 0.3, 0.12)
+    c.fill()
+
+
 def _side_sprite():
-    """左右のプレスのかたまり(左がわ用。右は左右反転して使う)。右はしが進む面。"""
+    """左右のプレス(左がわ用。右は左右反転)。うしろはクロームのピストン、前はボルト留めの鋼の金型。"""
     if "s" in _SIDE:
         return _SIDE["s"]
     hh = int(SB1 - SB0)
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, int(SLEN), hh)
     c = cairo.Context(s)
-    _steel(c, 0, 0, SLEN - 30, hh, base=PAINT, horiz=False, seed=12)
-    c.rectangle(0, 0, SLEN - 30, 6)
-    c.set_source_rgba(1, 1, 1, 0.18)
+    py0, py1 = (hh - PIST_H) / 2, (hh + PIST_H) / 2
+    xp = SLEN - PLT                       # 金型のうしろの面
+    _chrome(c, 0, py0, xp - 20, py1, seed=21)
+    # ピストンと金型をつなぐ、ボルト留めのつば(フランジ)
+    _steel(c, xp - 26, py0 - 6, xp, py1 + 6, base=(0.55, 0.57, 0.6), horiz=False, seed=22)
+    for yy in np.linspace(py0 + 8, py1 - 8, 6):
+        _bolt(c, xp - 13, yy, 6)
+    # 金型(面取りした鋼のかたまり)
+    _steel(c, xp, 0, SLEN - 16, hh, base=(0.5, 0.52, 0.56), horiz=False, seed=23)
+    bev = 10
+    for pts, col in ((((xp, 0), (SLEN - 16, 0), (SLEN - 16 - bev, bev), (xp + bev, bev)), (1, 1, 1, 0.28)),
+                     (((xp, hh), (SLEN - 16, hh), (SLEN - 16 - bev, hh - bev), (xp + bev, hh - bev)), (0, 0, 0, 0.4)),
+                     (((xp, 0), (xp + bev, bev), (xp + bev, hh - bev), (xp, hh)), (1, 1, 1, 0.12))):
+        c.move_to(*pts[0])
+        for p_ in pts[1:]:
+            c.line_to(*p_)
+        c.close_path()
+        c.set_source_rgba(*col)
+        c.fill()
+    for yy in (26, hh - 26):              # 四すみの大きいボルト
+        for xx in (xp + 22, SLEN - 40):
+            _bolt(c, xx, yy, 9)
+    c.rectangle(xp + 16, hh / 2 - 22, PLT - 48, 44)   # 銘板
+    c.set_source_rgba(0.12, 0.13, 0.15, 0.9)
     c.fill()
-    c.rectangle(0, hh - 6, SLEN - 30, 6)
-    c.set_source_rgba(0, 0, 0, 0.35)
-    c.fill()
-    for xx in np.arange(SLEN - 60, 0, -70):   # ボルトの列
-        _bolt(c, xx, 18, 6)
-        _bolt(c, xx, hh - 18, 6)
-    _steel(c, SLEN - 30, 0, SLEN - 10, hh, base=(0.6, 0.62, 0.66), horiz=False, seed=13)   # 金型
-    c.save()   # いちばん前の面の黄色と黒
-    c.rectangle(SLEN - 10, 0, 10, hh)
+    c.rectangle(xp + 18, hh / 2 - 20, PLT - 52, 40)
+    c.set_source_rgba(0.85, 0.7, 0.2, 0.55)
+    c.set_line_width(1.5)
+    c.stroke()
+    # 前の面(焼き入れした金型の面)+ふちの黄色と黒
+    _steel(c, SLEN - 16, 0, SLEN, hh, base=(0.68, 0.7, 0.74), horiz=False, seed=24)
+    c.save()
+    c.rectangle(SLEN - 16, 0, 7, hh)
     c.clip()
     c.set_source_rgb(0.95, 0.75, 0.08)
     c.paint()
     for k in range(-2, 30):
-        c.move_to(SLEN - 10, k * 24)
-        c.line_to(SLEN - 10, k * 24 + 12)
-        c.line_to(SLEN, k * 24 + 20)
-        c.line_to(SLEN, k * 24 + 8)
+        c.move_to(SLEN - 16, k * 22)
+        c.line_to(SLEN - 16, k * 22 + 11)
+        c.line_to(SLEN - 9, k * 22 + 18)
+        c.line_to(SLEN - 9, k * 22 + 7)
         c.close_path()
     c.set_source_rgb(0.08, 0.08, 0.08)
     c.fill()
     c.restore()
-    c.rectangle(0, 0, SLEN, hh)
-    c.set_source_rgba(0, 0, 0, 0.5)
+    c.rectangle(xp, 0, SLEN - xp, hh)
+    c.set_source_rgba(0, 0, 0, 0.55)
     c.set_line_width(2)
     c.stroke()
     _SIDE["s"] = s
@@ -689,8 +765,13 @@ def draw_side_housings(ctx, t):
         ctx.set_source_rgba(1, 1, 1, 0.12)
         ctx.set_line_width(3)
         ctx.stroke()
-        ctx.rectangle(X0 - 4, SB0, 4, SB1 - SB0)   # 出口(かべのあな)
-        ctx.set_source_rgba(0, 0, 0, 0.6)
+        yc = (SB0 + SB1) / 2   # ピストンが出てくるところのパッキン(黒いゴム)と押さえのリング
+        ctx.rectangle(X0 - 18, yc - PIST_H / 2 - 16, 18, PIST_H + 32)
+        ctx.set_source_rgb(0.2, 0.21, 0.23)
+        ctx.fill()
+        _steel(ctx, X0 - 16, yc - PIST_H / 2 - 12, X0 - 2, yc + PIST_H / 2 + 12, base=(0.6, 0.62, 0.66), horiz=False, seed=16)
+        ctx.rectangle(X0 - 4, yc - PIST_H / 2 - 4, 4, PIST_H + 8)
+        ctx.set_source_rgb(0.04, 0.04, 0.05)
         ctx.fill()
         ctx.restore()
 
@@ -810,7 +891,7 @@ def render(seed):
         to_side = (S_IN - u) if (ph >= T_SIDE and u < S_IN) else 9.0   # 左右のプレスが閉じるまでの時間
         warn_s = max(0.0, 1 - to_side / WARN) if (to_side < WARN and not over) else 0.0
         for x, y, gg in fr["b"]:
-            ctx.set_source_surface(ball_sprite(int(gg)), x - BR - 2, y - BR - 2)
+            ctx.set_source_surface(ball_sprite(int(gg)), x - BR * 2 - 2, y - BR * 2 - 2)
             ctx.paint()
         draw_press(ctx, press_y(ph), warn)
         draw_sides(ctx, side_d(ph), tt)
@@ -889,6 +970,26 @@ def pop1(g, v):
     return np.sin(2 * np.pi * f * t * (1 + 0.6 * t)) * np.exp(-t * 40) * np.minimum(1, t / 0.002)
 
 
+PENTA = [0, 2, 4, 7, 9]
+
+
+def bell(midi, seed=0):
+    """キラキラした鈴(ベル)の音。倍音を重ねて、ゆっくり消える。"""
+    rng = np.random.default_rng(seed)
+    t = _t(1.1)
+    f = midi_hz(midi)
+    y = np.zeros(len(t))
+    for ratio, a, dd in ((1.0, 1.0, 3.2), (2.0, 0.45, 5.0), (3.01, 0.25, 7.0), (4.17, 0.18, 9.0), (5.43, 0.1, 12.0)):
+        y += a * np.sin(2 * np.pi * f * ratio * t + rng.uniform(0, 6.28)) * np.exp(-t * dd)
+    y += 0.25 * np.sin(2 * np.pi * f * 0.5 * t) * np.exp(-t * 6)   # やわらかい土台
+    return y * np.minimum(1, t / 0.003)
+
+
+def scale_note(step):
+    """ペンタトニック(どの音を重ねてもきれいにひびく音階)の step 番目の音。"""
+    return 67 + 12 * (step // 5) + PENTA[step % 5]
+
+
 def slam_sound(seed, hit):
     """プレスの「ドスン!」(低い衝撃+金属の響き)。はさんだときは高い「キラッ」も。"""
     rng = np.random.default_rng(seed)
@@ -931,10 +1032,12 @@ def synth_audio(res, duration, path):
     for kind, t, d in events:
         if kind != "snap" or t > end_t + 0.01:
             continue
-        add(slam_sound(k, d[1] > 0), t, 1.0 if d[1] else 0.7)
+        add(slam_sound(k, d[1] > 0), t, 0.75 if d[1] else 0.55)
         k += 1
-        for j in range(min(d[1], 6)):
-            add(pop1(k + j, j % 6), t + 0.06 + 0.04 * j, 0.7)
+        if d[1]:   # 増えた!:数が増えるほど高くなっていく、鈴のアルペジオ(ふえた数だけ、最大6音)
+            base = int(2 * math.log2(max(2, d[2])))
+            for j in range(min(d[1], 6)):
+                add(bell(scale_note(base + j), k + j), t + 0.05 + 0.055 * j, 0.55 * 0.85 ** j)
     wet = out.copy()
     for dd, g_ in ((0.061, 0.18), (0.097, 0.1)):
         kk = int(dd * SR)
