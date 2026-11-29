@@ -9,6 +9,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { DUR, STAGES, SEGS } from './timeline.js';
 import { PI, ss, lerp, frac, lin } from './lib.js';
+import { F_BIG, F_SUB, F_NUM, drawCoach, drawKcal, drawResult } from './coach.js';
 import { cameraState, stageAt, T_SPLASH1, T_SPLASH2 } from './player.js';
 import { buildWorld } from './world.js';
 import { nightSky, volcanoSky } from './textures.js';
@@ -134,11 +135,14 @@ function atmosphere(t, cam) {
 }
 
 // ---------- HUD ----------
-const FONT = '"Noto Sans CJK JP", "Noto Sans JP", sans-serif';
-function txt(s, x, y, size, color = '#fff', stroke = '#000', align = 'center', weight = 900) {
-  ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.16; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y);
-  ctx.fillStyle = color; ctx.fillText(s, x, y);
+const FONT = F_SUB;
+function txt(s, x, y, size, color = '#fff', stroke = '#000', align = 'center', weight = 800, fam = FONT) {
+  ctx.save();
+  ctx.font = `${fam === FONT ? weight + ' ' : ''}${size}px ${fam}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.06;
+  ctx.lineWidth = size * 0.13; ctx.strokeStyle = stroke; ctx.strokeText(s, x, y);
+  ctx.shadowColor = 'transparent'; ctx.fillStyle = color; ctx.fillText(s, x, y);
+  ctx.restore();
 }
 const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'pushup', 'roofjump', 'sprint']);
 function hud(t, cam) {
@@ -146,17 +150,18 @@ function hud(t, cam) {
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 10 * u);
   ctx.fillStyle = '#ffcc00'; ctx.fillRect(0, 0, W * t / DUR, 10 * u);
   const st = STAGES[stageAt(t) - 1];
-  txt(`${st.title}  ${st.sub}`, 40 * u, 50 * u, 30 * u, '#fff', 'rgba(0,0,0,0.8)', 'left', 700);
-  txt(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, W - 40 * u, 50 * u, 30 * u, '#fff', 'rgba(0,0,0,0.8)', 'right', 700);
+  txt(st.title, 40 * u, 52 * u, 40 * u, '#ffcc00', 'rgba(0,0,0,0.7)', 'left', 0, F_NUM); txt(st.sub, 40 * u + 130 * u, 52 * u, 28 * u, '#fff', 'rgba(0,0,0,0.7)', 'left', 800);
+  txt(`${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, W - 40 * u, 50 * u, 44 * u, '#fff', 'rgba(0,0,0,0.7)', 'right', 0, F_NUM);
+  if (s.type !== 'ending') drawKcal(ctx, t, W, u);
   const tc = t - st.card;
   if (tc > 0 && tc < 3.2) {
     ctx.globalAlpha = Math.min(ss(tc / 0.4), 1 - ss((tc - 2.7) / 0.5));
     const gr = ctx.createLinearGradient(0, H * 0.36, 0, H * 0.64); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.5, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = gr; ctx.fillRect(0, H * 0.36, W, H * 0.28);
-    txt(st.title, W / 2, H * 0.45, 110 * u, '#ffcc00'); txt(st.sub, W / 2, H * 0.56, 54 * u);
+    ctx.letterSpacing = `${18 * u}px`; txt(st.title, W / 2 + 9 * u, H * 0.44, 170 * u, '#ffcc00', 'rgba(0,0,0,0.6)', 'center', 0, F_NUM); ctx.letterSpacing = '0px'; txt(st.sub, W / 2, H * 0.57, 60 * u, '#fff', '#000', 'center', 0, F_BIG);
     ctx.globalAlpha = 1;
   }
-  const big = (str, col = '#ffe000', y = H * 0.78, sz = 120) => txt(str, W / 2, y, sz * u, col);
+  const big = (str, col = '#ffe000', y = H * 0.78, sz = 120) => txt(str, W / 2, y, sz * 0.85 * u, col, '#000', 'center', 0, F_BIG);
   const sub = (str, y = H * 0.89) => txt(str, W / 2, y, 46 * u);
   const remain = (a) => `あと ${Math.max(0, Math.ceil(a))} 秒`;
   switch (s.type) {
@@ -191,10 +196,11 @@ function hud(t, cam) {
     case 'subway': big('地下鉄の廃線…ひと休み 水分補給', '#9fe8ff', H * 0.8, 64); sub(remain(s.t1 - t)); break;
     case 'stairs': big('出口だ！階段をかけ上がれ！', '#fff', H * 0.8, 80); break;
     case 'finale': if (t < 359) big('ラストスパート！！', '#ff5030', H * 0.8, 100); else if (t < 363) big('うしろ！！', '#ff3020', H * 0.8, 120); else big('朝日だ…！', '#ffd080', H * 0.8, 90); break;
-    case 'ending': big(t < 378 ? '逃げ切った！' : 'おつかれさま！', '#ffd080', H * 0.45, 130); sub('深呼吸してクールダウン', H * 0.6); break;
+    case 'ending': if (t < 374.6) { big('逃げ切った！', '#ffd080', H * 0.45, 130); sub('深呼吸してクールダウン', H * 0.6); } drawResult(ctx, t, 374, W, H, u); break;
   }
   const ns = SEGS.find((x) => x.t0 > t && x.t0 - t < 3 && EXC.has(x.type));
-  if (ns && !EXC.has(s.type)) txt(`NEXT ▶ ${ns.label}`, W - 40 * u, H - 50 * u, 40 * u, '#ffcc00', 'rgba(0,0,0,0.8)', 'right', 900);
+  if (ns && !EXC.has(s.type)) txt(`NEXT ▶ ${ns.label}`, W - 40 * u, H - 50 * u, 40 * u, '#ffcc00', 'rgba(0,0,0,0.8)', 'right', 800);
+  drawCoach(ctx, t, s, u, H, (i) => ((i % 2 === 0 ? 1 : -1) * Math.cos(cam.yaw) > 0 ? 1 : -1));
 }
 
 // ---------- 1フレーム ----------
@@ -216,6 +222,9 @@ function renderAt(t, withHud = true) {
 }
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', 0.9); };
 
+for (const [fam, file] of [['Dela Gothic One', 'DelaGothicOne-Regular.ttf'], ['M PLUS Rounded 1c', 'MPLUSRounded1c-ExtraBold.ttf'], ['Bebas Neue', 'BebasNeue-Regular.ttf']]) {
+  const f = new FontFace(fam, `url(./assets/fonts/${file})`, fam === 'M PLUS Rounded 1c' ? { weight: '100 900' } : {}); await f.load(); document.fonts.add(f);
+}
 await loadEnv();
 world = buildWorld(scene);
 renderAt(0.01);
