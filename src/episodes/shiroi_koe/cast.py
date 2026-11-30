@@ -12,6 +12,8 @@ CAST = {
                               label_color=(240, 205, 110)),
     "アズサ": CharacterDesign("アズサ", coat=(128, 128, 134), hair=(30, 28, 32), hair_style="tied",
                               accent=(225, 215, 195), label_color=(210, 210, 215)),
+    "救助隊員": CharacterDesign("救助隊員", coat=(214, 96, 36), hair=(230, 120, 40), hair_style="short",
+                                label_color=(240, 160, 100)),
     "ミナト": CharacterDesign("ミナト", coat=(60, 100, 170), hair=(26, 24, 28), hair_style="short",
                               label_color=(130, 170, 240)),
 }

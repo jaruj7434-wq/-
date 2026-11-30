@@ -133,7 +133,44 @@ def drone(dur, seed=9, f=48):
     return norm(s * np.clip(fade, 0, 1), 0.12)
 
 
-SFX = {"boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter}
+def whoosh(seed=10):
+    """回想に入るときのシュッという音(帯域が上がっていくノイズ)。"""
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    x = _rng(seed).normal(0, 1, n)
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    X *= np.exp(-((np.log(f + 1) - 7.2) ** 2) / 1.2)
+    y = np.fft.irfft(X, n=n) * np.sin(np.pi * t / 0.6) ** 2
+    return norm(y, 0.45)
+
+
+def heartbeat(seed=11):
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    def thump(at, amp):
+        tt = np.clip(t - at, 0, None)
+        return np.sin(2 * np.pi * 55 * tt) * np.exp(-tt * 18) * (t >= at) * amp
+    return norm(thump(0, 1) + thump(0.28, 0.7), 0.8)
+
+
+def gust(seed=12):
+    """窓が開いて吹き込む突風。"""
+    n = int(1.8 * SR)
+    t = np.arange(n) / SR
+    y = band(_rng(seed).normal(0, 1, n), 150, 2500) * np.exp(-t * 1.5) * np.clip(t / 0.05, 0, 1)
+    return norm(y, 0.7)
+
+
+def door(seed=13):
+    n = int(0.5 * SR)
+    t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * 95 * t) * np.exp(-t * 14) + band(_rng(seed).normal(0, 1, n), 200, 2000) * np.exp(-t * 30) * 0.5
+    return norm(y, 0.6)
+
+
+SFX = {"whoosh": whoosh, "heartbeat": heartbeat, "gust": gust, "door": door,
+       "boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter}
 
 
 # ---- ミックス -----------------------------------------------------------

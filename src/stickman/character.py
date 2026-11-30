@@ -86,6 +86,7 @@ class ActorState:
     head_tilt: float = 0.0   # 度
     bob: float = 0.0         # 上下の揺れ(呼吸)
     tint: float = 0.0        # 0〜1 暗くする(シルエット・暗所用)
+    rotate: float = 0.0      # 度(横たわる・倒れる)
     props: list = field(default_factory=list)  # 手に持つ小物: ["glass", "phone", "cards", "flashlight"]
 
 

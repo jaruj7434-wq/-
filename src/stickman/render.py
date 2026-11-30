@@ -22,6 +22,7 @@ from .props import draw_snow
 from .text import draw_subtitle, draw_time_card
 
 W, H, FPS, SS = 1920, 1080, 30, 2
+VOICE = True      # False: 読み上げ音声なし(テロップのみ。尺は文字数から推定)
 CHAR_SEC = 0.13   # 仮のセリフ尺(1文字あたり秒)。読み上げ音声を入れたら実測値に置き換える。
 
 
@@ -73,11 +74,14 @@ class Cut:
     ambience: str | None = "room"                            # room / wind / None
     sfx: list[tuple] = field(default_factory=list)          # (t, 名前, gain)
     drone: bool = False
+    offset: float = 0.0          # 回想(再生し直し)用: 元カットの何秒目から再生するか
+    cam_dur: float | None = None # 回想用: カメラの動きは元カットの尺で計算する
+    memory: bool = False         # 回想フィルター(少し色を抜き、白い枠)
 
     def layout(self):
         # 読み上げ音声を合成し、その長さをセリフの尺にする
         for ln in self.lines:
-            if ln.voiced and ln.audio is None:
+            if VOICE and ln.voiced and ln.audio is None:
                 spk = ln.speaker.split("(")[0] if ln.speaker else None
                 ln.audio = voice.synth(ln.text, spk, ln.emotion)
                 if ln.dur is None:
@@ -100,7 +104,7 @@ class Cut:
 
 # ---- キャラの状態補間 ---------------------------------------------------
 
-NUMERIC = ("x", "y", "scale", "mouth_open", "head_tilt", "bob", "tint")
+NUMERIC = ("x", "y", "scale", "mouth_open", "head_tilt", "bob", "tint", "rotate")
 
 
 def actor_state(track: list, t: float) -> ActorState:
@@ -133,8 +137,16 @@ def actor_state(track: list, t: float) -> ActorState:
     for key in ("scale", "facing", "eyes", "mouth_open", "head_tilt", "tint", "props"):
         if key in base:
             setattr(s, key, base[key])
-    s.pose = pose
     s.bob = base.get("bob", 0.0)
+    s.rotate = base.get("rotate", 0.0)
+    if base.get("walk"):  # 歩き: 脚と腕を交互に振る
+        ph = math.sin(t * 9.0)
+        pose = dict(pose)
+        pose["legs"] = 6 + 22 * abs(ph)
+        pose["la"] = (14 + 16 * ph, 10)
+        pose["ra"] = (14 - 16 * ph, 10)
+        s.bob += -abs(ph) * 5
+    s.pose = pose
     return s
 
 
@@ -153,7 +165,8 @@ def _vignette_mask(strength):
 def render_frame(i: int) -> bytes:
     cut: Cut = _CTX["cut"]
     cast: dict[str, CharacterDesign] = _CTX["cast"]
-    t = i / FPS
+    t_local = i / FPS
+    t = t_local + cut.offset
     stage = _CTX["bg2x"].copy()
     d = ImageDraw.Draw(stage)
 
@@ -169,13 +182,17 @@ def render_frame(i: int) -> bytes:
     states = []
     for name, track in cut.actors.items():
         s = actor_state(track, t)
-        if line and line.speaker == name and line.start <= t < line.end:
+        if line and line.speaker and line.speaker.split("(")[0] == name and line.start <= t < line.end:
             ph = int(t * 11 + hash(name) % 5)
             s.mouth_open = [0.9, 0.3, 0.7, 0.0, 1.0, 0.4][ph % 6]
         s.bob += math.sin(t * 2.1 + hash(name) % 7) * 1.6
         states.append((name, s))
     for name, s in sorted(states, key=lambda p: p[1].y):
-        draw_character(d, cast[name], s, SS)
+        if abs(getattr(s, "rotate", 0)) > 0.5:
+            _draw_rotated(stage, cast[name], s)
+            d = ImageDraw.Draw(stage)
+        else:
+            draw_character(d, cast[name], s, SS)
 
     for fx in cut.stage_fx:
         if getattr(fx, "layer", "back") == "front":
@@ -185,7 +202,7 @@ def render_frame(i: int) -> bytes:
 
     # カメラ(ズーム・パン・手ぶれ)
     (z0, x0, y0), (z1, x1, y1) = cut.cam
-    u = smooth(t / cut.dur) if cut.dur else 0
+    u = smooth(t / (cut.cam_dur or cut.dur)) if cut.dur else 0
     z = z0 + (z1 - z0) * u
     cx = x0 + (x1 - x0) * u
     cy = y0 + (y1 - y0) * u
@@ -199,6 +216,7 @@ def render_frame(i: int) -> bytes:
     cy = min(max(cy, hh), H - hh)
     box = ((cx - hw) * SS, (cy - hh) * SS, (cx + hw) * SS, (cy + hh) * SS)
     img = stage.resize((W, H), Image.BOX, box=box)
+    cut._cam = (cx - hw, cy - hh, z)  # post_fx がステージ座標→画面座標の変換に使う
 
     if cut.vignette:
         img = ImageChops.multiply(img, _CTX["vig"])
@@ -212,22 +230,58 @@ def render_frame(i: int) -> bytes:
         tag = None
         if line.speaker and line.show_tag:
             tag = line.speaker.split("(")[0]
-        design = cast.get(line.speaker or "")
+        design = cast.get((line.speaker or "").split("(")[0])
         draw_subtitle(fd, line.text, speaker=tag, tag_color=design.tag_color() if design else (210, 210, 210),
                       color=line.color or (255, 255, 255))
 
-    # フラッシュ・フェード
+    if cut.memory:
+        img = _memory_filter(img)
+        fd = ImageDraw.Draw(img)
+        for fx in getattr(cut, "memory_fx", []):
+            fx(img, fd, t, cut)
+    # フラッシュ・フェード(フラッシュ・フェードはこのカット自身の時刻で計算)
+    tl = t_local
     for (ft, fdur) in cut.flash:
-        if ft <= t < ft + fdur:
-            img = Image.blend(img, Image.new("RGB", (W, H), (255, 255, 255)), 1 - (t - ft) / fdur)
+        if ft <= tl < ft + fdur:
+            img = Image.blend(img, Image.new("RGB", (W, H), (255, 255, 255)), 1 - (tl - ft) / fdur)
     k = 1.0
-    if cut.fade_in and t < cut.fade_in:
-        k = t / cut.fade_in
-    if cut.fade_out and t > cut.dur - cut.fade_out:
-        k = min(k, (cut.dur - t) / cut.fade_out)
+    if cut.fade_in and tl < cut.fade_in:
+        k = tl / cut.fade_in
+    if cut.fade_out and tl > cut.dur - cut.fade_out:
+        k = min(k, (cut.dur - tl) / cut.fade_out)
     if k < 1:
         img = Image.blend(Image.new("RGB", (W, H)), img, max(0, k))
     return img.tobytes()
+
+
+def to_screen(cut, x, y):
+    """ステージ座標 → 現在のフレームの画面座標(post_fx 用)。"""
+    ox, oy, z = cut._cam
+    return (x - ox) * z, (y - oy) * z, z
+
+
+def _draw_rotated(stage: Image.Image, design, s):
+    """横たわる等の回転したキャラ: 透明レイヤーに描いて足元を中心に回す。"""
+    size = int(900 * s.scale * SS)
+    layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer)
+    s2 = ActorState(**{**s.__dict__})
+    s2.x, s2.y = size / 2 / SS, size / 2 / SS
+    s2.rotate = 0
+    draw_character(ld, design, s2, SS)
+    layer = layer.rotate(s.rotate, resample=Image.BICUBIC, center=(size / 2, size / 2))
+    stage.paste(layer, (int(s.x * SS - size / 2), int(s.y * SS - size / 2)), layer)
+
+
+def _memory_filter(img: Image.Image) -> Image.Image:
+    a = np.asarray(img).astype(np.float32)
+    g = a.mean(axis=2, keepdims=True)
+    a = a * 0.45 + g * 0.55
+    a = a * np.array([1.04, 0.98, 0.9]) * 0.92 + 8
+    out = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(out)
+    d.rectangle([14, 14, W - 14, H - 14], outline=(235, 230, 215), width=10)
+    return out
 
 
 # ---- 書き出し -----------------------------------------------------------
@@ -249,10 +303,11 @@ def build_audio(cut: Cut, path: Path, voice_dir: Path | None = None):
     if cut.drone:
         tr.add(sound.drone(cut.dur), 0)
     for (at, name, gain) in cut.sfx:
-        tr.add(sound.SFX[name](), at, gain)
+        if at - cut.offset >= 0:
+            tr.add(sound.SFX[name](), at - cut.offset, gain)
     for ln in cut.lines:
-        if ln.audio is not None:
-            tr.add(np.asarray(ln.audio), ln.start, 1.0)
+        if ln.audio is not None and ln.start - cut.offset >= 0:
+            tr.add(np.asarray(ln.audio), ln.start - cut.offset, 1.0)
     tr.write(path)
 
 

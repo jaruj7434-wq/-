@@ -27,6 +27,14 @@ def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing:
             a = math.radians(-20 + i * 20)
             cx, cy = hx + math.sin(a) * 16 * k, hy - 20 * k
             draw.rectangle([cx - 10 * k, cy - 16 * k, cx + 10 * k, cy + 16 * k], fill=(250, 250, 245), outline=INK, width=max(1, int(2 * k)))
+    elif prop == "cig":
+        draw.line([(hx, hy - 4 * k), (hx + facing * 26 * k, hy - 10 * k)], fill=(245, 245, 240), width=max(2, int(5 * k)))
+        draw.ellipse([hx + facing * 24 * k - 3 * k, hy - 13 * k, hx + facing * 24 * k + 3 * k, hy - 7 * k], fill=(230, 90, 40))
+    elif prop == "bag_phone":  # ビニール袋に入ったスマホ
+        draw.rounded_rectangle([hx - 20 * k, hy - 56 * k, hx + 20 * k, hy + 6 * k], radius=6 * k, fill=(205, 215, 225), outline=INK, width=max(1, int(2 * k)))
+        draw.rounded_rectangle([hx - 13 * k, hy - 48 * k, hx + 13 * k, hy - 2 * k], radius=4 * k, fill=(38, 40, 48))
+    elif prop == "tray":
+        draw.ellipse([hx - 60 * k, hy - 14 * k, hx + 60 * k, hy + 6 * k], fill=(110, 80, 52), outline=INK, width=max(1, int(3 * k)))
     elif prop == "flashlight":
         draw.rectangle([hx - 8 * k, hy - 8 * k, hx + facing * 40 * k, hy + 8 * k], fill=(60, 60, 64), outline=INK)
 
