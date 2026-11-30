@@ -50,7 +50,7 @@ def M(name, x, y, scale=1.0, facing=0, pose="stand", **kw):
 
 
 MED = dict(scale=1.6, y=1150)   # 寄りの構図(胸から上)
-WIDE = dict(scale=0.78, y=930)
+WIDE = dict(scale=0.85, y=1010)
 
 
 def build():

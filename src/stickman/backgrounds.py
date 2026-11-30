@@ -143,7 +143,16 @@ def grade(img: Image.Image, tone: str | None) -> Image.Image:
 def load_background(bg_id: str, tone: str | None = None) -> Image.Image:
     path = BG_DIR / f"{bg_id}.png"
     if path.exists():
-        img = Image.open(path).convert("RGB").resize((W, H), Image.LANCZOS)
+        img = Image.open(path).convert("RGB")
+        # 縦横比を保ったまま 16:9 に中央トリミングしてから縮小する(引き伸ばさない)
+        iw, ih = img.size
+        if iw / ih > W / H:
+            nw = int(ih * W / H)
+            img = img.crop(((iw - nw) // 2, 0, (iw - nw) // 2 + nw, ih))
+        else:
+            nh = int(iw * H / W)
+            img = img.crop((0, (ih - nh) // 2, iw, (ih - nh) // 2 + nh))
+        img = img.resize((W, H), Image.LANCZOS)
     elif bg_id in PLACEHOLDERS:
         img = PLACEHOLDERS[bg_id]()
     elif bg_id == "BLACK":
