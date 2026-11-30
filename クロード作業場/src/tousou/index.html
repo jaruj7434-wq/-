@@ -188,6 +188,37 @@ import * as THREE from 'three';
     step() { noise(0.09, 0.32, 260, 'lowpass'); osc('sine', 70, 0.08, 0.18, 40); },
     beat(v) { osc('sine', 58, 0.13, 0.5 * v, 38); osc('sine', 52, 0.12, 0.35 * v, 34, 0.17); },
     sting() { [61, 65, 92, 138, 185, 277].forEach((f, i) => osc(i % 2 ? 'sawtooth' : 'square', f, 1.4, 0.07, f * 0.94)); noise(0.9, 0.5, 2400, 'bandpass', 0, 600, 0.8); osc('sine', 36, 1.2, 0.5, 28); },
+    // 看護師の足音:硬い靴が床を打つ「カッ」+ 床に響く低い音。v=大きさ, pan=左右
+    nStep(v, pan) {
+      if (!actx || v <= 0.02) return;
+      const t = actx.currentTime;
+      let dest = master;
+      if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(master); dest = p; }
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 1300 + Math.random() * 600; f.Q.value = 1.3;
+      env(g, t, 0.002, 0.55 * v, 0.06 + Math.random() * 0.03);
+      s.connect(f).connect(g).connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + 0.12);
+      osc('sine', 90 + Math.random() * 20, 0.1, 0.5 * v, 45, 0, dest);
+    },
+    // 女の金切り声(のこぎり波を声の響きの帯域に通し、震わせる)
+    shriek(len = 1.2, v = 1) {
+      if (!actx) return;
+      const t = actx.currentTime, out = actx.createGain();
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.32 * v, t + 0.05);
+      out.gain.setValueAtTime(0.32 * v, t + len * 0.6); out.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), mix = actx.createGain();
+      f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 2.5; f2.type = 'bandpass'; f2.frequency.value = 2900; f2.Q.value = 3.5;
+      mix.gain.value = 1; f1.connect(mix); f2.connect(mix); mix.connect(out); out.connect(master);
+      const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 7 + Math.random() * 3; lg.gain.value = 28; lfo.connect(lg); lfo.start(t); lfo.stop(t + len + 0.1);
+      for (const det of [1, 1.006, 0.994]) {
+        const o = actx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(480 * det, t); o.frequency.exponentialRampToValueAtTime(940 * det, t + 0.18); o.frequency.exponentialRampToValueAtTime(780 * det, t + len);
+        lg.connect(o.frequency); o.connect(f1); o.connect(f2); o.start(t); o.stop(t + len + 0.05);
+      }
+      noise(len * 0.9, 0.35 * v, 3200, 'bandpass', 0, 2200, 1.5);   // 息のかすれ
+    },
+    // ドンッ:驚かす瞬間の衝撃音
+    impact() { osc('sine', 62, 1.1, 0.9, 28); osc('square', 110, 0.4, 0.08, 55); noise(0.5, 0.9, 1800, 'lowpass', 0, 120); [233, 277, 349, 415].forEach(f => osc('sawtooth', f, 0.9, 0.05, f * 0.97)); },
     scream() { [520, 740, 1110, 1480].forEach(f => osc('sawtooth', f, 0.85, 0.06, f * 0.6)); noise(0.8, 0.8, 3000, 'bandpass', 0, 900, 0.7); osc('sine', 44, 0.9, 0.7, 30); },
     whoosh() { noise(0.35, 0.35, 500, 'bandpass', 0, 2600, 1.2); },
     good() { osc('sine', 880, 0.25, 0.07); osc('sine', 1320, 0.3, 0.04, null, 0.04); },
@@ -769,7 +800,7 @@ import * as THREE from 'three';
     deadEv = e; deadWhy = why || e.why || e.type; deaths++;
     cur = null; timeScale = 1;
     setState('dead');
-    sfx.scream(); shake = 1; flash = 1;
+    sfx.impact(); sfx.shriek(1.4, 1.2); sfx.scream(); shake = 1; flash = 1;
   }
   function startEvent(e) {
     cur = e; e.st = 'active'; e.t = 0;
@@ -880,7 +911,8 @@ import * as THREE from 'three';
       if (stateT < 2.8) NU.mode = 'stand';
       else if (stateT < 3.55) { NU.mode = 'lunge'; NU.s = -19 + Math.pow((stateT - 2.8) / 0.75, 2) * 18; shake = Math.max(shake, 0.4); }
       else { NU.mode = 'run'; setState('run'); look = 0; lookSpeed = 9; }
-      if (stateT > 2.8 && stateT - rdt <= 2.8) sfx.sting();
+      if (stateT > 2.8 && stateT - rdt <= 2.8) { sfx.sting(); sfx.shriek(0.9, 0.9); }   // 走り出す瞬間に金切り声
+      if (stateT > 3.45 && stateT - rdt <= 3.45) { sfx.impact(); shake = 0.9; }   // 目の前まで来た
     }
     if (state === 'run') {
       runTime += rdt;
@@ -991,7 +1023,7 @@ import * as THREE from 'three';
           NU.y = (T > 6.3 ? 3.3 - (T - 6.3) * 3.2 : 3.3 + Math.max(0, 5.4 - T) * 0.8);   // 天井から逆さまにずるりと下りてきて、落ちてくる
         }
         if (T > 4.7 && T - rdt <= 4.7) sfx.swell();
-        if (T > 6.3 && T - rdt <= 6.3) { sfx.scream(); shake = 1; }
+        if (T > 6.3 && T - rdt <= 6.3) { sfx.impact(); sfx.shriek(1.3, 1.2); sfx.scream(); shake = 1; }
         if (T > 7.7) { deadWhy = 'ceiling'; nurse.visible = false; NU.flip = false; pitch = 0; gameOver(true); }
       }
     }
@@ -1054,6 +1086,17 @@ import * as THREE from 'three';
       nurse.position.set(camera.position.x + fwd.x * 0.9, camera.position.y - NH * 0.9, camera.position.z + fwd.z * 0.9);
       nurse.rotation.y = Math.atan2(-fwd.x, -fwd.z);
       NU.mode = 'scare'; poseNurse(rdt, t); nurse.visible = true;
+    }
+    // 看護師の足音:近いほど大きく、いる方向(左右)から聞こえる。背後から迫ってくる音でもある
+    if (nurse.visible && (NU.mode === 'run' || NU.mode === 'lunge' || NU.mode === 'walk') && (state === 'run' || state === 'intro')) {
+      const prevSt = NU.stepPh || 0;
+      NU.stepPh = prevSt + rdt * (NU.mode === 'walk' ? 2.0 : NU.mode === 'lunge' ? 6.5 : 4.4);
+      if (Math.floor(prevSt) !== Math.floor(NU.stepPh)) {
+        const dx = nurse.position.x - camera.position.x, dz = nurse.position.z - camera.position.z, d = Math.hypot(dx, dz) || 1;
+        const vol = Math.pow(Math.max(0, 1 - d / 18), 1.3) * (NU.mode === 'walk' ? 0.8 : 1.15);
+        const pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d * 0.8;
+        sfx.nStep(vol, pan);
+      }
     }
     nurseLight.position.set(nurse.position.x, 2.5, nurse.position.z);
     nurseLight.intensity = nurse.visible ? (state === 'ending' ? 0 : cur && cur.type === 'hide' ? 4 : 2.2) : 0;
