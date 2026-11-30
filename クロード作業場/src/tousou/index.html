@@ -657,7 +657,7 @@ import * as THREE from 'three';
   // ---------- 遊びの流れ(イベント) ----------
   // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
   // 障害物は 5〜6m おきに続けて並べる(1つ抜けても、すぐ次が来る)
-  const Z1 = [4.2, 1.5], Z2 = [3.8, 1.7], Z3 = [3.5, 1.8];
+  const Z1 = [4.2, 1.5], Z2 = [3.8, 1.7], Z3 = [3.5, 1.8], TZ = [4.6, 0.9];   // TZ = 角までの距離
   const EVENTS = {
     C: [
       { type: 'mash', s: 0.2, dur: 3.4, title: '逃げろ', glance: true },
@@ -666,8 +666,10 @@ import * as THREE from 'three';
       { type: 'down', s: 42, title: 'しゃがめ', zone: Z1 },
       { type: 'left', s: 51, title: 'よけろ', zone: Z1 },
       { type: 'up', s: 57, title: '跳べ', zone: Z1 },
+      { type: 'turn', dir: 'left', s: 64, title: '左へ曲がれ', zone: TZ },
       { type: 'hide', s: 76, title: '隠れろ' },
       { type: 'mash', s: 80, dur: 1.9, title: '走れ', glance: true },
+      { type: 'turn', dir: 'right', s: 100, title: '右へ曲がれ', zone: TZ },
       { type: 'up', s: 106, title: '跳べ', zone: Z2 },
       { type: 'left', s: 111, title: 'よけろ', zone: Z2 },
       { type: 'down', s: 116, title: 'しゃがめ', zone: Z2 },
@@ -678,6 +680,7 @@ import * as THREE from 'three';
       { type: 'circle', s: 150, title: '回せ', win: 4.5 },
       { type: 'up', s: 157, title: '跳べ', zone: Z2 },
       { type: 'down', s: 162, title: 'しゃがめ', zone: Z2 },
+      { type: 'turn', dir: 'right', s: 170, title: '右へ曲がれ', zone: TZ },
       { type: 'right', s: 177, title: 'よけろ', zone: Z3 },
       { type: 'up', s: 182, title: '跳べ', zone: Z3 },
       { type: 'left', s: 187, title: 'よけろ', zone: Z3 },
@@ -690,6 +693,7 @@ import * as THREE from 'three';
       { type: 'up', s: 148, title: '跳べ', zone: Z2 },
       { type: 'left', s: 153, title: 'よけろ', zone: Z2 },
       { type: 'right', s: 158, title: 'よけろ', zone: Z2 },
+      { type: 'turn', dir: 'left', s: 170, title: '左へ曲がれ', zone: TZ },
       { type: 'up', s: 176, title: '跳べ', zone: Z3 },
       { type: 'down', s: 181, title: 'しゃがめ', zone: Z3 },
       { type: 'right', s: 186, title: 'よけろ', zone: Z3 },
@@ -699,10 +703,11 @@ import * as THREE from 'three';
     ],
   };
   for (const r of ['C', 'L', 'R']) for (const e of EVENTS[r]) if (['up', 'down', 'left', 'right'].includes(e.type)) placeObstacle(r, e);
-  const OBST = { up: 1, down: 1, left: 1, right: 1 };
-  const PRE = { up: 9, down: 9, left: 9, right: 9, circle: 2.4 };   // 合図が出る距離(m)。スローにはしない
+  const OBST = { up: 1, down: 1, left: 1, right: 1, turn: 1 };
+  const need = e => e.type === 'turn' ? e.dir : e.type;   // 求める指の向き
+  const PRE = { up: 9, down: 9, left: 9, right: 9, turn: 9, circle: 2.4 };   // 合図が出る距離(m)。スローにはしない
   const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ' };
-  const DEATH_MSG = { mash: '追いつかれた。', up: 'つまずいた。', down: '頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', hide: '見つかった。', circle: '扉が開かなかった。', elev: '扉が閉まらなかった。', early: '早すぎた。', wrong: '逆に動いた。' };
+  const DEATH_MSG = { mash: '追いつかれた。', up: 'つまずいた。', down: '頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', hide: '見つかった。', circle: '扉が開かなかった。', elev: '扉が閉まらなかった。', early: '早すぎた。', wrong: '逆に動いた。', turn: '壁に激突した。' };
 
   let state = 'title', stateT = 0;
   let s = 0, v = 0, timeScale = 1, route = null, path = PATHS.C;
@@ -710,12 +715,15 @@ import * as THREE from 'three';
   let yaw = Math.PI, look = Math.PI, lookSpeed = 6, lat = 0, camY = 0, shake = 0;
   let pts = 0, deaths = 0, runTime = 0, judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
   let popup = null, banner = null, deadEv = null, deadWhy = null, flash = 0;
+  const TAP_ADD = 0.11;
+  let paceLvl = 0;
   let stepPhase = 0, beatT = 0, danger = 0, gauge = 1, result = null, auto = false, newBest = false;
   const inp = { down: false, id: null, x0: 0, y0: 0, x: 0, y: 0, t0: 0, swiped: false, ang: null, angAcc: 0, key: false, circleKey: false };
 
   function resetRun() {
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
+    gauge = 1; paceLvl = 0;
     lat = 0; camY = 0; pts = 0; deaths = 0; runTime = 0; judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
     popup = null; banner = null; result = null; newBest = false;
     for (const k in elevs) { elevs[k].close = 0; elevs[k].light.intensity = 0; }
@@ -737,7 +745,6 @@ import * as THREE from 'three';
   }
   function startEvent(e) {
     cur = e; e.st = 'active'; e.t = 0;
-    if (e.type === 'mash') { gauge = 0.6; e.sum = 0; e.n = 0; }
     if (e.type === 'circle') { inp.angAcc = 0; inp.ang = null; }
     if (e.type === 'hide') { e.held = false; e.holdT = null; sfx.clank(); }
     if (e.type === 'choice') { e.pick = null; e.tick = 3; sfx.tick(); }
@@ -749,8 +756,8 @@ import * as THREE from 'three';
     audio();
     if (state === 'title') { resetRun(); setState('intro'); sfx.sting(); return; }
     if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); sfx.sting(); return; }
+    if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); }   // 走っている間はいつも連打
     if (state !== 'run' || !cur) return;
-    if (cur.type === 'mash' && cur.t > 0) { gauge = Math.min(1, gauge + 0.085); sfx.tap(); }
     if (cur.type === 'elev' && cur.go) { cur.taps++; sfx.tap(); }
     if (cur.type === 'hide' && cur.t > 0.5 && !cur.held) { cur.held = true; cur.holdT = cur.t - 0.5; }
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.2) pick(x < W / 2 ? 'L' : 'R');
@@ -764,7 +771,7 @@ import * as THREE from 'three';
     if (!OBST[cur.type]) return;
     // 障害物までの距離が「今」の帯に入っているときだけ成功。早すぎ・逆方向は失敗
     const d = cur.s - s, [far, near] = cur.zone;
-    if (dir !== cur.type) { cur.st = 'fail'; cur.why = 'wrong'; cur = null; }
+    if (dir !== need(cur)) { cur.st = 'fail'; cur.why = 'wrong'; cur = null; }
     else if (d > far) { cur.st = 'fail'; cur.why = 'early'; cur.early = s; cur = null; sfx.whoosh(); }
     else succeed(cur, Math.abs(d - (far + near) / 2) / ((far - near) / 2));
   }
@@ -813,11 +820,13 @@ import * as THREE from 'three';
 
   // ---------- 更新 ----------
   function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+  let autoT = 0;
   function autoplay(dt) {   // 撮影・テスト用の自動操作
-    if (!cur || state !== 'run') return;
+    if (state !== 'run') return;
+    if (!cur) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
     const e = cur;
-    if (e.type === 'mash' || (e.type === 'elev' && e.go)) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.14) { e.autoT = 0; press(W / 2, 400); } }
-    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(e.type);
+    if (e.type === 'mash' || (e.type === 'elev' && e.go)) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
+    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(need(e));
     if (e.type === 'hide' && e.t > 0.8 && !e.held) { inp.key = true; press(W / 2, 400); }
     if (e.type === 'circle') inp.circleKey = true;
     if (e.type === 'choice' && e.t > 1.2 && !e.pick) pick(auto === 'L' ? 'L' : 'R');
@@ -861,12 +870,8 @@ import * as THREE from 'three';
           if (e.s - s < e.zone[1]) { e.st = 'fail'; e.why = e.type; cur = null; }
         } else if (e.type === 'mash') {
           vTarget = 6.8;
-          if (e.t > 0.25) gauge -= rdt * 0.36;
-          e.sum += gauge * rdt; e.n += rdt;
-          danger = 1 - gauge;
           if (e.glance) look = e.t > 0.7 && e.t < 1.5 ? Math.PI : 0;
-          if (gauge <= 0) die(e);
-          else if (e.t >= e.dur) succeed(e, 1 - Math.min(1, e.sum / e.n) * 1.05);
+          if (e.t >= e.dur) succeed(e);
         } else if (e.type === 'hide') {
           vTarget = 0; v = 0;
           const enter = Math.min(1, e.t / 0.5);
@@ -913,9 +918,19 @@ import * as THREE from 'three';
           else if (NU.s >= e.s - 2.4) die(e);
         }
       }
+      // 走っている間はゲージが減り続ける。後半ほど速く減るので、速く連打しないと追いつかれる
+      if (state === 'run' && (!cur || cur.type === 'mash')) {
+        const p = Math.min(1, s / PATHS.R.total);
+        const dec = (0.3 + 0.45 * p) * (cur ? 1.15 : 1);
+        if (runTime > 0.5) gauge -= rdt * dec;
+        danger = Math.max(danger, 1 - gauge);
+        const lvl = p > 0.82 ? 3 : p > 0.55 ? 2 : p > 0.28 ? 1 : 0;
+        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '全力で連打'][lvl], t: 0 }; }
+        if (gauge <= 0) die(cur || { type: 'mash' });
+      }
       // 追ってくる看護師(普段は背後の見えない位置)
       if (state === 'run' && (!cur || (cur.type !== 'hide' && cur.type !== 'elev'))) {
-        const gap = cur && cur.type === 'mash' ? 2.2 + gauge * 7 : 9;
+        const gap = 2.2 + Math.max(0, gauge) * 7;
         NU.route = route || 'C'; NU.s = s - gap; NU.lat = 0.1; NU.mode = 'run';
       }
     }
@@ -1037,8 +1052,10 @@ import * as THREE from 'three';
   function render3D(t, dt) {
     const p = pathPos(path, s);
     const hy = yawOf(p.dx, p.dz);
+    // 角を曲がる合図にまだ成功していなければ、まっすぐ前を向いたまま(勝手には曲がらない)
+    const pendingTurn = evs.find(e => e.type === 'turn' && e.st !== 'ok' && e.s > s - 0.5 && e.s - s < 6);
     const lookAhead = rawPos(path, s + 2.6);
-    const tyaw = state === 'run' || state === 'rewind' ? yawOf(lookAhead.x - p.x, lookAhead.z - p.z) : hy;
+    const tyaw = state === 'run' && !pendingTurn ? yawOf(lookAhead.x - p.x, lookAhead.z - p.z) : state === 'run' ? yawOf(rawPos(path, s - 0.01).dx, rawPos(path, s - 0.01).dz) : hy;
     yaw = angLerp(yaw, tyaw + look, 1 - Math.exp(-dt * lookSpeed * 1.4));
     const run = state === 'run' && v > 1;
     const bob = run ? Math.sin(stepPhase * Math.PI) * 0.045 : 0;
@@ -1179,6 +1196,15 @@ import * as THREE from 'three';
       return;
     }
     if (state === 'run' || state === 'intro') drawEvent(t);
+    if (state === 'run' && (!cur || cur.type === 'mash')) {   // 走っている間:いつも連打
+      const g = Math.max(0, gauge), low = g < 0.3;
+      text('タップして、早く', W / 2, 440, 15, low ? C.red : C.ink, { w: 600, ls: 4 });
+      tapIcon(W / 2, 498, t * (1 + paceLvl * 0.6), 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
+      ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
+      text('距離', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
+      text('ペース ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
+    }
     if (popup) {
       const a = popup.t < 0.6 ? 1 : (0.9 - popup.t) / 0.3, yy = 300 - popup.t * 18;
       text(popup.text, W / 2, yy, 22, popup.color, { a, ls: 3 });
@@ -1251,18 +1277,9 @@ import * as THREE from 'three';
     const e = cur;
     if (!e) return;
     const a = Math.min(1, e.t * 5);
-    if (e.type === 'mash') {
-      heading(e.title, a);
-      text('タップして、早く', W / 2, 440, 15, C.ink, { a, w: 600, ls: 4 });
-      tapIcon(W / 2, 498, t, a);
-      // 距離のゲージ
-      const g = Math.max(0, gauge);
-      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 3);
-      ctx.fillStyle = g < 0.3 ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 3);
-      text('距離', 70, 578, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
-    }
+    if (e.type === 'mash') heading(e.title, a);
     if (OBST[e.type]) {
-      text(e.title, W / 2, 520, 48, C.ink, { a: a * (0.85 + Math.sin(t * 10) * 0.15), ls: 4 });
+      text(e.title, W / 2, 520, e.type === 'turn' ? 40 : 48, e.type === 'turn' ? C.gold : C.ink, { a: a * (0.85 + Math.sin(t * 10) * 0.15), ls: 4 });
       // 障害物までの距離:白い点が金色の帯に入った瞬間に指を動かす
       const d = e.s - s, [far, near] = e.zone, X = dd => W / 2 - 100 + (1 - dd / PRE[e.type]) * 200;
       const inZone = d <= far && d >= near;
@@ -1270,7 +1287,7 @@ import * as THREE from 'three';
       ctx.fillStyle = inZone ? C.gold : 'rgba(242,193,78,0.45)'; ctx.fillRect(X(far), 557, X(near) - X(far), 9);
       ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), 561.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
       if (inZone) text('今', W / 2, 588, 12, C.gold, { w: 800 });
-      slideIcon(e.type, t, a);
+      slideIcon(need(e), t, a);
     }
     if (e.type === 'hide') {
       // ロッカーの中:暗闇と通気口のすき間
