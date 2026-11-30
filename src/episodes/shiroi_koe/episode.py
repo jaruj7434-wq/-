@@ -216,14 +216,14 @@ def build():
     C("s02_g", "BG_HUT_LIVING", actors={"タカギ": MED(900, 1, "hands_up", eyes="wide")},
       cam=((1.04, 940, 540), (1.04, 940, 540)), lines=[L("タカギ", "ちょっと、怖い話やめてくださいよ。")])
     C("s02_h", "BG_HUT_LIVING", actors={"アズサ": MED(1000, -1, eyes="down")}, cam=((1.0, 960, 540), (1.04, 980, 540)),
-      lines=[L("アズサ", "それから、申し訳ないんですが……", pause=0.35),
-             L("アズサ", "給湯器が壊れていて"), L("アズサ", "今夜はお風呂が使えません。")])
+      lines=[L("アズサ", "それから、薪が足りなくなったら", pause=0.1),
+             L("アズサ", "玄関の横の薪小屋からどうぞ。", pause=0.2), L("アズサ", "鍵はかけていませんので。")])
     tk2 = K(MED(960, 0, "shout", eyes="wide"), 0.8, pose="hands_up")
     C("s02_i", "BG_HUT_LIVING", actors={"タカギ": tk2}, shake=[(0.2, 0.9, 10)], cam=((1.0, 960, 540), (1.1, 960, 500)),
-      lines=[L("タカギ", "マジかよ!", emotion="shout"), L("タカギ", "雪山で風呂なしって、修行じゃん!", emotion="shout")])
+      lines=[L("タカギ", "薪ストーブ!", emotion="shout"), L("タカギ", "俺、火の番やりたい!", emotion="shout")])
     azb = K(K(MED(1000, -1), 0.4, pose="bow"), 1.6, pose="relaxed")
     C("s02_j", "BG_HUT_LIVING", actors={"アズサ": azb}, cam=((1.0, 960, 540), (1.03, 960, 540)),
-      lines=[L("アズサ", "すみません。", pause=0.3), L("アズサ", "明日には業者さんが来る予定です。")])
+      lines=[L("アズサ", "ふふ。", pause=0.3), L("アズサ", "火傷だけ、気をつけてくださいね。")])
 
     # ---- S03 外でタバコ ----------------------------------------------------------
     C("s03_a", "BG_HUT_EXT_DUSK", ambience="wind", snow=SNOW_LIGHT,
@@ -330,7 +330,7 @@ def build():
     s6["サエキ"] = K(K(SEAT("サエキ", 1), 1.4, walk=True), 4.6, x=2200, walk=True)
     C("s06_a", "BG_HUT_LIVING", actors=s6, stage_fx=[fx.fx_dinner_table(phones=True)], time_card="21:30",
       cam=((1.0, 960, 560), (1.0, 960, 560)),
-      lines=[L("サエキ", "俺、風呂入ってくる。", pause=0.3), L("タカギ", "行ってら〜。", pause=1.5)])
+      lines=[L("サエキ", "薪、取ってくる。", pause=0.3), L("タカギ", "行ってら〜。", pause=1.5)])
     C("s06_b", "BG_HUT_LIVING", actors={"ヨシノ": MED(820, 1, "arms_cross")}, cam=((1.0, 900, 540), (1.04, 900, 540)),
       lines=[L("ヨシノ", "……部長。"), L("ヨシノ", "7年前のこと、本当に覚えてる?")])
     C("s06_c", "BG_HUT_LIVING", actors={"クロダ": MED(1100, -1, "glass", props=["glass"])},
@@ -344,9 +344,9 @@ def build():
 
     # ---- S07 戻るサエキ(伏線#8 #9)・アズサの正体 ------------------------------------------
     s7 = {n: SEAT(n, 0) for n in ("クロダ", "タカギ", "ヨシノ")}
-    sae7 = A(2100, 1010, 0.85, -1, "relaxed", walk=True)
+    sae7 = A(2100, 1010, 0.85, -1, "relaxed", walk=True, props=["logs"])
     K(sae7, 2.2, x=942, y=760, scale=0.72, walk=True)
-    K(sae7, 2.21, walk=False, pose="hands_up")
+    K(sae7, 2.21, walk=False, pose="hands_up", props=[])
     K(sae7, 3.0, pose="relaxed")
     K(sae7, 3.4, walk=True)
     K(sae7, 5.0, x=fx.SEATS["サエキ"], y=1000, scale=0.95, walk=True)
@@ -356,10 +356,10 @@ def build():
       stage_fx=[fx.fx_coat(drip=True, start=2.6), fx_wet_hair(sae7), fx.fx_dinner_table(phones=True)],
       cam=((1.0, 960, 540), (1.0, 960, 540)), dur=5.6)
     C("s07_b", "BG_HUT_LIVING", actors={"タカギ": MED(820, 1, "point")}, stage_fx=[fx.fx_coat(drip=True)],
-      cam=((1.0, 900, 540), (1.02, 900, 540)), lines=[L("タカギ", "長風呂だな〜。")])
+      cam=((1.0, 900, 540), (1.02, 900, 540)), lines=[L("タカギ", "遅かったな〜。迷子か?")])
     sae7b = MED(1120, -1, "relaxed", eyes="down")
     C("s07_c", "BG_HUT_LIVING", actors={"サエキ": sae7b}, stage_fx=[fx_wet_hair(sae7b)],
-      cam=((1.0, 1040, 540), (1.03, 1040, 540)), tail=0.8, lines=[L("サエキ", "……まあな。")])
+      cam=((1.0, 1040, 540), (1.03, 1040, 540)), tail=0.8, lines=[L("サエキ", "……薪小屋の鍵が、固くてな。")])
     C("s07_d", "BG_HUT_LIVING", actors={"クロダ": MED(1000, 0, "glass", props=["glass"], eyes="closed", head_tilt=8)},
       time_card="22:30", stage_fx=[fx.fx_coat(drip=True)], cam=((1.0, 980, 540), (1.06, 980, 520)),
       lines=[L("クロダ", "何度でも言ってやる。"), L("クロダ", "あいつは、勝手に死んだんだ。"),
@@ -453,6 +453,11 @@ def build():
     C("s10_f", "BG_HUT_LIVING", tone="night", actors={"タカギ": MED(820, 1, "hands_up", eyes="wide")},
       cam=((1.02, 900, 540), (1.02, 900, 540)),
       lines=[L("タカギ", "タバコだよ!", emotion="shout"), L("タカギ", "足跡なんかとっくに消えてるだろ!")])
+    C("s10_f2", "BG_HUT_LIVING", tone="night", actors={"タカギ": MED(820, 1, "point")},
+      cam=((1.0, 900, 540), (1.03, 900, 540)), lines=[L("タカギ", "それに、外に出たのはサエキもだろ!", emotion="shout")])
+    C("s10_f3", "BG_HUT_LIVING", tone="night", actors={"サエキ": MED(1100, -1, "relaxed")},
+      cam=((1.0, 1040, 540), (1.03, 1040, 540)),
+      lines=[L("サエキ", "薪小屋は玄関の横だ。"), L("サエキ", "崖とは反対側だよ。")])
     C("s10_g", "BG_HUT_LIVING", tone="night", actors={"ヨシノ": MED(1100, -1, "arms_cross")},
       cam=((1.0, 1040, 540), (1.04, 1040, 530)), lines=[L("ヨシノ", "それに、あなたは部長とけんかしてた。")])
     C("s10_h", "BG_HUT_LIVING", tone="night", actors={"タカギ": MED(820, 1, "shrug")},
@@ -536,15 +541,20 @@ def build():
                  L("ヨシノ", "証拠にはならない。")], "arms_cross")
     replay("s03_b", 0.0, BY_NAME["s03_b"].lines[1].end + 0.4, hl=(1150, 384, 170), label="伏線#5")
     yo("s13_f", [L("ヨシノ", "2時間前なら、誰が崖まで行っても"), L("ヨシノ", "跡は残らない。", pause=0.6)])
-    yo("s13_g", [L("ヨシノ", "夕食の後、外に出たのは誰?", pause=0.6)], "arms_cross")
-    replay_line("s06_a", 0, hl=(fx.SEATS["サエキ"], 560, 150), label="21:30")
-    replay("s02_h", BY_NAME["s02_h"].lines[1].start - 0.2, BY_NAME["s02_h"].lines[2].end + 0.4,
-           hl=(1000, 384, 170), label="伏線#4")
+    yo("s13_g", [L("ヨシノ", "夕食の後、外に出たのは一人だけ。", pause=0.6)], "arms_cross")
+    replay_line("s06_a", 0, hl=(fx.SEATS["サエキ"], 545, 140), label="21:30")
+    replay("s07_a", 0.0, 3.0, hl=(942, 640, 150), label="22:15", lines=False)
+    yo("s13_g2", [L("ヨシノ", "薪小屋は、玄関のすぐ横。"), L("ヨシノ", "往復しても、1分もかからない。", pause=0.4),
+                  L("ヨシノ", "なのに、あなたは45分戻らなかった。", pause=0.6)])
     replay("s07_b", 0.0, 99, hl=None, label="伏線#9")
     replay("s07_c", 0.0, 99, hl=(1120, 384, 150), label="伏線#9")
+    yo("s13_g3", [L("ヨシノ", "鍵が固かった?", pause=0.6)], "arms_cross")
+    replay("s02_h", BY_NAME["s02_h"].lines[1].start - 0.2, BY_NAME["s02_h"].lines[2].end + 0.4,
+           hl=(1000, 384, 170), label="伏線#4")
+    yo("s13_h", [L("ヨシノ", "あの小屋に、鍵なんてかかっていない。", pause=0.6),
+                 L("ヨシノ", "上着がずぶ濡れになるほど"), L("ヨシノ", "あなたは、どこにいたの?", pause=0.6)], "point")
     replay("s07_e", 0.8, BY_NAME["s07_e"].lines[1].end + 0.3, hl=(942, 420, 150), label="伏線#8")
-    yo("s13_h", [L("ヨシノ", "お風呂は使えなかった。"), L("ヨシノ", "濡れていたのは、雪よ。", pause=0.8),
-                 L("ヨシノ", "……サエキ。", pause=0.8)], "point")
+    yo("s13_h2", [L("ヨシノ", "……サエキ。", pause=0.8)], "point")
     C("s13_i", "BG_HUT_LIVING", tone="morning", actors={"タカギ": MED(1100, -1, "shout", eyes="wide")}, shake=[(0.1, 0.4, 5)],
       cam=((1.0, 1040, 540), (1.03, 1040, 540)),
       lines=[L("タカギ", "待てよ、", emotion="shout"), L("タカギ", "サエキは23時、俺たちとトランプしてただろ!", emotion="shout")])

@@ -33,6 +33,11 @@ def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing:
     elif prop == "bag_phone":  # ビニール袋に入ったスマホ
         draw.rounded_rectangle([hx - 20 * k, hy - 56 * k, hx + 20 * k, hy + 6 * k], radius=6 * k, fill=(205, 215, 225), outline=INK, width=max(1, int(2 * k)))
         draw.rounded_rectangle([hx - 13 * k, hy - 48 * k, hx + 13 * k, hy - 2 * k], radius=4 * k, fill=(38, 40, 48))
+    elif prop == "logs":  # 抱えた薪
+        for i in range(3):
+            y = hy - 18 * k - i * 16 * k
+            draw.rounded_rectangle([hx - 46 * k, y - 8 * k, hx + 46 * k, y + 8 * k], radius=8 * k, fill=(140, 98, 60), outline=INK, width=max(1, int(2 * k)))
+            draw.ellipse([hx + 38 * k, y - 8 * k, hx + 54 * k, y + 8 * k], fill=(205, 170, 120), outline=INK, width=max(1, int(2 * k)))
     elif prop == "tray":
         draw.ellipse([hx - 60 * k, hy - 14 * k, hx + 60 * k, hy + 6 * k], fill=(110, 80, 52), outline=INK, width=max(1, int(3 * k)))
     elif prop == "flashlight":
