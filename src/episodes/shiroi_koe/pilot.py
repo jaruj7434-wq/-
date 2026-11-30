@@ -3,6 +3,7 @@
 使い方(リポジトリのルートで):
     python3 -m src.episodes.shiroi_koe.pilot            # 動画を書き出す
     python3 -m src.episodes.shiroi_koe.pilot --preview  # 各カットの静止画だけ書き出す
+    python3 -m src.episodes.shiroi_koe.pilot --only=s00_a,s00_b  # 指定カットだけ作り直して結合
 出力: assets/output/shiroi_koe/pilot/
 """
 from __future__ import annotations
@@ -18,14 +19,14 @@ from .cast import CAST
 
 OUT = Path(__file__).resolve().parents[3] / "assets" / "output" / "shiroi_koe" / "pilot"
 
-# 窓の下(手前左)から崖の縁(奥)へ続く足跡。崖の縁は y=520。
-STEPS = footprint_path((620, 1110), (1060, 540), 26, 1.25, 0.35)
+# 窓の下(手前左)から崖の縁(奥)へ続く足跡。崖の縁は y≈653(BG_CLIFF_NIGHT 実測)。
+STEPS = footprint_path((640, 1110), (1040, 668), 22, 1.25, 0.45)
 
 
 def fx_footprints(progress_from=0.0, progress_to=1.0, dur=1.0):
     def f(draw, t, cut):
         p = progress_from + (progress_to - progress_from) * min(1, t / dur)
-        draw_footprints(draw, STEPS, 2, progress=p, color=(112, 122, 158))
+        draw_footprints(draw, STEPS, 2, progress=p, color=(52, 60, 88), size=1.5)
     return f
 
 
@@ -60,14 +61,14 @@ def build():
     cuts.append(Cut(
         "s00_a", "BG_CLIFF_NIGHT", ambience="wind", fade_in=1.5, lead=1.6,
         snow=dict(count=320, speed=1.3, wind=-220),
-        cam=((1.12, 760, 760), (1.22, 900, 640)),
+        cam=((1.08, 800, 760), (1.2, 920, 700)),
         stage_fx=[fx_footprints(0.15, 0.85, 5.5)],
         lines=[N("足跡は、一人分だった。", pause=0.5), N("窓の下から、まっすぐ崖へ。", pause=0.4)],
     ))
     cuts.append(Cut(
         "s00_b", "BG_CLIFF_NIGHT", ambience="wind", lead=0.8, tail=2.2,
         snow=dict(count=320, speed=1.3, wind=-220),
-        cam=((1.7, 1040, 600), (1.85, 1055, 575)),
+        cam=((1.7, 1030, 700), (1.85, 1040, 680)),
         stage_fx=[fx_footprints(1.0, 1.0)],
         lines=[N("そして、ここで途切れていた。")],
         sfx=[(3.4, "ghost", 1.0)], drone=True,
@@ -168,7 +169,15 @@ def main():
             render_cut(c, CAST, OUT / "preview", preview_frames=[c.dur * 0.6])
         print("preview ->", OUT / "preview")
         return
-    mp4s = [render_cut(c, CAST, OUT / "cuts") for c in cuts]
+    only = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")]
+    only = only[0] if only else None
+    mp4s = []
+    for c in cuts:
+        path = OUT / "cuts" / f"{c.name}.mp4"
+        if only and c.name not in only and path.exists():
+            mp4s.append(path)  # 指定外のカットは既存の書き出しを使い回す
+        else:
+            mp4s.append(render_cut(c, CAST, OUT / "cuts"))
     out = concat(mp4s, OUT / "shiroi_koe_pilot.mp4")
     print("done ->", out)
 
