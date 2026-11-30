@@ -151,8 +151,8 @@ export function poseTrex(g, t, o) {
     g.head.rotation.x = lerp(g.head.rotation.x, 0.55, b); g.jaw.rotation.x = lerp(g.jaw.rotation.x, -0.9 * (1 - o.biteSnap), b);
   }
   if (o.lunge) { // 体を低くして首をさらに突き出す（顔が目の高さまで来る）
-    const l = o.lunge; g.hips.position.y -= 3.2 * l; g.hips.rotation.x = 0.18 * l;
-    g.neck.rotation.x = lerp(g.neck.rotation.x, -1.3, l);
+    const l = o.lunge; g.hips.position.y -= 3.5 * l; g.hips.rotation.x = -0.3 * l;
+    g.neck.rotation.x = lerp(g.neck.rotation.x, -1.1, l); g.head.rotation.x = lerp(g.head.rotation.x, 1.1, l);
     g.legs.forEach((lg) => { lg.hp.rotation.x = lerp(lg.hp.rotation.x, -0.55, l); lg.kn.rotation.x = lerp(lg.kn.rotation.x, 0.75, l); });
   } else g.hips.rotation.x = 0;
   if (o.stomp != null) { const l = g.legs[o.stompLeg]; l.hp.rotation.x = -0.9 * o.stomp; l.kn.rotation.x = 0.9 * o.stomp; }

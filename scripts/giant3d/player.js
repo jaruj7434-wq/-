@@ -202,7 +202,7 @@ export function cameraState(t) {
   // 揺れ
   if (s.type === 'eruption') shake = 0.06;
   if (t > 193.6 && t < 197) shake = Math.max(shake, 0.07 * (1 - ss((t - 196) / 1)));   // 見つかって咆哮
-  if (s.type === 'side') for (const e of s.ev) if (t > e - 0.15 && t < e + 0.6) shake = Math.max(shake, 0.06 * (1 - (t - e + 0.15) / 0.75)); // 噛みつきの衝撃
+  if (s.type === 'side') for (const e of s.ev) if (t > e - 0.2 && t < e + 0.5) shake = Math.max(shake, 0.13 * (1 - (t - e + 0.2) / 0.7)); // 噛みつきの衝撃
   if (s.type === 'intro' && t > 7 && t < 15) shake = 0.03 * ss((t - 7) / 2);
   if (s.type === 'plank') for (const e of STOMPS) if (t > e && t < e + 1) shake = Math.max(shake, 0.1 * (1 - (t - e)));
   if (s.type === 'cliff' && t < 115.3) shake = 0.04;
