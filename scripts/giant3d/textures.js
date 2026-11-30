@@ -91,9 +91,17 @@ export function scales() {
     { normalStrength: 5, roughFn: (u, v, h) => 0.55 + 0.3 * (1 - h) });
 }
 export function octoSkin() {
-  return pbrTextures(S, (u, v) => fbm(u * 12, v * 12, 5, 12, 101) * 0.7 + (voronoi(u * 30, v * 30, 30, 102)[0] < 0.18 ? 0.3 : 0),
-    (u, v, h) => { const sp = voronoi(u * 18, v * 18, 18, 103)[0]; return mix3(mix3([110, 40, 80], [180, 80, 110], h), [60, 18, 40], sp < 0.22 ? 0.7 : 0); },
-    { normalStrength: 4, roughFn: () => 0.32 });
+  // 本物のタコ：赤茶の地に濃いまだら、小さないぼ（乳頭突起）、細かいしわ
+  return pbrTextures(S, (u, v) => {
+    const pap = voronoi(u * 40, v * 40, 40, 102)[0], wr = fbm(u * 24, v * 60, 4, 24, 104);
+    return fbm(u * 10, v * 10, 5, 10, 101) * 0.45 + Math.max(0, 0.35 - pap) * 1.2 + wr * 0.25;
+  }, (u, v, h) => {
+    const m = fbm(u * 6, v * 6, 5, 6, 105), sp = voronoi(u * 14, v * 14, 14, 103)[0];
+    let c = mix3([118, 42, 30], [176, 84, 58], ss((m - 0.35) / 0.4));
+    c = mix3(c, [58, 20, 16], sp < 0.2 ? 0.65 : 0);                    // 濃いまだら
+    c = mix3(c, [205, 128, 100], ss((h - 0.62) / 0.2) * 0.5);           // いぼの先は明るい
+    return c;
+  }, { normalStrength: 5, roughFn: (u, v, h) => 0.28 + 0.25 * fbm(u * 8, v * 8, 3, 8, 106) });
 }
 
 // ---- アルファ付きの板（葉・シダ・草・煙・滝） ----

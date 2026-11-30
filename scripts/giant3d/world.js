@@ -6,7 +6,10 @@ import * as TX from './textures.js';
 import { Z, T_CLIFF, YR, T_FALL, YP, Y2, Y3, ROOF, T_SPLASH1, T_SPLASH2, STOMPS, zAt, seg1, segsOf, speedAt } from './player.js';
 import { GAPS } from './timeline.js';
 import { lin } from './lib.js';
-import { makeSwipeArm, makeGorilla, poseGorilla, makeTrex, poseTrex, makeOcto, poseOcto, makeTentacle } from './monsters.js';
+import { makeSwipeArm, makeGorilla, poseGorilla, makeTrex, poseTrex } from './monsters.js';
+import { makeOcto2, armBase } from './octopus.js';
+const rs = (c, n = 10) => new THREE.CatmullRomCurve3(c, false, 'centripetal').getSpacedPoints(n - 1);
+const blendCtrl = (a, b, w) => { if (w <= 0) return a; if (w >= 1) return b; const A = rs(a), B = rs(b); return A.map((p, i) => p.lerp(B[i], w)); };
 
 const R = rng(20261128);
 const grp = (parent) => { const g = new THREE.Group(); parent.add(g); return g; };
@@ -572,41 +575,161 @@ export function buildWorld(scene) {
   for (let i = 0; i < 4; i++) { const cr = grp(G4), cm = STD({ color: 0xb04020, metalness: 0.5, roughness: 0.5 }); [[-3, 0], [3, 0]].forEach(([x]) => { const l = mesh(new THREE.BoxGeometry(1, 40, 1), cm); l.position.set(x, 20, 0); cr.add(l); }); const bm = mesh(new THREE.BoxGeometry(1.4, 1.4, 60), cm); bm.position.set(0, 40, 10); cr.add(bm); cr.position.set(-160 + i * 90, Y3, zc0 + 60 + i * 20); }
   // 朝日
   const sunDisc = mesh(new THREE.SphereGeometry(40, 32, 16), new THREE.MeshBasicMaterial({ color: 0xffc070, fog: false }), { recv: false }); sunDisc.position.set(80, Y3 - 60, Z.end - 900); G4.add(sunDisc);
-  // がれき・触手
-  const bp = seg1('burpee');
-  const debris = [...Array(bp.reps).keys()].map((k) => { const d = mesh(displace(new THREE.BoxGeometry(3, 2.5, 3, 4, 4, 4), 0.2, 0.6, k), STD({ ...cloneSet(T.concrete, 1, 1), roughness: 0.9 }), { cast: true }); G4.add(d); return { m: d, t0: bp.t0 + k * bp.period - 0.2, x: (k % 2 ? 1 : -1) * R.r(3, 5), z: zAt(bp.t0 + k * bp.period) - R.r(5, 8) }; });
-  const dust = puffs(G4, [...Array(bp.reps * 4).keys()].map((i) => ({ k: Math.floor(i / 4), a: i * 1.7 })), T.puff, { color: 0xa09890, opacity: 0.6 });
-  const oct = makeOcto(); G4.add(oct.root);
-  const sweep = makeTentacle(oct.skT, 20, 1.5, 2.6); sweep.rotation.z = PI / 2; G4.add(sweep); sweep.visible = false;
-  const slam = makeTentacle(oct.skT, 18, 2.6, 3); G4.add(slam); slam.visible = false;
+  // ===== 巨大タコ v2・雨・濡れた路面・炎上・パトカー =====
+  const zc0w = zc0;
+  const gyAt = (z) => (z > zc0w ? Y3 - 3.5 : Y3);
+  const oc = makeOcto2(G4);
+  const fillL = new THREE.PointLight(0xb0c0ff, 0, 30, 1.2); G4.add(fillL);
   const cityLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffd8a8, 0, 26, 1.5); G4.add(l); return l; });
-  const rain = particles(G4, 1, T.dot, { size: 0.01 }); rain.pts.visible = false;
+  const spray = puffs(G4, [...Array(36).keys()].map((i) => ({ a: i * 2.4, ph: R(), k: R.r(0.6, 1.4) })), T.puff, { color: 0xdfe8f0, opacity: 0.55 });
+  const drips = particles(G4, 1400, T.dot, { size: 0.35, color: 0xc8d8ff, opacity: 0.55 });
+  const scrape = puffs(G4, [...Array(24).keys()].map((i) => ({ i, a: i * 2.1 })), T.puff, { color: 0x8a8680, opacity: 0.55 });
+  const shards = particles(G4, 500, T.dot, { size: 0.12, color: 0xdfefff, opacity: 0.9 });
+  // 雨：カメラのまわりの細い線
+  const rainN = 4000, rainPos = new Float32Array(rainN * 6), rainSeed = new Float32Array(rainN * 3).map(() => R());
+  const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainL = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9aa8c0, transparent: true, opacity: 0.32, depthWrite: false })); rainL.frustumCulled = false; G4.add(rainL);
+  // 街灯の光の円すい（雨と霧で光が見える）
+  const coneM = new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+  // 炎上している車と建物（オレンジの火・黒煙）
+  const fires = [[-6.3, Z.stairs1 - 40], [5.8, Z.stairs1 - 96], [-12.5, Z.stairs1 - 250], [6, Z.ramp0 + 30]].map(([x, z], i) => {
+    const l = new THREE.PointLight(0xff7a30, 0, 34, 1.4); l.position.set(x, Y3 + 2.5, z); G4.add(l);
+    const fl = puffs(G4, [...Array(10).keys()].map((j) => ({ j, ph: R() })), T.puff, { color: 0xff8a30, opacity: 0.9, additive: true });
+    const sm = puffs(G4, [...Array(14).keys()].map((j) => ({ j, ph: R() })), T.puff, { color: 0x1a1816, opacity: 0.85 });
+    const wreck = mesh(displace(new THREE.BoxGeometry(2, 1.1, 4.4, 4, 2, 6), 0.15, 0.4, 40 + i), STD({ color: 0x1c1a18, roughness: 0.9 }), { cast: true });
+    wreck.position.set(x, Y3 + 0.55, z); wreck.rotation.set(0.1, R.r(-0.6, 0.6), 0.25); G4.add(wreck);
+    return { x, z, l, fl, sm, i };
+  });
+  // 乗り捨てられたパトカー（赤と青の回転灯）
+  const police = [[4.5, Z.stairs1 - 18], [-5, Z.stairs1 - 120], [4.8, Z.ramp0 + 60]].map(([x, z]) => {
+    const car = grp(G4); car.position.set(x, Y3, z); car.rotation.y = R.r(-0.5, 0.5);
+    const b = mesh(new THREE.BoxGeometry(1.9, 0.75, 4.6), STD({ color: 0xf0f0f0, metalness: 0.6, roughness: 0.3 }), { cast: true }); b.position.y = 0.75; car.add(b);
+    const d = mesh(new THREE.BoxGeometry(1.92, 0.4, 2.2), STD({ color: 0x101010, metalness: 0.6, roughness: 0.3 })); d.position.y = 0.75; car.add(d);
+    const c = mesh(new THREE.BoxGeometry(1.7, 0.6, 2.3), STD({ color: 0x0a0c10, metalness: 0.3, roughness: 0.1 })); c.position.set(0, 1.4, 0.1); car.add(c);
+    const rm = new THREE.MeshBasicMaterial({ color: 0xff2020 }), bm = new THREE.MeshBasicMaterial({ color: 0x2050ff });
+    const rL = mesh(new THREE.BoxGeometry(0.6, 0.18, 0.3), rm); rL.position.set(-0.35, 1.8, 0.1); car.add(rL);
+    const bL = mesh(new THREE.BoxGeometry(0.6, 0.18, 0.3), bm); bL.position.set(0.35, 1.8, 0.1); car.add(bL);
+    const lr = new THREE.PointLight(0xff2020, 0, 22, 1.5), lb = new THREE.PointLight(0x2050ff, 0, 22, 1.5);
+    lr.position.set(x - 0.5, Y3 + 2.2, z); lb.position.set(x + 0.5, Y3 + 2.2, z); G4.add(lr, lb);
+    return { lr, lb, rm, bm, z };
+  });
+  // 濡れた路面：つやを出して街の光を映す
+  asphM.roughness = 0.55; asphM.normalScale = new THREE.Vector2(0.12, 0.12); asphM.color = new THREE.Color(0x6a6a70);
+  const puddleM = STD({ color: 0x0a0c12, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.85 });
+  for (let z = zc0 - 6; z > Z.ramp0; z -= R.r(6, 14)) { const pd = mesh(new THREE.CircleGeometry(1, 20), puddleM); pd.rotation.x = -PI / 2; pd.scale.set(R.r(1, 3), R.r(0.6, 1.8), 1); pd.position.set(R.r(-6.5, 6.5), Y3 + 0.015, z); G4.add(pd); }
 
+  // ---- 腕の動き ----
+  const AB = [...Array(8).keys()].map(() => V3());
+  function V3(x = 0, y = 0, z = 0) { return new THREE.Vector3(x, y, z); }
+  // 1本ぶんの「なぎ払い」：体から横の建物の上を通って、目の前の道路を横切る
+  function sweepCtrl(base, sd, u, y, cz, mz) {
+    const xt = sd * lerp(9, -26, ss(clamp((u - 0.12) / 0.88)));
+    const yt = Y3 + y + 9 * (1 - ss(u / 0.25));
+    return [base, V3(base.x + sd * 6, base.y + 4, base.z - 8), V3(sd * 17, Y3 + 30, lerp(mz, cz, 0.45)), V3(sd * 16.5, Y3 + 16, cz + 5),
+      V3(sd * 14.5, Y3 + y + 4.5, cz - 2.6), V3(lerp(sd * 13, xt, 0.5), lerp(Y3 + y + 1.5, yt, 0.6), cz - 4.2), V3(xt, yt, cz - 4.6)];
+  }
   W.upd.push((t, cam) => {
     G4.visible = t > 262;
     if (!G4.visible) return;
-    const s = cam.seg;
-    let mz = cam.z + lin(GAPS[3], t);
-    const o = { rise: 0, reach: 0 };
-    if (t < 280) o.rise = lerp(-60, 0, ss((t - 273.2) / 4.2));
-    if (t > 325) o.rise = 14 * ss((t - 325) / 5);
-    if (t > 363) o.rise = 14 - 75 * ss((t - 364) / 8);
-    if (t > 277 && t < 280) o.reach = 1 - ss((t - 278.5) / 1.5);
-    if (s.type === 'sprint' || s.type === 'roofjump') o.reach = 0.6 + 0.3 * Math.sin(t * 0.9);
-    oct.root.position.set(0, Y3 - 6, mz); poseOcto(oct, t, o);
-    debris.forEach((d) => { const u = (t - d.t0) / 0.9; d.m.visible = u > 0 && u < 3; if (d.m.visible) { d.m.position.set(d.x, Y3 + Math.max(1.2, 45 * (1 - u * u)), d.z); d.m.rotation.set(Math.min(u, 1) * 2, Math.min(u, 1) * 3, 0); } });
-    dust.forEach((p) => { const d = debris[p.k], u = (t - d.t0 - 0.85) / 2; p.m.visible = u > 0 && u < 1; if (p.m.visible) { p.m.position.set(d.x + Math.cos(p.a) * u * 5, Y3 + 1 + u * 2, d.z + Math.sin(p.a) * u * 5); p.m.scale.setScalar(3 + u * 6); p.m.material.opacity = 0.6 * (1 - u); } });
-    sweep.visible = false;
-    const pu = seg1('pushup');
-    for (let k = 0; k < pu.reps; k++) { const u = (t - (pu.t0 + k * pu.period + 0.3)) / 1.4; if (u > 0 && u < 1) { sweep.visible = true; const sd = k % 2 ? 1 : -1; sweep.position.set(sd * lerp(28, -50, u), Y3 + 1.35, cam.z - 2.4); sweep.rotation.set(0, 0, sd * PI / 2); } }
-    slam.visible = t > 359 && t < 364;
-    if (slam.visible) { const u = ss((t - 359.4) / 1.1); slam.position.set(2.5, Y3 + ROOF + 0.2, cam.z + 8); slam.rotation.set(lerp(1.5, 0.02, u), 0, 0); }
+    const s = cam.seg, cz = cam.z;
+    const mz = cz + lin(GAPS[3], t);
+    // 体：海から浮かび上がる → 街をはって追ってくる → 屋上の高さまで伸び上がる → 朝日で海へ帰る
+    let rise = 0;
+    if (t < 279) rise = lerp(-48, 0, ss((t - 273.4) / 4.6));
+    if (t > 325) rise = 12 * ss((t - 325) / 5);
+    const live = t > 272.5 && t < 366;
+    oc.root.visible = live; oc.arms.forEach((a) => (a.visible = live));
+    if (live) {
+      const crawl = t * 1.15;
+      oc.body.position.set(0.8 * Math.sin(t * 0.4), Y3 + 25 + rise + 1.2 * Math.sin(t * 1.3), mz);
+      oc.body.rotation.set(-0.08 + 0.05 * Math.sin(t * 0.9) + (s.type === 'pushup' || s.type === 'burpee' ? 0.15 : 0), 0.06 * Math.sin(t * 0.5), 0.04 * Math.sin(t * 0.7));
+      oc.eyes.forEach((e, i) => { const bl = frac(t / 4.3 + i * 0.02) < 0.04 ? 1 : 0; e.lidU.rotation.x = -0.35 + 1.1 * bl; });
+      oc.root.updateMatrixWorld(true);
+      const gy = gyAt(mz);
+      const reachW = s.type === 'sprint' || s.type === 'roofjump' || s.type === 'ramp' ? 0.85 : 0;
+      const raiseW = t > 275 && t < 282 ? Math.min(ss((t - 275) / 1.2), 1 - ss((t - 280.5) / 1.5)) : 0;
+      for (let k = 0; k < 8; k++) {
+        const base = armBase(oc.body, k, AB[k]);
+        const a = (k / 8) * 2 * PI + PI / 8, dx = Math.sin(a), dz = -Math.cos(a), sx = Math.sign(dx);
+        const ph = crawl + k * 0.85, w = (i) => Math.sin(t * 1.6 + i * 1.1 + k) * (0.6 + i * 0.5);
+        let c;
+        if (k === 0 || k === 7) { // 前の腕：道路にはい出して前へ伸びる
+          const R1 = 20 + 5 * Math.sin(ph), x1 = clamp(dx * 22, -7, 7);
+          c = [base, V3(base.x + dx * 5, base.y - 6, base.z + dz * 5), V3(dx * 12, gy + 2.5, mz - R1 * 0.6), V3(x1, gy + 1.0, mz - R1 - 6 + w(2)), V3(x1 * 0.7 + w(3), gy + 0.9, mz - R1 - 18), V3(x1 * 0.5 + w(4), gy + 3.5 + Math.sin(ph) * 2, mz - R1 - 26)];
+        } else if (k === 1 || k === 6) { // 横の腕：ビルの壁に巻きつく
+          c = [base, V3(sx * 12, base.y - 3, mz - 6), V3(sx * 14.6, Y3 + 18 + 2 * Math.sin(ph), mz - 12), V3(sx * 14.8, Y3 + 30 + w(3), mz - 18), V3(sx * 17, Y3 + 38 + w(4), mz - 21), V3(sx * 20 + w(5), Y3 + 41, mz - 17)];
+        } else if (k === 2 || k === 5) { // 横うしろ：歩道をはう
+          c = [base, V3(sx * 11, base.y - 8, mz + 4), V3(sx * 12.5, gy + 1.2, mz + 14), V3(sx * 11 + w(3), gy + 1, mz + 26), V3(sx * 13 + w(4), gy + 3 + Math.sin(ph) * 2, mz + 34)];
+        } else { // うしろ：引きずる
+          c = [base, V3(sx * 6, base.y - 9, mz + 12), V3(sx * 5 + w(2), gy + 1.1, mz + 26), V3(sx * 3 + w(3), gy + 1, mz + 40), V3(sx * 6 + w(4), gy + 4, mz + 50)];
+        }
+        // 海から出るとき：腕を高く振り上げる
+        if (raiseW > 0 && k !== 3 && k !== 4) {
+          const up = [base, V3(base.x + dx * 8, base.y + 10, base.z + dz * 6), V3(dx * 20, base.y + 26 + w(2), mz + dz * 14), V3(dx * 26 + w(3), base.y + 34, mz + dz * 20), V3(dx * 22, base.y + 40 + w(4), mz + dz * 16)];
+          c = blendCtrl(c, up, raiseW);
+        }
+        // 屋上を逃げるとき：前の腕がうしろから伸びてくる
+        if (reachW > 0 && (k === 0 || k === 7 || k === 1 || k === 6)) {
+          const rr = [base, V3(base.x + dx * 6, base.y + 14, base.z - 10), V3(dx * 8, Y3 + ROOF + 22 + w(2), mz - lin(GAPS[3], t) * 0.45), V3(dx * 6 + w(3), Y3 + ROOF + 12, cz + 22 + 6 * Math.sin(t * 1.3 + k)), V3(dx * 4 + w(4), Y3 + ROOF + 6 + 3 * Math.sin(t * 2 + k), cz + 14 + 5 * Math.sin(t * 1.1 + k))];
+          c = blendCtrl(c, rr, reachW);
+        }
+        oc.arms[k].ctrlDefault = c;
+      }
+      // ---- 攻撃 ----
+      const pu = seg1('pushup'), bp = seg1('burpee');
+      let used = {};
+      for (let k = 0; k < pu.reps; k++) { const u = (t - (pu.t0 + k * pu.period + 0.15)) / 1.5; if (u > -0.3 && u < 1.15) { const sd = k % 2 ? 1 : -1, ai = sd > 0 ? 1 : 6; oc.arms[ai].ctrlDefault = blendCtrl(oc.arms[ai].ctrlDefault, sweepCtrl(AB[ai], sd, clamp(u), 2.1, cz, mz), Math.min(ss((u + 0.3) / 0.3), 1 - ss((u - 0.95) / 0.2))); used[ai] = u; } }
+      for (let k = 0; k < bp.reps; k++) {
+        const r0 = bp.t0 + k * bp.period, sd = k % 2 ? 1 : -1;
+        const uH = (t - r0 - 0.5) / 1.2, uL = (t - r0 - 1.85) / 0.95;
+        if (uH > -0.3 && uH < 1.15) { const ai = sd > 0 ? 1 : 6; oc.arms[ai].ctrlDefault = blendCtrl(oc.arms[ai].ctrlDefault, sweepCtrl(AB[ai], sd, clamp(uH), 1.8, cz, mz), Math.min(ss((uH + 0.3) / 0.3), 1 - ss((uH - 0.95) / 0.2))); used[ai] = uH; }
+        if (uL > -0.3 && uL < 1.15) { const ai = sd > 0 ? 7 : 0; oc.arms[ai].ctrlDefault = blendCtrl(oc.arms[ai].ctrlDefault, sweepCtrl(AB[ai], -sd, clamp(uL), 0.45, cz, mz), Math.min(ss((uL + 0.3) / 0.3), 1 - ss((uL - 0.95) / 0.2))); used[ai] = uL; }
+      }
+      // 最後の叩きつけ（うしろ！！）
+      if (t > 358 && t < 364.5) {
+        const u = ss((t - 359.4) / 1.05), wv = Math.min(ss((t - 358) / 0.8), 1 - ss((t - 363.6) / 0.9)), b0 = AB[0], ry = Y3 + ROOF;
+        const sl = [b0, V3(b0.x + 2, b0.y + 18, b0.z - 10), V3(2, ry + 46, lerp(mz, cz, 0.55)), V3(2.5, ry + lerp(34, 6, u), cz + 22), V3(2.5, ry + lerp(26, 1.6, u), cz + 14), V3(2.5 + Math.sin(t * 3), ry + lerp(18, 1.2, u), cz + 7)];
+        oc.arms[0].ctrlDefault = blendCtrl(oc.arms[0].ctrlDefault, sl, wv);
+      }
+      oc.arms.forEach((a) => a.update(a.ctrlDefault, 1));
+      // しぶき（海から上がるとき）と、体からしたたる水
+      spray.forEach((p) => { const u = frac(t * 0.45 + p.ph), on = t > 273.6 && t < 283; p.m.visible = on; if (on) { const r = 10 + u * 18 * p.k; p.m.position.set(Math.cos(p.a) * r, Y3 - 3 + u * 22 * p.k, mz + Math.sin(p.a) * r * 0.7); p.m.scale.setScalar(8 + u * 18); p.m.material.opacity = 0.3 * Math.sin(PI * u) * (1 - ss((t - 281) / 2)); } });
+      { const arr = drips.pts.geometry.attributes.position.array, bp0 = oc.body.position, wet = t < 300 ? 1 : 0.35;
+        for (let i = 0; i < drips.n; i++) { const sx = drips.seed[i * 3], sy = drips.seed[i * 3 + 1], sz = drips.seed[i * 3 + 2], fall = frac(sy + t * 0.6 * (0.7 + sz));
+          const ang = sx * 2 * PI, rad = 6 + 9 * sz; arr[i * 3] = bp0.x + Math.cos(ang) * rad; arr[i * 3 + 1] = bp0.y + 8 - fall * 34; arr[i * 3 + 2] = bp0.z + 6 + Math.sin(ang) * rad * 1.1; }
+        drips.pts.geometry.attributes.position.needsUpdate = true; drips.pts.material.opacity = 0.5 * wet; }
+      // 低いなぎ払いで道路をこする砂ぼこり・窓ガラスの破片
+      let low = null; for (let k = 0; k < bp.reps; k++) { const uL = (t - bp.t0 - k * bp.period - 1.85) / 0.95; if (uL > 0 && uL < 1.6) low = { uL, sd: k % 2 ? -1 : 1 }; }
+      scrape.forEach((p) => { const on = !!low; p.m.visible = on; if (on) { const ui = clamp(low.uL - p.i * 0.03); const x = low.sd * lerp(9, -26, ss(clamp((ui - 0.12) / 0.88))); const age = clamp(low.uL - ui); p.m.position.set(x + Math.cos(p.a) * age * 3, Y3 + 0.6 + age * 2.5, cz - 4.6 + Math.sin(p.a) * 1.5); p.m.scale.setScalar(2 + age * 6); p.m.material.opacity = 0.5 * (1 - clamp(age / 1.2)) * (ui > 0 ? 1 : 0); } });
+      { let hit = null; // ビルの1階にぶつかった瞬間：ガラスが飛び散る
+        const hits = []; for (let k = 0; k < pu.reps; k++) hits.push([pu.t0 + k * pu.period + 0.15 + 1.5 * 0.9, k % 2 ? -1 : 1]);
+        for (let k = 0; k < bp.reps; k++) hits.push([bp.t0 + k * bp.period + 0.5 + 1.2 * 0.9, k % 2 ? -1 : 1]);
+        for (const [th, sd] of hits) if (t > th && t < th + 1.6) hit = [t - th, sd];
+        shards.pts.visible = !!hit;
+        if (hit) { const [age, sd] = hit, arr = shards.pts.geometry.attributes.position.array;
+          for (let i = 0; i < shards.n; i++) { const a1 = shards.seed[i * 3], a2 = shards.seed[i * 3 + 1], a3 = shards.seed[i * 3 + 2];
+            arr[i * 3] = -sd * 13.5 + sd * a1 * 9 * age; arr[i * 3 + 1] = Y3 + 1 + a2 * 4 + (3 * a3) * age - 6 * age * age; arr[i * 3 + 2] = cz - 4.4 + (a3 - 0.5) * 8 * age;
+            if (arr[i * 3 + 1] < Y3 + 0.05) arr[i * 3 + 1] = Y3 + 0.05; }
+          shards.pts.geometry.attributes.position.needsUpdate = true; shards.pts.material.opacity = 0.9 * (1 - age / 1.6); }
+      }
+    } else { spray.forEach((p) => (p.m.visible = false)); scrape.forEach((p) => (p.m.visible = false)); shards.pts.visible = false; }
+    fillL.position.set(cam.x, cam.y + 5, cz - 5); fillL.intensity = t > 272 && t < 362 ? 45 : 0;
+    // 雨
+    { const box = [60, 26, 70];
+      for (let i = 0; i < rainN; i++) { const x = cam.x + (rainSeed[i * 3] - 0.5) * box[0], z = cz + (frac(rainSeed[i * 3 + 2] - cz / box[2]) - 0.5) * box[2];
+        const y = cam.y - 8 + frac(rainSeed[i * 3 + 1] - t * 22 / box[1]) * box[1];
+        rainPos.set([x, y, z, x + 0.12, y + 0.9, z + 0.25], i * 6); }
+      rainGeo.attributes.position.needsUpdate = true; rainL.visible = t > 272 && t < 362; rainL.material.opacity = 0.32 * (1 - ss((t - 356) / 6)); }
+    // 炎・煙・パトカー
+    fires.forEach((f) => { const near = t > 271.5 && Math.abs(f.z - cz) < 140; f.l.intensity = near ? 120 * (0.75 + 0.25 * Math.sin(t * 17 + f.i) * Math.sin(t * 7.3)) : 0;
+      f.fl.forEach((p) => { const u = frac(t * 1.2 + p.ph); p.m.visible = near; p.m.position.set(f.x + Math.sin(p.j * 2 + t * 3) * 0.6, Y3 + 1 + u * 3.5, f.z + Math.cos(p.j) * 0.8); p.m.scale.setScalar(2.2 - u * 1.4); p.m.material.opacity = 0.85 * Math.sin(PI * u); });
+      f.sm.forEach((p) => { const u = frac(t * 0.12 + p.ph); p.m.visible = near; p.m.position.set(f.x + u * 6, Y3 + 4 + u * 40, f.z - u * 4); p.m.scale.setScalar(4 + u * 22); p.m.material.opacity = 0.75 * Math.sin(PI * u); }); });
+    police.forEach((pc) => { const near = t > 271.5 && Math.abs(pc.z - cz) < 90, ph = frac(t * 1.6) < 0.5; pc.lr.intensity = near && ph ? 60 : 0; pc.lb.intensity = near && !ph ? 60 : 0; pc.rm.color.setHex(ph ? 0xff2020 : 0x300404); pc.bm.color.setHex(!ph ? 0x3060ff : 0x040830); });
     sunDisc.position.y = lerp(Y3 - 60, Y3 + 70, ss((t - 362) / 18));
     // 街灯の光：カメラの近くの4つだけ点灯
     cityLights.forEach((l) => (l.intensity = 0));
     if (cam.y < Y3 + 8) lampPos.filter((p) => Math.abs(p.z - cam.z + 10) < 30).sort((a, b) => Math.abs(a.z - cam.z + 10) - Math.abs(b.z - cam.z + 10)).slice(0, 4)
       .forEach((p, i) => { cityLights[i].position.copy(p); cityLights[i].intensity = 70; });
-    asphM.roughness = 1;
   });
   return W;
 }

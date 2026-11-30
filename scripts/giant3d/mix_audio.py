@@ -18,9 +18,10 @@ def load(name):
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 S = {n: load(n) for n in ['run_dirt', 'run_conc', 'breath_run', 'pant', 'breath_calm', 'jungle', 'river', 'waterfall', 'splash', 'underwater',
                          'chest', 'gorilla', 'giantsteps', 'trex', 'monster', 'volcano', 'lava', 'tunnel', 'city', 'octo', 'debris', 'wind',
-                         'birds', 'drink', 'whoosh', 'rumble']}
+                         'birds', 'drink', 'whoosh', 'rumble',
+                         'roar_deep', 'roar_screech', 'roar_yell', 'scream_deep', 'growl', 'heavysteps', 'bigstep', 'crash', 'collapse', 'slimy', 'rain']}
 # ループ素材（環境音・足音・息）は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
-for n in ['run_dirt', 'run_conc', 'breath_run', 'breath_calm', 'jungle', 'river', 'waterfall', 'volcano', 'lava', 'tunnel', 'city', 'birds']:
+for n in ['run_dirt', 'run_conc', 'breath_run', 'breath_calm', 'jungle', 'river', 'waterfall', 'volcano', 'lava', 'tunnel', 'city', 'birds', 'rain']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -78,6 +79,7 @@ bed('volcano', [(137, -95), (141, -22), (241, -20), (242.3, -8), (250, -9), (253
 bed('lava', [(143, -95), (148, -26), (250, -24), (251.5, -12), (255.5, -12), (257.5, -95)])
 bed('tunnel', [(255, -95), (256.5, -12), (266, -13), (269.5, -18), (271.5, -95)])
 bed('city', [(268.5, -95), (271.5, -13), (355, -14), (364, -17), (372, -26), (378, -95)])
+bed('rain', [(270.5, -95), (272.5, -16), (356, -17), (362, -30), (364, -95)])
 bed('birds', [(362, -95), (368, -20), (376, -14), (388, -16)])
 # 落下の風切り音（崖ダイブ・滝）
 place(fade(cut('wind', 2.0, 2.0 + d['T_SPLASH1'] - d['T_CLIFF'] + 0.2), 0.05, 0.15), d['T_CLIFF'], -6)
@@ -158,15 +160,62 @@ place(fade(cut('octo', 0.0, 3.3), 0.02, 0.6), 275.7, 2)          # 現れた！
 place(fade(cut('monster', 10.3, 12.8), 0.02, 0.6), 276.4, -6)
 place(fade(cut('splash', 0.1, 3.0), 0.05, 1.0), 274.0, -12)
 place(fade(cut('octo', 0.0, 3.3), 0.02, 0.6), 279.0, -6)
-DEB = [(0.15, 2.2), (3.8, 6.4), (7.3, 11.0), (12.2, 14.8), (16.1, 19.0)]
-for i, t in enumerate(d['burpee']): a, b = DEB[i % 5]; place(fade(cut('debris', a, b), 0.005, 0.5), t - 0.05, -2)
-for t in d['pushup']: place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), t - 1.3, -2)
+# 触手の攻撃：なぎ払い（ブンッ＋ぬめった音）→ ビルの1階に激突（ガラスと破片）
+BUR = [sg for sg in SEGS if sg['type'] == 'burpee'][0]; PU = [sg for sg in SEGS if sg['type'] == 'pushup'][0]
+for k in range(BUR['reps']):
+    r0 = BUR['t0'] + k * BUR['period']
+    place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), r0 + 0.5, 0)                       # 頭上をなぎ払う
+    place(fade(cut('slimy', 2.0 + k * 2.5, 3.6 + k * 2.5), 0.05, 0.3), r0 + 0.8, -4)
+    place(fade(cut('crash', 0.5, 3.5), 0.005, 0.6), r0 + 1.55, -3, pan=0.5 if k % 2 else -0.5)
+    place(fade(cut('debris', 3.8, 6.4), 0.005, 0.5), r0 + 2.0, -6)                    # 足元をはらう：道路をこする音
+    place(fade(cut('whoosh', 0.3, 2.6), 0.02, 0.3), r0 + 1.8, -2)
+    place(fade(cut('bigstep', 0.1, 1.3), 0.005, 0.3), r0 + 2.15, -4)
+for k in range(PU['reps']):
+    r0 = PU['t0'] + k * PU['period'] + 0.15
+    place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), r0 + 0.1, -1)
+    place(fade(cut('slimy', 9.0 + k * 1.2, 10.4 + k * 1.2), 0.05, 0.3), r0 + 0.5, -6)
+    place(fade(cut('crash', 3.0, 6.0) if k % 2 else cut('crash', 0.5, 3.5), 0.005, 0.6), r0 + 1.35, -5, pan=0.5 if k % 2 else -0.5)
+# タコがはって追ってくる：腕が道路を叩くドスン音
+t = 280.5
+while t < 356:
+    gp = float(np.interp(t, tt, gap)); g = max(-26, -2 - 22 * np.log10(max(gp, 12) / 15))
+    place(resample(fade(cut('bigstep', 0.1, 1.3), 0.005, 0.3), rng.uniform(0.75, 0.95)), t, g, pan=rng.uniform(-0.3, 0.3)); t += rng.uniform(1.1, 1.7)
 for t in (301.5, 323.5, 345.5): place(fade(cut('octo', 0.0, 3.3), 0.02, 0.6), t, -7)
 place(fade(cut('octo', 0.0, 3.3), 0.02, 0.6), 358.8, 0)          # うしろ！！
 place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), 359.4, 0)
 place(fade(cut('debris', 7.3, 11.0), 0.005, 0.8), 360.45, 2)
 place(fade(cut('rumble', 1.0, 6.0), 0.1, 2.0), 360.4, -4)
 place(fade(cut('monster', 1.6, 5.0), 0.02, 1.0), 364.5, -10)     # 朝日で海へ帰っていく
+
+# ===================== 追加：爆音の咆哮・ドスドス足音 =====================
+HEAVY = [fade(cut('heavysteps', 0.15, 3.6), 0.005, 0.8), fade(cut('heavysteps', 3.95, 7.5), 0.005, 0.8), fade(cut('heavysteps', 7.9, 11.0), 0.005, 0.8)]
+BIG = fade(cut('bigstep', 0.1, 1.3), 0.005, 0.3)
+def heavy(t0, t1, period, base=-2):
+    t, i = t0, 0
+    while t < t1:
+        gp = float(np.interp(t, tt, gap)); g = max(-24, base - 20 * np.log10(max(gp, 12) / 15))
+        place(resample(HEAVY[i % 3], rng.uniform(0.85, 1.0)), t, g); place(resample(BIG, rng.uniform(0.8, 0.95)), t, g - 2)
+        t += period * rng.uniform(0.9, 1.1); i += 1
+heavy(8.8, 111.5, 1.7)       # ゴリラ：ドス、ドス
+heavy(148.2, 176.0, 1.9)     # ティラノ
+heavy(176.5, 190.0, 3.6, -8)
+heavy(194.2, 242.0, 1.9)
+ROARS = {'deep': lambda: fade(cut('roar_deep', 0.0, 2.66), 0.01, 0.4), 'screech': lambda: fade(cut('roar_screech', 0.0, 3.07), 0.01, 0.4),
+         'yell1': lambda: fade(cut('roar_yell', 0.05, 2.4), 0.01, 0.4), 'yell2': lambda: fade(cut('roar_yell', 2.75, 4.7), 0.01, 0.4), 'yell3': lambda: fade(cut('roar_yell', 5.05, 6.5), 0.01, 0.4),
+         'scream': lambda: fade(cut('scream_deep', 0.3, 6.5), 0.05, 1.2), 'growl': lambda: fade(cut('growl', 0.2, 5.6), 0.2, 0.8)}
+def roar(name, t, g=0, pitch=1.0): place(resample(ROARS[name](), pitch), t, g)
+# ゴリラ（低めに）
+roar('deep', 10.7, 2, 0.8); roar('yell1', 14.5, 0, 0.75); roar('growl', 26, -8, 0.8); roar('deep', 40.5, -2, 0.8); roar('yell2', 49.1, 0, 0.75)
+roar('growl', 70, -6, 0.75); roar('deep', 84, -4, 0.8); roar('yell3', 98.5, -2, 0.75); roar('scream', 114.8, -2, 0.75)
+# ティラノ（高い叫び＋低い咆哮を重ねる）
+roar('screech', 149.3, 2, 0.9); roar('deep', 149.6, 0, 0.7); roar('yell1', 160, -6, 0.85); roar('growl', 181, -8, 0.7)
+roar('screech', 199.5, -4, 0.85); roar('yell2', 212, -6, 0.85); roar('deep', 229.4, 0, 0.7); roar('scream', 242.6, 0, 0.8)
+# タコ怪獣（ぬめった低い咆哮）
+roar('scream', 275.6, 3, 0.65); roar('deep', 276.2, 0, 0.6); roar('growl', 281.0, -4, 0.6); roar('yell1', 301.4, -2, 0.6)
+roar('deep', 312, -6, 0.6); roar('scream', 323.4, -2, 0.62); roar('yell2', 345.4, -2, 0.62); roar('screech', 358.8, 2, 0.6); roar('deep', 359.2, 2, 0.55)
+place(fade(cut('slimy', 0.0, 8.0), 0.5, 1.5), 274.5, -8)
+place(fade(cut('collapse', 1.0, 9.0), 0.05, 2.0), 360.4, -2)   # 屋上を叩きつけてビルが崩れる
+for t0 in (275.4, 301.2): place(fade(cut('rumble', 1.0, 5.0), 0.1, 1.5), t0, -6)
 
 # ===================== マスター：簡易リミッター → 書き出し =====================
 mx = np.abs(out).max(); print('peak before', mx)

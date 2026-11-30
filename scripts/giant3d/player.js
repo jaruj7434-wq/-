@@ -206,6 +206,8 @@ export function cameraState(t) {
   if (s.type === 'rapids') shake = 0.02 + 0.03 * ss((t - s.t0) / 4);
   // 新しい怪獣が現れる前の地響き（だんだん強く → 咆哮で最大）
   for (const [a, b] of [[146.9, 154], [272.2, 280.5]]) if (t > a && t < b) shake = Math.max(shake, (0.02 + 0.05 * ss((t - a) / 3)) * (1 - ss((t - b + 1.2) / 1.2)));
+  // バーピーのジャンプ中：足元をはらう触手を見下ろす
+  if (s.type === 'burpee') { const k = (t - s.t0) / s.period; if (k < s.reps) { const p = frac(k); pitch -= 0.42 * Math.sin(PI * clamp((p - 0.6) / 0.35)); } }
   if (t > 359.8 && t < 361.5) shake = 0.12 * (1 - ss((t - 360.5) / 1));
   if (stageAt(t) === 1 && t < T_CLIFF && s.type !== 'intro') shake = Math.max(shake, 0.012);
   const x = sample(P.dx, t);
