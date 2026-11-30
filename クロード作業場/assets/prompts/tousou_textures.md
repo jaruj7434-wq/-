@@ -35,3 +35,4 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 | impact.mp3 | 12be6386-1eb5-4553-bca7-21b612108944 | 2 | 驚かす衝撃音 |
 | amb.mp3 | 6be65f90-8ccd-4e23-82eb-8c30e9f90faf | 8 | 夜の病院の環境音(ループ) |
 | scream_big.mp3 | dfb4291b…(v0) / 25eaffdc…(v1) / 057745ef…(v2) | 2.6 | 失敗時の爆音の絶叫。v1 全体に v0 の頭 1.1 秒と v2 の山場(1.9〜3.0秒)を重ね、圧縮して音圧を上げた |
+| alarm.mp3 | 3598372b-3330-46da-baa6-e4a1f4ec042a(4a9200d1… は不採用) | 3 | 冒頭の非常警報(大音量のサイレン) |
