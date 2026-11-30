@@ -293,7 +293,7 @@ def simulate(seed, record=False):
         for _ in range(SUBSTEPS):
             g.step(dt)
         if record:
-            frames.append({"t": g.t, "n": len(g.balls), "split": g.split_now,
+            frames.append({"t": g.t, "n": len(g.balls) + len(g.crushed) + len(g.side_crushed), "split": g.split_now,
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["h"]) for o in g.balls], np.float32)})
         if g.result is not None:
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (PRE + WIN_DUR)
@@ -901,10 +901,10 @@ def render(seed):
         draw_lamp(ctx, max(warn, warn_s), t)
         ctx.restore()
         keep = []
-        for p in pops:   # はさんだ!「×2」
+        for p in pops:   # はさんだ!「はさんだ数 ×2 → 増えたあとの数」
             age = t - p[0]
             if age < 0.7:
-                chic(ctx, f"×2" if p[2] == 1 else f"+{p[2]}", PX, (SB0 - 170 if p[1] == 1 else Y1 - PBLK - 150) - 60 * age, 90 + 10 * min(p[2], 5),
+                chic(ctx, f"{p[2]}×2 → {2 * p[2]}", PX, (SB0 - 170 if p[1] == 1 else Y1 - PBLK - 150) - 60 * age, 84 + 6 * min(p[2], 5),
                      rgb=(1, 0.9, 0.4), alpha=1 - age / 0.7)
                 keep.append(p)
         pops = keep
