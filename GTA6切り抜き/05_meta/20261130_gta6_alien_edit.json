@@ -1,0 +1,182 @@
+{
+ "name": "20261130_gta6_alien",
+ "source": "https://www.youtube.com/watch?v=7yzpTMMRjFU",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "narr_speed": 1.12,
+ "gap": 0.2,
+ "game_vol": 0.12,
+ "x": 0.5,
+ "title": [
+  "GTA6",
+  "宇宙人救出の隠しイベント"
+ ],
+ "hook": [
+  "GTA6の",
+  "隠しイベント"
+ ],
+ "hook_big": "宇宙人!?",
+ "outro": [
+  "全部の流れは",
+  "概要欄の元動画で!"
+ ],
+ "outro_sec": 3.4,
+ "credit": "素材: Tonhão da Silva (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../03_edit/narr12/line1.mp3",
+   "clips": [
+    [
+     1734.5,
+     1741
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../03_edit/narr12/line2.mp3",
+   "clips": [
+    [
+     0,
+     4
+    ],
+    [
+     18,
+     24
+    ]
+   ],
+   "game_audio": false,
+   "l1": "きっかけは",
+   "l2": "ジェイソンが眠ると見る夢"
+  },
+  {
+   "narr": "../03_edit/narr12/line3.mp3",
+   "clips": [
+    [
+     108,
+     113
+    ],
+    [
+     234,
+     240
+    ]
+   ],
+   "game_audio": false,
+   "l1": "光る卵の空間",
+   "l2": "慎重にゆっくり進む"
+  },
+  {
+   "narr": "../03_edit/narr12/line4.mp3",
+   "clips": [
+    [
+     305,
+     311
+    ],
+    [
+     378,
+     386
+    ]
+   ],
+   "game_audio": false,
+   "l1": "なんと宇宙へ!",
+   "l2": "地球を選ぶと場所が映る"
+  },
+  {
+   "narr": "../03_edit/narr12/line5.mp3",
+   "clips": [
+    [
+     648,
+     656
+    ]
+   ],
+   "game_audio": false,
+   "l1": "謎のシーン",
+   "l2": "牛がさらわれる…"
+  },
+  {
+   "narr": "../03_edit/narr12/line6.mp3",
+   "clips": [
+    [
+     756,
+     761
+    ],
+    [
+     1152,
+     1158
+    ]
+   ],
+   "game_audio": false,
+   "l1": "目覚めたら",
+   "l2": "夢で見た場所へ"
+  },
+  {
+   "narr": "../03_edit/narr12/line7.mp3",
+   "clips": [
+    [
+     1314,
+     1318
+    ],
+    [
+     1386,
+     1392
+    ]
+   ],
+   "game_audio": false,
+   "l1": "そこには",
+   "l2": "立入禁止の秘密の地下施設"
+  },
+  {
+   "narr": "../03_edit/narr12/line8.mp3",
+   "clips": [
+    [
+     1612,
+     1623
+    ]
+   ],
+   "game_audio": false,
+   "l1": "宇宙人のミルクは",
+   "l2": "3番目のカプセルへ(真ん中はハズレ)"
+  },
+  {
+   "narr": "../03_edit/narr12/line9.mp3",
+   "clips": [
+    [
+     1728.5,
+     1731
+    ],
+    [
+     1740,
+     1746
+    ]
+   ],
+   "game_audio": false,
+   "l1": "成功!",
+   "l2": "宇宙人を救出"
+  },
+  {
+   "narr": "../03_edit/narr12/line10.mp3",
+   "clips": [
+    [
+     1782,
+     1790
+    ]
+   ],
+   "game_audio": false,
+   "l1": "最後は",
+   "l2": "まさかの大どんでん返し!"
+  },
+  {
+   "narr": "../03_edit/narr12/line11.mp3",
+   "clips": [
+    [
+     1836,
+     1842
+    ]
+   ],
+   "game_audio": false
+  }
+ ],
+ "hook_big_y": 580,
+ "hook_big_y_h": 55,
+ "hook_big_x_h": "w-tw-50",
+ "hook_big_size_h": 250
+}

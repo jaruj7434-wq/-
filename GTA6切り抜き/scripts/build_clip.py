@@ -176,7 +176,7 @@ def render(cfg, master, times, total, sw, ch, tmp, outdir):
     o.append(dt(hook[1], "(w-tw)/2", 1540, fit(cfg["hook"][1], 1000, 110, D), "yellow", 12, hook_en, F_TITLE, pink))
     if cfg.get("hook_big"):  # 冒頭に映像の上へ重ねる特大文字(例: 「ハルク」)
         hb = tf("hook_big", cfg["hook_big"])
-        o.append(dt(hb, "(w-tw)/2", "(h-th)/2-20", fit(cfg["hook_big"], 1000, 300, D), "yellow", 22, hook_en, F_TITLE, pink))
+        o.append(dt(hb, "(w-tw)/2", str(cfg.get("hook_big_y", "(h-th)/2-20")), fit(cfg["hook_big"], 1000, 300, D), "yellow", 22, hook_en, F_TITLE, pink))
     for s0, s1, f1, f2, w1, w2 in labels:
         en = f"between(t,{s0:.3f},{s1:.3f})"
         o.append(dt(f1, "(w-tw)/2", 1410, min(64, int(1000 / (w1 * D))), "yellow", 8, en, F_TITLE))
@@ -199,7 +199,7 @@ def render(cfg, master, times, total, sw, ch, tmp, outdir):
     h.append(dt(hook[0], "(w-tw)/2", 800, fit(cfg["hook"][0], 1800, 80, D), "white", 9, hook_en, F_TITLE))
     h.append(dt(hook[1], "(w-tw)/2", 905, fit(cfg["hook"][1], 1800, 100, D), "yellow", 10, hook_en, F_TITLE, pink))
     if cfg.get("hook_big"):
-        h.append(dt(tf("hook_big_h", cfg["hook_big"]), "(w-tw)/2", "(h-th)/2-120", fit(cfg["hook_big"], 1500, 340, D), "yellow", 24, hook_en, F_TITLE, pink))
+        h.append(dt(tf("hook_big_h", cfg["hook_big"]), cfg.get("hook_big_x_h", "(w-tw)/2"), str(cfg.get("hook_big_y_h", "(h-th)/2-120")), fit(cfg["hook_big"], 1500, cfg.get("hook_big_size_h", 340), D), "yellow", 24, hook_en, F_TITLE, pink))
     for s0, s1, f1, f2, w1, w2 in labels:
         en = f"between(t,{s0:.3f},{s1:.3f})"
         h.append(dt(f1, "(w-tw)/2", 830, min(56, int(1700 / (w1 * D))), "yellow", 7, en, F_TITLE))
