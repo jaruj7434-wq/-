@@ -12,3 +12,9 @@ assets/source/
 
 # OS / エディタ
 .DS_Store
+
+# フォント本体
+assets/fonts/
+*.ttf
+*.otf
+*.ttc
