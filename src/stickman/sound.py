@@ -1,0 +1,167 @@
+"""効果音・環境音をコードで合成する(外部素材なし・無料)。
+
+すべて numpy のみ。サンプリング周波数 48kHz、モノラルで合成して最後にステレオ化する。
+"""
+from __future__ import annotations
+
+import wave
+
+import numpy as np
+
+SR = 48000
+
+
+def _rng(seed):
+    return np.random.default_rng(seed)
+
+
+def band(x: np.ndarray, lo: float | None = None, hi: float | None = None) -> np.ndarray:
+    """FFT で帯域を切り出す簡易フィルタ。"""
+    X = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1 / SR)
+    m = np.ones_like(f)
+    if lo:
+        m *= 1 / (1 + (lo / np.maximum(f, 1)) ** 4)
+    if hi:
+        m *= 1 / (1 + (f / hi) ** 4)
+    return np.fft.irfft(X * m, n=len(x))
+
+
+def norm(x, peak=1.0):
+    p = np.max(np.abs(x)) or 1
+    return x / p * peak
+
+
+def env(n, attack=0.01, release=0.3):
+    t = np.arange(n) / SR
+    a = np.clip(t / max(attack, 1e-4), 0, 1)
+    r = np.exp(-t / max(release, 1e-4))
+    return a * r
+
+
+# ---- 環境音 -------------------------------------------------------------
+
+def wind(dur, seed=1, strength=1.0):
+    n = int(dur * SR)
+    r = _rng(seed)
+    base = band(r.normal(0, 1, n), 80, 900)
+    t = np.arange(n) / SR
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * 0.11 * t + 1.3) * np.sin(2 * np.pi * 0.037 * t + 0.4)
+    howl = band(r.normal(0, 1, n), 300, 700) * (0.3 + 0.7 * np.clip(np.sin(2 * np.pi * 0.07 * t), 0, 1))
+    return norm(base * gust + howl * 0.5, 0.32 * strength)
+
+
+def room(dur, seed=2):
+    """山小屋の室内: 遠い風+薪ストーブのはぜる音。"""
+    n = int(dur * SR)
+    r = _rng(seed)
+    out = norm(band(r.normal(0, 1, n), 40, 300), 0.06)
+    for _ in range(int(dur * 1.5)):
+        p = r.integers(0, max(1, n - 2000))
+        click = r.normal(0, 1, 1200) * env(1200, 0.0005, 0.004)
+        out[p:p + 1200] += band(click, 1500, None) * r.uniform(0.04, 0.12)
+    return out + wind(dur, seed + 10, 0.25)
+
+
+# ---- 効果音 -------------------------------------------------------------
+
+def boom(dur=2.5, seed=3):
+    """タイトルなどの低い衝撃音。"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 55 * np.exp(-t * 0.8) + 30
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR)
+    noise = band(_rng(seed).normal(0, 1, n), 30, 400)
+    return norm((s + noise * 0.4) * env(n, 0.005, 0.9), 0.9)
+
+
+def ghost_voice(dur=1.6, seed=4):
+    """風に混じる、人の声のようなかすかな音(帯域ノイズ+フォルマント風の揺らぎ)。"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    r = _rng(seed)
+    f0 = 190 + 25 * np.sin(2 * np.pi * 1.7 * t)
+    tone = np.sin(2 * np.pi * np.cumsum(f0) / SR) + 0.5 * np.sin(2 * np.pi * np.cumsum(f0 * 2.02) / SR)
+    breath = band(r.normal(0, 1, n), 500, 2500)
+    syll = np.clip(np.sin(2 * np.pi * 2.2 * t), 0, 1) ** 2
+    shape = np.sin(np.pi * t / dur)
+    return norm(band(tone * 0.6 + breath * 0.5, 150, 1800) * syll * shape, 0.12)
+
+
+def crash(seed=5):
+    """皿が割れる音。"""
+    n = int(1.2 * SR)
+    r = _rng(seed)
+    out = band(r.normal(0, 1, n), 2000, None) * env(n, 0.001, 0.15)
+    for _ in range(14):
+        p = r.integers(0, n // 2)
+        k = r.normal(0, 1, 2400) * env(2400, 0.0005, 0.01)
+        out[p:p + 2400] += band(k, 3000, None) * r.uniform(0.3, 0.8)
+    return norm(out, 0.7)
+
+
+def thud(seed=6):
+    """椅子が倒れる・ドンという音。"""
+    n = int(0.7 * SR)
+    t = np.arange(n) / SR
+    s = np.sin(2 * np.pi * 70 * t) * env(n, 0.002, 0.12)
+    s += band(_rng(seed).normal(0, 1, n), 100, 1500) * env(n, 0.001, 0.05) * 0.6
+    return norm(s, 0.75)
+
+
+def tick(seed=7):
+    n = int(0.08 * SR)
+    k = _rng(seed).normal(0, 1, n) * env(n, 0.0003, 0.006)
+    return norm(band(k, 2000, 8000), 0.35)
+
+
+def shutter(seed=8):
+    n = int(0.25 * SR)
+    a = _rng(seed).normal(0, 1, n)
+    e = env(n, 0.0005, 0.01)
+    e2 = np.roll(env(n, 0.0005, 0.015), int(0.09 * SR))
+    return norm(band(a * (e + e2), 1500, 9000), 0.5)
+
+
+def drone(dur, seed=9, f=48):
+    """緊張感の低いドローン音。"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    s = np.sin(2 * np.pi * f * t) + 0.6 * np.sin(2 * np.pi * f * 1.5 * t + 0.3) + 0.3 * np.sin(2 * np.pi * f * 2.01 * t)
+    s *= 0.6 + 0.4 * np.sin(2 * np.pi * 0.2 * t)
+    fade = np.minimum(1, np.minimum(t / 1.5, (dur - t) / 1.5))
+    return norm(s * np.clip(fade, 0, 1), 0.12)
+
+
+SFX = {"boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter}
+
+
+# ---- ミックス -----------------------------------------------------------
+
+class Track:
+    def __init__(self, dur: float):
+        self.buf = np.zeros(int(dur * SR) + SR)
+        self.dur = dur
+
+    def add(self, sig: np.ndarray, at: float, gain: float = 1.0):
+        p = int(at * SR)
+        if p >= len(self.buf):
+            return
+        end = min(len(self.buf), p + len(sig))
+        self.buf[p:end] += sig[: end - p] * gain
+
+    def write(self, path):
+        n = int(self.dur * SR)
+        x = self.buf[:n]
+        # フェードで切れ目のプチ音を防ぐ
+        f = min(len(x), int(0.02 * SR))
+        if f:
+            x[:f] *= np.linspace(0, 1, f)
+            x[-f:] *= np.linspace(1, 0, f)
+        x = np.clip(x, -1, 1)
+        data = (np.repeat(x[:, None], 2, axis=1) * 32000).astype(np.int16)
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(data.tobytes())

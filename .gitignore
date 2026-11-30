@@ -18,3 +18,7 @@ assets/fonts/
 *.ttf
 *.otf
 *.ttc
+
+# Python
+__pycache__/
+*.pyc

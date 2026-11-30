@@ -1,0 +1,77 @@
+"""小物・伏線オブジェクトの描画(すべてコードで正確に描く)。"""
+from __future__ import annotations
+
+import math
+import random
+
+from PIL import ImageDraw
+
+from .character import INK
+
+
+def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing: int):
+    hx, hy = hand
+    if prop == "glass":
+        draw.polygon([(hx - 14 * k, hy - 38 * k), (hx + 14 * k, hy - 38 * k), (hx + 10 * k, hy + 4 * k), (hx - 10 * k, hy + 4 * k)],
+                     fill=(225, 200, 150), outline=INK, width=max(1, int(3 * k)))
+    elif prop == "water":
+        draw.polygon([(hx - 14 * k, hy - 38 * k), (hx + 14 * k, hy - 38 * k), (hx + 10 * k, hy + 4 * k), (hx - 10 * k, hy + 4 * k)],
+                     fill=(215, 232, 240), outline=INK, width=max(1, int(3 * k)))
+    elif prop == "bottle":
+        draw.rounded_rectangle([hx - 11 * k, hy - 60 * k, hx + 11 * k, hy + 6 * k], radius=5 * k, fill=(70, 95, 70), outline=INK, width=max(1, int(3 * k)))
+        draw.rectangle([hx - 5 * k + facing * 20 * k, hy - 70 * k, hx + 5 * k + facing * 20 * k, hy - 55 * k], fill=(70, 95, 70))
+    elif prop == "phone":
+        draw.rounded_rectangle([hx - 12 * k, hy - 40 * k, hx + 12 * k, hy + 2 * k], radius=4 * k, fill=(40, 42, 50), outline=INK, width=max(1, int(2 * k)))
+    elif prop == "cards":
+        for i in range(3):
+            a = math.radians(-20 + i * 20)
+            cx, cy = hx + math.sin(a) * 16 * k, hy - 20 * k
+            draw.rectangle([cx - 10 * k, cy - 16 * k, cx + 10 * k, cy + 16 * k], fill=(250, 250, 245), outline=INK, width=max(1, int(2 * k)))
+    elif prop == "flashlight":
+        draw.rectangle([hx - 8 * k, hy - 8 * k, hx + facing * 40 * k, hy + 8 * k], fill=(60, 60, 64), outline=INK)
+
+
+def draw_footprints(draw: ImageDraw.ImageDraw, path, ss: float, progress: float = 1.0, color=(150, 160, 190), size=1.0):
+    """path: [(x, y, scale), ...] 手前から奥へ。progress で表示する割合。"""
+    n = int(len(path) * progress)
+    for i, (x, y, sc) in enumerate(path[:n]):
+        side = -1 if i % 2 else 1
+        w, h = 13 * sc * size * ss, 24 * sc * size * ss
+        cx, cy = (x + side * 11 * sc) * ss, y * ss
+        draw.ellipse([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], fill=color)
+
+
+def footprint_path(start, end, steps, scale_start=1.0, scale_end=0.35):
+    out = []
+    for i in range(steps):
+        t = i / max(1, steps - 1)
+        # 奥ほど間隔が詰まるように t を曲げる
+        tt = 1 - (1 - t) ** 1.6
+        x = start[0] + (end[0] - start[0]) * tt
+        y = start[1] + (end[1] - start[1]) * tt
+        out.append((x, y, scale_start + (scale_end - scale_start) * tt))
+    return out
+
+
+def draw_table(draw: ImageDraw.ImageDraw, x0, y0, x1, y1, ss: float, color=(120, 82, 52)):
+    """手前の長テーブル(天板+前面)。"""
+    ink = INK
+    draw.rectangle([x0 * ss, y0 * ss, x1 * ss, (y0 + 26) * ss], fill=color, outline=ink, width=int(4 * ss))
+    front = tuple(int(c * 0.72) for c in color)
+    draw.rectangle([x0 * ss, (y0 + 26) * ss, x1 * ss, y1 * ss], fill=front, outline=ink, width=int(4 * ss))
+
+
+def draw_phone_on_table(draw: ImageDraw.ImageDraw, x, y, ss: float, color=(38, 40, 48)):
+    draw.polygon([((x - 24) * ss, y * ss), ((x + 24) * ss, y * ss), ((x + 18) * ss, (y - 12) * ss), ((x - 18) * ss, (y - 12) * ss)],
+                 fill=color, outline=INK)
+
+
+def draw_snow(draw: ImageDraw.ImageDraw, t: float, ss: float, w=1920, h=1080, count=260, speed=1.0, wind=-140, seed=7, alpha_color=(235, 240, 250)):
+    rnd = random.Random(seed)
+    for _ in range(count):
+        x0, y0 = rnd.uniform(0, w), rnd.uniform(0, h)
+        r = rnd.uniform(1.5, 4.5)
+        v = rnd.uniform(120, 260) * speed
+        x = (x0 + wind * t * speed * (r / 3)) % w
+        y = (y0 + v * t) % h
+        draw.ellipse([(x - r) * ss, (y - r) * ss, (x + r) * ss, (y + r) * ss], fill=alpha_color)
