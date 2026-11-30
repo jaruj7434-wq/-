@@ -653,7 +653,7 @@ import * as THREE from 'three';
     if (gl) sprite.position.x += NU.gx;
     const targetTilt = m === 'peek' ? 0.2 : m === 'stand' ? 0.07 : 0;
     NU.tilt += (targetTilt - NU.tilt) * Math.min(1, dt * 1.5);
-    pivot.rotation.z = NU.tilt + (run ? Math.sin(NU.phase * 0.5) * 0.04 : 0) + (gl ? NU.gr : 0);
+    pivot.rotation.z = NU.tilt + (run ? Math.sin(NU.phase * 0.5) * 0.04 : 0) + (gl ? NU.gr : 0) + (NU.flip ? Math.PI : 0);
     pivot.rotation.x = run && !film ? -0.08 : 0;   // 前のめり
     sprite.scale.x = hh * (film ? RUN.aspect : nurseAspect) * (gl ? 1.08 : 1);
   }
@@ -735,7 +735,7 @@ import * as THREE from 'three';
   const need = e => e.type === 'turn' ? e.dir : e.type;   // 求める指の向き
   const PRE = { up: 9, down: 9, left: 9, right: 9, turn: 9, circle: 2.4 };   // 合図が出る距離(m)。スローにはしない
   const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ' };
-  const DEATH_MSG = { mash: '追いつかれた。', up: 'つまずいた。', down: '頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', hide: '見つかった。', circle: '扉が開かなかった。', elev: '扉が閉まらなかった。', early: '早すぎた。', wrong: '逆に動いた。', turn: '壁に激突した。' };
+  const DEATH_MSG = { mash: '追いつかれた。', up: 'つまずいた。', down: '頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', hide: '見つかった。', circle: '扉が開かなかった。', elev: '扉が閉まらなかった。', early: '早すぎた。', wrong: '逆に動いた。', turn: '壁に激突した。', ceiling: '……上に、いた。' };
 
   let state = 'title', stateT = 0;
   let s = 0, v = 0, timeScale = 1, route = null, path = PATHS.C;
@@ -744,14 +744,14 @@ import * as THREE from 'three';
   let pts = 0, deaths = 0, runTime = 0, judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
   let popup = null, banner = null, deadEv = null, deadWhy = null, flash = 0;
   const TAP_ADD = 0.11;
-  let paceLvl = 0, breathT = 0;
+  let paceLvl = 0, breathT = 0, pitch = 0;
   let stepPhase = 0, beatT = 0, danger = 0, gauge = 1, result = null, auto = false, newBest = false;
   const inp = { down: false, id: null, x0: 0, y0: 0, x: 0, y: 0, t0: 0, swiped: false, ang: null, angAcc: 0, key: false, circleKey: false };
 
   function resetRun() {
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
-    gauge = 1; paceLvl = 0;
+    gauge = 1; paceLvl = 0; pitch = 0; NU.flip = false;
     lat = 0; camY = 0; pts = 0; deaths = 0; runTime = 0; judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
     popup = null; banner = null; result = null; newBest = false;
     for (const k in elevs) { elevs[k].close = 0; elevs[k].light.intensity = 0; }
@@ -788,14 +788,13 @@ import * as THREE from 'three';
     if (state !== 'run' || !cur) return;
     if (cur.type === 'elev' && cur.go) { cur.taps++; sfx.tap(); }
     if (cur.type === 'hide' && cur.t > 0.5 && !cur.held) { cur.held = true; cur.holdT = cur.t - 0.5; }
-    if (cur.type === 'choice' && !cur.pick && cur.t > 0.2) pick(x < W / 2 ? 'L' : 'R');
   }
   function release() {
     if (state === 'run' && cur && cur.type === 'hide' && cur.held && cur.t < cur.endT) die(cur);
   }
   function swipe(dir) {
     if (state !== 'run' || !cur) return;
-    if (cur.type === 'choice') { if (!cur.pick && (dir === 'left' || dir === 'right')) pick(dir === 'left' ? 'L' : 'R'); return; }
+    if (cur.type === 'choice') { if (!cur.pick && cur.t > 0.15 && (dir === 'left' || dir === 'right')) pick(dir === 'left' ? 'L' : 'R'); return; }
     if (!OBST[cur.type]) return;
     // 障害物までの距離が「今」の帯に入っているときだけ成功。早すぎ・逆方向は失敗
     const d = cur.s - s, [far, near] = cur.zone;
@@ -857,7 +856,7 @@ import * as THREE from 'three';
     if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(need(e));
     if (e.type === 'hide' && e.t > 0.8 && !e.held) { inp.key = true; press(W / 2, 400); }
     if (e.type === 'circle') inp.circleKey = true;
-    if (e.type === 'choice' && e.t > 1.2 && !e.pick) pick(auto === 'L' ? 'L' : 'R');
+    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') pick(auto === 'L' ? 'L' : 'R');
   }
 
   function update(rdt) {
@@ -969,22 +968,28 @@ import * as THREE from 'three';
     }
     if (state === 'over') { nurse.visible = false; }
     if (state === 'ending') {
-      const el = elevs[route];
-      el.close = 1; look = Math.PI;
-      const T = stateT;
+      const el = elevs[route], T = stateT;
+      look = Math.PI;
       if (T < 1.4 && Math.floor(T / 0.45) !== Math.floor((T - rdt) / 0.45)) { sfx.bang(); shake = 0.5; }
-      if (T > 1.4) nurse.visible = false;
-      el.light.intensity = T > 3.9 && T < 4.2 ? 0 : T > 7.0 ? 0 : T > 4.2 ? 1.4 : 3;
-      el.light.color.set(T > 4.2 ? 0xff4a3a : 0xffe2b8);
+      if (T > 1.4 && !NU.flip) nurse.visible = false;
       if (T > 3.9 && T - rdt <= 3.9) sfx.ding();
-      if (T > 4.2) {
-        nurse.visible = T < 7.0;
-        NU.mode = 'stand'; NU.route = route; NU.s = 211.85; NU.lat = 0.1; NU.faceCam = true;
-        look = Math.PI - Math.min(1, Math.max(0, (T - 4.5) / 1.2)) * Math.PI; lookSpeed = 4;
+      if (route === 'R') {   // 右(病棟)= 成功ルート:扉が開いて外の光へ
+        el.close = T < 4.3 ? 1 : Math.max(0, 1 - (T - 4.3) / 0.9);
+        el.light.intensity = 3; el.light.color.set(0xffe2b8);
+        if (T > 8.4) finish();
+      } else {   // 左(手術棟)= 閉めても、上から現れる
+        el.close = 1;
+        el.light.intensity = T > 3.9 && T < 4.2 ? 0 : T > 4.2 ? 1.3 : 3;
+        el.light.color.set(T > 4.2 ? 0xff4a3a : 0xffe2b8);
+        if (T > 4.2) {
+          pitch = Math.min(1, Math.max(0, (T - 4.7) / 0.9)) * 0.22;   // ゆっくり見上げる
+          nurse.visible = true; NU.flip = true; NU.mode = 'stand'; NU.route = route; NU.s = 210.15; NU.lat = 0;
+          NU.y = (T > 6.3 ? 3.3 - (T - 6.3) * 3.2 : 3.3 + Math.max(0, 5.4 - T) * 0.8);   // 天井から逆さまにずるりと下りてきて、落ちてくる
+        }
+        if (T > 4.7 && T - rdt <= 4.7) sfx.swell();
+        if (T > 6.3 && T - rdt <= 6.3) { sfx.scream(); shake = 1; }
+        if (T > 7.7) { deadWhy = 'ceiling'; nurse.visible = false; NU.flip = false; pitch = 0; gameOver(true); }
       }
-      if (T > 4.6 && T - rdt <= 4.6) sfx.swell();
-      if (T > 7.0 && T - rdt <= 7.0) { sfx.sting(); flash = 0.6; }
-      if (T > 9.2) finish();
     }
 
     // 移動
@@ -1010,7 +1015,7 @@ import * as THREE from 'three';
     beatT -= rdt;
     const bpm = 64 + danger * 90;
     if (beatT <= 0 && (state === 'run' || state === 'intro')) { beatT = 60 / bpm; sfx.beat(0.5 + danger * 0.7); }
-    if (amb && actx) amb.g.gain.setTargetAtTime(state === 'ending' && stateT > 7.0 ? 0.02 : 0.22, actx.currentTime, 0.2);
+    if (amb && actx) amb.g.gain.setTargetAtTime(state === 'ending' && stateT > 6.3 ? 0.02 : 0.22, actx.currentTime, 0.2);
 
     // 障害物を越えるときのカメラの動き(指を動かした位置から始まる。早すぎると障害物の手前で終わってしまう)
     let ay = 0, alat = 0;
@@ -1035,7 +1040,7 @@ import * as THREE from 'three';
     if (nurse.visible) {
       const P = PATHS[NU.route] || PATHS.C;
       const p = rawPos(P, NU.s);
-      nurse.position.set(p.x - p.dz * NU.lat, 0, p.z + p.dx * NU.lat);
+      nurse.position.set(p.x - p.dz * NU.lat, NU.flip ? NU.y : 0, p.z + p.dx * NU.lat);
       // 写真の看護師は、いつもこちらを向いている
       nurse.rotation.y = Math.atan2(camera.position.x - nurse.position.x, camera.position.z - nurse.position.z);
       poseNurse(rdt, t);
@@ -1048,7 +1053,7 @@ import * as THREE from 'three';
     }
     nurseLight.position.set(nurse.position.x, 2.5, nurse.position.z);
     nurseLight.intensity = nurse.visible ? (state === 'ending' ? 0 : cur && cur.type === 'hide' ? 4 : 2.2) : 0;
-    faceLight.intensity = state === 'dead' && stateT < 1.2 ? 2.2 : state === 'ending' && stateT > 4.2 && stateT < 7.0 ? 0.9 : 0;
+    faceLight.intensity = state === 'dead' && stateT < 1.2 ? 2.2 : state === 'ending' && NU.flip ? 1.1 : 0;
   }
 
   // 点数はなし。逃げ切った時間(速いほど上)と、どこまで行けたか(%)だけを記録する
@@ -1063,12 +1068,12 @@ import * as THREE from 'three';
     copyBtn.dataset.text = text;
     setState('result');
   }
-  function gameOver() {
+  function gameOver(bad) {
     const prog = Math.min(99, Math.round(s / PATHS.R.total * 100));
-    result = { over: true, prog, why: DEATH_MSG[deadWhy] || '' };
+    result = { over: true, bad: !!bad, prog, why: DEATH_MSG[deadWhy] || '' };
     newBest = !best || (!best.time && prog > (best.prog || 0));
     if (newBest) { best = { prog }; store.set('tousou-hospital-best2', best); }
-    const text = `「逃げろ」深夜病棟…${prog}%地点で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    const text = bad ? `「逃げろ」深夜病棟…エレベーターまで逃げたのに。BAD END` : `「逃げろ」深夜病棟…${prog}%地点で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
     shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     copyBtn.dataset.text = text;
     setState('over');
@@ -1100,7 +1105,7 @@ import * as THREE from 'three';
     const rx = -p.dz, rz = p.dx;
     const sh = shake * shake * 0.08;
     camera.position.set(p.x + rx * (lat + sway) + (Math.random() - 0.5) * sh, 1.6 + camY + bob + (Math.random() - 0.5) * sh, p.z + rz * (lat + sway) + (Math.random() - 0.5) * sh);
-    camera.rotation.set(run ? -0.02 + bob * 0.3 : 0, yaw, run ? sway * 0.6 : 0, 'YXZ');
+    camera.rotation.set((run ? -0.02 + bob * 0.3 : 0) + pitch, yaw, run ? sway * 0.6 : 0, 'YXZ');
     nearLight.position.set(camera.position.x, 2.2, camera.position.z);
     faceLight.position.set(camera.position.x, camera.position.y - 0.25, camera.position.z);
     // 近くの蛍光灯に実際の光を置く(数は固定)
@@ -1247,7 +1252,7 @@ import * as THREE from 'three';
       text(popup.text, W / 2, yy, 22, popup.color, { a, ls: 3 });
       text(popup.sub, W / 2, yy + 24, 12, C.ink, { a: a * 0.8, w: 600 });
     }
-    if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 120, 22); }
+    if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
     if (state === 'run' && !cur && runTime > 0.5) text(Math.floor(runTime) + '秒', 22, 22, 11, C.ink, { w: 600, a: 0.5, align: 'left' });
 
     if (state === 'dead') {
@@ -1261,7 +1266,8 @@ import * as THREE from 'three';
     }
     if (state === 'over' && result) {
       ctx.fillStyle = 'rgba(0,0,0,0.94)'; ctx.fillRect(0, 0, W, H);
-      text('GAME OVER', W / 2, 150, 34, C.red, { ls: 6, glow: 'rgba(216,49,44,0.6)' });
+      text(result.bad ? 'BAD END' : 'GAME OVER', W / 2, 150, 34, C.red, { ls: 6, glow: 'rgba(216,49,44,0.6)' });
+      if (result.bad) text('別の道なら、あるいは。', W / 2, 220, 12, C.gold, { w: 600, a: 0.85, ls: 2 });
       text(result.why, W / 2, 190, 13, C.ink, { w: 600, a: 0.8, ls: 2 });
       text('到達', W / 2, 262, 12, C.ink, { w: 600, a: 0.7 });
       text(result.prog + '%', W / 2, 310, 56, C.ink);
@@ -1274,13 +1280,14 @@ import * as THREE from 'three';
     if (state === 'ending') {
       const T = stateT;
       if (T > 1.6 && T < 3.7) heading('……逃げ切った', Math.min(1, (T - 1.6) * 3, (3.7 - T) * 3), 110, 22);
-      if (T > 3.9 && T < 4.2) { ctx.fillStyle = 'rgba(0,0,0,0.95)'; ctx.fillRect(0, 0, W, H); }
-      if (T > 4.4 && T < 5.6) heading('……え？', Math.min(1, (T - 4.4) * 3, (5.6 - T) * 3), 110, 22);
-      if (T > 6.75 && T < 7.0) faceScare(T - 6.75, 0.9);
-      if (T > 7.0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.97)'; ctx.fillRect(0, 0, W, H);
-        const a = Math.min(1, (T - 7.3) * 2);
-        text('逃走成功。', W / 2, 310, 30, '#bfe6ff', { a, ls: 4, glow: 'rgba(120,190,255,0.8)' });
+      if (route === 'R') {
+        if (T > 4.5) { ctx.fillStyle = `rgba(255,252,245,${Math.min(1, (T - 4.5) / 1.6)})`; ctx.fillRect(0, 0, W, H); }
+        if (T > 4.8 && T < 6.2) heading('……光だ', Math.min(1, (T - 4.8) * 3, (6.2 - T) * 3), 110, 22, '#222');
+        if (T > 6.4) text('逃走成功。', W / 2, 310, 30, '#1c2a36', { a: Math.min(1, (T - 6.4) * 2), ls: 4, glow: 'rgba(255,255,255,0.9)' });
+      } else {
+        if (T > 3.9 && T < 4.2) { ctx.fillStyle = 'rgba(0,0,0,0.95)'; ctx.fillRect(0, 0, W, H); }
+        if (T > 4.4 && T < 5.6) heading('……上？', Math.min(1, (T - 4.4) * 3, (5.6 - T) * 3), 110, 22);
+        if (T > 6.3) faceScare(T - 6.3, 1);
       }
     }
     if (state === 'result' && result) {
