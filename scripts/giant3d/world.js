@@ -387,44 +387,98 @@ export function buildWorld(scene) {
 
   // ================= 3. 溶岩洞窟 → 廃線の地下鉄 → 階段 =================
   const G3 = grp(scene); W.groups.under = G3;
-  const caveL = Z.cave - Z.subway + 6;
+  // ---- 溶岩洞窟（地下鉄の壁を突き破った穴まで） ----
+  const Zb = Z.breach, Zs = Z.stairs0;
+  const caveZ0 = Z.cave + 3, caveZ1 = Zb - 0.5, caveL = caveZ0 - caveZ1, caveC = (caveZ0 + caveZ1) / 2;
   { const g = new THREE.CylinderGeometry(6.5, 6.5, caveL, 28, 40, true), pos = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); const a = Math.atan2(v.z, v.x), n = 1 - 0.18 * fbm(a * 3, v.y * 0.15, 4, 0, 33); pos.setXYZ(i, v.x * n, v.y, v.z * n); }
     g.computeVertexNormals();
     const m = mesh(g, STD({ ...cloneSet(T.lavaRock, 6, 6), emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.9, side: THREE.BackSide }));
-    m.rotation.x = PI / 2; m.position.set(0, Y2 + 2.5, Z.cave - caveL / 2 + 3); G3.add(m); }
-  { const f = mesh(new THREE.PlaneGeometry(9, caveL), STD({ ...cloneSet(T.basalt, 2, caveL / 5), roughness: 0.95 })); f.rotation.x = -PI / 2; f.position.set(0, Y2 + 0.01, Z.cave - caveL / 2 + 3); G3.add(f); }
-  { const lv = mesh(new THREE.PlaneGeometry(1.6, caveL), lavaM, { recv: false }); lv.rotation.x = -PI / 2; lv.position.set(3.4, Y2 + 0.05, Z.cave - caveL / 2 + 3); G3.add(lv); }
-  // 地下鉄トンネル
-  const subL = Z.subway - Z.stairs0 + 8, subZ = (Z.subway + Z.stairs0) / 2 - 2;
-  const conc = STD({ ...cloneSet(T.concrete, 4, subL / 6), roughness: 0.9 });
-  { const box = mesh(new THREE.BoxGeometry(11, 7, subL), STD({ ...cloneSet(T.concrete, 3, subL / 8), roughness: 0.9, side: THREE.BackSide })); box.position.set(0, Y2 + 3.5, subZ); G3.add(box); }
+    m.rotation.x = PI / 2; m.position.set(0, Y2 + 2.5, caveC); G3.add(m); }
+  { const f = mesh(new THREE.PlaneGeometry(9, caveL), STD({ ...cloneSet(T.basalt, 2, caveL / 5), roughness: 0.95 })); f.rotation.x = -PI / 2; f.position.set(0, Y2 + 0.01, caveC); G3.add(f); }
+  { const lv = mesh(new THREE.PlaneGeometry(1.6, caveL - 4), lavaM, { recv: false }); lv.rotation.x = -PI / 2; lv.position.set(3.4, Y2 + 0.05, caveC + 2); G3.add(lv); }
+  const concM = (rx, ry) => STD({ ...cloneSet(T.concrete, rx, ry), roughness: 0.92 });
+  // 突き破られたコンクリート壁：ギザギザの穴、断面、飛び出した鉄筋、足元のがれき
+  { const outer = new THREE.Shape([new THREE.Vector2(-9, -3), new THREE.Vector2(9, -3), new THREE.Vector2(9, 11), new THREE.Vector2(-9, 11)]);
+    const pts = [], N = 30;
+    for (let i = 0; i <= N; i++) { const a = PI * i / N, k = 1 + 0.13 * Math.sin(i * 2.3) + 0.08 * Math.sin(i * 5.1 + 1); pts.push(new THREE.Vector2(-Math.cos(a) * 2.7 * k, Math.sin(a) * 4.1 * k)); }
+    pts.push(new THREE.Vector2(2.9, -0.6), new THREE.Vector2(-2.9, -0.6));
+    outer.holes.push(new THREE.Path(pts));
+    const g = new THREE.ExtrudeGeometry(outer, { depth: 0.9, bevelEnabled: false, curveSegments: 1 });
+    const m = concM(0.25, 0.25); m.side = THREE.DoubleSide;
+    const w = mesh(g, m, { cast: true }); w.position.set(0, Y2, Zb - 0.9); G3.add(w);
+    const rebarM = STD({ color: 0x5a3a26, metalness: 0.6, roughness: 0.7 });
+    for (let i = 1; i < N; i += 2) { const p = pts[i], len = R.r(0.5, 1.3), b = mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 5), rebarM);
+      const d = new THREE.Vector3(-p.x, -p.y + 1.5, R.r(-0.6, 0.6)).normalize(); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+      b.position.set(p.x + d.x * len * 0.4, Y2 + p.y + d.y * len * 0.4, Zb - 0.45 + d.z * len * 0.4); G3.add(b); }
+    const rub = [];
+    for (let i = 0; i < 46; i++) { const sd = R.sign(), s = R.r(0.15, 0.8); rub.push({ x: sd * R.r(0.9, 3.6), y: Y2 + s * 0.3, z: Zb + R.r(-4, 3), s, sy: s * R.r(0.5, 0.9), ry: R() * 6 }); }
+    chunkedInstances(G3, displace(new THREE.IcosahedronGeometry(1, 1), 0.25, 0.8, 7), concM(1, 1), rub.map((r) => ({ x: r.x, y: r.y, z: r.z, sx: r.s, sy: r.sy, sz: r.s, ry: r.ry })), 40, { castShadow: true }); }
+  // ---- 地下鉄のトンネル（側壁・天井は板で組む＝カメラが箱の面を突き抜けない） ----
+  const tz0 = Zb - 0.9, subL = tz0 - Zs, subZ = (tz0 + Zs) / 2;
+  [-1, 1].forEach((sd) => { const w = mesh(new THREE.PlaneGeometry(subL, 7), concM(subL / 6, 1.2)); w.rotation.y = -sd * PI / 2; w.position.set(sd * 5.5, Y2 + 3.5, subZ); G3.add(w); });
+  { const c = mesh(new THREE.PlaneGeometry(11, subL), concM(2, subL / 6)); c.rotation.x = PI / 2; c.position.set(0, Y2 + 7, subZ); G3.add(c); }
   { const bed = mesh(new THREE.PlaneGeometry(11, subL), STD({ ...cloneSet(T.basalt, 3, subL / 3), color: 0x8a8580, roughness: 1 })); bed.rotation.x = -PI / 2; bed.position.set(0, Y2 + 0.02, subZ); G3.add(bed); }
   const sleepers = [], railM = STD({ color: 0x8a8680, metalness: 0.9, roughness: 0.35 });
-  for (let z = Z.subway + 2; z > Z.stairs0 - 4; z -= 0.7) [-2.4, 2.4].forEach((x) => sleepers.push({ x, y: Y2 + 0.08, z, sx: 2.6, sy: 0.16, sz: 0.28 }));
+  for (let z = tz0; z > Zs; z -= 0.7) [-3.7, 3.7].forEach((x) => sleepers.push({ x, y: Y2 + 0.08, z, sx: 2.6, sy: 0.16, sz: 0.28 }));
   chunkedInstances(G3, new THREE.BoxGeometry(1, 1, 1), STD({ color: 0x3a2e26, roughness: 1 }), sleepers, 40);
-  [-3.15, -1.65, 1.65, 3.15].forEach((x) => { const r = mesh(new THREE.BoxGeometry(0.08, 0.15, subL), railM); r.position.set(x, Y2 + 0.24, subZ); G3.add(r); });
+  [-4.45, -2.95, 2.95, 4.45].forEach((x) => { const r = mesh(new THREE.BoxGeometry(0.08, 0.15, subL), railM); r.position.set(x, Y2 + 0.24, subZ); G3.add(r); });
   const lampM = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffd8a0, emissiveIntensity: 3 });
   const lamps = [];
-  for (let z = Z.subway; z > Z.stairs0 - 4; z -= 7) [-5.3, 5.3].forEach((x) => { const l = mesh(new THREE.BoxGeometry(0.2, 0.25, 1.2), lampM, { recv: false }); l.position.set(x, Y2 + 4.6, z); G3.add(l); lamps.push(l.position); });
-  // 放置された電車
-  { const car = grp(G3); const tsT = TX.trainSide();
+  for (let z = tz0 - 2; z > Zs; z -= 5) [-5.3, 5.3].forEach((x) => { const l = mesh(new THREE.BoxGeometry(0.2, 0.25, 1.2), lampM, { recv: false }); l.position.set(x, Y2 + 4.6, z); G3.add(l); lamps.push(l.position); });
+  // 止まったままの電車（車止めの手前）
+  { const car = grp(G3); const tsT = TX.trainSide(), front = STD({ map: TX.trainFront(), metalness: 0.5, roughness: 0.6 });
+    const L = Math.min(11, subL - 2.5);
     const side = STD({ map: tsT, metalness: 0.5, roughness: 0.6 }), plain = STD({ color: 0x5a6064, metalness: 0.5, roughness: 0.7 });
-    const body = mesh(new THREE.BoxGeometry(3, 3.6, 19), [side, side, plain, plain, plain, plain], { cast: true }); body.position.y = 2.2; car.add(body);
-    const roof = mesh(new THREE.CylinderGeometry(1.6, 1.6, 19, 20, 1, false, -PI / 2, PI), plain); roof.rotation.x = PI / 2; roof.scale.set(0.94, 1, 0.25); roof.position.y = 4; car.add(roof);
-    [-6.5, 6.5].forEach((z) => { const bg = mesh(new THREE.BoxGeometry(2.4, 0.7, 3), STD({ color: 0x1a1a1a, roughness: 0.9 })); bg.position.set(0, 0.35, z); car.add(bg); });
-    car.position.set(2.4, Y2, subZ - 2); G3.add(car); }
-  // 階段
-  const stairM = STD({ ...cloneSet(T.tiles, 1, 1), roughness: 0.5 }), wallM = STD({ ...cloneSet(T.tiles, 2, 2), roughness: 0.4 });
-  const nSteps = Math.round((Y3 - Y2) / 0.17), runL = (Z.stairs0 - Z.stairs1) / nSteps;
-  for (let i = 0; i < nSteps; i++) { const st = mesh(new THREE.BoxGeometry(5, 0.17, runL), stairM); st.position.set(0, Y2 + 0.085 + i * 0.17, Z.stairs0 - (i + 0.5) * runL); G3.add(st); }
-  { const L = Math.hypot(Z.stairs0 - Z.stairs1, Y3 - Y2), ang = Math.atan2(Y3 - Y2, Z.stairs0 - Z.stairs1), cz = (Z.stairs0 + Z.stairs1) / 2, cy = (Y2 + Y3) / 2;
-    [-2.6, 2.6].forEach((x) => { const w = mesh(new THREE.PlaneGeometry(L + 4, 6), wallM); w.rotation.set(ang, x > 0 ? -PI / 2 : PI / 2, 0, 'YXZ'); w.position.set(x, cy + 2.5, cz); G3.add(w);
-      const rail = mesh(new THREE.CylinderGeometry(0.04, 0.04, L), railM); rail.rotation.x = PI / 2 - ang; rail.position.set(x * 0.9, cy + 1, cz); G3.add(rail); });
-    const ceil = mesh(new THREE.PlaneGeometry(5.2, L + 4), STD({ color: 0xd0d0c8, roughness: 0.8, side: THREE.DoubleSide })); ceil.rotation.x = PI / 2 - ang; ceil.position.set(0, cy + 4.2, cz); G3.add(ceil); }
+    const body = mesh(new THREE.BoxGeometry(3, 3.6, L), [side, side, plain, plain, front, front], { cast: true }); body.position.y = 2.2; car.add(body);
+    const roof = mesh(new THREE.CylinderGeometry(1.6, 1.6, L, 20, 1, false, -PI / 2, PI), plain); roof.rotation.x = PI / 2; roof.scale.set(0.94, 1, 0.25); roof.position.y = 4; car.add(roof);
+    [-L / 2 + 2.2, L / 2 - 2.2].forEach((z) => { const bg = mesh(new THREE.BoxGeometry(2.4, 0.7, 3), STD({ color: 0x1a1a1a, roughness: 0.9 })); bg.position.set(0, 0.35, z); car.add(bg); });
+    car.position.set(3.7, Y2, Zs + 1.6 + L / 2); G3.add(car);
+    const stop = mesh(new THREE.BoxGeometry(2.2, 1, 0.5), STD({ color: 0xc8a020, roughness: 0.6 })); stop.position.set(-3.7, Y2 + 0.5, Zs + 0.8); G3.add(stop); }
+  // ---- トンネルの突き当たり：出口の入口（階段へつながる開口部）＋出口サイン ----
+  const PW = 2.1; // 階段通路の半幅
+  const tileWallM = STD({ ...cloneSet(T.tiles, 1, 1), color: 0xa8a49a, roughness: 0.75, side: THREE.DoubleSide });
+  { const sh = new THREE.Shape([new THREE.Vector2(-5.5, -0.5), new THREE.Vector2(5.5, -0.5), new THREE.Vector2(5.5, 7), new THREE.Vector2(-5.5, 7)]);
+    sh.holes.push(new THREE.Path([new THREE.Vector2(-PW, -0.3), new THREE.Vector2(PW, -0.3), new THREE.Vector2(PW, 3.6), new THREE.Vector2(-PW, 3.6)]));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: false });
+    const m = STD({ ...cloneSet(T.tiles, 0.5, 0.5), roughness: 0.45, side: THREE.DoubleSide });
+    const w = mesh(g, m); w.position.set(0, Y2, Zs - 0.5); G3.add(w);
+    const sign = mesh(new THREE.PlaneGeometry(2.6, 0.65), new THREE.MeshBasicMaterial({ map: TX.exitSign(), toneMapped: false })); sign.position.set(0, Y2 + 4.35, Zs + 0.03); G3.add(sign); }
+  // ---- 階段の通路：床（段）・側壁・天井が段に沿って上る。地上ではガラス張りの出口屋根へ ----
+  const fY = (z) => (z >= Zs ? Y2 : z <= Z.stairs1 ? Y3 : lerp(Y2, Y3, (Zs - z) / (Zs - Z.stairs1)));
+  const slope = (Y3 - Y2) / (Zs - Z.stairs1), zk = Z.stairs1 + 3.6 / slope; // ここより手前は天井が地面より下
+  const zOut = Z.stairs1 - 1.4;                                             // 出口屋根の前端
+  const nSteps = Math.round((Y3 - Y2) / 0.17), runL = (Zs - Z.stairs1) / nSteps;
+  for (let i = 0; i < nSteps; i++) { const st = mesh(new THREE.BoxGeometry(2 * PW, 0.17 * (i + 1), runL), tileWallM); st.position.set(0, Y2 + 0.085 * (i + 1), Zs - (i + 0.5) * runL); G3.add(st); }
+  { const land = mesh(new THREE.BoxGeometry(2 * PW, 0.2, Z.stairs1 - zOut + 0.2), tileWallM); land.position.set(0, Y3 - 0.1, (Z.stairs1 + zOut) / 2); G3.add(land); }
+  const strip = (pts, mat) => { // pts: [[x,y,z]...] を2本ずつの帯にする
+    const pos = [], uv = [], idx = [];
+    for (let i = 0; i < pts.length; i++) { const [a, b] = pts[i]; pos.push(...a, ...b); uv.push(a[2] / 2, a[1] / 2, b[2] / 2, b[1] / 2); if (i) { const k = 2 * i; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = mesh(g, mat); G3.add(m); return m; };
+  const zsA = []; for (let z = Zs + 0.5; z > zk - 0.01; z -= 0.5) zsA.push(z);
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x9ab0c0, metalness: 0.3, roughness: 0.08, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const frameM = STD({ color: 0x30363c, metalness: 0.7, roughness: 0.35 });
+  [-PW, PW].forEach((x) => {
+    strip(zsA.map((z) => [[x, fY(z) - 0.4, z], [x, fY(z) + 3.6, z]]), tileWallM);                       // 地下の側壁
+    const zsB = []; for (let z = zk + 0.5; z > zOut - 0.01; z -= 0.5) zsB.push(Math.max(z, zOut));
+    strip(zsB.map((z) => [[x, fY(z) - 0.4, z], [x, Y3 + 0.05, z]]), tileWallM);                           // 地上近くの側壁（地面の高さまで）
+    const gl = mesh(new THREE.PlaneGeometry(zk - zOut, 3.1), glassM); gl.rotation.y = PI / 2; gl.position.set(x, Y3 + 1.6, (zk + zOut) / 2); G3.add(gl); // ガラスの壁
+    for (let z = zOut; z <= zk + 0.01; z += (zk - zOut) / 3) { const p = mesh(new THREE.BoxGeometry(0.1, 3.2, 0.1), frameM, { cast: true }); p.position.set(x, Y3 + 1.6, z); G3.add(p); }
+    const rail = mesh(new THREE.BoxGeometry(0.06, 0.06, 1), railM); const L = Math.hypot(Zs - Z.stairs1, Y3 - Y2);
+    rail.scale.z = L; rail.rotation.x = Math.atan2(Y3 - Y2, Zs - Z.stairs1); rail.position.set(x * 0.93, (Y2 + Y3) / 2 + 0.95, (Zs + Z.stairs1) / 2); G3.add(rail);
+  });
+  strip(zsA.map((z) => [[-PW, fY(z) + 3.6, z], [PW, fY(z) + 3.6, z]]), STD({ color: 0xd8d6cc, roughness: 0.8, side: THREE.DoubleSide })); // 斜めの天井
+  { const back = mesh(new THREE.PlaneGeometry(2 * PW, 3.3), STD({ ...cloneSet(T.tiles, 1, 1), color: 0x9aa0a6, roughness: 0.5, side: THREE.DoubleSide })); back.position.set(0, Y3 + 1.6, zk); G3.add(back); }
+  { const roof = mesh(new THREE.BoxGeometry(2 * PW + 0.8, 0.25, zk - zOut + 0.8), frameM, { cast: true }); roof.position.set(0, Y3 + 3.3, (zk + zOut) / 2); G3.add(roof);
+    const glow = mesh(new THREE.PlaneGeometry(1.2, zk - zOut - 0.6), new THREE.MeshBasicMaterial({ color: 0xfff4e0 })); glow.rotation.x = PI / 2; glow.position.set(0, Y3 + 3.16, (zk + zOut) / 2); G3.add(glow);
+    const sIn = mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: TX.exitSign(), toneMapped: false })); sIn.position.set(0, Y3 + 2.75, zk - 0.4); G3.add(sIn);
+    const sOut = mesh(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshBasicMaterial({ map: TX.neonSign(77) })); sOut.position.set(0, Y3 + 3.85, zk + 0.45); G3.add(sOut); }
+  // 通路の照明（天井の蛍光灯）
+  for (let z = Zs - 1; z > zk; z -= 3) { const l = mesh(new THREE.BoxGeometry(0.4, 0.06, 1.6), lampM, { recv: false }); l.position.set(0, fY(z) + 3.55, z); l.rotation.x = Math.atan2(Y3 - Y2, Zs - Z.stairs1); G3.add(l); lamps.push(new THREE.Vector3(0, fY(z) + 3.55, z)); }
   const underLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc890, 0, 18, 1.6); G3.add(l); return l; });
   W.upd.push((t, cam) => {
-    G3.visible = t > 245 && t < 276;
+    G3.visible = t > 245 && t < 300;
     if (!G3.visible) return;
     underLights.forEach((l) => (l.intensity = 0));
     if (cam.z > Z.subway) { // 溶岩洞窟
@@ -432,7 +486,7 @@ export function buildWorld(scene) {
       underLights[1].color.set(0xff6a20); underLights[1].intensity = 60; underLights[1].distance = 30; underLights[1].position.set(3, Y2 + 1, cam.z + 6);
     } else { // 地下鉄：近い順に3つの照明
       const near = lamps.filter((p) => p.z < cam.z + 6).sort((a, b) => Math.abs(a.z - cam.z - (-4)) - Math.abs(b.z - cam.z - (-4))).slice(0, 3);
-      near.forEach((p, i) => { const l = underLights[i]; l.color.set(0xffd8a0); l.distance = 18; l.intensity = 40 * (p.x > 0 && Math.sin(t * 23 + p.z) > 0.6 ? 0.2 : 1); l.position.set(p.x * 0.85, p.y - 0.4, p.z); });
+      near.forEach((p, i) => { const l = underLights[i]; l.color.set(0xffd8a0); l.distance = 18; l.intensity = (p.x === 0 ? 7 : 40) * (p.x > 0 && Math.sin(t * 23 + p.z) > 0.6 ? 0.2 : 1); l.position.set(p.x * 0.85, p.y - 0.4, p.z); });
     }
     lampM.emissiveIntensity = 3;
   });
@@ -441,12 +495,13 @@ export function buildWorld(scene) {
   const G4 = grp(scene); W.groups.city = G4;
   const zc0 = Z.stairs1 + 70, zc1 = Z.end - 220;
   const asphM = STD({ ...cloneSet(T.asphalt, 2, (zc0 - zc1) / 8), roughness: 1, metalness: 0.1 });
-  { const road = mesh(new THREE.PlaneGeometry(16, zc0 - zc1), asphM); road.rotation.x = -PI / 2; road.position.set(0, Y3, (zc0 + zc1) / 2); G4.add(road); }
+  { const zk = Z.stairs1 + 3.6 * (Z.stairs0 - Z.stairs1) / (Y3 - Y2), zo = Z.stairs1 - 1.4; // 出口の穴（|x|<2.1, zo<z<zk）をあけて道路を敷く
+    const piece = (x0, x1, z0, z1) => { const r = mesh(new THREE.PlaneGeometry(x1 - x0, z0 - z1), asphM); r.rotation.x = -PI / 2; r.position.set((x0 + x1) / 2, Y3, (z0 + z1) / 2); G4.add(r); };
+    piece(-8, 8, zc0, zk); piece(-8, 8, zo, zc1); piece(-8, -2.1, zk, zo); piece(2.1, 8, zk, zo); }
   const swM = STD({ ...cloneSet(T.tiles, 2, (zc0 - zc1) / 4), roughness: 0.6 });
   [-1, 1].forEach((sd) => { const sw = mesh(new THREE.BoxGeometry(6, 0.18, zc0 - zc1), swM); sw.position.set(sd * 11, Y3 + 0.09, (zc0 + zc1) / 2); G4.add(sw); });
   // 地下鉄の出口（階段の穴のまわり）
-  { const hole = Z.stairs1; const roof = mesh(new THREE.BoxGeometry(6.4, 0.3, 9), STD({ color: 0x40464e, metalness: 0.5, roughness: 0.4 }), { cast: true }); roof.position.set(0, Y3 + 3.2, hole + 3); G4.add(roof);
-    const sign = mesh(new THREE.PlaneGeometry(3, 0.7), new THREE.MeshBasicMaterial({ map: TX.neonSign(77), color: 0xffffff })); sign.position.set(0, Y3 + 3.8, hole - 1.4); sign.rotation.y = PI; G4.add(sign); }
+  // （出口の屋根・看板は地下の通路と一体で作る：G3）
   const marks = []; for (let z = zc0; z > zc1; z -= 9) marks.push({ x: 0, y: Y3 + 0.02, z, sx: 0.2, sy: 1, sz: 4 });
   chunkedInstances(G4, new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), STD({ color: 0xd8d8d0, roughness: 0.6 }), marks, 80);
   // ビル（面ごとにUVを実寸で張る）
@@ -533,7 +588,7 @@ export function buildWorld(scene) {
     const s = cam.seg;
     let mz = cam.z + lin(GAPS[3], t);
     const o = { rise: 0, reach: 0 };
-    if (t < 280) o.rise = lerp(-60, 0, ss((t - 273) / 6));
+    if (t < 280) o.rise = lerp(-60, 0, ss((t - 273.2) / 4.2));
     if (t > 325) o.rise = 14 * ss((t - 325) / 5);
     if (t > 363) o.rise = 14 - 75 * ss((t - 364) / 8);
     if (t > 277 && t < 280) o.reach = 1 - ss((t - 278.5) / 1.5);

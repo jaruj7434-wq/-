@@ -145,6 +145,15 @@ function txt(s, x, y, size, color = '#fff', stroke = '#000', align = 'center', w
   ctx.restore();
 }
 const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'pushup', 'roofjump', 'sprint']);
+const REVEAL = [
+  [10.4, 14.6, '巨大ゴリラが現れた！！', '#ff3020', 90],
+  [147.2, 149.3, '……また地響き…？', '#fff', 64],
+  [149.3, 152.5, '巨大ティラノサウルスが現れた！！', '#ff3020', 76],
+  [152.5, 154.8, '逃げろ！！', '#ff3020', 120],
+  [272.3, 275.7, '……今度はなんだ？ 地響き…', '#fff', 64],
+  [275.7, 279.3, '巨大タコ怪獣が現れた！！', '#ff3020', 90],
+  [279.3, 281.6, '逃げろ！！', '#ff3020', 120],
+];
 function hud(t, cam) {
   const u = H / 1080, s = cam.seg;
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, 10 * u);
@@ -164,8 +173,11 @@ function hud(t, cam) {
   const big = (str, col = '#ffe000', y = H * 0.78, sz = 120) => txt(str, W / 2, y, sz * 0.85 * u, col, '#000', 'center', 0, F_BIG);
   const sub = (str, y = H * 0.89) => txt(str, W / 2, y, 46 * u);
   const remain = (a) => `あと ${Math.max(0, Math.ceil(a))} 秒`;
-  switch (s.type) {
-    case 'intro': if (t > 6 && t < 10) big('……なんだ？ 地響き…', '#fff', H * 0.8, 64); if (t > 14.6) big('逃げろ！！', '#ff3020'); break;
+  // 怪獣の登場：地響き → 「現れた！」 → 逃げろ（ステージ1〜3で共通の流れ）
+  const rv = REVEAL.find((r) => t >= r[0] && t < r[1]);
+  if (rv) { const a = Math.min(ss((t - rv[0]) / 0.25), 1 - ss((t - rv[1] + 0.25) / 0.25)); ctx.globalAlpha = a; big(rv[2], rv[3], H * 0.8, rv[4]); ctx.globalAlpha = 1; }
+  else switch (s.type) {
+    case 'intro': if (t > 6 && t < 10.4) big('……なんだ？ 地響き…', '#fff', H * 0.8, 64); if (t > 14.6) big('逃げろ！！', '#ff3020'); break;
     case 'run': case 'eruption': case 'ramp': case 'cave':
       if (t - s.t0 < 2.5) big(s.type === 'cave' ? '洞窟へ逃げこめ！' : 'その場ダッシュ！', '#fff', H * 0.8, 90); else sub('その場ダッシュ'); break;
     case 'sprint': big('全力ダッシュ！！', '#ff5030', H * 0.8, 100); sub(remain(s.t1 - t)); break;

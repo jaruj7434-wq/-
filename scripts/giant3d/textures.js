@@ -235,3 +235,31 @@ export function cliffRock() {
   }, (u, v, h) => { const t = fbm(u * 4, v * 8, 4, 4, 144); return mix3(mix3([78, 72, 64], [134, 126, 112], h), [88, 98, 80], ss((t - 0.55) * 4) * 0.55); },
   { normalStrength: 4, roughFn: (u, v, h) => 0.8 + 0.15 * (1 - h) });
 }
+
+// 廃電車の正面（窓2つ・貫通扉・ライト・行先表示）
+export function trainFront() {
+  const R = rng(78), W = 256, H = 320, c = canvas(W, H), g = c.getContext('2d');
+  g.fillStyle = '#868c90'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '40,34,28' : '120,70,40'},${R.r(0, 0.14)})`; g.fillRect(R.r(0, W), R.r(0, H), R.r(1, 4), R.r(1, 4)); }
+  g.fillStyle = '#101418'; g.fillRect(14, 48, 70, 96); g.fillRect(172, 48, 70, 96);
+  g.fillStyle = 'rgba(160,190,210,0.18)'; g.fillRect(14, 48, 24, 96); g.fillRect(172, 48, 24, 96);
+  g.fillStyle = '#6e7478'; g.fillRect(96, 30, 64, 260); g.strokeStyle = '#2a2c2e'; g.lineWidth = 4; g.strokeRect(96, 30, 64, 260);
+  g.fillStyle = '#101418'; g.fillRect(104, 50, 48, 80);
+  g.fillStyle = '#1a1a1a'; g.fillRect(40, 12, 176, 16); g.fillStyle = '#d08030'; g.font = 'bold 12px sans-serif'; g.fillText('回送  OUT OF SERVICE', 52, 25);
+  g.fillStyle = '#2a6a40'; g.fillRect(0, 210, W, 16);
+  [[40, 250], [216, 250]].forEach(([x, y]) => { g.fillStyle = '#2a2a2a'; g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.fillStyle = '#c8c0a0'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); });
+  for (let i = 0; i < 40; i++) { const x = R.r(0, W), y = R.r(140, 300); const gr = g.createLinearGradient(0, y, 0, y + 50); gr.addColorStop(0, 'rgba(90,50,25,0.35)'); gr.addColorStop(1, 'rgba(90,50,25,0)'); g.fillStyle = gr; g.fillRect(x, y, R.r(2, 5), 50); }
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(0.25, 'rgba(0,0,0,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(30,20,10,0.6)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  return tex(c, { wrap: false });
+}
+
+// 「出口 EXIT」の吊り看板（緑の非常口サイン風＋黄色の出口案内）
+export function exitSign() {
+  const W = 512, H = 128, c = canvas(W, H), g = c.getContext('2d');
+  g.fillStyle = '#f2c200'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#111'; g.fillRect(6, 6, W - 12, H - 12); g.fillStyle = '#f2c200'; g.fillRect(12, 12, W - 24, H - 24);
+  g.fillStyle = '#111'; g.font = 'bold 70px sans-serif'; g.textBaseline = 'middle'; g.fillText('出口', 40, 66);
+  g.font = 'bold 54px sans-serif'; g.fillText('EXIT', 230, 68);
+  g.beginPath(); g.moveTo(440, 30); g.lineTo(480, 64); g.lineTo(440, 98); g.lineTo(440, 78); g.lineTo(400, 78); g.lineTo(400, 50); g.lineTo(440, 50); g.closePath(); g.fill();
+  return tex(c, { wrap: false });
+}

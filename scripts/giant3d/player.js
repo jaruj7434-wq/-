@@ -30,7 +30,7 @@ function speedRaw(t, s) {
     case 'side': return 5;
     case 'eruption': return 8;
     case 'cave': return 6;
-    case 'subway': return 2.5;
+    case 'subway': return t < 258.6 ? 3 : t < 264.6 ? 0 : 3.2; // 休憩：止まって息を整える
     case 'stairs': return 3.2;
     case 'burpee': return 0.6;
     case 'pushup': return 1.2;
@@ -39,8 +39,8 @@ function speedRaw(t, s) {
     case 'sprint': return 11;
     case 'finale': return t < 363 ? 6 : 0;
     case 'cliff': return t < 115.3 ? 2.5 : t < T_CLIFF ? 8 : 5;
-    case 'river': return 3;
-    case 'rapids': return lerp(3, 9, ss((t - s.t0) / (s.t1 - s.t0)));
+    case 'river': return t < 121 ? 3 : 1.1; // 休憩：ゆっくり漂う
+    case 'rapids': return lerp(1.1, 9, ss((t - s.t0) / (s.t1 - s.t0)));
     case 'waterfall': return 4;
     case 'shore': return t < 143.5 ? 5 : t < 145 ? 2 : 0;
   }
@@ -64,7 +64,7 @@ function pitchRaw(t, s) {
     case 'river': return 0.02;
     case 'rapids': return -0.08;
     case 'stairs': return 0.18;
-    case 'subway': return 0.02;
+    case 'subway': return t > 260.6 && t < 262.6 ? 0.32 : -0.05; // 立ち止まって水を飲む（顔が上を向く）
     case 'ending': return 0.06;
   }
   return 0;
@@ -102,7 +102,8 @@ export const Z = {
   falls: zAt(T_FALL),
   shore: zAt(143.5) - 1,
   cave: zAt(251),
-  subway: zAt(258),
+  subway: zAt(256),
+  breach: zAt(256.2),          // 溶岩洞窟が地下鉄の壁を突き破った穴
   stairs0: zAt(266.3),
   stairs1: zAt(271.3),
   ramp0: zAt(320),
@@ -155,6 +156,7 @@ function evDy(t, s) {
       break;
     }
     case 'airchair': if (t > 187) dy += 0.01 * Math.sin(t * 37); break;
+    case 'subway': if (t > 259.2 && t < 264.6) dy += 0.035 * Math.sin(2 * PI * t / 3.4); break; // 深い呼吸で胸が上下
     case 'ending': dy += 0.05 * Math.sin(2 * PI * t / 5); break;
   }
   return dy;
@@ -202,6 +204,8 @@ export function cameraState(t) {
   if (s.type === 'plank') for (const e of STOMPS) if (t > e && t < e + 1) shake = Math.max(shake, 0.1 * (1 - (t - e)));
   if (s.type === 'cliff' && t < 115.3) shake = 0.04;
   if (s.type === 'rapids') shake = 0.02 + 0.03 * ss((t - s.t0) / 4);
+  // 新しい怪獣が現れる前の地響き（だんだん強く → 咆哮で最大）
+  for (const [a, b] of [[146.9, 154], [272.2, 280.5]]) if (t > a && t < b) shake = Math.max(shake, (0.02 + 0.05 * ss((t - a) / 3)) * (1 - ss((t - b + 1.2) / 1.2)));
   if (t > 359.8 && t < 361.5) shake = 0.12 * (1 - ss((t - 360.5) / 1));
   if (stageAt(t) === 1 && t < T_CLIFF && s.type !== 'intro') shake = Math.max(shake, 0.012);
   const x = sample(P.dx, t);
