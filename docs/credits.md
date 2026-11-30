@@ -5,8 +5,8 @@
 | M PLUS Rounded 1c ExtraBold | テロップ・タイトル | Google Fonts(fonts.gstatic.com) | SIL Open Font License 1.1 | 不要(フォント本体は再配布しない・`assets/fonts/` は git 管理外) |
 | 効果音・環境音 | 全編 | `src/stickman/sound.py` でコード合成(自作) | — | 不要 |
 | 背景画像 | 全編 | Higgs Field で生成(生成ごとにユーザー許可) | Higgs Field の利用規約に従う | — |
-| 読み上げエンジン Open JTalk(pyopenjtalk-plus) | ナレーション・セリフ | PyPI | 修正BSDライセンス | 不要(推奨) |
-| HTS Voice "Mei" | ナレーション・セリフの声(`src/stickman/voice.py` で声色を加工) | pyopenjtalk-plus 同梱 | **CC BY 3.0**(Copyright (c) 2009-2013 Nagoya Institute of Technology) | **必要**: 概要欄に下記を記載 |
+| 読み上げエンジン Open JTalk(pyopenjtalk-plus) | 予備(Higgs 音声が無いセリフのみ) | PyPI | 修正BSDライセンス | 不要(推奨) |
+| HTS Voice "Mei" | 予備の声(現在の第1話では未使用) | pyopenjtalk-plus 同梱 | **CC BY 3.0**(Copyright (c) 2009-2013 Nagoya Institute of Technology) | **必要**: 概要欄に下記を記載 |
 
 ## 動画の概要欄に入れるクレジット(必須)
 
@@ -14,3 +14,19 @@
 音声: HTS Voice "Mei" (c) Nagoya Institute of Technology, licensed under CC BY 3.0
 音声合成: Open JTalk / pyopenjtalk-plus
 ```
+
+## 第1話「白い声」の声(Higgs Field / ElevenLabs v4、2026-11-30 生成、245本・約55クレジット)
+
+| 役 | Higgs Field プリセット音声 |
+|---|---|
+| ナレーション | Gideon |
+| サエキ | Julian |
+| クロダ | Barrett |
+| タカギ | Kevin |
+| ヨシノ | Nora |
+| アズサ | Hana |
+| ミナト(録音) | Evan(録音風の加工はコードで追加) |
+
+- 音声ファイルは `assets/source/voices_hf/`(git 管理外)。対応表は `manifest.json`。
+- 第1話は全セリフが Higgs Field の音声なので、"Mei" のクレジット表記は不要(予備の読み上げを使った場合のみ必要)。
+- Higgs Field / ElevenLabs の生成物の利用条件はサービスの規約に従う。

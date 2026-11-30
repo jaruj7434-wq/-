@@ -67,8 +67,71 @@ def _radio(x: np.ndarray, seed=0) -> np.ndarray:
     return y + rng.normal(0, 0.012, len(y))
 
 
+# ---- Higgs Field(ElevenLabs v4)で生成済みの音声 -------------------------------
+# assets/source/voices_hf/manifest.json: [{i, speaker, text, voice, (part)}]
+# assets/source/voices_hf/<i:03d>.mp3: 生成済み音声。生成時の声の割り当ては docs/credits.md 参照。
+HF_DIR = ROOT / "assets" / "source" / "voices_hf"
+_HF_INDEX: dict | None = None
+
+
+def _hf_index():
+    global _HF_INDEX
+    if _HF_INDEX is None:
+        import json
+        _HF_INDEX = {}
+        mf = HF_DIR / "manifest.json"
+        if mf.exists():
+            for it in json.load(open(mf)):
+                _HF_INDEX.setdefault((it["speaker"], it["text"]), []).append(it["i"])
+    return _HF_INDEX
+
+
+def _load_mp3(path: Path) -> np.ndarray:
+    import subprocess
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32767
+
+
+def _trim(x: np.ndarray, pad_head=0.03, pad_tail=0.08) -> np.ndarray:
+    nz = np.where(np.abs(x) > 0.02)[0]
+    if not len(nz):
+        return x
+    return x[max(0, nz[0] - int(pad_head * SR)): nz[-1] + int(pad_tail * SR)]
+
+
+def hf_voice(text: str, speaker: str | None) -> np.ndarray | None:
+    """生成済みの Higgs Field 音声があれば返す(無ければ None)。"""
+    sp = speaker or "ナレ"
+    ids = _hf_index().get((sp, text))
+    if not ids:
+        return None
+    clips = []
+    for i in ids:
+        f = HF_DIR / f"{i:03d}.mp3"
+        if not f.exists():
+            return None
+        clips.append(_trim(_load_mp3(f)))
+    if len(clips) == 1:
+        x = clips[0]
+    else:  # 「全員」: 複数人の声を少しずつずらして重ねる
+        n = max(len(c) for c in clips) + int(0.06 * SR) * len(clips)
+        x = np.zeros(n)
+        for k, c in enumerate(clips):
+            o = int(0.05 * SR) * k
+            x[o:o + len(c)] += c * 0.6
+    if sp == "ミナト":
+        x = _radio(x)
+    peak = np.max(np.abs(x)) or 1
+    return np.clip(x / peak * 0.85, -1, 1)
+
+
 def synth(text: str, speaker: str | None, emotion: str | None = None) -> np.ndarray:
-    """-1〜1 の float 波形(48kHz モノラル)を返す。"""
+    """-1〜1 の float 波形(48kHz モノラル)を返す。
+    Higgs Field で生成済みの声があればそれを使い、無ければ無料の読み上げ(pyopenjtalk)で合成する。"""
+    hv = hf_voice(text, speaker)
+    if hv is not None:
+        return hv
     st = VOICES.get(speaker, VOICES[None])
     ht, sp, gain = st.half_tone, st.speed, st.gain
     if emotion in EMOTION:

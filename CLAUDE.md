@@ -118,10 +118,11 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
   伝えて許可を取り、`use_unlim: true` を優先する。背景は場所ごとに作って使い回し、枚数を抑える。
   生成に使ったプロンプトは `prompts/<作品名>/backgrounds.md` に記録する。
 - **棒人間・小道具・手がかり・テロップ・カメラワーク: すべてコードで描く。**
-- **ナレーション・セリフ: 無料の読み上げ音声を使う。** 現在は pyopenjtalk-plus(Open JTalk + HTS Voice "Mei"、
-  オフライン動作)を `src/stickman/voice.py` で声色加工してキャラごとに作り分けている。
-  "Mei" は CC BY 3.0 のため、**動画の概要欄にクレジット表記が必須**(文面は `docs/credits.md`)。
-  VOICEVOX は配布元(GitHub)からのダウンロードがこの環境では止められたため未導入。
+- **ナレーション・セリフ: Higgs Field の ElevenLabs v4 で人物ごとに声を分けて生成する**(ユーザー決定)。
+  役ごとのプリセット音声は `docs/credits.md`。生成音声は `assets/source/voices_hf/<i>.mp3` + `manifest.json` に置き、
+  `src/stickman/voice.py` が自動で使う。無いセリフだけ無料の pyopenjtalk-plus(HTS Voice "Mei"、CC BY 3.0)で代用する。
+  - 生成は同時8件まで。1本ずつ生成し、半角「!」「?」は全角にしてから送る(半角で失敗した例あり)。
+  - 台本を変えたら、変わったセリフだけ追加生成する(要許可・クレジット確認)。
 
 ## Higgs Field の運用ルール(ユーザー指定)
 
