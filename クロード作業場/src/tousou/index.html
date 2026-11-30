@@ -131,6 +131,7 @@ import * as THREE from 'three';
       drone.type = 'sine'; drone.frequency.value = 43; dg.gain.value = 0.09;
       drone.connect(dg).connect(master); drone.start();
       amb = { g, hg, dg };
+      loadSounds();
     }
     if (actx.state === 'suspended') actx.resume();
   }
@@ -157,6 +158,48 @@ import * as THREE from 'three';
     s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
   // 走っているときの「はぁ、はぁ」という息(声の通り道を2つの帯域フィルタでまねる)。k: 0=ふつう〜1=限界
+  // ---------- 実録の音(Higgsfield で作った効果音)。読めなければ合成音のまま ----------
+  const SND = {};
+  // 息の音のファイルの中の「1回分の息」の位置 [開始秒, 長さ秒, 大きさdB]
+  const BREATH_SEG = {
+    breath: [[1.06, 0.49, 0], [1.71, 0.28, -5.6], [3.05, 0.24, -2.6], [3.46, 0.48, -10.6], [5.03, 0.65, -10.1], [5.71, 0.25, -15.3]],
+    breath2: [[3.17, 0.81, -4.4], [4.25, 0.39, -8.3], [5.13, 0.9, 0]],
+  };
+  let stepLoop = null, ambLoop = null;
+  function loadSounds() {
+    for (const n of ['scream', 'steps', 'breath', 'breath2', 'impact', 'amb']) {
+      fetch('snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, ng) => actx.decodeAudioData(b, ok, ng))).then(buf => {
+        SND[n] = buf;
+        if (n === 'steps' || n === 'amb') {   // ずっと回しておき、大きさだけ変える
+          const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0;
+          let pn = null; if (actx.createStereoPanner) { pn = actx.createStereoPanner(); src.connect(g).connect(pn).connect(master); } else src.connect(g).connect(master);
+          src.start();
+          if (n === 'steps') stepLoop = { src, g, pn }; else { ambLoop = { src, g }; g.gain.value = 0.3; amb.hg.gain.value = 0; }
+        }
+      }).catch(() => {});
+    }
+  }
+  function playBuf(n, o = {}) {
+    const buf = SND[n];
+    if (!buf || !actx) return false;
+    const t = actx.currentTime, src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = buf; src.playbackRate.value = o.rate || 1;
+    const off = o.offset || 0, dur = o.dur || buf.duration - off, v = o.vol == null ? 1 : o.vol;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.setValueAtTime(v, t + Math.max(0.02, dur / src.playbackRate.value - 0.06)); g.gain.linearRampToValueAtTime(0.0001, t + dur / src.playbackRate.value);
+    src.connect(g).connect(master); src.start(t, off, dur + 0.02);
+    return true;
+  }
+  // 本物の息:ゲージが減るほど苦しい息の割合が増え、大きく・速くなる
+  function realBreath(k) {
+    if (!SND.breath) return 0;
+    const useHard = SND.breath2 && Math.random() < Math.max(0, k - 0.3) * 1.4;
+    const name = useHard ? 'breath2' : 'breath', segs = BREATH_SEG[name];
+    const [off, dur, db] = segs[Math.floor(Math.random() * segs.length)];
+    const rate = 0.96 + k * 0.12 + Math.random() * 0.05;
+    playBuf(name, { offset: off, dur, rate, vol: (0.45 + k * 0.55) * Math.pow(10, -db / 40) });
+    return dur / rate;
+  }
   function breath(k) {
     if (!actx) return;
     const t0 = actx.currentTime;
@@ -800,7 +843,8 @@ import * as THREE from 'three';
     deadEv = e; deadWhy = why || e.why || e.type; deaths++;
     cur = null; timeScale = 1;
     setState('dead');
-    sfx.impact(); sfx.shriek(1.4, 1.2); sfx.scream(); shake = 1; flash = 1;
+    if (!(playBuf('impact', { vol: 0.9 }) && playBuf('scream', { vol: 1 }))) { sfx.impact(); sfx.shriek(1.4, 1.2); sfx.scream(); }
+    shake = 1; flash = 1;
   }
   function startEvent(e) {
     cur = e; e.st = 'active'; e.t = 0;
@@ -911,8 +955,8 @@ import * as THREE from 'three';
       if (stateT < 2.8) NU.mode = 'stand';
       else if (stateT < 3.55) { NU.mode = 'lunge'; NU.s = -19 + Math.pow((stateT - 2.8) / 0.75, 2) * 18; shake = Math.max(shake, 0.4); }
       else { NU.mode = 'run'; setState('run'); look = 0; lookSpeed = 9; }
-      if (stateT > 2.8 && stateT - rdt <= 2.8) { sfx.sting(); sfx.shriek(0.9, 0.9); }   // 走り出す瞬間に金切り声
-      if (stateT > 3.45 && stateT - rdt <= 3.45) { sfx.impact(); shake = 0.9; }   // 目の前まで来た
+      if (stateT > 2.8 && stateT - rdt <= 2.8) { sfx.sting(); if (!playBuf('scream', { offset: 1.85, dur: 1.15, vol: 0.85, rate: 1.08 })) sfx.shriek(0.9, 0.9); }   // 走り出す瞬間に金切り声
+      if (stateT > 3.45 && stateT - rdt <= 3.45) { if (!playBuf('impact', { vol: 0.8 })) sfx.impact(); shake = 0.9; }   // 目の前まで来た
     }
     if (state === 'run') {
       runTime += rdt;
@@ -1023,7 +1067,7 @@ import * as THREE from 'three';
           NU.y = (T > 6.3 ? 3.3 - (T - 6.3) * 3.2 : 3.3 + Math.max(0, 5.4 - T) * 0.8);   // 天井から逆さまにずるりと下りてきて、落ちてくる
         }
         if (T > 4.7 && T - rdt <= 4.7) sfx.swell();
-        if (T > 6.3 && T - rdt <= 6.3) { sfx.impact(); sfx.shriek(1.3, 1.2); sfx.scream(); shake = 1; }
+        if (T > 6.3 && T - rdt <= 6.3) { if (!(playBuf('impact', { vol: 0.9 }) && playBuf('scream', { vol: 1 }))) { sfx.impact(); sfx.shriek(1.3, 1.2); sfx.scream(); } shake = 1; }
         if (T > 7.7) { deadWhy = 'ceiling'; nurse.visible = false; NU.flip = false; pitch = 0; gameOver(true); }
       }
     }
@@ -1045,13 +1089,15 @@ import * as THREE from 'three';
     const endPant = state === 'ending' && stateT < 3.6;
     if ((panting || endPant) && breathT <= 0) {
       const k = endPant ? Math.max(0, 0.75 - stateT * 0.2) : Math.min(1, Math.max(0, (1 - gauge) * 1.25, danger * 0.8));
-      breath(k);
-      breathT = (0.66 - k * 0.36) * (0.92 + Math.random() * 0.16) + (endPant ? stateT * 0.12 : 0);
+      const len = realBreath(k);
+      if (!len) breath(k);
+      breathT = Math.max(len * 0.95, (0.66 - k * 0.36) * (0.92 + Math.random() * 0.16)) + (endPant ? stateT * 0.12 : 0);
     }
     beatT -= rdt;
     const bpm = 64 + danger * 90;
     if (beatT <= 0 && (state === 'run' || state === 'intro')) { beatT = 60 / bpm; sfx.beat(0.5 + danger * 0.7); }
     if (amb && actx) amb.g.gain.setTargetAtTime(state === 'ending' && stateT > 6.3 ? 0.02 : 0.22, actx.currentTime, 0.2);
+    if (ambLoop) ambLoop.g.gain.setTargetAtTime(state === 'ending' && stateT > 6.3 ? 0.03 : state === 'title' ? 0.35 : 0.28, actx.currentTime, 0.3);
 
     // 障害物を越えるときのカメラの動き(指を動かした位置から始まる。早すぎると障害物の手前で終わってしまう)
     let ay = 0, alat = 0;
@@ -1088,7 +1134,18 @@ import * as THREE from 'three';
       NU.mode = 'scare'; poseNurse(rdt, t); nurse.visible = true;
     }
     // 看護師の足音:近いほど大きく、いる方向(左右)から聞こえる。背後から迫ってくる音でもある
-    if (nurse.visible && (NU.mode === 'run' || NU.mode === 'lunge' || NU.mode === 'walk') && (state === 'run' || state === 'intro')) {
+    const nRunning = nurse.visible && (NU.mode === 'run' || NU.mode === 'lunge' || NU.mode === 'walk') && (state === 'run' || state === 'intro');
+    if (stepLoop) {
+      let vol = 0, pan = 0;
+      if (nRunning) {
+        const dx = nurse.position.x - camera.position.x, dz = nurse.position.z - camera.position.z, d = Math.hypot(dx, dz) || 1;
+        vol = Math.pow(Math.max(0, 1 - d / 18), 1.3) * (NU.mode === 'walk' ? 0.7 : 1.2);
+        pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d * 0.8;
+      }
+      stepLoop.g.gain.setTargetAtTime(muted ? 0 : vol, actx.currentTime, 0.06);
+      stepLoop.src.playbackRate.setTargetAtTime(NU.mode === 'lunge' ? 1.35 : NU.mode === 'walk' ? 0.55 : 1.05, actx.currentTime, 0.1);
+      if (stepLoop.pn) stepLoop.pn.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), actx.currentTime, 0.05);
+    } else if (nRunning) {
       const prevSt = NU.stepPh || 0;
       NU.stepPh = prevSt + rdt * (NU.mode === 'walk' ? 2.0 : NU.mode === 'lunge' ? 6.5 : 4.4);
       if (Math.floor(prevSt) !== Math.floor(NU.stepPh)) {
@@ -1456,7 +1513,7 @@ import * as THREE from 'three';
   if (/[?&]capture\b/.test(location.search)) {
     window.__capture = {
       state: () => state,
-      info: () => ({ state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, pts, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
+      info: () => ({ snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, pts, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
       start(autoMode) { audio(); resetRun(); setState('intro'); auto = autoMode || false; },
       auto(m) { auto = m; },
       skip(toS) { s = toS; for (const e of evs) if (e.s < toS - 0.5 && e.st === 'wait') e.st = 'ok'; },

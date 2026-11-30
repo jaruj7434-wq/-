@@ -23,3 +23,14 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 - 最初のコマ:nurse.png を緑の背景(#00B140)に置いた画像(assets/source/tousou/nurse_green.jpg)
 - プロンプト要旨:固定カメラ、緑背景。看護師がその場でこちらに向かって全力で走る(ルームランナーのように位置は動かない)
 - 24fps で書き出した 81〜111 コマ目(つなぎ目が目立たない2歩分のループ)を緑抜きし、6x6 に並べた(30コマ使用)
+
+## 効果音(src/tousou/snd/、Higgsfield / mirelo_text_to_audio、2026-11-30)
+| ファイル | job_id | 秒 | 内容 |
+|---|---|---|---|
+| scream.mp3 | d63a5dda-b326-49e7-a7b1-a5a641eba809 | 3 | 女の叫び声(つかまった時。冒頭は1.85秒〜を短く使う) |
+| (shriek) | 4da080ca-abe0-4745-9ffd-6b8fa165a526 | 2 | 金切り声。ほぼ無音で使えなかったので未使用 |
+| steps.mp3 | 1fdce75b-faa7-46b1-8bb7-98dfea950395 | 4 | 女が硬い床を走る足音(ループして距離で音量を変える) |
+| breath.mp3 | 9ca0fa86-3e08-4b47-9b00-1ab1f1853028 | 6 | 走る人の息。1回分ずつ切り出して使う(BREATH_SEG) |
+| breath2.mp3 | dab98b0a-10c7-46b9-a542-c61e6708cc47 | 6 | 限界の苦しい息。ゲージが減ると混ざる |
+| impact.mp3 | 12be6386-1eb5-4553-bca7-21b612108944 | 2 | 驚かす衝撃音 |
+| amb.mp3 | 6be65f90-8ccd-4e23-82eb-8c30e9f90faf | 8 | 夜の病院の環境音(ループ) |
