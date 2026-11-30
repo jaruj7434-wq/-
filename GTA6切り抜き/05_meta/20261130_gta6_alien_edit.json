@@ -175,8 +175,9 @@
    "game_audio": false
   }
  ],
- "hook_big_y": 580,
- "hook_big_y_h": 55,
- "hook_big_x_h": "w-tw-50",
- "hook_big_size_h": 250
+ "hook_big_y": 575,
+ "hook_big_y_h": 40,
+ "hook_big_x_h": "right",
+ "hook_big_size_h": 230,
+ "style": "pro"
 }

@@ -142,6 +142,10 @@ def render(cfg, master, times, total, sw, ch, tmp, outdir):
             e = f"if(between(t,{s0:.3f},{s1:.3f}),{off(x, free)},{e})"
         return e
 
+    if cfg.get("style") == "pro":  # 画像テロップ+アニメーションの「プロ」デザイン(scripts/telop_pro.py)
+        from telop_pro import render_pro
+        return render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr)
+
     title = [tf(f"title{j}", l) for j, l in enumerate(cfg["title"])]
     hook = [tf(f"hook{j}", l) for j, l in enumerate(cfg["hook"])]
     outro = [tf(f"outro{j}", l) for j, l in enumerate(cfg["outro"])]
