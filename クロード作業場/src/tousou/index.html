@@ -173,7 +173,7 @@ import * as THREE from 'three';
   };
   let stepLoop = null, ambLoop = null;
   // ファイルはページを開いた時点で先に読み込んでおく(最初のプレイから鳴るように)
-  const SND_NAMES = ['alarm', 'scream', 'scream_big', 'steps', 'breath', 'breath2', 'impact', 'amb'];
+  const SND_NAMES = ['doom', 'bigalarm', 'alarm', 'scream', 'scream_big', 'steps', 'breath', 'breath2', 'impact', 'amb'];
   const RAW = {};
   for (const n of SND_NAMES) RAW[n] = fetch('snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => null);
   function loadSounds() {
@@ -838,6 +838,20 @@ import * as THREE from 'three';
   const cutVid = document.getElementById('cut');
   const cut = { started: false, dropped: false, scared: false, failed: false, end: 0 };
   const cutReady = () => !cut.failed && (cut.started || cutVid.readyState >= 3);
+  // 冒頭で消していく蛍光灯(スタート地点の背後の廊下。奥から順に)
+  const PRE_T = 3.4;
+  let introLamps = null, introKill = 0;
+  function prepIntroLamps() {
+    if (!introLamps) {
+      for (const L of lamps) if (!L.ready) { L.mesh.getWorldPosition(L.pos); L.ready = true; }
+      introLamps = lamps.filter(L => Math.abs(L.pos.x) < 2 && L.pos.z > 0.5 && L.kind !== 'off').sort((a, b) => b.pos.z - a.pos.z);
+    }
+  }
+  function restoreIntroLamps() {
+    if (!introLamps) return;
+    for (const L of introLamps) if (L.kind0) { L.kind = L.kind0; L.mesh.material = L.mat; }
+    introKill = 0;
+  }
   const tapTimes = [];
   let tapRate = 0, tapClock = 0;
   let paceLvl = 0, breathT = 0, pitch = 0, alarmCyc = -1, alarmReal = false;
@@ -848,6 +862,7 @@ import * as THREE from 'three';
   function resetRun() {
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
+    prepIntroLamps(); restoreIntroLamps();
     gauge = 1; paceLvl = 0; pitch = 0; tapTimes.length = 0; tapRate = 0; tapClock = 0; NU.flip = false; alarmCyc = -1; alarmReal = false;
     cut.started = cut.dropped = cut.scared = cut.failed = false; cut.end = 0; cutVid.hidden = true; try { cutVid.pause(); } catch (er) {}
     lat = 0; camY = 0; pts = 0; deaths = 0; runTime = 0; judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
@@ -882,8 +897,8 @@ import * as THREE from 'three';
   // 入力(タップ・スワイプ・長押し・円)
   function press(x, y) {
     audio();
-    if (state === 'title') { resetRun(); setState('intro'); sfx.sting(); return; }
-    if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); sfx.sting(); return; }
+    if (state === 'title') { resetRun(); setState('intro'); return; }
+    if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); return; }
     if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 走っている間はいつも連打(速く叩くほど速く走る)
     if (state !== 'run' || !cur) return;
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
@@ -982,15 +997,25 @@ import * as THREE from 'three';
     if (state === 'title') { look = Math.PI; NU.mode = 'stand'; }
     if (state === 'intro') {
       look = Math.PI;
-      const cyc = Math.floor(stateT / ALARM_T);   // 点滅に合わせて警告音
-      // 本物の非常警報(約2.8秒)。読み込みが少し遅れても、始まって0.5秒までなら途中から鳴らす
-      if (!alarmReal && SND.alarm && stateT < 0.5 && playBuf('alarm', { vol: 1.4, offset: stateT, dur: 2.8 - stateT })) alarmReal = true;
-      if (stateT < 2.6 && cyc !== alarmCyc) { alarmCyc = cyc; if (!alarmReal) sfx.alarm(cyc % 2 === 0); }
-      if (stateT < 2.8) NU.mode = 'stand';
-      else if (stateT < 3.55) { NU.mode = 'lunge'; NU.s = -19 + Math.pow((stateT - 2.8) / 0.75, 2) * 18; shake = Math.max(shake, 0.4); }
-      else { NU.mode = 'run'; setState('run'); look = 0; lookSpeed = 9; }
-      if (stateT > 2.8 && stateT - rdt <= 2.8) { sfx.sting(); if (!playBuf('scream', { offset: 1.85, dur: 1.15, vol: 0.85, rate: 1.08 })) sfx.shriek(0.9, 0.9); }   // 走り出す瞬間に金切り声
-      if (stateT > 3.45 && stateT - rdt <= 3.45) { if (!playBuf('impact', { vol: 0.8 })) sfx.impact(); shake = 0.9; }   // 目の前まで来た
+      // ① 予兆(0〜PRE_T秒):奥から蛍光灯が1本ずつ消えていき、闇の中で何かが近づく
+      if (stateT < PRE_T) {
+        NU.mode = 'stand';
+        const k = Math.floor(Math.min(1, Math.max(0, (stateT - 0.5) / (PRE_T - 1.0))) * introLamps.length);
+        while (introKill < k) { const L = introLamps[introKill++]; L.mesh.material = M.lampOff; L.kind0 = L.kind0 || L.kind; L.kind = 'off'; sfx.clank(); }
+        if (stateT > PRE_T - 0.9 && NU.s < -12.5) { NU.s = -12; NU.glitch = 0.2; }   // 暗闇の中で、いつの間にか近づいている
+        if (stateT > 0.2 && stateT - rdt <= 0.2) { if (!playBuf('doom', { vol: 1.2 })) sfx.swell(); }   // だんだん迫ってくるサイレンと重低音
+      } else {
+        // ② DANGER(PRE_T〜PRE_T+2.8秒):点滅と巨大な警報
+        const u = stateT - PRE_T, cyc = Math.floor(u / ALARM_T);
+        if (!alarmReal && SND.alarm && u < 0.5 && playBuf('alarm', { vol: 1.2, offset: u, dur: 2.8 - u })) { alarmReal = true; playBuf('bigalarm', { vol: 1.5, offset: u }); shake = Math.max(shake, 0.5); }   // 巨大な警報(重低音)+ 非常警報
+        if (u < 2.6 && cyc !== alarmCyc) { alarmCyc = cyc; if (!alarmReal) sfx.alarm(cyc % 2 === 0); }
+        // ③ 走り出す
+        if (u < 2.8) NU.mode = 'stand';
+        else if (u < 3.55) { NU.mode = 'lunge'; NU.s = -12 + Math.pow((u - 2.8) / 0.75, 2) * 11; shake = Math.max(shake, 0.4); }
+        else { NU.mode = 'run'; restoreIntroLamps(); setState('run'); look = 0; lookSpeed = 9; }
+        if (u > 2.8 && u - rdt <= 2.8) { sfx.sting(); if (!playBuf('scream', { offset: 1.85, dur: 1.15, vol: 0.85, rate: 1.08 })) sfx.shriek(0.9, 0.9); }   // 走り出す瞬間に金切り声
+        if (u > 3.45 && u - rdt <= 3.45) { if (!playBuf('impact', { vol: 0.8 })) sfx.impact(); shake = 0.9; }   // 目の前まで来た
+      }
     }
     if (state === 'run') {
       runTime += rdt;
@@ -1223,6 +1248,7 @@ import * as THREE from 'three';
     }
     nurseLight.position.set(nurse.position.x, 2.5, nurse.position.z);
     nurseLight.intensity = nurse.visible ? (state === 'ending' ? 0 : cur && cur.type === 'hide' ? 4 : 2.2) : 0;
+    if (state === 'intro' && stateT < PRE_T) nurseLight.intensity = stateT > PRE_T - 0.9 ? (Math.random() < 0.45 ? 8 : 0) : 1.0;   // 暗闇で、ちらっと姿が見える
     faceLight.intensity = state === 'dead' && stateT < 1.2 ? 2.2 : state === 'ending' && NU.flip ? 1.1 : 0;
   }
 
@@ -1248,7 +1274,7 @@ import * as THREE from 'three';
     copyBtn.dataset.text = text;
     setState('over');
   }
-  againBtn.addEventListener('click', () => { audio(); resetRun(); setState('intro'); sfx.sting(); });
+  againBtn.addEventListener('click', () => { audio(); resetRun(); setState('intro'); });
   copyBtn.addEventListener('click', () => {
     const text = copyBtn.dataset.text || '';
     const ok = () => toast('コピーしました');
@@ -1396,21 +1422,31 @@ import * as THREE from 'three';
       if (best) text(best.time ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : '最高到達 ' + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
       return;
     }
-    if (state === 'intro' && stateT < 2.8) {
-      const a = Math.min(1, stateT * 4) * (stateT > 2.55 ? (2.8 - stateT) * 4 : 1);
+    if (state === 'intro' && stateT < PRE_T) {   // 予兆:暗くなっていく画面に「……何かが、来る」
+      const k = Math.min(1, stateT / PRE_T);
+      ctx.fillStyle = `rgba(0,0,0,${0.15 + k * 0.45})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(150,0,0,${0.12 * (0.5 + 0.5 * Math.sin(stateT * 5))})`; ctx.fillRect(0, 0, W, H);
+      const a1 = Math.min(1, Math.max(0, (stateT - 0.9) * 1.5)) * Math.min(1, Math.max(0, (PRE_T - 0.15 - stateT) * 3));
+      const fl = Math.random() < 0.08 ? 0.3 : 1;
+      text('……何かが、来る', W / 2, 300, 22, '#d9d4cc', { a: a1 * fl, ls: 6 });
+      return;
+    }
+    if (state === 'intro' && stateT < PRE_T + 2.8) {
+      const ut = stateT - PRE_T;
+      const a = Math.min(1, ut * 4) * (ut > 2.55 ? (2.8 - ut) * 4 : 1);
       // 警告灯のように点滅(警告音と同じ間隔)
-      const on = (stateT % ALARM_T) < ALARM_T * 0.6;
+      const on = (ut % ALARM_T) < ALARM_T * 0.6;
       if (on) { ctx.fillStyle = `rgba(190,0,0,${0.3 * a})`; ctx.fillRect(0, 0, W, H); }
       ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.35);
       ctx.strokeStyle = on ? 'rgba(255,40,30,0.95)' : 'rgba(120,20,16,0.8)'; ctx.lineWidth = on ? 18 : 12; ctx.shadowColor = '#ff2a1f'; ctx.shadowBlur = on ? 40 : 10; ctx.strokeRect(0, 0, W, H);
       ctx.restore();
-      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.55); stripes(70, stateT); stripes(424, -stateT); ctx.restore();
+      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.55); stripes(70, ut); stripes(424, -ut); ctx.restore();
       text('▲  WARNING  ▲', W / 2, 118, 10, on ? '#ffd2cc' : C.ink, { a: a * (on ? 1 : 0.5), w: 600, ls: 4 });
       text('DANGER', W / 2, 150, on ? 48 : 44, on ? '#ff3b2f' : '#6a1410', { a, ls: 6, glow: on ? 'rgba(255,40,30,1)' : null });
       if (on) text('DANGER', W / 2, 150, 48, '#ff3b2f', { a: a * 0.8, ls: 6, glow: 'rgba(255,90,60,0.9)' });
-      text('白い看護師が、迫ってくる', W / 2, 186, 14, C.ink, { a: a * Math.min(1, stateT * 2), w: 600, ls: 2 });
-      text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, stateT - 0.5) * 3) });
-      text('跳ぶ・しゃがむ・左右・連打・長押し・回す', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, stateT - 0.8) * 3) * 0.8, w: 600, ls: 1 });
+      text('白い看護師が、迫ってくる', W / 2, 186, 14, C.ink, { a: a * Math.min(1, ut * 2), w: 600, ls: 2 });
+      text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, ut - 0.5) * 3) });
+      text('跳ぶ・しゃがむ・左右・連打・長押し・回す', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
       return;
     }
     if (state === 'run' || state === 'intro') drawEvent(t);
