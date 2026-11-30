@@ -24,7 +24,9 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 #cut[hidden] { display: none; }
 #cv { position: relative; display: block; touch-action: none; cursor: pointer; }
 .ui { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.ui[hidden] { display: none !important; }
+.ui[hidden], .btn[hidden] { display: none !important; }
+.ui.col { flex-direction: column; align-items: center; }
+.ui.col .btn { width: 250px; justify-content: center; }
 .btn {
   font: 800 15px var(--font);
   color: #111;
@@ -54,6 +56,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
       <button id="soundBtn" class="mini" type="button" aria-pressed="true">音 ON</button>
       <div id="resultUi" class="ui" hidden>
         <button id="againBtn" class="btn" type="button">もう一度 逃げる</button>
+        <button id="reviveBtn" class="btn" type="button" hidden>▶ 広告を見て、ここから再開</button>
         <a id="shareBtn" class="btn alt" href="#" target="_blank" rel="noopener">X でシェア</a>
         <button id="copyBtn" class="btn alt" type="button">コピー</button>
       </div>
@@ -76,9 +79,45 @@ import * as THREE from 'three';
   // サイトで公開するときは、ビルドでこのページの URL が入る(シェア文に載る)
   const GAME_URL = '';
   const SHARE_TAG = '#逃げろ';
+  // 配信先。CrazyGames 用のビルドで 'crazygames' に置きかわる
+  const PLATFORM = 'web';
+
+  // ---------- ことば(日本語 / 英語)。日本語の文をそのまま鍵にして英語を引く ----------
+  let LANG = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  if (/[?&]lang=en\b/.test(location.search)) LANG = 'en';
+  if (/[?&]lang=ja\b/.test(location.search)) LANG = 'ja';
+  const EN = {
+    '逃げろ': 'RUN', '跳べ': 'JUMP', 'よけろ': 'DODGE', 'しゃがめ': 'DUCK', '左へ曲がれ': 'TURN LEFT', '右へ曲がれ': 'TURN RIGHT',
+    '隠れろ': 'HIDE', '走れ': 'SPRINT', 'どっちに逃げる': 'WHICH WAY?', '回せ': 'TURN IT', '閉めろ！': 'CLOSE IT!',
+    '指を上へ': 'Swipe up', '指を下へ': 'Swipe down', '指を左へ': 'Swipe left', '指を右へ': 'Swipe right',
+    '追いつかれた。': 'She caught you.', 'つまずいた。': 'You tripped.', '頭を打った。': 'You hit your head.', 'ぶつかった。': 'You crashed.',
+    '見つかった。': 'She found you.', '扉が開かなかった。': 'The door would not open.', '扉が閉まらなかった。': 'The doors did not close.',
+    '早すぎた。': 'Too early.', '逆に動いた。': 'Wrong way.', '息をするのが早すぎた。見つかった。': 'You breathed too soon. She found you.',
+    '息が続かなかった。見つかった。': 'You ran out of breath. She found you.', '壁に激突した。': 'You slammed into the wall.', '……上に、いた。': '...she was above you.',
+    'ペースが上がる': 'PICK UP THE PACE', 'もっと速く': 'FASTER', '全力で連打': 'TAP FOR YOUR LIFE', '手術棟へ': 'To the Surgery Wing', '病棟へ': 'To the Ward',
+    '深夜病棟': 'Midnight Ward', '― 第一夜 ―': '— Night One —', '一度でもミスしたら、終わり。': 'One mistake, and it is over.',
+    'タップでスタート': 'Tap to start', '音が出ます。イヤホン推奨': 'Sound on. Headphones recommended.', '……何かが、来る': '...something is coming',
+    '白い看護師が、迫ってくる': 'The pale nurse is coming for you', '指を動かして、回避しろ！': 'Move your finger. Survive.',
+    '跳ぶ・しゃがむ・左右・連打・長押し・回す': 'Jump · Duck · Dodge · Tap · Hold · Spin', 'タップして、早く': 'Tap, fast',
+    '距離': 'Distance', 'ペース': 'Pace', '別の道なら、あるいは。': 'Maybe another way...', '到達': 'Reached', '最高到達を更新': 'New best distance',
+    'ミスは1回まで。もう一度、最初から。': 'One mistake ends it. Start over.', '画面をタップで、すぐにもう一度': 'Tap the screen to try again',
+    '……逃げ切った': '...I made it', '……光だ': '...light', '逃走成功。': 'ESCAPED.', '……上？': '...above?',
+    '深夜病棟から、逃げ切った。': 'You escaped the Midnight Ward.', 'クリアタイム': 'Clear time', 'ベストタイム更新': 'New best time',
+    '今': 'NOW', '長押しで、息を止めろ': 'Press and hold your breath', '今だ、離せ': 'NOW. Let go.', '息を止めろ…金色で離せ': 'Hold... let go on gold',
+    '離す': 'GO', '息': 'HOLD', '長押し': 'PRESS', 'ここで離せ': 'let go here', '指で円を描け': 'Draw circles', '行きたい方のボタンを押せ': 'Pick a way',
+    '← 手術棟': '← Surgery', '病棟 →': 'Ward →', '連打で、ボタンを押せ': 'Mash the button', '扉': 'Doors',
+    'もう一度 逃げる': 'Run again', '▶ 広告を見て、ここから再開': '▶ Watch an ad to continue', '広告を読み込めませんでした。あとでもう一度': 'No ad available right now. Try again later.', 'ここから再開': 'CONTINUE', 'X でシェア': 'Share on X', 'コピー': 'Copy', 'コピーしました': 'Copied', 'コピーできませんでした': 'Could not copy',
+  };
+  const L = s => (LANG === 'ja' || s == null ? s : (EN[s] != null ? EN[s] : s));
+  function setLang(loc) {
+    LANG = /^ja/i.test(loc || '') ? 'ja' : 'en';
+    document.title = LANG === 'ja' ? '逃げろ 深夜病棟' : 'NIGERO: Midnight Ward';
+    for (const [id, s] of [['againBtn', 'もう一度 逃げる'], ['reviveBtn', '▶ 広告を見て、ここから再開'], ['shareBtn', 'X でシェア'], ['copyBtn', 'コピー']]) { const el = document.getElementById(id); if (el) el.textContent = L(s); }
+  }
 
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d'), gl = $('gl'), stage = $('stage'), fit = $('fit');
+  const reviveBtn = $('reviveBtn');
   const resultUi = $('resultUi'), againBtn = $('againBtn'), shareBtn = $('shareBtn'), copyBtn = $('copyBtn'), soundBtn = $('soundBtn'), toastEl = $('toast');
   const css = getComputedStyle(document.documentElement);
   const tok = n => css.getPropertyValue(n).trim();
@@ -100,8 +139,14 @@ import * as THREE from 'three';
     cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
     cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
     ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-    resultUi.style.top = (552 * scale) + 'px';
+    placeUi();
     if (renderer) { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.setSize(cw, ch); }
+  }
+  // 結果画面のボタンの位置(ゲームオーバーで「広告で再開」があるときは上に寄せて縦に並べる)
+  function placeUi() {
+    const twoRows = !reviveBtn.hidden;
+    resultUi.classList.toggle('col', twoRows);
+    resultUi.style.top = ((twoRows ? 472 : 552) * scale) + 'px';
   }
   addEventListener('resize', resize);
 
@@ -118,7 +163,7 @@ import * as THREE from 'three';
   function audio() {
     if (!actx) {
       try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-      master = actx.createGain(); master.gain.value = muted ? 0 : 0.9;
+      master = actx.createGain(); master.gain.value = muted || sdkMuted || adMuted ? 0 : 0.9;
       const comp = actx.createDynamicsCompressor();   // 爆音でも音が割れないように
       comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.2;
       master.connect(comp).connect(actx.destination);
@@ -141,10 +186,15 @@ import * as THREE from 'three';
     }
     if (actx.state === 'suspended') actx.resume();
   }
+  // 音を消す条件:自分で消した / CrazyGames の設定で消音 / 広告の再生中
+  let sdkMuted = false, adMuted = false;
+  function applyMute() { if (master) master.gain.setTargetAtTime(muted || sdkMuted || adMuted ? 0 : 0.9, actx.currentTime, 0.05); }
+  // iPhone で音が止まったとき、次に触ったときに戻す
+  document.addEventListener('touchend', () => { if (actx && actx.state === 'suspended') actx.resume(); });
   function setMute(m) {
     muted = m; store.set('tousou-mute', m);
-    soundBtn.textContent = m ? '音 OFF' : '音 ON'; soundBtn.setAttribute('aria-pressed', String(!m));
-    if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, actx.currentTime, 0.05);
+    soundBtn.textContent = (LANG === 'ja' ? '音 ' : 'Sound ') + (m ? 'OFF' : 'ON'); soundBtn.setAttribute('aria-pressed', String(!m));
+    applyMute();
   }
   function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
   function osc(type, f, dur, v, f2, delay, dest) {
@@ -299,6 +349,10 @@ import * as THREE from 'three';
   scene.background = new THREE.Color(0x030405);
   scene.fog = new THREE.FogExp2(0x030405, 0.1);
   const loader = new THREE.TextureLoader();
+  // 写真や音の読み込みが終わったら知らせる
+  let pendingLoads = 0; const loadWaiters = [];
+  function whenLoaded(fn) { if (pendingLoads <= 0) fn(); else loadWaiters.push(fn); }
+  function loadDone() { if (--pendingLoads <= 0) while (loadWaiters.length) loadWaiters.shift()(); }
   const camera = new THREE.PerspectiveCamera(72, W / H, 0.05, 80);
   scene.add(new THREE.HemisphereLight(0x8a9aa8, 0x1a1612, 0.12));
   const nearLight = new THREE.PointLight(0xb8c4d0, 0.9, 6, 2);
@@ -528,7 +582,7 @@ import * as THREE from 'three';
   corridor(0, -64, -36, -64, HW, HW, { noDoor: [[8.5, 12.5]] });
   junction(-36, -64, ['E', 'N']);
   corridor(-36, -64, -36, -100, HW, HW, { exitAt: 30 });
-  const jSign = signTex([['← 手術棟', 128, 64, 52], ['病棟 →', 384, 64, 52]], '#1b2a26', '#d8ddd5');
+  const jSign = signTex([['← 手術棟', 128, 52, 50], ['SURGERY', 128, 100, 24], ['病棟 →', 384, 52, 50], ['WARD', 384, 100, 24]], '#1b2a26', '#d8ddd5');
   junction(-36, -100, ['S', 'W', 'E'], { N: jSign });
   corridor(-36, -100, -70, -100, HW, HW, { seed: 91, noDoor: [[9.5, 15.5]] });
   junction(-70, -100, ['E', 'N']);
@@ -752,7 +806,9 @@ import * as THREE from 'three';
   // 読み込めたら、手描きの絵を使っているマテリアルを写真に差し替える(大きさが違うので新しいテクスチャにする)
   function photo(name, targets, after) {
     targets = [].concat(targets);
+    pendingLoads++;
     loader.load('tex/' + name, tx => {
+      loadDone();
       tx.colorSpace = targets[0].colorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
       const swap = m => {
         if (!m) return;
@@ -764,7 +820,7 @@ import * as THREE from 'three';
       scene.traverse(o => { if (o.material) [].concat(o.material).forEach(swap); });
       Object.values(M).forEach(swap);
       if (after) after(tx.image);
-    }, undefined, () => {});
+    }, undefined, () => loadDone());
   }
   photo('wall.jpg', texWall); photo('floor.jpg', texFloor); photo('ceil.jpg', texCeil);
   photo('door.jpg', texDoors);
@@ -863,7 +919,7 @@ import * as THREE from 'three';
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
     prepIntroLamps(); restoreIntroLamps();
-    gauge = 1; paceLvl = 0; pitch = 0; tapTimes.length = 0; tapRate = 0; tapClock = 0; NU.flip = false; alarmCyc = -1; alarmReal = false;
+    gauge = 1; paceLvl = 0; pitch = 0; revived = false; tapTimes.length = 0; tapRate = 0; tapClock = 0; NU.flip = false; alarmCyc = -1; alarmReal = false;
     cut.started = cut.dropped = cut.scared = cut.failed = false; cut.end = 0; cutVid.hidden = true; try { cutVid.pause(); } catch (er) {}
     lat = 0; camY = 0; pts = 0; deaths = 0; runTime = 0; judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
     popup = null; banner = null; result = null; newBest = false;
@@ -871,7 +927,12 @@ import * as THREE from 'three';
     hDoor.userData.leaves[0].rotation.y = 0; hDoor.userData.leaves[1].rotation.y = 0; hDoor.userData.wheel.rotation.z = 0;
     NU.mode = 'stand'; NU.s = -19; NU.lat = 0.25; NU.route = 'C'; nurse.visible = true;
   }
-  function setState(st) { state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over'; }
+  function setState(st) {
+    state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over';
+    if (st === 'intro' || st === 'run') cg.start(); else if (st === 'dead' || st === 'over' || st === 'result' || st === 'title') cg.stop();
+    reviveBtn.hidden = !(st === 'over' && canRevive());
+    placeUi();
+  }
 
   function succeed(e, r) {
     e.st = 'ok'; cur = null; timeScale = 1;
@@ -886,6 +947,69 @@ import * as THREE from 'three';
     if (!(playBuf('scream_big', { vol: 1.6 }) && playBuf('impact', { vol: 1.1 }))) { sfx.impact(); sfx.shriek(1.4, 1.2); sfx.scream(); }
     shake = 1; flash = 1;
   }
+  // ---------- CrazyGames SDK(CrazyGames 版のときだけ動く。それ以外では何もしない) ----------
+  const ADS_ENABLED = false;   // ベーシック公開では広告が出ないので false。フル公開に選ばれたら true にする
+  const CG = { sdk: null, playing: false, adsOk: ADS_ENABLED || /[?&]ads\b/.test(location.search) };
+  let adBusy = false, revived = false;
+  async function cgInit() {
+    if (PLATFORM !== 'crazygames' || !window.CrazyGames || !window.CrazyGames.SDK) return;
+    try {
+      const sdk = window.CrazyGames.SDK;
+      await sdk.init();
+      if (sdk.environment === 'disabled') return;
+      CG.sdk = sdk;
+      try { sdk.game.loadingStart(); } catch (e) {}
+      const si = sdk.user && sdk.user.systemInfo;
+      if (si && si.locale && !/[?&]lang=/.test(location.search)) { setLang(si.locale); setMute(muted); }
+      const apply = st => { sdkMuted = !!(st && st.muteAudio); if (actx) applyMute(); };
+      apply(sdk.game.settings);
+      sdk.game.addSettingsChangeListener(apply);
+      if (state === 'intro' || state === 'run') cg.start();
+      whenLoaded(() => { try { sdk.game.loadingStop(); } catch (e) {} });
+    } catch (e) { CG.sdk = null; }
+  }
+  const cg = {
+    start() { if (CG.sdk && !CG.playing) { CG.playing = true; try { CG.sdk.game.gameplayStart(); } catch (e) {} } },
+    stop() { if (CG.sdk && CG.playing) { CG.playing = false; try { CG.sdk.game.gameplayStop(); } catch (e) {} } },
+    // 広告:始まったら音を消し、終わったら戻す。出せなかったら false
+    ad(type) {
+      return new Promise(res => {
+        if (!CG.sdk) return res(false);
+        try {
+          CG.sdk.ad.requestAd(type, {
+            adStarted: () => { adMuted = true; applyMute(); },
+            adFinished: () => { adMuted = false; applyMute(); res(true); },
+            adError: () => { adMuted = false; applyMute(); res(false); },
+          });
+        } catch (e) { res(false); }
+      });
+    },
+  };
+  // つかまった/クリアした区切りで途中広告を頼む(出すかどうか・間隔は CrazyGames 側が決める)
+  async function midgameAd() {
+    if (!CG.sdk) return;
+    adBusy = true; againBtn.disabled = true;
+    await cg.ad('midgame');
+    adBusy = false; againBtn.disabled = false;
+  }
+  // 広告を見て1回だけ、つかまった少し手前から再開できる(BAD END とエレベーターは対象外)
+  function canRevive() { return !!(CG.adsOk && CG.sdk && !revived && result && result.over && !result.bad && deadEv && deadEv.type !== 'elev'); }
+  function revive() {
+    const e = deadEv, idx = evs.indexOf(e);
+    let cp = s - 3;
+    if (idx >= 0) {
+      cp = e.type === 'mash' ? s - 2 : e.type === 'hide' ? e.s - 3 : e.s - (PRE[e.type] || 0) - 4;
+      for (let i = 0; i < idx; i++) if (evs[i].st === 'ok' && evs[i].type !== 'choice' && evs[i].type !== 'mash') cp = Math.max(cp, evs[i].s + 5);
+      for (let i = idx; i < evs.length; i++) { const q = evs[i]; q.st = 'wait'; delete q.early; delete q.actS; delete q.why; }
+      if (e.type === 'circle') { inp.angAcc = 0; hDoor.userData.wheel.rotation.z = 0; }
+    }
+    s = Math.max(0, Math.min(cp, s)); v = 3; gauge = 1; tapTimes.length = 0; tapClock = 0;
+    cur = null; lat = 0; look = 0; pitch = 0; result = null;
+    NU.mode = 'run'; NU.route = route || 'C'; nurse.visible = true;
+    banner = { text: 'ここから再開', t: 0 };
+    setState('run');
+  }
+
   function startEvent(e) {
     cur = e; e.st = 'active'; e.t = 0;
     if (e.type === 'circle') { inp.angAcc = 0; inp.ang = null; }
@@ -898,7 +1022,7 @@ import * as THREE from 'three';
   function press(x, y) {
     audio();
     if (state === 'title') { resetRun(); setState('intro'); return; }
-    if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); return; }
+    if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
     if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 走っている間はいつも連打(速く叩くほど速く走る)
     if (state !== 'run' || !cur) return;
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
@@ -1259,10 +1383,11 @@ import * as THREE from 'three';
     newBest = !best || !best.time || time < best.time;
     best = { time: newBest ? time : best.time, prog: 100 };
     store.set('tousou-hospital-best2', best);
-    const text = `「逃げろ」深夜病棟から逃げ切った。\nタイム ${time.toFixed(1)}秒\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    const text = LANG === 'ja' ? `「逃げろ」深夜病棟から逃げ切った。\nタイム ${time.toFixed(1)}秒\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}` : `I escaped the Midnight Ward in ${time.toFixed(1)}s. #NIGERO\n${GAME_URL || location.href}`;
     shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     copyBtn.dataset.text = text;
     setState('result');
+    midgameAd();
   }
   function gameOver(bad) {
     const prog = Math.min(99, Math.round(s / PATHS.R.total * 100));
@@ -1273,15 +1398,23 @@ import * as THREE from 'three';
     shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     copyBtn.dataset.text = text;
     setState('over');
+    if (!canRevive()) midgameAd();   // 「広告で再開」と途中広告は同じ場面で重ねない
   }
-  againBtn.addEventListener('click', () => { audio(); resetRun(); setState('intro'); });
+  againBtn.addEventListener('click', () => { if (adBusy) return; audio(); resetRun(); setState('intro'); });
+  reviveBtn.addEventListener('click', async () => {
+    if (adBusy || !canRevive()) return;
+    audio(); adBusy = true; reviveBtn.disabled = againBtn.disabled = true;
+    const ok = await cg.ad('rewarded');
+    adBusy = false; reviveBtn.disabled = againBtn.disabled = false;
+    if (ok) { revived = true; revive(); } else { reviveBtn.hidden = true; toast('広告を読み込めませんでした。あとでもう一度'); }
+  });
   copyBtn.addEventListener('click', () => {
     const text = copyBtn.dataset.text || '';
     const ok = () => toast('コピーしました');
     if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => toast('コピーできませんでした'));
   });
   let toastTimer = 0;
-  function toast(m) { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1600); }
+  function toast(m) { toastEl.textContent = L(m); toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1600); }
 
   // ---------- 3D 描画 ----------
   const tmp = new THREE.Vector3();
@@ -1335,6 +1468,8 @@ import * as THREE from 'three';
   const grain = document.createElement('canvas'); grain.width = grain.height = 128;
   { const g = grain.getContext('2d'), d = g.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
   function text(str, x, y, size, color, o = {}) {
+    str = L(str);
+    if (PLATFORM === 'crazygames' && size < 13) size = Math.min(13, size * 1.2);
     ctx.save();
     ctx.globalAlpha = o.a == null ? 1 : Math.max(0, Math.min(1, o.a));
     ctx.font = `${o.w || 800} ${size}px ${FS}`;
@@ -1419,7 +1554,7 @@ import * as THREE from 'three';
       text('一度でもミスしたら、終わり。', W / 2, 340, 13, C.red, { w: 600, ls: 3, a: 0.9 });
       text('タップでスタート', W / 2, 500, 17, C.ink, { a: 0.55 + Math.sin(t * 3) * 0.4, ls: 3 });
       text('音が出ます。イヤホン推奨', W / 2, 532, 11, C.ink, { w: 600, a: 0.6 });
-      if (best) text(best.time ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : '最高到達 ' + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
+      if (best) text(best.time ? (LANG === 'ja' ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : 'Best time ' + best.time.toFixed(1) + 's') : (LANG === 'ja' ? '最高到達 ' : 'Best: ') + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
       return;
     }
     if (state === 'intro' && stateT < PRE_T) {   // 予兆:暗くなっていく画面に「……何かが、来る」
@@ -1457,7 +1592,7 @@ import * as THREE from 'three';
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
       ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
       text('距離', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
-      text('ペース ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
+      text(L('ペース') + ' ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
     }
     if (popup) {
       const a = popup.t < 0.6 ? 1 : (0.9 - popup.t) / 0.3, yy = 300 - popup.t * 18;
@@ -1465,7 +1600,7 @@ import * as THREE from 'three';
       text(popup.sub, W / 2, yy + 24, 12, C.ink, { a: a * 0.8, w: 600 });
     }
     if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
-    if (state === 'run' && runTime > 0.5) text(runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
+    if (state === 'run' && runTime > 0.5) text(LANG === 'ja' ? runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km' : runTime.toFixed(1) + 's   ' + Math.round(v * 3.6) + ' km/h', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
 
     if (state === 'dead') {
       if (stateT < 1.25) faceScare(stateT, 1);
@@ -1483,11 +1618,11 @@ import * as THREE from 'three';
       text(result.why, W / 2, 190, 13, C.ink, { w: 600, a: 0.8, ls: 2 });
       text('到達', W / 2, 262, 12, C.ink, { w: 600, a: 0.7 });
       text(result.prog + '%', W / 2, 310, 56, C.ink);
-      if (newBest) text('最高到達を更新', W / 2, 432, 11, C.gold, { w: 600 });
+      if (newBest) text('最高到達を更新', W / 2, 388, 11, C.gold, { w: 600 });
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 356, W - 140, 3);
       ctx.fillStyle = C.red; ctx.fillRect(70, 356, (W - 140) * result.prog / 100, 3);
-      text('ミスは1回まで。もう一度、最初から。', W / 2, 470, 12, C.ink, { w: 600, a: 0.75 });
-      if (stateT > 1.2) text('画面をタップで、すぐにもう一度', W / 2, 500, 11, C.gold, { w: 600, a: 0.5 + Math.sin(t * 3) * 0.35 });
+      text('ミスは1回まで。もう一度、最初から。', W / 2, reviveBtn.hidden ? 470 : 420, 12, C.ink, { w: 600, a: 0.75 });
+      if (stateT > 1.2 && reviveBtn.hidden) text('画面をタップで、すぐにもう一度', W / 2, 500, 11, C.gold, { w: 600, a: 0.5 + Math.sin(t * 3) * 0.35 });
     }
     if (state === 'ending') {
       const T = stateT;
@@ -1508,9 +1643,9 @@ import * as THREE from 'three';
       text('SURVIVED', W / 2, 130, 34, C.green, { ls: 6, glow: 'rgba(116,224,168,0.7)' });
       text('深夜病棟から、逃げ切った。', W / 2, 168, 12, C.ink, { w: 600, a: 0.8, ls: 2 });
       text('クリアタイム', W / 2, 250, 12, C.ink, { w: 600, a: 0.7 });
-      text(result.time.toFixed(1) + '秒', W / 2, 300, 48, C.ink, { ls: 2 });
-      text(newBest ? 'ベストタイム更新' : 'ベスト ' + best.time.toFixed(1) + '秒', W / 2, 346, 12, newBest ? C.gold : C.ink, { w: 600, a: 0.85 });
-      text('ルート:' + (route === 'L' ? '手術棟' : '病棟'), W / 2, 420, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.time.toFixed(1) + (LANG === 'ja' ? '秒' : 's'), W / 2, 300, 48, C.ink, { ls: 2 });
+      text(newBest ? 'ベストタイム更新' : (LANG === 'ja' ? 'ベスト ' + best.time.toFixed(1) + '秒' : 'Best ' + best.time.toFixed(1) + 's'), W / 2, 346, 12, newBest ? C.gold : C.ink, { w: 600, a: 0.85 });
+      text(LANG === 'ja' ? 'ルート:' + (route === 'L' ? '手術棟' : '病棟') : 'Route: ' + (route === 'L' ? 'Surgery Wing' : 'Ward'), W / 2, 420, 12, C.ink, { w: 600, a: 0.7 });
     }
   }
 
@@ -1616,7 +1751,9 @@ import * as THREE from 'three';
   }
 
   let last = performance.now();
+  let manualMode = false, manualT = 0;   // 動画の書き出し用:時間を自分で進める
   function frame(now) {
+    if (manualMode) { requestAnimationFrame(frame); return; }
     const dt = Math.min((now - last) / 1000, 1 / 20);
     last = now;
     update(dt);
@@ -1633,12 +1770,29 @@ import * as THREE from 'three';
       info: () => ({ why: deadWhy, snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, pts, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
       start(autoMode) { audio(); resetRun(); setState('intro'); auto = autoMode || false; },
       auto(m) { auto = m; },
+      manual(on) { manualMode = on; manualT = performance.now() / 1000; },
+      step(dt) { manualT += dt; update(dt); render3D(manualT, dt); draw(manualT); if (!cutVid.hidden) cutVid.style.transform = ''; },
+      // カバー画像用:好きな大きさで3D画面だけを描いて画像にする(看護師の距離 ns)
+      shot(w, h, ns) {
+        if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        update(0.016); render3D(performance.now() / 1000, 0.5);
+        const ow = gl.width, oh = gl.height;
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        render3D(performance.now() / 1000, 0.5);
+        const url = gl.toDataURL('image/jpeg', 0.92);
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize();
+        return url;
+      },
       alarm: () => ({ alarmReal, loaded: !!SND.alarm }),
       hp: () => (cur && cur.type === 'hide' ? cur.hp || 0 : -1),
       skip(toS) { s = toS; for (const e of evs) if (e.s < toS - 0.5 && e.st === 'wait') e.st = 'ok'; },
     };
   }
+  setLang(LANG); setMute(muted);
+  if (PLATFORM === 'crazygames') { shareBtn.hidden = true; copyBtn.hidden = true; bloodMat.opacity = 0.55; scrawlMat.opacity = 0.6; }
+  cgInit();
   resetRun();
+  revived = false;
   setState('title');
   resize();
   requestAnimationFrame(frame);
