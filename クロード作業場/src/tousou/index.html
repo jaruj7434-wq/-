@@ -838,6 +838,8 @@ import * as THREE from 'three';
   const cutVid = document.getElementById('cut');
   const cut = { started: false, dropped: false, scared: false, failed: false, end: 0 };
   const cutReady = () => !cut.failed && (cut.started || cutVid.readyState >= 3);
+  const tapTimes = [];
+  let tapRate = 0, tapClock = 0;
   let paceLvl = 0, breathT = 0, pitch = 0, alarmCyc = -1, alarmReal = false;
   const ALARM_T = 0.42;   // 警告の点滅・警告音の間隔(秒)
   let stepPhase = 0, beatT = 0, danger = 0, gauge = 1, result = null, auto = false, newBest = false;
@@ -846,7 +848,7 @@ import * as THREE from 'three';
   function resetRun() {
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
-    gauge = 1; paceLvl = 0; pitch = 0; NU.flip = false; alarmCyc = -1; alarmReal = false;
+    gauge = 1; paceLvl = 0; pitch = 0; tapTimes.length = 0; tapRate = 0; tapClock = 0; NU.flip = false; alarmCyc = -1; alarmReal = false;
     cut.started = cut.dropped = cut.scared = cut.failed = false; cut.end = 0; cutVid.hidden = true; try { cutVid.pause(); } catch (er) {}
     lat = 0; camY = 0; pts = 0; deaths = 0; runTime = 0; judges = { PERFECT: 0, GREAT: 0, GOOD: 0 };
     popup = null; banner = null; result = null; newBest = false;
@@ -882,7 +884,7 @@ import * as THREE from 'three';
     audio();
     if (state === 'title') { resetRun(); setState('intro'); sfx.sting(); return; }
     if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); sfx.sting(); return; }
-    if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); }   // 走っている間はいつも連打
+    if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 走っている間はいつも連打(速く叩くほど速く走る)
     if (state !== 'run' || !cur) return;
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
     if (cur.type === 'elev' && cur.go) { cur.taps++; sfx.tap(); }
@@ -992,7 +994,12 @@ import * as THREE from 'three';
     }
     if (state === 'run') {
       runTime += rdt;
-      vTarget = route ? 7.0 : 6.4;   // 分かれ道の先は少し速い
+      // 走る速さ:直近1.2秒のタップ回数で決まる(速く連打するほど速い → クリアタイムに差が出る)
+      // 跳ぶ・よけるなどの合図の間はタップできないので、その間は速さを保つ(時計を止める)
+      if (!cur || cur.type === 'mash') tapClock += rdt;
+      while (tapTimes.length && tapTimes[0] < tapClock - 1.2) tapTimes.shift();
+      tapRate = tapTimes.length / Math.min(1.2, Math.max(0.4, tapClock));
+      vTarget = Math.min(9.8, 4.6 + tapRate * 0.45) + (route ? 0.3 : 0);
       lookSpeed = 6;
       look = 0;
       // 合図の開始
@@ -1008,9 +1015,11 @@ import * as THREE from 'three';
           danger = 0.6;
           if (e.s - s < e.zone[1]) { e.st = 'fail'; e.why = e.type; cur = null; }
         } else if (e.type === 'mash') {
-          vTarget = 6.8;
+          vTarget += 0.3;
           if (e.glance) look = e.t > 0.7 && e.t < 1.5 ? Math.PI : 0;
-          if (e.t >= e.dur) succeed(e);
+          // 速く走って次の合図の位置に来たら、時間前でも「逃げろ」を終える(障害物を追い越さないように)
+          const nx = evs.find(q => q.st === 'wait');
+          if (e.t >= e.dur || (nx && s >= nx.s - (PRE[nx.type] || 0))) succeed(e);
         } else if (e.type === 'hide') {
           vTarget = 0; v = 0;
           const enter = Math.min(1, e.t / 0.5);
@@ -1267,6 +1276,8 @@ import * as THREE from 'three';
     const sh = shake * shake * 0.08;
     camera.position.set(p.x + rx * (lat + sway) + (Math.random() - 0.5) * sh, 1.6 + camY + bob + (Math.random() - 0.5) * sh, p.z + rz * (lat + sway) + (Math.random() - 0.5) * sh);
     camera.rotation.set((run ? -0.02 + bob * 0.3 : 0) + pitch, yaw, run ? sway * 0.6 : 0, 'YXZ');
+    const fov = 72 + (run ? Math.max(0, v - 6) * 1.8 : 0);   // 速いほど視界が広がって、スピード感が出る
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
     nearLight.position.set(camera.position.x, 2.2, camera.position.z);
     faceLight.position.set(camera.position.x, camera.position.y - 0.25, camera.position.z);
     // 近くの蛍光灯に実際の光を置く(数は固定)
@@ -1418,7 +1429,7 @@ import * as THREE from 'three';
       text(popup.sub, W / 2, yy + 24, 12, C.ink, { a: a * 0.8, w: 600 });
     }
     if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
-    if (state === 'run' && !cur && runTime > 0.5) text(Math.floor(runTime) + '秒', 22, 22, 11, C.ink, { w: 600, a: 0.5, align: 'left' });
+    if (state === 'run' && runTime > 0.5) text(runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
 
     if (state === 'dead') {
       if (stateT < 1.25) faceScare(stateT, 1);
@@ -1583,7 +1594,7 @@ import * as THREE from 'three';
   if (/[?&]capture\b/.test(location.search)) {
     window.__capture = {
       state: () => state,
-      info: () => ({ snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, pts, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
+      info: () => ({ why: deadWhy, snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, pts, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
       start(autoMode) { audio(); resetRun(); setState('intro'); auto = autoMode || false; },
       auto(m) { auto = m; },
       alarm: () => ({ alarmReal, loaded: !!SND.alarm }),
