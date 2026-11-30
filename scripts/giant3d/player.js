@@ -48,7 +48,7 @@ function speedRaw(t, s) {
 }
 function eyeRaw(t, s) {
   switch (s.type) {
-    case 'airchair': return 0.85;
+    case 'airchair': return t > 192.3 ? 1.15 : 0.85;   // 驚いて岩から顔が出る
     case 'plank': return 0.35;
     case 'pushup': return 0.42;
     default: return 1.6;
@@ -57,6 +57,7 @@ function eyeRaw(t, s) {
 function pitchRaw(t, s) {
   switch (s.type) {
     case 'plank': return 0.28;
+    case 'airchair': return t > 192.3 ? 0.38 : 0;   // 目が合う → 見上げる
     case 'pushup': return -0.06;
     case 'duck': return 0.12;
     case 'side': return 0.12;
@@ -200,6 +201,8 @@ export function cameraState(t) {
 
   // 揺れ
   if (s.type === 'eruption') shake = 0.06;
+  if (t > 193.6 && t < 197) shake = Math.max(shake, 0.07 * (1 - ss((t - 196) / 1)));   // 見つかって咆哮
+  if (s.type === 'side') for (const e of s.ev) if (t > e - 0.15 && t < e + 0.6) shake = Math.max(shake, 0.06 * (1 - (t - e + 0.15) / 0.75)); // 噛みつきの衝撃
   if (s.type === 'intro' && t > 7 && t < 15) shake = 0.03 * ss((t - 7) / 2);
   if (s.type === 'plank') for (const e of STOMPS) if (t > e && t < e + 1) shake = Math.max(shake, 0.1 * (1 - (t - e)));
   if (s.type === 'cliff' && t < 115.3) shake = 0.04;

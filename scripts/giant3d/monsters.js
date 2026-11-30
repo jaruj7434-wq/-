@@ -139,6 +139,7 @@ export function poseTrex(g, t, o) {
   g.tail.forEach((s, i) => { s.rotation.y = 0.1 * Math.sin(ph * 0.5 + i * 0.5 + t); s.rotation.x = 0.04; });
   g.neck.rotation.set(0, 0.1 * Math.sin(t * 0.4), 0); g.head.rotation.set(0.15, 0, 0); g.jaw.rotation.x = -0.1 - 0.05 * Math.sin(t * 2);
   if (o.roar) { const r = o.roar; g.neck.rotation.x = 0.3 * r; g.head.rotation.x = 0.15 + 0.45 * r; g.jaw.rotation.x = -0.1 - 0.8 * r * (0.85 + 0.15 * Math.sin(t * 35)); }
+  if (o.glare) { const r = o.glare; g.neck.rotation.x = lerp(g.neck.rotation.x, -0.75, r); g.head.rotation.x = lerp(g.head.rotation.x, 0.3, r); } // 見下ろして吠える
   if (o.sniff) {
     const s = o.sniff;
     g.neck.rotation.x = lerp(g.neck.rotation.x, -1.0, s); g.neck.rotation.y = 0.35 * Math.sin(t * 0.6) * s;
@@ -149,6 +150,11 @@ export function poseTrex(g, t, o) {
     g.neck.rotation.x = lerp(g.neck.rotation.x, -1.05, b); g.neck.rotation.y = o.biteSide * 0.35 * b;
     g.head.rotation.x = lerp(g.head.rotation.x, 0.55, b); g.jaw.rotation.x = lerp(g.jaw.rotation.x, -0.9 * (1 - o.biteSnap), b);
   }
+  if (o.lunge) { // 体を低くして首をさらに突き出す（顔が目の高さまで来る）
+    const l = o.lunge; g.hips.position.y -= 3.2 * l; g.hips.rotation.x = 0.18 * l;
+    g.neck.rotation.x = lerp(g.neck.rotation.x, -1.3, l);
+    g.legs.forEach((lg) => { lg.hp.rotation.x = lerp(lg.hp.rotation.x, -0.55, l); lg.kn.rotation.x = lerp(lg.kn.rotation.x, 0.75, l); });
+  } else g.hips.rotation.x = 0;
   if (o.stomp != null) { const l = g.legs[o.stompLeg]; l.hp.rotation.x = -0.9 * o.stomp; l.kn.rotation.x = 0.9 * o.stomp; }
 }
 

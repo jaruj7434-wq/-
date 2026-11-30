@@ -135,7 +135,8 @@ stomps(8.6, 111.8, 0.85)           # ゴリラ（追いかけてくる）
 stomps(115.3, 116.6, 0.45, -8)     # 崖のふちへ突進
 stomps(148.0, 176.0, 0.95)         # ティラノ
 stomps(176.0, 190.0, 1.9, -14)     # 空気椅子中：ゆっくり嗅ぎまわる
-stomps(194.0, 242.0, 0.95)
+for e in (193.5, 194.2): place(STOMP, e, 3); place(fade(cut('debris', 0.2, 1.6), 0.01, 0.4), e + 0.05, -6)   # 見つかって岩の前へ踏みこむ
+stomps(197.2, 242.0, 0.95)
 for e in d['STOMPS']: place(STOMP, e - 0.05, 2); place(fade(cut('debris', 0.2, 1.6), 0.01, 0.4), e, -10)
 # ゴリラ
 place(fade(cut('gorilla', 12.8, 15.6), 0.02, 0.4), 10.6, 0)        # 現れた！
@@ -199,7 +200,8 @@ def heavy(t0, t1, period, base=-2):
 heavy(8.8, 111.5, 1.7)       # ゴリラ：ドス、ドス
 heavy(148.2, 176.0, 1.9)     # ティラノ
 heavy(176.5, 190.0, 3.6, -8)
-heavy(194.2, 242.0, 1.9)
+heavy(193.5, 194.3, 0.7, 2)
+heavy(197.4, 242.0, 1.9)
 ROARS = {'deep': lambda: fade(cut('roar_deep', 0.0, 2.66), 0.01, 0.4), 'screech': lambda: fade(cut('roar_screech', 0.0, 3.07), 0.01, 0.4),
          'yell1': lambda: fade(cut('roar_yell', 0.05, 2.4), 0.01, 0.4), 'yell2': lambda: fade(cut('roar_yell', 2.75, 4.7), 0.01, 0.4), 'yell3': lambda: fade(cut('roar_yell', 5.05, 6.5), 0.01, 0.4),
          'scream': lambda: fade(cut('scream_deep', 0.3, 6.5), 0.05, 1.2), 'growl': lambda: fade(cut('growl', 0.2, 5.6), 0.2, 0.8)}
@@ -209,7 +211,9 @@ roar('deep', 10.7, 2, 0.8); roar('yell1', 14.5, 0, 0.75); roar('growl', 26, -8, 
 roar('growl', 70, -6, 0.75); roar('deep', 84, -4, 0.8); roar('yell3', 98.5, -2, 0.75); roar('scream', 114.8, -2, 0.75)
 # ティラノ（高い叫び＋低い咆哮を重ねる）
 roar('screech', 149.3, 2, 0.9); roar('deep', 149.6, 0, 0.7); roar('yell1', 160, -6, 0.85); roar('growl', 181, -8, 0.7)
-roar('screech', 199.5, -4, 0.85); roar('yell2', 212, -6, 0.85); roar('deep', 229.4, 0, 0.7); roar('scream', 242.6, 0, 0.8)
+roar('growl', 192.3, -4, 0.75); roar('screech', 193.6, 4, 0.85); roar('deep', 193.8, 3, 0.7)
+for e in evs('side'): roar('yell3', e - 0.45, -2, 0.9); place(fade(cut('roar_deep', 0.0, 0.9), 0.01, 0.3), e - 0.2, 0)   # 目の前で噛みつく
+ roar('yell2', 212, -6, 0.85); roar('deep', 229.4, 0, 0.7); roar('scream', 242.6, 0, 0.8)
 # タコ怪獣（ぬめった低い咆哮）
 roar('scream', 275.6, 3, 0.65); roar('deep', 276.2, 0, 0.6); roar('growl', 281.0, -4, 0.6); roar('yell1', 301.4, -2, 0.6)
 roar('deep', 312, -6, 0.6); roar('scream', 323.4, -2, 0.62); roar('yell2', 345.4, -2, 0.62); roar('screech', 358.8, 2, 0.6); roar('deep', 359.2, 2, 0.55)

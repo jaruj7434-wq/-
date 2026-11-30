@@ -360,13 +360,20 @@ export function buildWorld(scene) {
     if (t < 153) { mz = Math.min(mz, Z.shore + 10 + 30 * (1 - ss((t - 147) / 5))); mx = lerp(-30, 0, ss((t - 146) / 6)); ry = lerp(-0.6, 0, ss((t - 146) / 6)); }
     if (t < 154) o.roar = ss((t - 149.3) / 0.6) * (1 - ss((t - 152.6) / 0.5));
     trexSmoke.forEach((p) => { const u = clamp((t - 146) / 4); p.m.visible = u > 0 && u < 1; if (p.m.visible) { p.m.position.set(mx + Math.cos(p.a) * (8 + 10 * u), Y2 + 3 + 6 * u * p.k, mz + Math.sin(p.a) * (8 + 10 * u)); p.m.scale.setScalar(10 + 16 * u); p.m.material.opacity = 0.6 * (1 - u); } });
-    if (t > 176 && t < 199) {
-      const a = ss((t - 176) / 2), b = 1 - ss((t - 195) / 3);
-      const sz = zA + 3 + lerp(42, 25, ss((t - 178) / 4)), leave = ss((t - 191) / 5);
-      mz = lerp(mz, sz + leave * 6, a * b); mx = lerp(0, -2.5 + leave * 28, a * b); ry = lerp(0, -0.25 - leave * 1.2, a * b);
-      o.sniff = ss((t - 181) / 1.5) * (1 - ss((t - 191) / 1.5)) * a; o.walkAmt = lerp(1, 0.25, a * b) + leave * 0.6; o.phase = t * 0.35;
+    if (t > 176 && t < 199.5) {
+      // 岩かげの空気椅子：嗅ぎまわる → 顔を上げて目が合う → 岩の目の前まで踏みこんで咆哮 → 追跡へ
+      const a = ss((t - 176) / 2), b = 1 - ss((t - 196.6) / 2.6), found = ss((t - 192.4) / 0.9), step = ss((t - 193.4) / 1.3);
+      const sz = zA + 3 + lerp(42, 25, ss((t - 178) / 4)) + 3 - 2 * step;
+      mz = lerp(mz, sz, a * b); mx = lerp(0, -2.5 * (1 - found), a * b); ry = lerp(0, -0.25 * (1 - found), a * b);
+      o.sniff = ss((t - 181) / 1.5) * (1 - ss((t - 192.2) / 0.5)) * a; o.walkAmt = lerp(1, 0.25, a * b) + 0.7 * step * (1 - step) * 4 * 0.25; o.phase = t * 0.35;
+      if (t > 193.2) { o.roar = ss((t - 193.6) / 0.35) * (1 - ss((t - 196.4) / 0.5)); o.glare = o.roar; }
     }
-    seg1('side').ev.forEach((e, i) => { const u = (t - (e - 0.55)) / 0.9; if (u > 0 && u < 1) { o.bite = Math.sin(PI * u); o.biteSnap = ss((u - 0.45) / 0.15); o.biteSide = (i % 2 === 0 ? -1 : 1) * 0.6; } });
+    seg1('side').ev.forEach((e, i) => { const u = (t - (e - 0.6)) / 1.0; if (u > 0 && u < 1) {
+      // サイドジャンプ：直前まで自分がいた位置へ、低く飛びこんで噛みつく
+      const b = Math.sin(PI * u), prevX = i === 0 ? 0 : ((i - 1) % 2 === 0 ? 1.7 : -1.7);
+      o.bite = b; o.biteSnap = ss((u - 0.45) / 0.12); o.biteSide = 0; o.lunge = b;
+      mz -= 3.2 * b; mx = lerp(mx, prevX, b);
+    } });
     if (t > 226 && t < 243) {
       const a = ss((t - 226) / 2) * (1 - ss((t - 241) / 2));
       mz = lerp(mz, zP + 14, a); mx = lerp(0, 4.5, a); o.walkAmt = 1 - a;
