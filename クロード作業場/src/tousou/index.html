@@ -786,6 +786,7 @@ import * as THREE from 'three';
     if (state === 'over' && stateT > 1.2 && y < 540) { resetRun(); setState('intro'); sfx.sting(); return; }
     if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); }   // 走っている間はいつも連打
     if (state !== 'run' || !cur) return;
+    if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
     if (cur.type === 'elev' && cur.go) { cur.taps++; sfx.tap(); }
     if (cur.type === 'hide' && cur.t > 0.5 && !cur.held) { cur.held = true; cur.holdT = cur.t - 0.5; }
   }
@@ -802,6 +803,9 @@ import * as THREE from 'three';
     else if (d > far) { cur.st = 'fail'; cur.why = 'early'; cur.early = s; cur = null; sfx.whoosh(); }
     else succeed(cur, Math.abs(d - (far + near) / 2) / ((far - near) / 2));
   }
+  // 分かれ道のボタン(画面上の位置)
+  const CHOICE_BTN = { L: { x: 16, y: 262, w: 150, h: 72 }, R: { x: W - 166, y: 262, w: 150, h: 72 } };
+  const inBtn = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   function pick(k) { cur.pick = k; cur.pickT = cur.t; sfx.good(); }
   function circleMove(x, y) {
     if (state !== 'run' || !cur || cur.type !== 'circle' || cur.t < 0.3) return;
@@ -1366,10 +1370,17 @@ import * as THREE from 'three';
     }
     if (e.type === 'choice') {
       heading(e.title, a);
-      text('指を左右に動かして選べ', W / 2, 118, 10, C.ink, { a: a * 0.75, w: 600, ls: 2 });
-      const lit = k => e.pick === k ? 1 : e.pick ? 0.3 : 0.85;
-      text('← 手術棟', 70, 300, 16, e.pick === 'L' ? C.gold : C.ink, { a: a * lit('L') });
-      text('病棟 →', W - 70, 300, 16, e.pick === 'R' ? C.gold : C.ink, { a: a * lit('R') });
+      text('行きたい方のボタンを押せ', W / 2, 118, 11, C.ink, { a: a * 0.8, w: 600, ls: 2 });
+      // 左右のボタン(押した方へ進む)
+      for (const [k, b, label] of [['L', CHOICE_BTN.L, '← 手術棟'], ['R', CHOICE_BTN.R, '病棟 →']]) {
+        const on = e.pick === k, dim = e.pick && !on;
+        ctx.save(); ctx.globalAlpha = a * (dim ? 0.3 : 1);
+        ctx.fillStyle = on ? 'rgba(242,193,78,0.9)' : 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 8) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill();
+        ctx.strokeStyle = on ? C.gold : 'rgba(241,239,233,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+        text(label, b.x + b.w / 2, b.y + b.h / 2, 18, on ? '#111' : C.ink, { a: a * (dim ? 0.3 : 1) });
+      }
       const n = Math.max(1, 3 - Math.floor(e.t)), fr = e.t % 1;
       ring(W / 2, 400, 40, a * 0.5, C.ink, 1.5);
       ring(W / 2, 400, 40, a, C.red, 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - fr));
