@@ -213,7 +213,7 @@ roar('growl', 70, -6, 0.75); roar('deep', 84, -4, 0.8); roar('yell3', 98.5, -2, 
 roar('screech', 149.3, 2, 0.9); roar('deep', 149.6, 0, 0.7); roar('yell1', 160, -6, 0.85); roar('growl', 181, -8, 0.7)
 roar('growl', 192.3, -4, 0.75); roar('screech', 193.6, 4, 0.85); roar('deep', 193.8, 3, 0.7)
 for e in evs('side'): roar('yell3', e - 0.45, -2, 0.9); place(fade(cut('roar_deep', 0.0, 0.9), 0.01, 0.3), e - 0.2, 0)   # 目の前で噛みつく
- roar('yell2', 212, -6, 0.85); roar('deep', 229.4, 0, 0.7); roar('scream', 242.6, 0, 0.8)
+roar('yell2', 212, -6, 0.85); roar('deep', 229.4, 0, 0.7); roar('scream', 242.6, 0, 0.8)
 # タコ怪獣（ぬめった低い咆哮）
 roar('scream', 275.6, 3, 0.65); roar('deep', 276.2, 0, 0.6); roar('growl', 281.0, -4, 0.6); roar('yell1', 301.4, -2, 0.6)
 roar('deep', 312, -6, 0.6); roar('scream', 323.4, -2, 0.62); roar('yell2', 345.4, -2, 0.62); roar('screech', 358.8, 2, 0.6); roar('deep', 359.2, 2, 0.55)
