@@ -76,13 +76,16 @@ def seg_point(seg, u):
 
 
 class Jelly:
-    def __init__(self, space, idx, seg, u, w, h, k, boss=False):
+    def __init__(self, space, idx, seg, u, w, h, k, boss=False, nrm=None):
         self.idx, self.w, self.h, self.k, self.boss = idx, w, h, k, boss
         (x0, y0), (x1, y1) = seg
         L = math.hypot(x1 - x0, y1 - y0)
         tx, ty = (x1 - x0) / L, (y1 - y0) / L
         nx, ny = ty, -tx               # 坂から上向き(画面の上はyが小さい)
-        if ny > 0:
+        if nrm is not None:            # 向きを指定(丸いわくの内がわへ向けるときなど)
+            if nx * nrm[0] + ny * nrm[1] < 0:
+                nx, ny = -nx, -ny
+        elif ny > 0:
             nx, ny = -nx, -ny
         if boss:
             cx, cy = x0 + tx * (w / 2 + 4), y0 + ty * (w / 2 + 4)
