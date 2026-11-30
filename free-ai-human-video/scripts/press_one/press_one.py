@@ -77,7 +77,7 @@ SLEN = DMAX + 80                                # 左右のプレスのかたま
 TOPGAP = 70.0                                   # 上で待つときの、天井とプレスの上のすきま
 ROOF = float(os.environ.get("ROOF", 80.0))     # プレスの上の屋根の高さ
 OUTRO = 4.2
-PRE = 0.7
+PRE = 2.0   # 成功の瞬間の虹イルミ(パチンコの当たり演出)の長さ
 WIN_DUR = JP.DURATION - JP.T_BIG
 PALETTE = [(1.0, 0.82, 0.2), (0.3, 0.85, 1.0), (0.45, 0.95, 0.35), (1.0, 0.55, 0.15), (0.97, 0.97, 1.0),
            (1.0, 0.35, 0.55), (0.65, 0.45, 1.0)]
@@ -799,6 +799,119 @@ def draw_lamp(ctx, warn, t):
             ctx.fill()
 
 
+
+def illumi(ctx, a, cx, cy, power, seed=0):
+    """パチンコの当たりのような虹色イルミ(回る虹の光線・広がる虹の輪・ふちを流れる電球・サーチライト・きらめき)。
+    全画面の白黒点滅はしない(光過敏に配慮して、色が流れるなめらかな光だけ)。"""
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_ADD)
+    # 1) 中心から回る虹の光線
+    n = 24
+    rot = a * (1.5 + 3.0 * power)
+    for i in range(n):
+        a0 = rot + i * 2 * math.pi / n
+        col = hsv(i / n + a * 0.9)
+        ctx.new_path()
+        ctx.move_to(cx, cy)
+        ctx.arc(cx, cy, 2400, a0, a0 + math.pi / n * 0.9)
+        ctx.close_path()
+        g = cairo.RadialGradient(cx, cy, 0, cx, cy, 1500)
+        g.add_color_stop_rgba(0, *col, 0.55 * power)
+        g.add_color_stop_rgba(1, *col, 0.08 * power)
+        ctx.set_source(g)
+        ctx.fill()
+    # 2) 中心から広がる虹の輪(0.35秒ごと)
+    for j in range(4):
+        r = ((a / 0.35 + j / 4) % 1.0)
+        rad = 60 + 1500 * r
+        ctx.new_path()
+        ctx.arc(cx, cy, rad, 0, 2 * math.pi)
+        ctx.set_line_width(30 + 50 * r)
+        ctx.set_source_rgba(*hsv(a * 1.3 + j / 4), 0.6 * power * (1 - r))
+        ctx.stroke()
+    # 3) 下の両すみから振れる虹のサーチライト
+    for side in (-1, 1):
+        for j in range(3):
+            ang = -math.pi / 2 + side * (0.3 + 0.35 * math.sin(a * 3.1 + j * 2.1))
+            x0, y0, ln, sp = W / 2 + side * (W / 2 + 30), H + 30, 2500, 0.08
+            ctx.new_path()
+            ctx.move_to(x0, y0)
+            ctx.line_to(x0 + ln * math.cos(ang - sp), y0 + ln * math.sin(ang - sp))
+            ctx.line_to(x0 + ln * math.cos(ang + sp), y0 + ln * math.sin(ang + sp))
+            ctx.close_path()
+            lg = cairo.LinearGradient(x0, y0, x0 + ln * math.cos(ang), y0 + ln * math.sin(ang))
+            col = hsv(a * 1.1 + j / 3 + (0.5 if side > 0 else 0))
+            lg.add_color_stop_rgba(0, *col, 0.6 * power)
+            lg.add_color_stop_rgba(1, *col, 0.0)
+            ctx.set_source(lg)
+            ctx.fill()
+    # 4) 画面のふちを流れる電球(2列)
+    for inset, stp, rr in ((26, 52, 24), (78, 64, 17)):
+        pts = [(x, inset) for x in range(inset, W - inset + 1, stp)] + [(W - inset, y) for y in range(inset, H - inset + 1, stp)] + \
+              [(x, H - inset) for x in range(W - inset, inset - 1, -stp)] + [(inset, y) for y in range(H - inset, inset - 1, -stp)]
+        m = len(pts)
+        for i, (x, y) in enumerate(pts):
+            ph = (i / m * 8 - a * (4 + 4 * power) * (1 if inset < 50 else -1)) % 1.0
+            on = 1.0 if ph < 0.5 else 0.3
+            col = hsv(i / m * 4 - a * 2)
+            g = cairo.RadialGradient(x, y, 0, x, y, rr * 1.8)
+            g.add_color_stop_rgba(0, 1, 1, 1, power * on)
+            g.add_color_stop_rgba(0.3, *col, power * on)
+            g.add_color_stop_rgba(1, *col, 0)
+            ctx.set_source(g)
+            ctx.new_path()
+            ctx.arc(x, y, rr * 1.8, 0, 2 * math.pi)
+            ctx.fill()
+    # 5) 画面じゅうのきらめき(十字の光)
+    rng = np.random.default_rng(seed + 900)
+    for _ in range(36):
+        x, y, ph0, sp, sz = rng.uniform(0, W), rng.uniform(0, H), rng.uniform(0, 1), rng.uniform(2, 4.5), rng.uniform(40, 110)
+        tw = max(0.0, math.sin((a * sp + ph0) * 2 * math.pi)) ** 5 * power
+        if tw < 0.03:
+            continue
+        col = hsv(ph0 + a)
+        for ang, ll in ((0, sz), (math.pi / 2, sz), (math.pi / 4, sz * 0.45), (-math.pi / 4, sz * 0.45)):
+            dx, dy = ll * math.cos(ang), ll * math.sin(ang)
+            lg = cairo.LinearGradient(x - dx, y - dy, x + dx, y + dy)
+            lg.add_color_stop_rgba(0, *col, 0)
+            lg.add_color_stop_rgba(0.5, 1, 1, 1, tw)
+            lg.add_color_stop_rgba(1, *col, 0)
+            ctx.set_source(lg)
+            ctx.set_line_width(4)
+            ctx.new_path()
+            ctx.move_to(x - dx, y - dy)
+            ctx.line_to(x + dx, y + dy)
+            ctx.stroke()
+    ctx.restore()
+
+
+def rainbow_ghost(surf, age, seed):
+    """幽霊(女の顔)を、虹色イルミでまぶしく輝かせる。"""
+    ctx = cairo.Context(surf)
+    k = min(1.0, age / 0.12)
+    # 顔そのものを虹色に光らせる(色相を流す)
+    ctx.set_operator(cairo.OPERATOR_HSL_HUE)
+    g = cairo.LinearGradient(0, -H + (age * 2600) % (2 * H), W, (age * 2600) % (2 * H))
+    for j in range(13):
+        g.add_color_stop_rgb(j / 12, *hsv(j / 6 + age))
+    ctx.set_source(g)
+    ctx.paint_with_alpha(0.9 * k)
+    ctx.set_operator(cairo.OPERATOR_HSL_SATURATION)
+    ctx.set_source_rgb(1, 0, 0)
+    ctx.paint_with_alpha(0.75 * k)
+    ctx.set_operator(cairo.OPERATOR_OVER)
+    # 顔のうしろから後光のように虹の光があふれる
+    halo = cairo.RadialGradient(W / 2, H * 0.47, 200, W / 2, H * 0.47, 900)
+    halo.add_color_stop_rgba(0, *hsv(age * 1.5), 0.0)
+    halo.add_color_stop_rgba(0.5, *hsv(age * 1.5 + 0.33), 0.35 * k)
+    halo.add_color_stop_rgba(1, *hsv(age * 1.5 + 0.66), 0.0)
+    ctx.set_operator(cairo.OPERATOR_ADD)
+    ctx.set_source(halo)
+    ctx.paint()
+    illumi(ctx, age + 0.3, W / 2, H * 0.47, 0.85 * k, seed)
+    surf.flush()
+
+
 def render(seed):
     res = simulate(seed, record=True)
     events, frames, result, end_t = res["events"], res["frames"], res["result"], res["result_t"]
@@ -859,6 +972,7 @@ def render(seed):
         if win_b >= PRE:
             ending.draw(surf, ctx, win_b - PRE + JP.T_BIG)
             giragira(ctx, win_b - PRE, fever, glints, W, H, WIN_DUR)
+            illumi(ctx, win_b, W / 2, (Y0 + Y1) / 2, 0.55 * max(0.0, min(1.0, (WIN_DUR - (win_b - PRE)) / 0.6)), seed)
             ff.stdin.write(surf.get_data())
             continue
         if fail and over:
@@ -867,6 +981,7 @@ def render(seed):
             fr = frozen
         if ghost is not None and over and t - end_t < SCARE_DUR:
             ghost.draw(surf, t - end_t)
+            rainbow_ghost(surf, t - end_t, seed)
             ff.stdin.write(surf.get_data())
             continue
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
@@ -928,15 +1043,16 @@ def render(seed):
             k = min(1.0, max(0.0, (after - 0.2) / 1.4))
             k = k * k * (3 - 2 * k)
             failed_text(ctx, "Failed...", W / 2, 1010 + 40 * (1 - k), 160, k)
-        if win_b >= 0:
+        if win_b >= 0:   # 成功の瞬間: パチンコの当たりのような虹色イルミがどんどん派手に
             k = win_b / PRE
-            ph_ = (win_b * (8 + 14 * k)) % 1.0
+            ctx.save()
             ctx.set_operator(cairo.OPERATOR_ADD)
-            ctx.set_source_rgba(*hsv(win_b * 4), (0.25 + 0.4 * k) * (1 - ph_) ** 2)
+            ctx.set_source_rgba(*hsv(win_b * 1.6), 0.18 + 0.25 * k)   # 画面全体が虹色に色づく(なめらかに色が変わる)
             ctx.paint()
-            ctx.set_operator(cairo.OPERATOR_OVER)
-            if k > 0.75:
-                ctx.set_source_rgba(1, 1, 1, ((k - 0.75) / 0.25) ** 2)
+            ctx.restore()
+            illumi(ctx, win_b, W / 2, (Y0 + Y1) / 2, min(1.0, 0.35 + win_b * 1.2), seed)
+            if k > 0.85:
+                ctx.set_source_rgba(1, 1, 1, ((k - 0.85) / 0.15) ** 2)
                 ctx.paint()
         ff.stdin.write(surf.get_data())
         if fi % 300 == 0:
