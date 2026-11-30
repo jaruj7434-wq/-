@@ -15,7 +15,7 @@ from typing import Callable
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from . import sound
+from . import sound, voice
 from .backgrounds import load_background
 from .character import POSES, ActorState, CharacterDesign, blend_pose, draw_character
 from .props import draw_snow
@@ -40,8 +40,11 @@ class Line:
     pause: float = 0.25      # このセリフの後の間
     color: tuple | None = None
     show_tag: bool = True
+    emotion: str | None = None   # shout / whisper / sad(読み上げの調子)
+    voiced: bool = True          # False なら読み上げない(テロップのみ)
     start: float = 0.0       # 自動計算
     end: float = 0.0
+    audio: object = None     # 読み上げ波形(自動)
 
     def length(self):
         return self.dur if self.dur else max(0.9, len(self.text) * CHAR_SEC + 0.35)
@@ -72,6 +75,13 @@ class Cut:
     drone: bool = False
 
     def layout(self):
+        # 読み上げ音声を合成し、その長さをセリフの尺にする
+        for ln in self.lines:
+            if ln.voiced and ln.audio is None:
+                spk = ln.speaker.split("(")[0] if ln.speaker else None
+                ln.audio = voice.synth(ln.text, spk, ln.emotion)
+                if ln.dur is None:
+                    ln.dur = len(ln.audio) / voice.SR + 0.15
         t = self.lead
         for ln in self.lines:
             ln.start = t
@@ -240,7 +250,9 @@ def build_audio(cut: Cut, path: Path, voice_dir: Path | None = None):
         tr.add(sound.drone(cut.dur), 0)
     for (at, name, gain) in cut.sfx:
         tr.add(sound.SFX[name](), at, gain)
-    # 読み上げ音声(導入後): voice_dir/<cut>_<n>.wav をセリフ開始位置に置く
+    for ln in cut.lines:
+        if ln.audio is not None:
+            tr.add(np.asarray(ln.audio), ln.start, 1.0)
     tr.write(path)
 
 

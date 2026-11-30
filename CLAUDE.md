@@ -118,8 +118,10 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
   伝えて許可を取り、`use_unlim: true` を優先する。背景は場所ごとに作って使い回し、枚数を抑える。
   生成に使ったプロンプトは `prompts/<作品名>/backgrounds.md` に記録する。
 - **棒人間・小道具・手がかり・テロップ・カメラワーク: すべてコードで描く。**
-- **ナレーション: 無料の読み上げ音声を使う**(候補: VOICEVOX。導入前にユーザーに確認し、
-  規約に従ったクレジット表記を動画概要欄等に入れ、`docs/credits.md` に記録する)。
+- **ナレーション・セリフ: 無料の読み上げ音声を使う。** 現在は pyopenjtalk-plus(Open JTalk + HTS Voice "Mei"、
+  オフライン動作)を `src/stickman/voice.py` で声色加工してキャラごとに作り分けている。
+  "Mei" は CC BY 3.0 のため、**動画の概要欄にクレジット表記が必須**(文面は `docs/credits.md`)。
+  VOICEVOX は配布元(GitHub)からのダウンロードがこの環境では止められたため未導入。
 
 ## Higgs Field の運用ルール(ユーザー指定)
 

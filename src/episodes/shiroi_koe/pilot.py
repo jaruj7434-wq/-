@@ -117,7 +117,7 @@ def build():
         "s02_d", "BG_HUT_LIVING",
         actors={"タカギ": tk, "クロダ": M("クロダ", 1350, **MED, facing=-1, pose="arms_cross", eyes="closed")},
         cam=((1.0, 960, 540), (1.02, 960, 540)), shake=[(0.3, 0.8, 6)],
-        lines=[Line("タカギ", "そうそう!いびきがうるさいから"), Line("タカギ", "隔離されてたんだよな!"),
+        lines=[Line("タカギ", "そうそう!いびきがうるさいから", emotion="shout"), Line("タカギ", "隔離されてたんだよな!"),
                Line("クロダ", "うるさい。")],
     ))
     cuts.append(Cut(
@@ -148,7 +148,7 @@ def build():
     cuts.append(Cut(
         "s02_i", "BG_HUT_LIVING", actors={"タカギ": tk2}, shake=[(0.2, 0.9, 10)],
         cam=((1.0, 960, 540), (1.1, 960, 500)),
-        lines=[Line("タカギ", "マジかよ!"), Line("タカギ", "雪山で風呂なしって、修行じゃん!")],
+        lines=[Line("タカギ", "マジかよ!", emotion="shout"), Line("タカギ", "雪山で風呂なしって、修行じゃん!", emotion="shout")],
     ))
     azb = M("アズサ", 1000, **MED, facing=-1, pose="relaxed")
     azb.append((0.4, {"pose": "bow"}))

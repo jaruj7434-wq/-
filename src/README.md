@@ -25,3 +25,8 @@ python3 -m src.episodes.shiroi_koe.pilot            # 動画を書き出し(4コ
 
 Higgs Field で生成した背景を `assets/source/backgrounds/<背景ID>.png` に置くと、自動的に仮背景と置き換わる。
 背景ID は `prompts/shiroi_koe/backgrounds.md` を参照。
+
+## 読み上げ音声
+
+`stickman/voice.py`(pyopenjtalk-plus、`pip install pyopenjtalk-plus`)。キャラごとの声色は `VOICES`、感情は `Line(..., emotion="shout")` で指定。
+合成結果は `assets/output/voice_cache/` にキャッシュされる。
