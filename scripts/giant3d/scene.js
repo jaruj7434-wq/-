@@ -13,6 +13,9 @@ import { F_BIG, F_SUB, F_NUM, drawCoach, drawKcal, drawResult, drawCenterMove } 
 import { cameraState, stageAt, T_SPLASH1, T_SPLASH2 } from './player.js';
 import { buildWorld } from './world.js';
 import { nightSky, volcanoSky } from './textures.js';
+import { drawUI, loadUI } from './ui.js';
+import { makeBoards } from './boards.js';
+import { loadModels } from './realmon.js';
 
 const W = window.RW || 960, H = window.RH || 540;
 
@@ -231,11 +234,12 @@ function hud(t, cam) {
 }
 
 // ---------- 1フレーム ----------
-let world;
+let world, boards = () => {};
 function renderAt(t, withHud = true) {
   const cam = cameraState(t);
   atmosphere(t, cam);
   for (const f of world.upd) f(t, cam);
+  boards(t);
   camera.position.set(cam.x, cam.y, cam.z);
   camera.rotation.set(cam.pitch, cam.yaw, cam.roll);
   camera.fov = 72 + (cam.seg.type === 'sprint' ? 8 : 0) + (cam.seg.type === 'waterfall' ? 6 : 0);
@@ -245,7 +249,7 @@ function renderAt(t, withHud = true) {
   grade.uniforms.uWhite.value = Math.max(0, ...[T_SPLASH1, T_SPLASH2].map((ts) => (1 - ss(Math.abs(t - ts) / 0.25)) * 0.5));
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
-  if (withHud) hud(t, cam);
+  if (withHud) drawUI(ctx, t, cam, W, H);
 }
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', 0.9); };
 
@@ -253,6 +257,9 @@ for (const [fam, file] of [['Dela Gothic One', 'DelaGothicOne-Regular.ttf'], ['M
   const f = new FontFace(fam, `url(./assets/fonts/${file})`, fam === 'M PLUS Rounded 1c' ? { weight: '100 900' } : {}); await f.load(); document.fonts.add(f);
 }
 await loadEnv();
+await loadUI();
+await loadModels();
 world = buildWorld(scene);
+boards = makeBoards(scene);
 renderAt(0.01);
 window.READY = true;

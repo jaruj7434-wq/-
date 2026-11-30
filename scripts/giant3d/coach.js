@@ -57,7 +57,7 @@ const ALIAS = { eruption: 'run', cave: 'run', ramp: 'run' };
 // ---------- 2D人形のポーズ ----------
 // 角度は度。脚・腕は「真下=0、前(右)へ回すと+」の絶対角。膝/肘は相対角。胴体は「真上=0、前傾+」。
 const P = (tor, ln, lf, an, af, lift = 0, extra = {}) => ({ tor, ln, lf, an, af, lift, ...extra });
-const POSE = {
+export const POSE = {
   stand:   P(3, [0, 0], [0, 0], [6, 12], [-6, 12]),
   runA:    P(10, [70, -95], [-15, -35], [-45, 95], [45, 85]),
   runB:    P(10, [-15, -35], [70, -95], [45, 85], [-45, 95]),
@@ -87,7 +87,7 @@ function keys(x, list) {
 }
 const cyc = (t, hz, A, B) => blend(A, B, 0.5 - 0.5 * Math.cos(t * hz * 2 * Math.PI));
 
-function poseFor(type, s, t, sideDir) {
+export function poseFor(type, s, t, sideDir) {
   switch (type) {
     case 'run': case 'stairs': return cyc(t, 1.2, POSE.runA, POSE.runB);
     case 'sprint': case 'finale': return cyc(t, 1.6, POSE.runA, POSE.runB);
@@ -123,7 +123,7 @@ function poseFor(type, s, t, sideDir) {
 }
 
 const D = Math.PI / 180, TH = 0.45, SH = 0.45, TO = 0.55, UA = 0.3, FA = 0.28, HR = 0.11;
-function joints(p) {
+export function joints(p) {
   const pl = { x: 0, y: 0 };
   if (p.front) {
     const td = { x: Math.sin(p.tor * D), y: Math.cos(p.tor * D) }, sc = { x: td.x * TO, y: td.y * TO };

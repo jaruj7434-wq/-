@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { PI, lerp, ss, clamp, fbm, cloneSet } from './lib.js';
 import * as TX from './textures.js';
+import { realOctoBody } from './realmon.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -122,6 +123,8 @@ export function makeOcto2(parent) {
   const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.6, 7, 20, 1, true), mats.body); funnel.position.set(6, -5, -3); funnel.rotation.set(-0.9, 0, -0.5); body.add(funnel);
   // 腕の付け根をかくす膜（傘膜）
   const web = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, 2 * PI, PI * 0.45, PI * 0.55), mats.body); web.scale.set(11, 7, 11); web.position.y = -4; body.add(web);
+  const real = realOctoBody();
+  if (real) { for (const o of [mantle, head, funnel]) o.visible = false; eyes.forEach((e) => { e.g.visible = false; }); body.add(real); }
   const arms = [...Array(8).keys()].map(() => new Arm(root, mats));
   return { root, body, arms, eyes, mats };
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PI, lerp, STD, cloneSet } from './lib.js';
 import * as TX from './textures.js';
+import { realGorilla, realTrex } from './realmon.js';
 
 const grp = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parent) parent.add(g); return g; };
 const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
@@ -56,7 +57,9 @@ export function makeGorilla() {
     const ft = at(sph(1, skin), 0, -5, -1.2); ft.scale.set(1.9, 0.8, 3); kn.add(ft);
     return { hp, kn };
   });
-  return { root, hips, torso, head, neck, jaw, arms, legs };
+  const g = { root, hips, torso, head, neck, jaw, arms, legs };
+  realGorilla(g);
+  return g;
 }
 export function poseGorilla(g, t, o) {
   const ph = o.phase * 2 * PI, w = o.walkAmt ?? 1;
@@ -129,11 +132,13 @@ export function makeTrex() {
     for (let i = -1; i <= 1; i++) { const cl = at(cone(0.25, 1, tooth), i * 0.8, -4.8, -4.2); cl.rotation.x = -PI / 2; kn.add(cl); }
     return { hp, kn };
   });
-  return { root, hips, tail, neck, head, jaw, legs };
+  const g = { root, hips, tail, neck, head, jaw, legs };
+  realTrex(g);
+  return g;
 }
 export function poseTrex(g, t, o) {
   const ph = o.phase * 2 * PI, w = o.walkAmt ?? 1;
-  g.hips.position.y = 11 + 0.6 * Math.abs(Math.sin(ph)) * w;
+  g.hips.position.y = (g.baseY ?? 11) + 0.6 * Math.abs(Math.sin(ph)) * w;
   g.hips.rotation.z = 0.05 * Math.sin(ph) * w;
   g.legs.forEach((l, i) => { l.hp.rotation.x = 0.5 * Math.sin(ph + i * PI) * w; l.kn.rotation.x = -0.1 + 0.4 * Math.max(0, Math.sin(ph + i * PI + 0.6)) * w; });
   g.tail.forEach((s, i) => { s.rotation.y = 0.1 * Math.sin(ph * 0.5 + i * 0.5 + t); s.rotation.x = 0.04; });
