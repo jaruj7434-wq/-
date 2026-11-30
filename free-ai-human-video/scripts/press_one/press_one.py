@@ -875,8 +875,6 @@ def render(seed):
             kind, et, d = events[ev_i]
             if kind == "snap":
                 shake = 16 if d[1] else 9
-                if d[1]:
-                    pops.append([et, d[0], d[1]])
             ev_i += 1
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
