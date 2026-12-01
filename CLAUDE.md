@@ -122,6 +122,9 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
   役ごとのプリセット音声は `docs/credits.md`。生成音声は `assets/source/voices_hf/<i>.mp3` + `manifest.json` に置き、
   `src/stickman/voice.py` が自動で使う。無いセリフだけ無料の pyopenjtalk-plus(HTS Voice "Mei"、CC BY 3.0)で代用する。
   - 生成は同時8件まで。1本ずつ生成し、半角「!」「?」は全角にしてから送る(半角で失敗した例あり)。
+  - **漢字は読み違えが多い(足跡→そくせき、吹雪→つづけ等)。音声生成には必ずひらがなの読みを送る。**
+    読みは `prompts/<作品名>/yomi.tsv`(`src/stickman/yomi.py` で自動変換 → 人が全行確認・修正)。
+    助詞「は」「へ」は「わ」「え」、伸ばし棒は使わず普通のつづり(ぶちょう)、カタカナ語・人名はカタカナのまま。
   - 台本を変えたら、変わったセリフだけ追加生成する(要許可・クレジット確認)。
 
 ## Higgs Field の運用ルール(ユーザー指定)

@@ -25,6 +25,8 @@ def auto_yomi(text: str) -> str:
             out.append(surf)          # 句読点・三点リーダーは元のまま(間の取り方に効く)
         elif KATA.match(surf):
             out.append(surf)          # カタカナ語・人名はそのまま
+        elif n["pos"] == "助詞" and n["read"] in ("ハ", "ヘ"):
+            out.append(kata2hira(n["pron"]))   # 助詞の「は」「へ」は発音どおり「わ」「え」
         else:
-            out.append(kata2hira(n["pron"].replace("’", "")))
+            out.append(kata2hira(n["read"]))   # 伸ばし棒ではなく普通のつづり(ぶちょう、めいじます)
     return "".join(out).replace("!", "！").replace("?", "？")
