@@ -29,7 +29,7 @@ FPS = 30
 GAP, LEAD, TAIL = 0.6, 0.4, 1.1
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build" / "voice"
-WATERMARK = "試作版(仮絵・仮音声)"
+WATERMARK = "試作版(仮音声)"
 
 
 class Fmt:
@@ -204,15 +204,21 @@ def main():
     ap.add_argument("-o", "--out", default="output/out.mp4")
     ap.add_argument("--sheet")
     ap.add_argument("--vertical", action="store_true")
+    ap.add_argument("--placeholder", action="store_true", help="生成した絵を使わず仮絵で書き出す")
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
     fmt = Fmt(a.vertical)
     sb = yaml.safe_load(Path(a.storyboard).read_text(encoding="utf-8"))
     voices = sb.get("voices", {})
     cuts, mood = [], "light"
+    pattern = None if a.placeholder else sb.get("panel_images")  # 生成した絵があれば仮絵の代わりに使う
+    n = 0
     for page in sb.get("chapters") or sb["pages"]:
         mood = page.get("bgm") or mood
         for p in page["panels"]:
+            n += 1
+            if pattern and (ROOT / pattern.format(n)).exists():
+                p = dict(p, art={"image": str(ROOT / pattern.format(n))})
             c = plan_cut(p, voices, fmt)
             c["bgm"] = p.get("bgm", mood)
             cuts.append(c)

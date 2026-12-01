@@ -9,6 +9,8 @@
 #             kind: shout(叫び) / sfx(描き文字) / voice_only(読み上げのみ)
 #             pos=[横,縦] は絵の中の位置(0〜1)、tail=吹き出しのしっぽの向き、se=効果音
 title: 5千円の大当たり
+# Higgs Field で生成したコマ絵(n はコマの通し番号)。ファイルが無いコマは下の仮絵を使う
+panel_images: assets/generated/panels/c{:02d}.png
 voices:
   ナレ: {half_tone: 0, speed: 0.94}
   ユウタ: {half_tone: 1, speed: 1.0}
@@ -110,8 +112,8 @@ chapters:
           zoom: 1.2
           fx: [focus]
         lines:
-          - {who: ユウタ, kind: shout, text: "え!?当たった!?", pos: [0.2, 0.3], shake: true}
-          - {who: タカシ, text: "マジかよ!お前、初めてで大当たりかよ!", pos: [0.82, 0.3], tail: [1, 0.2], cols: 6}
+          - {who: ユウタ, kind: shout, text: "え!?当たった!?", pos: [0.06, 0.72], shake: true}
+          - {who: タカシ, text: "マジかよ!お前、初めてで大当たりかよ!", pos: [0.94, 0.72], tail: [-1, -0.3], cols: 6}
       - art:
           bg: {type: pachinko}
           items:
@@ -341,7 +343,7 @@ chapters:
         lines:
           - {kind: sfx, text: "ドクン", pos: [0.85, 0.8], size: 70, se: heartbeat}
           - {who: 母, text: "ユウタ……実家に、こんな督促状が届いたのよ……!", pos: [0.85, 0.3], tail: [-1, 0.3], cols: 7}
-          - {who: 母, kind: shout, text: "あなた、一体いくら借りてるの!?", pos: [0.15, 0.3], cols: 6}
+          - {who: 母, kind: shout, text: "あなた、一体いくら借りてるの!?", pos: [0.05, 0.75], cols: 6}
       - art:
           bg: {type: rain}
           items:
@@ -361,8 +363,8 @@ chapters:
           zoom: 1.2
           fx: [rain, focus]
         lines:
-          - {who: ミカ, kind: shout, text: "取り返すって何!?まだパチンコする気なの!?", pos: [0.2, 0.3], cols: 6, shake: true, se: don}
-          - {who: ミカ, text: "……もう無理。さよなら。", pos: [0.82, 0.7], tail: [-1, -0.3], cols: 6}
+          - {who: ミカ, kind: shout, text: "取り返すって何!?まだパチンコする気なの!?", pos: [0.05, 0.72], cols: 6, shake: true, se: don}
+          - {who: ミカ, text: "……もう無理。さよなら。", pos: [0.95, 0.78], tail: [-1, -0.3], cols: 6}
       - art:
           bg: {type: rain}
           items:
@@ -424,7 +426,7 @@ chapters:
           view: [500, 400]
           fx: [vignette]
         lines:
-          - {who: 闇金, text: "トイチだよ、トイチ。10日で1割な。", pos: [0.88, 0.22], tail: [-0.6, 0.7], cols: 7}
+          - {who: 闇金, text: "トイチだよ、トイチ。10日で1割な。", pos: [0.95, 0.75], tail: [-1, -0.3], cols: 7}
           - {text: "違法な闇金だと、わかっていた。"}
           - {text: "でも、もう俺に金を貸してくれるところは、ここしかなかった。"}
 
