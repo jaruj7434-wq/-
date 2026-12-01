@@ -1,6 +1,6 @@
 # 投稿用テキスト:saw_wiper_1.mp4(ふれるノコギリ刃にはさまれると2倍に増えるボール・失敗パターン)
 
-- 動画: assets/output/saw_wiper_1.mp4(1080x1920 / 60fps / 長さ 56.5秒 / H.264 + AAC・git 管理外)
+- 動画: assets/output/saw_wiper_1.mp4(1080x1920 / 60fps / 長さ 48.9秒 / H.264 + AAC・git 管理外)
 - 再生成: `python scripts/saw_wiper/saw_wiper.py render --seed 1`
 - 結末: 失敗(43.4秒の時間切れで849個)→ 幽霊 → 「Failed...」
 - 音量: 通常部分 約 -13.7dB

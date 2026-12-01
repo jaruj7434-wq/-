@@ -1,6 +1,6 @@
 # 投稿用テキスト:saw_wiper_0.mp4(ふれるノコギリ刃にはさまれると2倍に増えるボール・成功パターン)
 
-- 動画: assets/output/saw_wiper_0.mp4(1080x1920 / 60fps / 長さ 55.0秒 / H.264 + AAC・git 管理外)
+- 動画: assets/output/saw_wiper_0.mp4(1080x1920 / 60fps / 長さ 51.5秒 / H.264 + AAC・git 管理外)
 - 再生成: `python scripts/saw_wiper/saw_wiper.py render --seed 0`
 - 結末: 成功(42.47秒で1010個)→ 丸いわくが割れてボールが外へ飛び散る → 虹イルミ → 大当たり
 - 音量: 通常部分 約 -13.7dB
