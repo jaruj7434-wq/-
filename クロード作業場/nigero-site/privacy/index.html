@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>プライバシーポリシー | 逃げろ</title>
+<meta name="description" content="逃げろ のプライバシーポリシー">
+<meta name="theme-color" content="#050505">
+<meta property="og:type" content="website">
+<meta property="og:title" content="プライバシーポリシー | 逃げろ">
+<meta property="og:description" content="逃げろ のプライバシーポリシー">
+<meta property="og:image" content="../img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top"><a class="logo" href="../index.html">逃げろ</a><nav><a href="../index.html#stages">ステージ</a></nav></header>
+<main class="sec doc"><div class="wrap narrow">
+  <p class="eyebrow">PRIVACY</p><h2>プライバシーポリシー</h2>
+  <p>本サイト「逃げろ」は会員登録を行わず、名前やメールアドレスなどの個人情報を入力していただくことはありません。</p>
+  <h3>端末に保存する情報</h3>
+  <p>自己ベストや音のオン・オフなどの設定を、ブラウザの保存領域(localStorage)に保存します。これらは利用者の端末の中だけにあり、運営者に送られることはありません。</p>
+  <h3>アクセス解析・広告</h3>
+  <p>今後、アクセス解析や第三者配信の広告を利用する場合があります。その場合は、サービス名と Cookie の扱いをこのページに記載します。</p>
+  <h3>クレジット</h3>
+  <p>3D 表示:three.js(MIT License)/ フォント:しっぽり明朝 B1(SIL Open Font License 1.1)/ 画像・効果音・映像の一部は生成サービス Higgsfield で作成 / プログラムは AI(Claude)の補助を受けて制作。</p>
+  <p class="small">制定:2026年12月1日</p>
+</div></main>
+<footer class="foot">
+  <p class="foot-logo">逃げろ</p>
+  <p class="foot-links"><a href="../index.html#stages">ステージ</a><a href="../privacy/index.html">プライバシー</a><a href="https://yubisaki-kobo-games.pages.dev/" target="_blank" rel="noopener">ゆびさき工房</a></p>
+  <p class="small">実況・配信・動画投稿は自由です(収益化も可)。ホラー表現と大きな音があります。</p>
+  <p class="small">© ゆびさき工房</p>
+</footer>
+<script>
+// 画面に入ったら、ふっと浮かび上がる
+(function () {
+  var els = document.querySelectorAll('.rise');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: 0.15 });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
+</body>
+</html>

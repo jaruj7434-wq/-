@@ -1,0 +1,153 @@
+/* 「逃げろ」専用サイト:深夜の病院。黒と、警告の赤 */
+:root {
+  --bg: #050505;
+  --panel: #0c0c0d;
+  --line: rgba(233, 228, 220, 0.12);
+  --ink: #e9e4dc;
+  --sub: #8f897f;
+  --red: #d8312c;
+  --red-hi: #ff3b2f;
+  --gold: #f2c14e;
+  --font: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-weight: 500; line-height: 1.8; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { width: min(1080px, 100% - 32px); margin: 0 auto; }
+.narrow { width: min(720px, 100% - 32px); }
+.center { text-align: center; }
+.small { font-size: 12px; color: var(--sub); }
+
+/* フィルムの粒子(ずっと細かく動く) */
+.grain {
+  position: fixed; inset: -50%; z-index: 100; pointer-events: none; opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.6s steps(4) infinite;
+}
+@keyframes grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } }
+
+/* 上のバー */
+.top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 14px; }
+.top .logo { font-weight: 800; font-size: 20px; color: var(--red); text-decoration: none; letter-spacing: 0.15em; text-shadow: 0 0 12px rgba(216, 49, 44, 0.5); }
+.top nav a { margin-left: 18px; font-size: 13px; text-decoration: none; color: var(--sub); letter-spacing: 0.15em; }
+.top nav a:hover { color: var(--ink); }
+
+/* ヒーロー:ちらつく廊下の映像 */
+.hero { position: relative; min-height: 100svh; display: grid; place-items: center; overflow: hidden; text-align: center; padding: 90px 16px 80px; }
+.hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.55) contrast(1.15) saturate(0.8); transform: scale(1.06); animation: breathe 9s ease-in-out infinite; }
+.hero-bg.port { display: none; }
+@media (max-aspect-ratio: 3/4) { .hero-bg.land { display: none; } .hero-bg.port { display: block; } }
+@keyframes breathe { 50% { transform: scale(1.1); } }
+.hero-shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0.75) 75%), linear-gradient(180deg, rgba(5, 5, 5, 0.3) 0%, rgba(5, 5, 5, 0) 30%, rgba(5, 5, 5, 0.2) 70%, var(--bg) 100%); }
+.hero-pulse { position: absolute; inset: 0; box-shadow: inset 0 0 160px rgba(150, 0, 0, 0.55); animation: pulse 2.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.85; } }
+.hero-in { position: relative; z-index: 2; max-width: 920px; }
+.warn { margin: 0; font-size: 11px; letter-spacing: 0.5em; color: rgba(255, 210, 204, 0.75); animation: blink 1.2s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.25; } }
+.title {
+  position: relative; margin: 0.05em 0 0; font-weight: 800; line-height: 1; letter-spacing: 0.06em;
+  font-size: clamp(92px, 26vw, 200px); color: var(--red); white-space: nowrap;
+  text-shadow: 0 0 22px rgba(255, 40, 30, 0.65), 0 0 60px rgba(216, 49, 44, 0.35), 0 4px 0 rgba(0, 0, 0, 0.6);
+  animation: flicker 5.5s infinite;
+}
+/* ときどき切れかけの蛍光灯のように消え、横にずれる */
+@keyframes flicker {
+  0%, 18%, 22%, 54%, 56%, 100% { opacity: 1; transform: none; }
+  19% { opacity: 0.25; transform: translateX(-4px); }
+  21% { opacity: 0.85; transform: translateX(3px); }
+  55% { opacity: 0.4; }
+}
+.title::after { content: attr(data-text); position: absolute; inset: 0; color: rgba(120, 200, 255, 0.35); mix-blend-mode: screen; transform: translate(3px, 0); clip-path: inset(48% 0 38% 0); animation: glitch 4.2s steps(1) infinite; }
+@keyframes glitch { 0%, 88%, 100% { opacity: 0; } 89% { opacity: 1; clip-path: inset(20% 0 66% 0); } 92% { opacity: 1; clip-path: inset(60% 0 22% 0); transform: translate(-5px, 0); } 95% { opacity: 0; } }
+.sub { margin: 14px 0 34px; font-size: 14px; letter-spacing: 0.25em; color: var(--ink); opacity: 0.85; }
+.btn-run {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 40px; min-width: min(320px, 100%);
+  color: #fff; text-decoration: none; border: 1px solid rgba(255, 59, 47, 0.8); background: rgba(150, 10, 6, 0.35);
+  box-shadow: 0 0 24px rgba(216, 49, 44, 0.35), inset 0 0 18px rgba(216, 49, 44, 0.25); transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.btn-run:hover, .btn-run:focus-visible { background: var(--red); box-shadow: 0 0 40px rgba(255, 59, 47, 0.7); transform: translateY(-2px); outline: none; }
+.btn-run-main { font-size: 24px; font-weight: 800; letter-spacing: 0.3em; }
+.btn-run-sub { font-size: 12px; letter-spacing: 0.04em; opacity: 0.85; }
+.caution { margin-top: 18px; font-size: 12px; color: var(--sub); letter-spacing: 0.08em; }
+.scroll { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 2; color: var(--sub); text-decoration: none; font-size: 12px; animation: drop 1.8s ease-in-out infinite; }
+@keyframes drop { 50% { transform: translate(-50%, 6px); opacity: 0.4; } }
+
+/* 警告テープ */
+.tape { overflow: hidden; background: repeating-linear-gradient(-45deg, #b8231d 0 18px, #170404 18px 36px); padding: 4px 0; transform: rotate(-1.2deg) scale(1.03); box-shadow: 0 0 30px rgba(216, 49, 44, 0.3); }
+.tape-in { white-space: nowrap; display: inline-block; padding: 4px 0; background: #070303; color: var(--red-hi); font-weight: 800; font-size: 13px; letter-spacing: 0.4em; animation: tape 22s linear infinite; }
+@keyframes tape { to { transform: translateX(-50%); } }
+
+/* セクション */
+.sec { padding: 96px 0; position: relative; }
+.eyebrow { margin: 0; font-size: 11px; letter-spacing: 0.5em; color: var(--red); }
+h2 { margin: 6px 0 10px; font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: 0.12em; }
+h3 { margin: 0; }
+.lead { color: var(--sub); margin: 0 0 36px; }
+
+/* ステージ */
+.stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.stage { display: block; background: var(--panel); border: 1px solid var(--line); text-decoration: none; position: relative; overflow: hidden; transition: border-color 0.25s, transform 0.25s; }
+a.stage:hover, a.stage:focus-visible { border-color: rgba(255, 59, 47, 0.7); transform: translateY(-3px); outline: none; }
+.stage-img { position: relative; aspect-ratio: 3 / 4; overflow: hidden; background: #000; }
+.stage-img img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s, filter 0.6s; filter: brightness(0.85); }
+a.stage:hover .stage-img img { transform: scale(1.05); filter: brightness(1); }
+.stage-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 50%, rgba(12, 12, 13, 0.95) 100%); }
+.stage-body { padding: 16px 18px 20px; position: relative; }
+.stage-night { margin: 0; font-size: 12px; letter-spacing: 0.3em; color: var(--red); }
+.stage h3 { font-size: 26px; letter-spacing: 0.12em; font-weight: 800; }
+.stage-hint { margin: 4px 0 14px; color: var(--sub); font-size: 13px; }
+.stage-meta { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--gold); }
+.chip { font-size: 11px; letter-spacing: 0.15em; padding: 2px 10px; border: 1px solid var(--line); color: var(--sub); }
+.chip.red { border-color: rgba(255, 59, 47, 0.7); color: #fff; background: rgba(216, 49, 44, 0.35); }
+.locked .stage-img { background: #070707; }
+.static { position: absolute; inset: -20%; opacity: 0.22; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='turbulence' baseFrequency='1.2' numOctaves='1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); animation: grain 0.35s steps(3) infinite; }
+.q { position: absolute; inset: 0; display: grid; place-items: center; font-size: 80px; font-weight: 800; color: rgba(216, 49, 44, 0.25); }
+.locked h3 { color: rgba(233, 228, 220, 0.5); }
+
+/* 遊び方 */
+.how { background: linear-gradient(180deg, var(--bg), #0a0606 50%, var(--bg)); }
+.steps { list-style: none; padding: 0; margin: 28px 0 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; counter-reset: n; }
+.steps li { border: 1px solid var(--line); padding: 20px; display: grid; gap: 6px; background: rgba(12, 12, 13, 0.7); }
+.steps .ic { width: 40px; height: 40px; color: var(--red-hi); }
+.steps b { font-size: 17px; letter-spacing: 0.08em; }
+.steps li > span:last-child { font-size: 13px; color: var(--sub); }
+
+.yt, .notice { text-align: center; }
+.btn-ghost { display: inline-block; margin-top: 10px; padding: 12px 28px; border: 1px solid var(--line); text-decoration: none; letter-spacing: 0.2em; }
+.btn-ghost:hover { border-color: var(--red); color: #fff; }
+.notice { padding: 56px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--sub); font-size: 13px; }
+
+/* 文章ページ */
+.doc { padding-top: 120px; }
+.doc h3 { margin: 28px 0 6px; font-size: 17px; color: var(--ink); }
+.doc p { color: #c9c3b9; }
+
+/* フッター */
+.foot { padding: 56px 16px calc(40px + env(safe-area-inset-bottom, 0px)); text-align: center; }
+.foot-logo { margin: 0; font-size: 34px; font-weight: 800; color: var(--red); letter-spacing: 0.15em; }
+.foot-links a { margin: 0 10px; font-size: 13px; color: var(--sub); text-decoration: none; }
+.foot-links a:hover { color: var(--ink); }
+
+/* 画面に入ったら浮かび上がる */
+.rise { opacity: 0; transform: translateY(18px); transition: opacity 0.9s, transform 0.9s; }
+.rise.in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .rise { opacity: 1; transform: none; }
+}
+
+/* スマホ:遊べるステージは大きく、近日公開は2列に */
+@media (max-width: 600px) {
+  .stages { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stage:not(.locked) { grid-column: 1 / -1; }
+  .locked .stage-img { aspect-ratio: 1 / 1; }
+  .locked .stage-body { padding: 12px; }
+  .locked h3 { font-size: 18px; }
+  .locked .stage-hint { font-size: 11px; }
+  .q { font-size: 54px; }
+}

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ページが見つかりません | 逃げろ</title>
+<meta name="description" content="ページが見つかりません">
+<meta name="theme-color" content="#050505">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ページが見つかりません | 逃げろ">
+<meta property="og:description" content="ページが見つかりません">
+<meta property="og:image" content="img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<main class="sec doc"><div class="wrap narrow center">
+  <p class="eyebrow">404</p><h2>……ここには、何もない。</h2>
+  <p>ページが見つかりません。</p>
+  <p><a class="btn-ghost" href="/index.html">逃げ道へ戻る</a></p>
+</div></main>
+<footer class="foot">
+  <p class="foot-logo">逃げろ</p>
+  <p class="foot-links"><a href="index.html#stages">ステージ</a><a href="privacy/index.html">プライバシー</a><a href="https://yubisaki-kobo-games.pages.dev/" target="_blank" rel="noopener">ゆびさき工房</a></p>
+  <p class="small">実況・配信・動画投稿は自由です(収益化も可)。ホラー表現と大きな音があります。</p>
+  <p class="small">© ゆびさき工房</p>
+</footer>
+<script>
+// 画面に入ったら、ふっと浮かび上がる
+(function () {
+  var els = document.querySelectorAll('.rise');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: 0.15 });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
+</body>
+</html>

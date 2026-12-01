@@ -1772,6 +1772,15 @@ import * as THREE from 'three';
       auto(m) { auto = m; },
       manual(on) { manualMode = on; manualT = performance.now() / 1000; },
       step(dt) { manualT += dt; update(dt); render3D(manualT, dt); draw(manualT); if (!cutVid.hidden) cutVid.style.transform = ''; },
+      // サイトの背景動画用:タイトル画面の3Dだけを、決まった大きさで n コマ書き出す
+      frames(w, h, n, dt, ns) {
+        manualMode = true; if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        const out = [];
+        for (let i = 0; i < n; i++) { manualT += dt; update(dt); render3D(manualT, dt); out.push(gl.toDataURL('image/jpeg', 0.9)); }
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize(); manualMode = false;
+        return out;
+      },
       // カバー画像用:好きな大きさで3D画面だけを描いて画像にする(看護師の距離 ns)
       shot(w, h, ns) {
         if (ns != null) { NU.s = ns; NU.mode = 'stand'; }

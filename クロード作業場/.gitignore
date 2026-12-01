@@ -18,3 +18,8 @@ assets/source/
 !site/**/*.webm
 !src/tousou/tex/*.jpg
 !src/tousou/tex/*.png
+!nigero-site/**/*.jpg
+!nigero-site/**/*.png
+!nigero-site/**/*.mp3
+!nigero-site/**/*.mp4
+!nigero-site/**/*.webm
