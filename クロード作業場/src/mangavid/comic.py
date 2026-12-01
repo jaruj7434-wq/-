@@ -1,0 +1,255 @@
+"""参考動画と同じ「1コマずつ進む」形式で書き出す。
+
+- 黒背景の中央にコマの絵を1枚表示し、左右の余白に縦書きのナレーション枠を置く
+- 吹き出しは絵の上に、セリフに合わせて1つずつ積み上がる
+- セリフを読み終えたら次のコマへ切り替える(ハードカット)
+
+使い方(クロード作業場/ で実行):
+    python3 -m src.mangavid.comic storyboard/01_借金するとどうなる.yaml -o output/01.mp4
+    python3 -m src.mangavid.comic storyboard/01_借金するとどうなる.yaml --sheet output/cuts.jpg
+    python3 -m src.mangavid.comic ... --vertical    # 9:16 縦型で書き出す
+"""
+import argparse
+import random
+import subprocess
+import tempfile
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import yaml
+from PIL import Image
+
+from . import art as AR
+from . import audio as A
+from . import text as T
+from .page import (NARRATOR, ease, ease_out_back, narration_box, oval_balloon, sfx_image, spiky_balloon)
+
+FPS = 30
+GAP, LEAD, TAIL = 0.4, 0.35, 0.7
+ROOT = Path(__file__).resolve().parents[2]
+CACHE = ROOT / "build" / "voice"
+WATERMARK = "試作版(仮絵・仮音声)"
+
+
+class Fmt:
+    def __init__(self, vertical=False):
+        if vertical:
+            self.W, self.H = 1080, 1920
+            self.art = (40, 250, 1000, 1000)          # x, y, w, h
+            self.narr_area = [(1040, 1290, "right")]  # 絵の下に置く
+        else:
+            self.W, self.H = 1920, 1080
+            self.art = (360, 40, 1200, 1000)
+            self.narr_area = [(1895, 60, "right"), (25, 60, "left")]  # 右余白 → 左余白
+
+
+# ---------------------------------------------------------------- カット計画
+def plan_cut(panel, voices, fmt: Fmt):
+    ax, ay, aw, ah = fmt.art
+    art_img = AR.render_panel_art(panel.get("art", {}), aw, ah).convert("RGB")
+    els, voice_ev, se_ev, shakes = [], [], [], []
+    t = LEAD
+    narr_count = 0
+    for ln in panel.get("lines", []):
+        who = ln.get("who", NARRATOR)
+        kind = ln.get("kind") or ("narration" if who == NARRATOR else "speech")
+        img, x, y, anim = None, 0, 0, "none"
+        if kind == "narration":
+            ti = T.vertical(ln["text"], 42, 13)
+            img = narration_box(ti)
+            area = fmt.narr_area[narr_count % len(fmt.narr_area)]
+            ax0, ay0, side = area
+            x = ax0 - img.width if side == "right" else ax0
+            y = ay0
+            if len(fmt.narr_area) == 1 and narr_count:  # 縦型:2つ目以降は左へ並べる
+                prev = [e for e in els if e["kind"] == "narration"]
+                x = prev[-1]["x"] - img.width - 12
+            narr_count += 1
+            anim = "fade"
+        elif kind in ("speech", "shout"):
+            if kind == "shout":
+                img = spiky_balloon(T.vertical(ln["text"], 52, ln.get("cols", 6), stroke=2, stroke_fill=(20, 20, 24)))
+            else:
+                img = oval_balloon(T.vertical(ln["text"], 40, ln.get("cols", 7)), tuple(ln.get("tail", [0, 1])))
+            cx, cy = ax + aw * ln["pos"][0], ay + ah * ln["pos"][1]
+            x, y = cx - img.width / 2, cy - img.height / 2
+            anim = "pop"
+        elif kind == "sfx":
+            img = sfx_image(ln["text"], int(ln.get("size", 70) * 0.75), ln.get("color", (255, 255, 255)),
+                            ln.get("rotate", -8))
+            cx, cy = ax + aw * ln["pos"][0], ay + ah * ln["pos"][1]
+            x, y = cx - img.width / 2, cy - img.height / 2
+            anim = "stamp"
+        if img is not None:
+            x = max(0, min(fmt.W - img.width, x))
+            y = max(0, min(fmt.H - img.height, y))
+            els.append(dict(img=img, x=int(x), y=int(y), t=t, anim=anim, kind=kind))
+        if ln.get("se"):
+            se_ev.append((t + ln.get("se_delay", -0.05), ln["se"]))
+        if ln.get("shake"):
+            shakes.append(t)
+        if kind == "sfx":
+            if not ln.get("se"):
+                se_ev.append((t, "don"))
+            t += ln.get("hold", 0.7)
+            continue
+        v = voices.get(who, {})
+        audio = A.tts(ln["text"].replace("\n", ""), CACHE, v.get("half_tone", 0), v.get("speed", 1.0))
+        voice_ev.append((t, audio))
+        if anim == "pop":
+            se_ev.append((t - 0.03, "pop"))
+        t += len(audio) / A.SR + GAP
+    t += TAIL - GAP + panel.get("hold", 0.0)
+    if not panel.get("lines"):
+        t += 1.5
+    frames = int(round(t * FPS))
+    kb = panel.get("kb", [1.0, 1.05])
+    return dict(art=art_img, els=els, voice=voice_ev, se=se_ev, shakes=shakes, frames=frames, dur=frames / FPS,
+                kb=kb)
+
+
+def frame(cut, t, fmt: Fmt, wm):
+    W, H = fmt.W, fmt.H
+    ax, ay, aw, ah = fmt.art
+    canvas = Image.new("RGB", (W, H), (0, 0, 0))
+    sx = sy = 0
+    for st in cut["shakes"]:
+        if st <= t < st + 0.45:
+            k = 1 - (t - st) / 0.45
+            rnd = random.Random(int(t * FPS))
+            sx, sy = int(rnd.uniform(-18, 18) * k), int(rnd.uniform(-18, 18) * k)
+    # 絵:ゆっくりズーム(ケンバーンズ)
+    z0, z1 = cut["kb"]
+    z = z0 + (z1 - z0) * (t / cut["dur"])
+    art = cut["art"]
+    cw, ch = aw / z, ah / z
+    view = art.crop((int((aw - cw) / 2), int((ah - ch) / 2), int((aw + cw) / 2), int((ah + ch) / 2)))
+    canvas.paste(view.resize((aw, ah), Image.BILINEAR), (ax + sx, ay + sy))
+    for e in cut["els"]:
+        if e["t"] > t:
+            continue
+        dur = {"fade": 0.25, "pop": 0.2, "stamp": 0.18}[e["anim"]]
+        k = min(1.0, (t - e["t"]) / dur)
+        img = e["img"]
+        if k >= 1:
+            canvas.paste(img, (e["x"] + sx, e["y"] + sy), img)
+            continue
+        if e["anim"] == "fade":
+            im2 = img.copy()
+            a = ease(k)
+            im2.putalpha(im2.getchannel("A").point(lambda v: int(v * a)))
+            canvas.paste(im2, (e["x"] + sx, e["y"] + sy), im2)
+            continue
+        sc = max(0.05, ease_out_back(k)) if e["anim"] == "pop" else 1.7 - 0.7 * ease(k)
+        nw, nh = max(1, int(img.width * sc)), max(1, int(img.height * sc))
+        im2 = img.resize((nw, nh), Image.BILINEAR)
+        cx, cy = e["x"] + img.width / 2, e["y"] + img.height / 2
+        canvas.paste(im2, (int(cx - nw / 2) + sx, int(cy - nh / 2) + sy), im2)
+    canvas.paste(wm, (W - wm.width - 16, H - wm.height - 10), wm)
+    return canvas
+
+
+def render_chunk(args):
+    idx, cuts, fmt_vertical, out = args
+    fmt = Fmt(fmt_vertical)
+    wm = T.horizontal(WATERMARK, 22, fill=(130, 130, 130))
+    cmd = ["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{fmt.W}x{fmt.H}", "-r",
+           str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", str(out)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    for c in cuts:
+        for f in range(c["frames"]):
+            proc.stdin.write(frame(c, f / FPS, fmt, wm).tobytes())
+    proc.stdin.close()
+    proc.wait()
+    return idx
+
+
+def mix(cuts, starts, total):
+    n = int((total + 1) * A.SR)
+    voice, fx, music = (np.zeros(n, np.float32) for _ in range(3))
+
+    def add(buf, x, t, g=1.0):
+        i = int(max(0, t) * A.SR)
+        e = min(n, i + len(x))
+        if i < n:
+            buf[i:e] += x[: e - i] * g
+
+    spans = []
+    for c, s in zip(cuts, starts):
+        m = c["bgm"]
+        if spans and spans[-1][0] == m:
+            spans[-1][2] = s + c["dur"]
+        else:
+            spans.append([m, s, s + c["dur"]])
+    for m, s, e in spans:
+        x = A.bgm(m, e - s + 1.0)
+        fl = int(A.SR * 1.0)
+        x[:fl] *= np.linspace(0, 1, fl)
+        x[-fl:] *= np.linspace(1, 0, fl)
+        add(music, x, s - 0.5)
+    for c, s in zip(cuts, starts):
+        for t, x in c["voice"]:
+            add(voice, x, s + t)
+        for t, name in c["se"]:
+            add(fx, A.se(name), s + t, 0.6 if name == "pop" else 0.8)
+    env = np.convolve(np.abs(voice), np.ones(4800) / 4800, mode="same")
+    duck = 1 - 0.5 * np.clip(env / 0.05, 0, 1)
+    return voice + fx * 0.7 + music * 0.45 * duck
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("storyboard")
+    ap.add_argument("-o", "--out", default="output/out.mp4")
+    ap.add_argument("--sheet")
+    ap.add_argument("--vertical", action="store_true")
+    ap.add_argument("--jobs", type=int, default=4)
+    a = ap.parse_args()
+    fmt = Fmt(a.vertical)
+    sb = yaml.safe_load(Path(a.storyboard).read_text(encoding="utf-8"))
+    voices = sb.get("voices", {})
+    cuts, mood = [], "light"
+    for page in sb["pages"]:
+        mood = page.get("bgm") or mood
+        for p in page["panels"]:
+            c = plan_cut(p, voices, fmt)
+            c["bgm"] = p.get("bgm", mood)
+            cuts.append(c)
+    starts = list(np.cumsum([0] + [c["dur"] for c in cuts])[:-1])
+    total = sum(c["dur"] for c in cuts)
+    print(f"コマ数 {len(cuts)} / 合計 {total:.1f} 秒")
+    if a.sheet:
+        wm = T.horizontal(WATERMARK, 22, fill=(130, 130, 130))
+        tw = 384 if not a.vertical else 216
+        th = int(tw * fmt.H / fmt.W)
+        cols = 6
+        sheet = Image.new("RGB", (tw * cols, th * (-(-len(cuts) // cols))), (40, 40, 40))
+        for i, c in enumerate(cuts):
+            im = frame(c, c["dur"] - 0.05, fmt, wm).resize((tw, th))
+            sheet.paste(im, ((i % cols) * tw, (i // cols) * th))
+        Path(a.sheet).parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(a.sheet, quality=88)
+        print("コマ一覧:", a.sheet)
+        return
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    n = a.jobs * 2
+    chunks = [cuts[i * len(cuts) // n:(i + 1) * len(cuts) // n] for i in range(n)]
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        jobs = [(i, ch, a.vertical, td / f"c{i:03d}.mp4") for i, ch in enumerate(chunks) if ch]
+        with Pool(a.jobs) as pool:
+            for i in pool.imap_unordered(render_chunk, jobs):
+                print(f"  ブロック {i + 1}/{len(jobs)} 完了", flush=True)
+        (td / "list.txt").write_text("".join(f"file '{j[3]}'\n" for j in jobs))
+        A.write_wav(td / "mix.wav", mix(cuts, starts, total))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(td / "list.txt"),
+                        "-i", str(td / "mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                        "-shortest", "-movflags", "+faststart", str(out)], check=True)
+    print("書き出し:", out)
+
+
+if __name__ == "__main__":
+    main()
