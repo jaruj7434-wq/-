@@ -12,3 +12,7 @@ assets/source/
 
 # OS / エディタ
 .DS_Store
+
+# クロード作業場のビルド用キャッシュ
+build/
+__pycache__/

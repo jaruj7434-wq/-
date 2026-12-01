@@ -1,0 +1,4 @@
+pyyaml
+Pillow
+numpy
+pyopenjtalk-plus
