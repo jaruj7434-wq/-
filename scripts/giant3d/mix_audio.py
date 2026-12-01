@@ -19,9 +19,10 @@ def load(name):
 S = {n: load(n) for n in ['run_dirt', 'run_conc', 'breath_run', 'pant', 'breath_calm', 'jungle', 'river', 'waterfall', 'splash', 'underwater',
                          'chest', 'gorilla', 'giantsteps', 'trex', 'monster', 'volcano', 'lava', 'tunnel', 'city', 'octo', 'debris', 'wind',
                          'birds', 'drink', 'whoosh', 'rumble',
-                         'roar_deep', 'roar_screech', 'roar_yell', 'scream_deep', 'growl', 'heavysteps', 'bigstep', 'crash', 'collapse', 'slimy', 'rain']}
+                         'roar_deep', 'roar_screech', 'roar_yell', 'scream_deep', 'growl', 'heavysteps', 'bigstep', 'crash', 'collapse', 'slimy', 'rain',
+                         'bgm1', 'bgm2', 'bgm3', 'bgm_end', 'pop', 'alert', 'jingle', 'fanfare']}
 # ループ素材（環境音・足音・息）は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
-for n in ['run_dirt', 'run_conc', 'breath_run', 'breath_calm', 'jungle', 'river', 'waterfall', 'volcano', 'lava', 'tunnel', 'city', 'birds', 'rain']:
+for n in ['run_dirt', 'run_conc', 'breath_run', 'breath_calm', 'jungle', 'river', 'waterfall', 'volcano', 'lava', 'tunnel', 'city', 'birds', 'rain', 'bgm1', 'bgm2', 'bgm3', 'bgm_end']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -223,6 +224,26 @@ for t0 in (275.4, 301.2): place(fade(cut('rumble', 1.0, 5.0), 0.1, 1.5), t0, -6)
 
 # ===================== v10：画面演出の効果音（黒画面の切り替え） =====================
 for t0 in (0.6, 144.2, 272.2, 370.2): place(fade(cut('whoosh', 0.0, 1.6), 0.01, 0.4), t0 - 0.1, -4)   # 黒画面＋集中線
+
+
+# ===================== v12：ステージごとのBGM =====================
+M = -11   # BGMの基本音量（効果音より控えめに）
+bed('bgm1', [(0.3, -90), (2.5, M), (110, M), (119, M - 4), (139, M - 6), (144.6, -90)])
+bed('bgm2', [(143.8, -90), (146.5, M), (240, M), (251, M - 2), (266, M - 5), (272.6, -90)])
+bed('bgm3', [(271.8, -90), (274.5, M), (356, M + 1), (369, M + 1), (370.6, -90)])
+bed('bgm_end', [(370.0, -90), (371.2, M + 1), (384, M + 1), (388, -90)])
+
+# ===================== v12：テロップの効果音 =====================
+pop = fade(S['pop'][:int(0.6 * SR)], 0.002, 0.15)
+alert = fade(cut('alert', 0.0, 0.9), 0.005, 0.3)
+jingle = fade(S['jingle'][:int(2.6 * SR)], 0.005, 0.4)
+GAIN = {'rv': (pop, -6, 1.0), 'seg': (pop, -8, 1.0), 'ev': (pop, -8, 1.12), 'side': (pop, -8, 1.12), 'rep': (pop, -15, 1.25), 'warn': (alert, -11, 1.0), 'praise': (jingle, -7, 1.0)}
+last = -9
+for t0, kind in sorted(d['CUES']):
+    if kind not in GAIN or t0 - last < 0.35: continue
+    x, g, r = GAIN[kind]
+    place(resample(x, r) if r != 1 else x, t0, g); last = t0
+place(fade(S['fanfare'], 0.005, 0.5), 370.3, -3)   # FINISH!!
 
 # ===================== マスター：簡易リミッター → 書き出し =====================
 mx = np.abs(out).max(); print('peak before', mx)
