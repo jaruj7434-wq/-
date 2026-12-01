@@ -95,7 +95,8 @@ def plan_cut(panel, voices, fmt: Fmt):
             t += ln.get("hold", 0.7)
             continue
         v = voices.get(who, {})
-        audio = A.tts(ln["text"].replace("\n", ""), CACHE, v.get("half_tone", 0), v.get("speed", 1.0))
+        audio = A.tts(ln["text"].replace("\n", ""), CACHE, v.get("half_tone", 0), v.get("speed", 1.0),
+                      yomi=ln.get("yomi"))
         voice_ev.append((t, audio))
         if anim == "pop":
             se_ev.append((t - 0.03, "pop"))

@@ -8,16 +8,23 @@ import numpy as np
 SR = 48000
 
 
-def tts(text: str, cache_dir: Path, half_tone: float = 0.0, speed: float = 1.0) -> np.ndarray:
-    """pyopenjtalk で読み上げ音声を作る(結果はキャッシュ)。float32 モノラル -1〜1。"""
+def tts(text: str, cache_dir: Path, half_tone: float = 0.0, speed: float = 1.0, yomi: str | None = None) -> np.ndarray:
+    """pyopenjtalk で読み上げ音声を作る(結果はキャッシュ)。float32 モノラル -1〜1。
+
+    yomi(ひらがなの読み)があれば、その読みと区切りどおりに読む。アクセントは text から取る。
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
-    key = hashlib.md5(f"{text}|{half_tone}|{speed}".encode()).hexdigest()[:16]
+    key = hashlib.md5(f"{text}|{half_tone}|{speed}|{yomi}".encode()).hexdigest()[:16]
     path = cache_dir / f"{key}.npy"
     if path.exists():
         return np.load(path)
     import pyopenjtalk
 
-    x, sr = pyopenjtalk.tts(text, speed=speed, half_tone=half_tone)
+    if yomi:
+        from .yomi import synth
+        x, sr = synth(text, yomi, speed=speed, half_tone=half_tone)
+    else:
+        x, sr = pyopenjtalk.tts(text, speed=speed, half_tone=half_tone)
     x = x.astype(np.float32)
     if sr != SR:
         idx = np.arange(0, len(x), sr / SR)
