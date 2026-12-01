@@ -142,9 +142,7 @@ def build():
     C("s00_a", "BG_CLIFF_NIGHT", ambience="wind", fade_in=1.5, lead=1.6, snow=SNOW_OUT,
       cam=((1.08, 800, 760), (1.2, 920, 700)), stage_fx=[fx.fx_footprints(0.15, 0.85, 5.5)],
       lines=[N("足跡は、一人分だった。", pause=0.5), N("窓の下から、まっすぐ崖へ。", pause=0.4)])
-    C("s00_b", "BG_CLIFF_NIGHT", ambience="wind", lead=0.8, tail=2.2, snow=SNOW_OUT,
-      cam=((1.7, 1030, 700), (1.85, 1040, 680)), stage_fx=[fx.fx_footprints(1, 1)],
-      lines=[N("そして、ここで途切れていた。")], sfx=[(3.4, "ghost", 1.0)], drone=True)
+    # s00_b(「そして、ここで途切れていた。」)はユーザー指示で削除(2026-12-01)
     five = {n: A(560 + i * 200, 900, 0.72, 0, tint=0.93) for i, n in enumerate(["クロダ", "タカギ", "サエキ", "ヨシノ", "アズサ"])}
     C("s00_c", "BG_HUT_LIVING", tone="dark", ambience="wind", lead=0.6, actors=five,
       cam=((1.0, 960, 540), (1.06, 960, 560)), vignette=0.9, drone=True,
