@@ -126,6 +126,9 @@ def bgm(mood: str, sec: float) -> np.ndarray:
     elif mood == "danger":
         prog = [[38, 44, 50], [39, 45, 51]]
         bar = 1.6
+    elif mood == "sad":
+        prog = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 55, 59]]
+        bar = 3.2
     else:  # hope
         prog = [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]]
         bar = 2.6
@@ -135,10 +138,10 @@ def bgm(mood: str, sec: float) -> np.ndarray:
         c = _chord([note(m) for m in ch], bar + 0.6, amp=0.5, attack=0.5)
         end = min(n, pos + len(c))
         out[pos:end] += c[: end - pos]
-        if mood in ("tense", "danger", "hope", "light"):  # 刻み・アルペジオ
+        if mood in ("tense", "danger", "hope", "light", "sad"):  # 刻み・アルペジオ
             step = bar / 8
             for k in range(8):
-                m = ch[k % len(ch)] + (12 if mood in ("hope", "light") else 0)
+                m = ch[k % len(ch)] + (12 if mood in ("hope", "light", "sad") else 0)
                 tt = np.arange(int(SR * step * 0.9)) / SR
                 p = np.sin(2 * np.pi * note(m) * tt) * _env(len(tt), 0.005, 0.12) * (0.18 if mood == "hope" else 0.14)
                 st = pos + int(k * step * SR)
