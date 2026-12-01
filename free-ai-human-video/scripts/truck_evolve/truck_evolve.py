@@ -65,9 +65,9 @@ DROP_Y = NECK_TOP - 30
 DROP_START = float(os.environ.get("DROP_START", 0.9))
 DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
-BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.82)), 0.4   # よくはずむ
+BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.9)), 0.4   # とてもよくはずむ
 GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 52.5))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -87,6 +87,52 @@ def flask_points():
 
 def drop_every(t):
     return max(DROP_END, DROP_START - (DROP_START - DROP_END) * t / DROP_RAMP)
+
+
+WIDTHS = [62, 82, 108, 140, 192, 240, 300]   # 乗り物の横はば(px)。段階が上がるほど大きい
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "truck_evolve")
+_SPR = {}
+
+
+def _hull(pts):
+    pts = sorted(set(pts))
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0:
+            lo.pop()
+        lo.append(p)
+    for p in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0:
+            hi.pop()
+        hi.append(p)
+    return lo[:-1] + hi[:-1]
+
+
+def sprite(st):
+    """Higgs Field で作った乗り物の写真(背景透明)。切り抜いた絵と、物理用の凸包(重心が原点)。"""
+    if st not in _SPR:
+        from PIL import Image
+        im = Image.open(os.path.join(ASSETS, f"car{st + 1}.png")).convert("RGBA")
+        im = im.crop(im.getbbox())
+        a = np.asarray(im).astype(np.float32) / 255.0
+        h, w = a.shape[:2]
+        sc = WIDTHS[st] / w
+        ys, xs = np.nonzero(a[::4, ::4, 3] > 0.4)
+        hull = _hull([(float(x * 4) * sc, float(y * 4) * sc) for x, y in zip(xs, ys)])
+        cx = sum(p[0] for p in hull) / len(hull)
+        cy = sum(p[1] for p in hull) / len(hull)
+        poly = [(x - cx, y - cy) for x, y in hull]
+        out = []
+        for p in poly:   # 点を間引く
+            if not out or math.dist(p, out[-1]) >= 6:
+                out.append(p)
+        while len(out) > 24:
+            out = out[::2]
+        _SPR[st] = {"poly": out, "arr": a, "scale": sc, "offset": (cx, cy), "surf": None}
+    return _SPR[st]
 
 
 # ---------------------------------------------------------------- シミュレーション
@@ -122,13 +168,13 @@ class Game:
             self.pairs.append((a.body, b.body))
         return True
 
-    def add(self, st, x, y, vx=0.0, vy=0.0, w=0.0):
-        r = RADII[st]
-        mass = (r / RADII[0]) ** 2
-        b = pymunk.Body(mass, pymunk.moment_for_circle(mass, 0, r))
-        b.position = (x, y)
+    def add(self, st, x, y, vx=0.0, vy=0.0, w=0.0, ang=0.0):
+        poly = sprite(st)["poly"]
+        mass = (WIDTHS[st] / WIDTHS[0]) ** 2
+        b = pymunk.Body(mass, pymunk.moment_for_poly(mass, poly))
+        b.position, b.angle = (x, y), ang
         b.velocity, b.angular_velocity = (vx, vy), w
-        s = pymunk.Circle(b, r)
+        s = pymunk.Poly(b, poly, radius=3)   # 乗り物の写真の形(凸包)そのままの当たり判定
         s.elasticity, s.friction = BALL_E, BALL_F
         s.collision_type = 10 + st
         self.space.add(b, s)
@@ -142,7 +188,7 @@ class Game:
         if self.result is None and self.t >= self.next_drop:
             self.next_drop += drop_every(self.t)
             x = FL_CX + self.rng.uniform(-12, 12)
-            c = self.add(0, x, DROP_Y, vx=self.rng.uniform(-25, 25), w=self.rng.uniform(-2, 2))
+            c = self.add(0, x, DROP_Y, vx=self.rng.uniform(-25, 25), w=self.rng.uniform(-2, 2), ang=self.rng.uniform(-0.3, 0.3))
             self.events.append(("drop", self.t, c["id"]))
         self.pairs = []
         self.space.step(dt)
@@ -162,7 +208,8 @@ class Game:
             for c in (ca, cb):
                 self.space.remove(c["body"], c["shape"])
                 self.balls.remove(c)
-            nc = self.add(st, x, y, vx=v.x, vy=v.y, w=(ba.angular_velocity + bb.angular_velocity) / 2)
+            nc = self.add(st, x, y, vx=v.x, vy=v.y, w=(ba.angular_velocity + bb.angular_velocity) / 2,
+                          ang=math.atan2(math.sin(ba.angle) + math.sin(bb.angle), math.cos(ba.angle) + math.cos(bb.angle)))
             self.events.append(("merge", self.t, (nc["id"], st, x, y)))
             if st > self.best:
                 self.best = st
@@ -436,64 +483,43 @@ def vehicle(ctx, st, s, wa, t):
         _wheel(ctx, 0.55 * s, 0.35 * s, 0.42 * s, wa, rim=(0.85, 0.86, 0.9), spokes=6)
 
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "truck_evolve")
-_PHOTO = {}
 
 
-def photo(st):
-    """Higgs Field で作った乗り物の写真(背景透明)を、写っている所だけに切りぬいて cairo の絵にする。"""
-    if st not in _PHOTO:
-        from PIL import Image
-        im = Image.open(os.path.join(ASSETS, f"car{st + 1}.png")).convert("RGBA")
-        im = im.crop(im.getbbox())
-        a = np.asarray(im).astype(np.float32) / 255.0
-        rgb = a[..., :3] * a[..., 3:4]                      # cairo はアルファをかけた色
+def _surf(st):
+    sp = sprite(st)
+    if sp["surf"] is None:
+        a = sp["arr"]
+        rgb = a[..., :3] * a[..., 3:4]
         bgra = np.dstack([rgb[..., 2], rgb[..., 1], rgb[..., 0], a[..., 3]])
         h, w = bgra.shape[:2]
         surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
         buf = np.ndarray((h, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
         buf[:, :w] = (bgra * 255 + 0.5).astype(np.uint8)
         surf.mark_dirty()
-        _PHOTO[st] = surf
-    return _PHOTO[st]
+        sp["surf"] = surf
+    return sp["surf"]
 
 
 def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0, sq=0.0):
-    """乗り物を、やわらかい色の玉(ぷにっとした光るまる)の中に描く。sq はつぶれ具合(+ でたてにつぶれる)。"""
-    col = COLORS[st] if COLORS[st] is not None else hsv(t * 0.5)
-    rr = r * k
+    """乗り物の写真を、物理の向きのまま描く(玉にはしない)。sq はつぶれ具合(+ でたてにつぶれて横に広がる)。"""
+    sp = sprite(st)
+    surf = _surf(st)
     ctx.save()
     ctx.translate(x, y)
-    ctx.scale(1 + sq, 1 - sq)
-    g = cairo.RadialGradient(-rr * 0.3, -rr * 0.35, rr * 0.1, 0, 0, rr)
-    g.add_color_stop_rgba(0, *mix(col, (1, 1, 1), 0.75), 0.30)
-    g.add_color_stop_rgba(0.7, *mix(col, (1, 1, 1), 0.45), 0.22)
-    g.add_color_stop_rgba(1, *col, 0.55)
-    ctx.arc(0, 0, rr, 0, 2 * math.pi)
-    ctx.set_source(g)
-    ctx.fill()
-    ctx.arc(0, 0, rr, 0, 2 * math.pi)
-    ctx.set_source_rgba(*mix(col, (0, 0, 0), 0.3), 0.9)
-    ctx.set_line_width(max(2.0, rr * 0.05))
-    ctx.stroke()
-    ph = photo(st)   # 本物そっくりの写真(いつも上向き)
-    w_, h_ = ph.get_width(), ph.get_height()
-    big = 1.35 if st <= 1 else (1.15 if st == 2 else 1.0)   # 小さい乗り物は写真だけ少し大きく(当たりの大きさは同じ)
-    sc = min(1.85 * rr * big / w_, 1.55 * rr * big / h_)
-    ctx.save()
-    ctx.scale(sc, sc)
-    ctx.set_source_surface(ph, -w_ / 2, -h_ / 2 + 0.06 * rr / sc)
+    ctx.rotate(ang)
+    ctx.scale(k * (1 + sq), k * (1 - sq))
+    if COLORS[st] is None:   # 巨大トラックは虹色にかがやく
+        g = cairo.RadialGradient(0, 0, 10, 0, 0, WIDTHS[st] * 0.7)
+        g.add_color_stop_rgba(0, *hsv(t * 0.5), 0.45)
+        g.add_color_stop_rgba(1, *hsv(t * 0.5 + 0.3), 0)
+        ctx.set_source(g)
+        ctx.arc(0, 0, WIDTHS[st] * 0.7, 0, 2 * math.pi)
+        ctx.fill()
+    ctx.translate(-sp["offset"][0], -sp["offset"][1])
+    ctx.scale(sp["scale"], sp["scale"])
+    ctx.set_source_surface(surf, 0, 0)
     ctx.get_source().set_filter(cairo.FILTER_GOOD)
     ctx.paint()
-    ctx.restore()
-    ctx.save()   # つやのハイライト
-    ctx.translate(-rr * 0.38, -rr * 0.5)
-    ctx.rotate(-0.5)
-    ctx.scale(rr * 0.3, rr * 0.12)
-    ctx.arc(0, 0, 1, 0, 2 * math.pi)
-    ctx.restore()
-    ctx.set_source_rgba(1, 1, 1, 0.5)
-    ctx.fill()
     ctx.restore()
 
 
@@ -946,7 +972,7 @@ def evolve_sfx(st):
 
 
 # 段階ごとの再生の速さ:自転車 2.0倍(早送り・高い) → … → 巨大トラック 0.4倍(おそく・低い)
-SPEED = [2.0] + [2.0 * (0.4 / 2.0) ** ((k - 1) / 5) for k in range(1, 7)]
+SPEED = [1.5] + [1.5 * (0.6 / 1.5) ** ((k - 1) / 5) for k in range(1, 7)]   # 言葉が聞き取れるはんいで(1.5倍 → 0.6倍)
 
 
 def click(amp, seed):
