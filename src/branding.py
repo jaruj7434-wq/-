@@ -1,94 +1,88 @@
-"""アカウント用の画像(チャンネルアイコン・第1話サムネイル)をコードで作る。
+"""チャンネル(アカウント)用の画像をコードで作る。
 
+特定の話・ジャンルに寄せない、汎用の棒人間で作る(チャンネルではいろいろな動画を上げるため)。
 使い方: python3 -m src.branding
 出力: assets/output/branding/
 """
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from src.episodes.shiroi_koe.cast import CAST
-from src.stickman.backgrounds import load_background
-from src.stickman.character import POSES, ActorState, draw_character
-from src.stickman.props import draw_footprints, footprint_path
+from src.stickman.character import POSES, ActorState, CharacterDesign, draw_character
 from src.stickman.text import font
 
 OUT = Path(__file__).resolve().parents[1] / "assets" / "output" / "branding"
+CHANNEL_NAME = "棒人間シアター"
+
+# 汎用の棒人間(特定の話の登場人物ではない)
+GENERIC = [
+    CharacterDesign("A", coat=(230, 110, 70), hair=(30, 28, 32), hair_style="short"),
+    CharacterDesign("B", coat=(70, 150, 220), hair=(110, 70, 40), hair_style="long"),
+    CharacterDesign("C", coat=(240, 200, 70), hair=(40, 36, 40), hair_style="spiky"),
+    CharacterDesign("D", coat=(110, 190, 120), hair=(60, 40, 30), hair_style="tied"),
+    CharacterDesign("E", coat=(170, 110, 200), hair=(25, 25, 28), hair_style="short"),
+]
 
 
-def outlined(d, xy, text, size, fill, stroke=(10, 10, 14), sw=None, anchor="mm"):
+def outlined(d, xy, text, size, fill, stroke=(20, 20, 26), sw=None, anchor="mm"):
     f = font(size)
     sw = sw or max(4, size // 9)
-    x, y = xy
-    d.text((x + size * 0.05, y + size * 0.06), text, font=f, fill=(0, 0, 0), anchor=anchor, stroke_width=sw, stroke_fill=(0, 0, 0))
-    d.text((x, y), text, font=f, fill=fill, anchor=anchor, stroke_width=sw, stroke_fill=stroke)
+    d.text(xy, text, font=f, fill=fill, anchor=anchor, stroke_width=sw, stroke_fill=stroke)
 
 
-def thumbnail_ep01():
-    """第1話サムネ(1280x720)。夜の崖・途切れた足跡・5人のシルエット・大きな問いかけ。ネタバレなし。"""
-    W, H, SS = 1920, 1080, 2
-    bg = load_background("BG_CLIFF_NIGHT").copy()
-    bg = Image.eval(bg, lambda v: int(v * 0.8))
-    st = bg.resize((W * SS, H * SS), Image.BICUBIC)
-    d = ImageDraw.Draw(st)
-    # 足跡(崖の縁で途切れる)
-    steps = footprint_path((700, 1110), (1180, 668), 20, 1.4, 0.5)
-    draw_footprints(d, steps, SS, color=(40, 46, 70), size=1.7)
-    # 手前に5人のシルエット(誰が犯人か分からないように全員黒)
-    for i, n in enumerate(["クロダ", "タカギ", "サエキ", "ヨシノ", "アズサ"]):
-        s = ActorState(x=180 + i * 150, y=1130, scale=0.95, facing=1, pose=dict(POSES["stand"]), tint=0.92)
-        draw_character(d, CAST[n], s, SS)
-    img = st.resize((W, H), Image.LANCZOS)
+def _bg(w, h, ss, top=(255, 214, 120), bottom=(255, 170, 90)):
+    img = Image.new("RGB", (w * ss, h * ss))
     d = ImageDraw.Draw(img)
-    # 足跡の終わりを赤丸で強調
-    d.ellipse([1110, 600, 1250, 740], outline=(235, 40, 40), width=12)
-    # 「?」を5人の頭上に
-    for i in range(5):
-        outlined(d, (180 + i * 150, 560), "?", 90, (255, 220, 90))
-    # 大きな文字
-    outlined(d, (1320, 190), "足跡は", 150, (255, 255, 255))
-    outlined(d, (1320, 370), "一人分", 170, (255, 70, 70))
-    outlined(d, (1360, 560), "犯人は誰だ", 110, (255, 225, 110))
-    # タイトルの帯
-    d.rectangle([0, 960, W, H], fill=(10, 10, 16))
-    outlined(d, (W / 2, 1020), "棒人間ミステリー 第1話「白い声」", 64, (240, 240, 245), sw=4)
-    img = img.resize((1280, 720), Image.LANCZOS)
-    return img
+    for y in range(h * ss):
+        t = y / (h * ss)
+        d.line([(0, y), (w * ss, y)], fill=tuple(int(a + (b - a) * t) for a, b in zip(top, bottom)))
+    # やわらかいスポットライト
+    glow = Image.new("L", img.size, 0)
+    ImageDraw.Draw(glow).ellipse([w * ss * 0.2, -h * ss * 0.2, w * ss * 0.8, h * ss * 0.8], fill=110)
+    glow = glow.filter(ImageFilter.GaussianBlur(w * ss // 8))
+    return Image.composite(Image.new("RGB", img.size, (255, 245, 220)), img, glow)
 
 
 def channel_icon():
-    """チャンネルアイコン(800x800、円形で切り抜かれても成立する構図)。虫眼鏡を持つ棒人間。"""
-    S = 800
-    SS = 2
-    img = Image.new("RGB", (S * SS, S * SS), (24, 28, 44))
+    """アイコン(800x800)。手を振る棒人間1人。円形に切り抜かれても欠けない構図、文字なし。"""
+    S, SS = 800, 2
+    img = _bg(S, S, SS)
     d = ImageDraw.Draw(img)
-    # 背景のやわらかい光
-    glow = Image.new("L", img.size, 0)
-    ImageDraw.Draw(glow).ellipse([200 * SS, 120 * SS, 600 * SS, 520 * SS], fill=120)
-    glow = glow.filter(ImageFilter.GaussianBlur(120))
-    img = Image.composite(Image.new("RGB", img.size, (70, 80, 120)), img, glow)
+    pose = dict(POSES["relaxed"])
+    pose["ra"] = (150, -30)  # 手を振る
+    s = ActorState(x=400, y=1290, scale=2.0, facing=0, pose=pose)
+    draw_character(d, GENERIC[0], s, SS)
+    return img.resize((S, S), Image.LANCZOS)
+
+
+def channel_banner():
+    """ヘッダー(2560x1440)。中央の安全領域(1546x423)にチャンネル名、左右にいろいろなポーズの棒人間。"""
+    W, H, SS = 2560, 1440, 1
+    img = _bg(W, H, SS)
     d = ImageDraw.Draw(img)
-    s = ActorState(x=250, y=1290, scale=2.0, facing=1, pose=dict(POSES["point"]), eyes="normal")
-    s.pose["ra"] = (115, 45)
-    info = draw_character(d, CAST["ヨシノ"], s, SS)
-    # 虫眼鏡(手の先)
-    hx, hy = info["hands"]["ra"]
-    cx, cy, r = hx + 40, hy - 70, 85
-    d.line([(hx * SS, hy * SS), ((cx - r * 0.7) * SS, (cy + r * 0.7) * SS)], fill=(120, 80, 40), width=22 * SS)
-    d.ellipse([(cx - r) * SS, (cy - r) * SS, (cx + r) * SS, (cy + r) * SS], fill=(200, 225, 245), outline=(30, 30, 34), width=14 * SS)
-    d.arc([(cx - r * 0.6) * SS, (cy - r * 0.6) * SS, (cx + r * 0.2) * SS, (cy + r * 0.2) * SS], 200, 260, fill=(255, 255, 255), width=8 * SS)
-    img = img.resize((S, S), Image.LANCZOS)
-    return img  # アイコンは小さく表示されるので文字は入れない
+    # 床
+    d.rectangle([0, 1000, W, H], fill=(235, 150, 80))
+    poses = ["hands_up", "point", "relaxed", "shrug", "glass"]
+    xs = [200, 420, 2140, 2360, 1020]
+    ys = [1010, 1010, 1010, 1010, 1010]
+    for i, (dsn, p, x, y) in enumerate(zip(GENERIC, poses, xs, ys)):
+        if i == 4:
+            continue
+        s = ActorState(x=x, y=y, scale=0.95, facing=(1 if x < W / 2 else -1), pose=dict(POSES[p]))
+        draw_character(d, dsn, s, SS)
+    outlined(d, (W / 2, 640), CHANNEL_NAME, 170, (255, 255, 255), sw=14)
+    outlined(d, (W / 2, 800), "棒人間たちが、いろんな物語を演じます", 56, (255, 250, 235), sw=8)
+    return img
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    thumbnail_ep01().save(OUT / "thumbnail_ep01.png")
+    for f in OUT.glob("*.png"):
+        f.unlink()
     channel_icon().save(OUT / "channel_icon.png")
-    # 円形に切り抜いたときの見え方の確認用
+    channel_banner().save(OUT / "channel_banner.png")
     ic = Image.open(OUT / "channel_icon.png").convert("RGBA")
     m = Image.new("L", ic.size, 0)
     ImageDraw.Draw(m).ellipse([0, 0, ic.size[0], ic.size[1]], fill=255)
