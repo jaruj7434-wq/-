@@ -259,7 +259,9 @@ export function buildWorld(scene) {
     let gap = lin(GAPS[1], t), mz = cam.z + gap;
     if (t > T_CLIFF - 0.5) mz = Math.max(Z.cliff + 14, zAt(T_CLIFF - 0.5) + lin(GAPS[1], T_CLIFF - 0.5));
     gor.root.position.set(0, 0, mz);
-    const o = { phase: -mz / 14, walkAmt: 1 };
+    // いつも自分（カメラ）の方を向いて、顔もこちらをにらむ
+    { const dx = cam.x - 0, dz = cam.z - mz; gor.root.rotation.y = Math.atan2(-dx, -dz); }
+    const o = { phase: -mz / 14, walkAmt: 1, lookDown: Math.atan2(17 - cam.y, Math.max(4, Math.abs(cam.z - mz))) };
     if (t < 15) { o.crouch = 1 - ss((t - 7.5) / 3.5); o.walkAmt = 0; o.roar = ss((t - 11) / 0.8) * (1 - ss((t - 14.5) / 0.6)); o.phase = 0; }
     if (t > 111) { o.beat = ss((t - 112) / 0.5) * (1 - ss((t - 115.2) / 0.4)); }
     if (t > T_CLIFF - 0.5) { o.walkAmt = 0; o.roar = ss((t - T_CLIFF) / 0.6) * (t < 130 ? 1 : 0.6 + 0.4 * Math.sin(t)); }

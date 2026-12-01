@@ -93,7 +93,7 @@ export const CARDS = [
 const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 
 // 見出し（英字＋日本語）。[開始, 終了, 英字, 日本語, 色, 種類]
-const CUES = [];
+export const CUES = [];
 const cue = (t0, t1, e, j, col = '#fff', kind = 'seg', extra = {}) => CUES.push({ t0, t1, e, j, col, kind, ...extra });
 // 怪獣の登場・ストーリー
 cue(6, 10.4, '…?!', 'なんだ？ じひびき…', '#fff', 'rv');

@@ -61,22 +61,25 @@ export function makeGorilla() {
   realGorilla(g);
   return g;
 }
+export let GOR_HEAD_YAW = 0;
+export const setGorYaw = (v) => { GOR_HEAD_YAW = v; };
 export function poseGorilla(g, t, o) {
   const ph = o.phase * 2 * PI, w = o.walkAmt ?? 1;
   g.hips.position.y = 10 + Math.abs(Math.sin(ph)) * 0.8 * w - (o.crouch || 0) * 9;
   g.torso.rotation.x = -0.5 - (o.crouch || 0) * 0.5;
-  g.jaw.rotation.x = 0; g.neck.rotation.x = 0.4; g.neck.rotation.y = 0.15 * Math.sin(t * 0.5);
+  const lk = o.lookDown ?? 0.1, nx = 0.4 - (lk - 0.1) * 0.9;
+  g.jaw.rotation.x = -0.12 - 0.08 * Math.sin(t * 1.7); g.neck.rotation.x = nx; g.neck.rotation.y = GOR_HEAD_YAW + 0.04 * Math.sin(t * 0.5);
   g.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.sh.rotation.set(-0.35 + 0.55 * Math.sin(ph + i * PI) * w, 0, sd * 0.25); a.el.rotation.set(-0.2, 0, 0); });
   g.legs.forEach((l, i) => { l.hp.rotation.x = 0.45 * Math.sin(ph + i * PI + PI) * w; l.kn.rotation.x = 0.3 + 0.3 * Math.max(0, Math.sin(ph + i * PI)) * w; });
   if (o.roar) {
     const r = o.roar;
-    g.neck.rotation.x = lerp(0.4, 1.0, r);
+    g.neck.rotation.x = lerp(nx, 1.0, r);
     g.jaw.rotation.x = -0.7 * r * (0.8 + 0.2 * Math.sin(t * 30));
     g.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.sh.rotation.set(lerp(a.sh.rotation.x, -1.2, r), 0, lerp(a.sh.rotation.z, sd * 1.3, r)); a.el.rotation.x = lerp(-0.2, -1.0, r); });
   }
   if (o.beat) {
     const b = o.beat;
-    g.jaw.rotation.x = -0.5 * b; g.neck.rotation.x = lerp(0.4, 0.8, b);
+    g.jaw.rotation.x = -0.5 * b; g.neck.rotation.x = lerp(nx, 0.8, b);
     g.arms.forEach((a, i) => {
       const hit = Math.max(0, Math.sin(t * 2 * PI * 2.2 + i * PI)), sd = i ? 1 : -1;
       a.sh.rotation.set(lerp(a.sh.rotation.x, -1.3 - 0.4 * hit, b), 0, lerp(a.sh.rotation.z, -sd * 0.5, b));

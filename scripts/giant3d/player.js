@@ -1,6 +1,6 @@
 // プレイヤー（＝カメラ＝視聴者の体）の動き。カット無しで最初から最後まで連続。
-import { DUR, SEGS, LOOKS } from './timeline.js';
-import { PI, clamp, ss, lerp, frac } from './lib.js';
+import { DUR, SEGS, LOOKS, GAPS } from './timeline.js';
+import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const segAt = (t) => { for (const s of SEGS) if (t >= s.t0 && t < s.t1) return s; return SEGS[SEGS.length - 1]; };
 export const segsOf = (type) => SEGS.filter((s) => s.type === type);
@@ -170,6 +170,8 @@ export function cameraState(t) {
   const look = lookAt(t);
   let yaw = PI * look + 0.03 * Math.sin(t * 0.7);
   pitch += 0.22 * look;
+  // ゴリラが近いときは顔を見上げる（顔が画面からはみ出さないように）
+  if (t < 117 && look > 0) pitch += look * clamp(Math.atan2(15.5, lin(GAPS[1], t)) - 0.42, 0, 0.5);
   const bob = (a = 0.12) => 0.45 + a * Math.sin(t * 2.1) + a * 0.5 * Math.sin(t * 3.3 + 1);
 
   // 崖から川へ
