@@ -122,8 +122,9 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
                 parts = []
                 if s.get("l1"):
                     parts.append(ribbon(s["l1"], 56, maxw))
-                if s.get("l2"):
-                    parts.append(big(s["l2"], 98, maxw))
+                if s.get("l2"):  # 「/」で改行して2段に(長い文でも文字を小さくしない)
+                    lines = [x for x in s["l2"].split("/") if x]
+                    parts.append(stack([big(x, 98 if len(lines) == 1 else 86, maxw) for x in lines], 4))
                 lab = stack(parts, 8)
                 items.append((save(lab, tmp, f"v_l{i}"), (Wc - lab.width) // 2, 1400, times[i][0] + 0.03, times[i][1], True))
             out = stack([plain(cfg["outro"][0], 54, maxw), big(cfg["outro"][1], 64, maxw, bottom=CYAN)], 6)

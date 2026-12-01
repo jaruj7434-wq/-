@@ -1,0 +1,152 @@
+{
+ "name": "20261201_gta6_best_weapons",
+ "source": "https://www.youtube.com/watch?v=Jza3XbSmJIw",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.2,
+ "game_vol": 0.12,
+ "x": 0.5,
+ "title": [
+  "GTA6",
+  "種類別 最強武器まとめ"
+ ],
+ "hook": [
+  "GTA6の",
+  "種類別まとめ"
+ ],
+ "hook_big": "最強武器",
+ "hook_big_y": 590,
+ "outro": [
+  "正確な名前と入手場所は",
+  "概要欄の元動画で!"
+ ],
+ "outro_sec": 4.2,
+ "credit": "素材: LunarGaming (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../03_edit/narr13/line1.mp3",
+   "clips": [
+    [
+     0,
+     8
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../03_edit/narr13/line2.mp3",
+   "clips": [
+    [
+     28,
+     33
+    ],
+    [
+     44,
+     48
+    ]
+   ],
+   "game_audio": false,
+   "l1": "REVOLVER",
+   "l2": "スコープ付きユニーク品"
+  },
+  {
+   "narr": "../03_edit/narr13/line3.mp3",
+   "clips": [
+    [
+     56,
+     62
+    ],
+    [
+     64,
+     70
+    ]
+   ],
+   "game_audio": false,
+   "l1": "HANDGUN",
+   "l2": "50口径が最強/限定品は取り逃し注意"
+  },
+  {
+   "narr": "../03_edit/narr13/line4.mp3",
+   "clips": [
+    [
+     100,
+     108
+    ]
+   ],
+   "game_audio": false,
+   "l1": "SMG",
+   "l2": "命中精度No.1モデル"
+  },
+  {
+   "narr": "../03_edit/narr13/line5.mp3",
+   "clips": [
+    [
+     148,
+     154
+    ],
+    [
+     178.5,
+     184
+    ]
+   ],
+   "game_audio": false,
+   "l1": "SHOTGUN",
+   "l2": "近距離は扱いやすさ/遠めは射程"
+  },
+  {
+   "narr": "../03_edit/narr13/line6.mp3",
+   "clips": [
+    [
+     248,
+     254
+    ],
+    [
+     268,
+     274
+    ]
+   ],
+   "game_audio": false,
+   "l1": "SNIPER",
+   "l2": "消音タイプはホテルの屋上に"
+  },
+  {
+   "narr": "../03_edit/narr13/line7.mp3",
+   "clips": [
+    [
+     300,
+     308
+    ]
+   ],
+   "game_audio": false,
+   "l1": "TACTICAL RIFLE",
+   "l2": "迷わずこれ!見た目も最高"
+  },
+  {
+   "narr": "../03_edit/narr13/line8.mp3",
+   "clips": [
+    [
+     372,
+     378
+    ],
+    [
+     408,
+     415
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ASSAULT RIFLE",
+   "l2": "隠し要素の一丁&消音カスタム"
+  },
+  {
+   "narr": "../03_edit/narr13/line9.mp3",
+   "clips": [
+    [
+     420,
+     428
+    ]
+   ],
+   "game_audio": false
+  }
+ ]
+}
