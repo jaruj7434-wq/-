@@ -63,6 +63,13 @@ def thumbnail():
     d = ImageDraw.Draw(img)
     # 左下の小さなラベル
     outlined(d, (78, 900), "誰も外に出ていない夜", 64, (225, 232, 255), 7)
+    # 右上の話数ラベル
+    label = "#1 白い声"
+    f = font(58)
+    tw = d.textlength(label, font=f)
+    x1, y0 = W - 40, 36
+    d.rounded_rectangle([x1 - tw - 52, y0, x1, y0 + 92], radius=18, fill=(14, 16, 26), outline=(235, 238, 250), width=4)
+    d.text((x1 - 26 - tw / 2, y0 + 46), label, font=f, fill=(255, 255, 255), anchor="mm")
     return img.resize((1280, 720), Image.LANCZOS)
 
 
