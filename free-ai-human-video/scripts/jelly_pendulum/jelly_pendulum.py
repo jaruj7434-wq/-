@@ -1,7 +1,8 @@
 """59本目「下がっていく振り子のトゲトゲ鉄球で、箱いっぱいのゼリーを全部つぶせる?」
 
-長方形の鋼の箱に、ぷるぷるの虹色ゼリーが42個びっしり並ぶ(まん中はたてのレールで空いている)。
-レールにそってモーターがゆっくり下がりながら腕を左右に振り、腕の先のくさりのトゲトゲ鉄球がゼリーをつぶしていく。
+長方形の鋼の箱の下のほうに、ぷるぷるの虹色ゼリーが48個びっしり並ぶ。
+上の台車からくさりがたれ、先のトゲトゲ鉄球が自由な振り子としてゆれてゼリーをつぶしていく(根元の棒などはない)。
+台車は手でゆらすように左右に少し動きながら、ゆっくり下がっていく。
 1個つぶすたびに鉄球が少し大きく重くなる。TIME_LIMIT 秒以内に全部つぶせたら成功(虹イルミ → 大当たり)、
 残ったら失敗(虹イルミの幽霊 → 「Failed...」)。物理の中身は physics.py(pymunk・ねらい・補正なし)。
 描画・音の部品は 58本目(jelly_crush.py)を使い回す。
@@ -50,8 +51,8 @@ def simulate(seed, record=False):
             frames.append({
                 "t": g.t,
                 "ball": (g.ball.position.x, g.ball.position.y, g.ball.angle, g.r, g.ball.velocity.x, g.ball.velocity.y),
-                "arm": g.hub.angle,
-                "hub": g.hub.position.y,
+                "hub": (g.hub.position.x, g.hub.position.y),
+                "chain": [(b.position.x, b.position.y, b.angle) for b in g.links],
                 "j": {j.idx: np.array(j.points(), np.float32) for j in g.jellies if j.alive},
                 "left": N_ALL - g.crushed,
             })
@@ -105,56 +106,47 @@ def draw_spike_ball(ctx, x, y, ang, r):
     JC.draw_iron_ball(ctx, x, y, ang, r)
 
 
-def draw_arm(ctx, arm_ang, hub_y, bx, by, r):
-    """モーターの腕(鋼の棒)と、鉄球までのくさり。"""
-    px, py = P.CX, hub_y
-    ex, ey = px - P.L1 * math.sin(arm_ang), py + P.L1 * math.cos(arm_ang)
-    # くさり(関節から鉄球まで)
-    dx, dy = bx - ex, by - ey
-    L = math.hypot(dx, dy)
-    n = max(4, int(L / 22))
-    for i in range(n):
-        u0, u1 = i / n, (i + 1) / n
-        x0, y0 = ex + dx * u0, ey + dy * u0
-        x1, y1 = ex + dx * u1, ey + dy * u1
+def draw_chain(ctx, hub, chain, bx, by):
+    """上の横はり+台車(支点)と、そこからたれるくさり。"""
+    hx, hy = hub
+    # 横はり(箱のはばいっぱい。台車といっしょに下がる)
+    _steel(ctx, P.X0, hy - 30, P.X1, hy - 12, seed=7)
+    # くさり(1こまずつ、向きを変えながらつなぐ)
+    pts = [(hx, hy)] + [(x, y) for x, y, _ in chain] + [(bx, by)]
+    ll = P.CHAIN / P.N_LINK
+    for k, (x, y, a) in enumerate(chain):
         ctx.save()
-        ctx.translate((x0 + x1) / 2, (y0 + y1) / 2)
-        ctx.rotate(math.atan2(dy, dx) + (math.pi / 2 if i % 2 else 0))
-        ctx.scale(L / n * 0.62, 7 if i % 2 == 0 else 4)
+        ctx.translate(x, y)
+        ctx.rotate(a)
+        if k % 2 == 0:
+            ctx.scale(8, ll * 0.62)
+        else:
+            ctx.scale(3.5, ll * 0.62)
         ctx.arc(0, 0, 1, 0, 2 * math.pi)
         ctx.restore()
-        ctx.set_source_rgb(0.62, 0.63, 0.68)
+        ctx.set_source_rgb(0.7, 0.71, 0.76)
         ctx.set_line_width(4)
         ctx.stroke()
-    # 腕(太い鋼の棒)
-    ctx.save()
-    ctx.translate(px, py)
-    ctx.rotate(arm_ang)
-    ctx.rectangle(-16, 0, 32, P.L1)
-    g = cairo.LinearGradient(-16, 0, 16, 0)
-    for k, m in ((0, 0.5), (0.3, 1.0), (0.6, 0.7), (1, 0.4)):
-        g.add_color_stop_rgb(k, 0.75 * m, 0.55 * m, 0.18 * m)
+    # 最後のこまから鉄球まで
+    x0, y0, _ = chain[-1]
+    ctx.move_to(x0, y0)
+    ctx.line_to(bx, by)
+    ctx.set_source_rgb(0.7, 0.71, 0.76)
+    ctx.set_line_width(5)
+    ctx.stroke()
+    # 台車(支点)
+    ctx.rectangle(hx - 34, hy - 40, 68, 30)
+    g = cairo.LinearGradient(0, hy - 40, 0, hy - 10)
+    g.add_color_stop_rgb(0, 1.0, 0.8, 0.3)
+    g.add_color_stop_rgb(1, 0.6, 0.38, 0.05)
     ctx.set_source(g)
     ctx.fill()
-    for yy in (40, 110, 180):
-        _bolt(ctx, 0, yy, 6)
-    ctx.arc(0, P.L1, 20, 0, 2 * math.pi)
-    ctx.set_source_rgb(0.35, 0.36, 0.4)
-    ctx.fill()
-    _bolt(ctx, 0, P.L1, 9)
-    ctx.restore()
-    # まん中のモーター
-    rg = cairo.RadialGradient(px - 12, py - 12, 4, px, py, 52)
-    rg.add_color_stop_rgb(0, 0.85, 0.86, 0.9)
-    rg.add_color_stop_rgb(1, 0.2, 0.2, 0.24)
-    ctx.arc(px, py, 52, 0, 2 * math.pi)
-    ctx.set_source(rg)
-    ctx.fill()
-    for k in range(8):
-        a = arm_ang + k * math.pi / 4
-        _bolt(ctx, px + 36 * math.cos(a), py + 36 * math.sin(a), 6)
-    ctx.arc(px, py, 16, 0, 2 * math.pi)
-    ctx.set_source_rgb(0.95, 0.75, 0.2)
+    for dx in (-22, 22):
+        ctx.arc(hx + dx, hy - 40, 9, 0, 2 * math.pi)
+        ctx.set_source_rgb(0.25, 0.25, 0.28)
+        ctx.fill()
+    ctx.arc(hx, hy, 9, 0, 2 * math.pi)
+    ctx.set_source_rgb(0.85, 0.86, 0.9)
     ctx.fill()
 
 
@@ -182,9 +174,6 @@ def make_bg():
     c.set_source(rg)
     c.paint()
     c.restore()
-    # まん中のたてのレール(モーターが下がっていく)
-    for x in (P.CX - 34, P.CX + 26):
-        _steel(c, x, 250, x + 8, P.Y1, horiz=False, seed=int(x))
     return bg
 
 
@@ -202,10 +191,6 @@ def make_front():
     for y in np.linspace(P.Y0 + 80, P.Y1 - 80, 9):
         _bolt(c, P.X0 - 20, y, 8)
         _bolt(c, P.X1 + 20, y, 8)
-    # 天井のレールの通る穴
-    c.rectangle(P.CX - 40, P.Y0 - th, 80, th)
-    c.set_source_rgb(0.03, 0.03, 0.05)
-    c.fill()
     return f
 
 
@@ -339,7 +324,7 @@ def render(seed):
         for idx, pts in fr["j"].items():
             draw_jelly(ctx, pts, idx, False, tt)
         bx, by, ba, br, _, _ = fr["ball"]
-        draw_arm(ctx, fr["arm"], fr["hub"], bx, by, br)
+        draw_chain(ctx, fr["hub"], fr["chain"], bx, by)
         draw_spike_ball(ctx, bx, by, ba, br)
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()

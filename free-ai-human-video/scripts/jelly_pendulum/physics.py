@@ -1,12 +1,12 @@
 """59本目「下がっていく振り子のトゲトゲ鉄球で、箱いっぱいのゼリーを全部つぶせる?」の物理部分。
 
-- 長方形の鋼の箱の中に、ぷるぷるの虹色ゼリーがびっしり並んでいる(奥のかべにくっついていて、もとの形にもどろうとする)。
-  まん中にはたてのレールがあり、そこだけ空いている。
-- レールにそってモーター(支点)がゆっくり下がっていく。モーターは腕を左右に振り、腕の先のくさりにトゲトゲの鉄球がぶら下がる
-  (腕は決まったリズムで振れる。鉄球側は自由な振り子なので、動きは毎回ちがう)。
+- 長方形の箱の下のほうに、ぷるぷるの虹色ゼリーがびっしり並んでいる(奥のかべにくっついていて、もとの形にもどろうとする)。
+- 上の支点(小さな台車)からくさりがたれ、先にトゲトゲの鉄球がついている。くさりと鉄球は自由な振り子(根元の棒などはない)。
+  台車は手でくさりをゆらすように左右に少し動き(決まったリズム)、ゆっくり下へ下がっていく。
+  鉄球の動きは、重力・くさり・ぶつかり合いだけで決まる。
 - 鉄球に押しつぶされて、ゼリーの面積がもとの CRUSH_A 倍より小さくなるか、皮がやぶれたらはじける。
   1個つぶすたびに鉄球が少し大きく重くなる。
-- 物理エンジン pymunk。ねらい・補正なし。シードで変わるのは、腕を右と左のどちらへ振りはじめるかと、くさりのはじめの角度だけ。
+- 物理エンジン pymunk。ねらい・補正なし。シードで変わるのは、はじめのひと押しの向き(右か左)と強さだけ。
 """
 
 import math
@@ -23,27 +23,32 @@ TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 60.0))
 
 X0, X1, Y0, Y1 = 70.0, 1010.0, 400.0, 1700.0   # 箱
 CX = (X0 + X1) / 2
-LANE = 150.0                                  # まん中のレールの空き(はば)
-HUB_Y0 = float(os.environ.get("HUB_Y0", 330.0))   # モーターのはじめの高さ
-HUB_Y1 = float(os.environ.get("HUB_Y1", 1400.0))  # 下がりきる高さ
+HUB_Y0 = float(os.environ.get("HUB_Y0", 450.0))   # 支点(台車)のはじめの高さ
+HUB_Y1 = float(os.environ.get("HUB_Y1", 1250.0))  # 下がりきる高さ
 HUB_T = float(os.environ.get("HUB_T", 52.0))      # 下がりきるまでの時間
+HUB_WAIT = float(os.environ.get("HUB_WAIT", 4.0))  # はじめに上で待つ時間
 
-L1 = float(os.environ.get("L1", 200.0))   # 機械の腕
-L2 = float(os.environ.get("L2", 190.0))   # くさり(先に鉄球)
+CHAIN = float(os.environ.get("CHAIN", 380.0))   # くさりの長さ(先に鉄球)
+N_LINK = 14
+SWAY = float(os.environ.get("SWAY", 190.0))          # 支点が左右に動くはば
+SW_OMEGA = float(os.environ.get("SW_OMEGA", 1.65))  # その速さ(rad/s)。くさりの振り子の自然なリズムに近い
+LINK_M = 0.15
+V0_MIN = float(os.environ.get("V0_MIN", 1500.0))   # はじめのひと押し(鉄球の速さ)
+V0_MAX = float(os.environ.get("V0_MAX", 1900.0))
 BALL_R0 = float(os.environ.get("BALL_R0", 34.0))
 GROW = float(os.environ.get("GROW", 0.5))
 BALL_RMAX = 56.0
 SPIKES = 10
 DENS = 0.006
-TH = float(os.environ.get("TH", 110.0))       # 腕の振れはば(度)
-OMEGA = float(os.environ.get("OMEGA", 1.9))   # 腕を振る速さ(rad/s)
 
 # ゼリー
-COLS_SIDE = 3
-ROWS = int(os.environ.get("ROWS", 7))
-JW, JH = 112.0, 140.0          # ゼリーの大きさ
-K0 = float(os.environ.get("K0", 50.0))     # かたさ(上の段)
-K1 = float(os.environ.get("K1", 80.0))     # かたさ(下の段)
+COLS = int(os.environ.get("COLS", 8))
+ROWS = int(os.environ.get("ROWS", 6))
+JY0 = float(os.environ.get("JY0", 900.0))    # ゼリーがならぶいちばん上
+JW = (X1 - X0) / COLS - 16                   # ゼリーの大きさ(すきま16)
+JH = (Y1 - JY0) / ROWS - 18
+K0 = float(os.environ.get("K0", 30.0))     # かたさ(上の段)
+K1 = float(os.environ.get("K1", 60.0))     # かたさ(下の段)
 N_NODE = 16
 NODE_R = 7.0
 KS = 1.5                       # まわりのばね(かたさ k にかける)
@@ -58,19 +63,13 @@ def _light_gravity(body, gravity, damping, dt):
 
 
 def jelly_layout():
-    """(列, 段, 中心x, 中心y)。まん中のレールの左右に3列ずつ、上から下までびっしり。"""
+    """(列, 段, 中心x, 中心y)。箱の下のほうに、すきまなくびっしり。"""
     out = []
-    side_w = (X1 - X0 - LANE) / 2
-    cw = side_w / COLS_SIDE
-    ch = (Y1 - Y0 - 20) / ROWS
+    cw = (X1 - X0) / COLS
+    ch = (Y1 - JY0) / ROWS
     for r in range(ROWS):
-        for c in range(COLS_SIDE * 2):
-            if c < COLS_SIDE:
-                x = X0 + cw * (c + 0.5)
-            else:
-                x = X1 - side_w + cw * (c - COLS_SIDE + 0.5)
-            y = Y0 + 20 + ch * (r + 0.5)
-            out.append((c, r, x, y))
+        for c in range(COLS):
+            out.append((c, r, X0 + cw * (c + 0.5), JY0 + ch * (r + 0.5)))
     return out
 
 
@@ -197,34 +196,42 @@ class Game:
             jb = Blob(sp, i, x, y, JW, JH, k)
             jb._sgn0 = 1.0 if jb.area() > 0 else -1.0
             self.jellies.append(jb)
-        # モーター(下がっていく)と腕
-        self.phase0 = math.pi if self.rng.random() < 0.5 else 0.0   # 腕はまっすぐ下から、右か左へ振りはじめる
+        # 支点(レールにそってゆっくり下がる)と、くさり+鉄球(自由な振り子)
         self.hub = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         self.hub.position = (CX, HUB_Y0)
-        th1 = self.arm_angle(0.0)
-        self.hub.angle = -th1
-        hs = pymunk.Segment(self.hub, (0, 0), (0, L1), 6)
-        hs.sensor = True
-        sp.add(self.hub, hs)
-        p1 = (CX + L1 * math.sin(th1), HUB_Y0 + L1 * math.cos(th1))
-        th2 = th1 + math.radians(self.rng.uniform(-25, 25))   # くさりのはじめの角度(シードで変わる)
-        p2 = (p1[0] + L2 * math.sin(th2), p1[1] + L2 * math.cos(th2))
-        m = 0.6
-        self.rod2 = pymunk.Body(m, pymunk.moment_for_segment(m, p1, p2, 4))
-        mx, my = (p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2
-        self.rod2.position = (mx, my)
-        rs = pymunk.Segment(self.rod2, (p1[0] - mx, p1[1] - my), (p2[0] - mx, p2[1] - my), 4)
-        rs.sensor = True
-        sp.add(self.rod2, rs)
+        sp.add(self.hub)
+        n = N_LINK
+        ll = CHAIN / n
+        flt = pymunk.ShapeFilter(group=1)
+        self.links = []
+        prev, prev_pt = self.hub, (CX, HUB_Y0)
+        for k in range(n):
+            a = (CX, HUB_Y0 + ll * k)
+            b = (CX, HUB_Y0 + ll * (k + 1))
+            m = LINK_M
+            body = pymunk.Body(m, pymunk.moment_for_segment(m, (0, -ll / 2), (0, ll / 2), 3))
+            body.position = (CX, (a[1] + b[1]) / 2)
+            sh = pymunk.Segment(body, (0, -ll / 2), (0, ll / 2), 3)
+            sh.sensor = True
+            sh.filter = flt
+            sp.add(body, sh)
+            sp.add(pymunk.PivotJoint(prev, body, a))
+            self.links.append(body)
+            prev = body
         self.r = BALL_R0
         mb = DENS * self.r ** 2 * 3
         self.ball = pymunk.Body(mb, pymunk.moment_for_circle(mb, 0, self.r))
-        self.ball.position = p2
+        end = (CX, HUB_Y0 + CHAIN + self.r)
+        self.ball.position = end
         sp.add(self.ball)
         self.bshapes = []
         self._ball_shapes()
-        sp.add(pymunk.PivotJoint(self.hub, self.rod2, p1))
-        sp.add(pymunk.PivotJoint(self.rod2, self.ball, p2))
+        sp.add(pymunk.PivotJoint(prev, self.ball, (CX, HUB_Y0 + CHAIN)))
+        # はじめのひと押し(右か左へ。強さと向きはシードで少しずつちがう)
+        v0 = self.rng.uniform(V0_MIN, V0_MAX) * (1 if self.rng.random() < 0.5 else -1)
+        for k, body in enumerate(self.links):
+            body.velocity = (v0 * (k + 0.5) / (n + 1), 0)
+        self.ball.velocity = (v0, 0)
         self.events = []
         self.result = None
         self.result_t = None
@@ -262,17 +269,19 @@ class Game:
         self._ball_shapes()
 
     def hub_y(self, t):
-        k = min(1.0, max(0.0, t / HUB_T))
+        k = min(1.0, max(0.0, (t - HUB_WAIT) / (HUB_T - HUB_WAIT)))   # はじめは上でゆれを大きくしてから、下がりはじめる
         return HUB_Y0 + (HUB_Y1 - HUB_Y0) * k
 
-    def arm_angle(self, t):
-        return math.radians(TH) * math.sin(OMEGA * t + self.phase0)
+    def hub_x(self, t):
+        """支点(台車)の左右の動き。手でくさりをゆらすように、決まったリズムで左右に動く。"""
+        k = min(1.0, t / 3.0)   # はじめの3秒でゆっくり動きだす
+        return CX + SWAY * k * math.sin(SW_OMEGA * t)
 
     def step(self, dt):
         t = self.t
         e = 1e-3
-        self.hub.angular_velocity = -(self.arm_angle(t + e) - self.arm_angle(t - e)) / (2 * e)
-        self.hub.velocity = (0, (self.hub_y(t + e) - self.hub_y(t - e)) / (2 * e))
+        self.hub.velocity = ((self.hub_x(t + e) - self.hub_x(t - e)) / (2 * e),
+                             (self.hub_y(t + e) - self.hub_y(t - e)) / (2 * e))
         for j in self.jellies:
             if j.alive:
                 j.apply_pressure()
