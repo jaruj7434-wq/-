@@ -19,7 +19,7 @@ OUT = ROOT / "nigero-site"
 SITE_NAME = "逃げろ"
 SITE_EN = "NIGERO"
 # 公開したアドレスが決まったら書く(SNS 用の画像の URL に使う)。空なら相対パス
-SITE_URL = ""
+SITE_URL = "https://nigero.pages.dev"
 # YouTube チャンネルの URL。空のあいだは「動画で見る」を出さない
 YOUTUBE_URL = ""
 STUDIO = "ゆびさき工房"

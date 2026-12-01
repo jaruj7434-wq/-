@@ -54,6 +54,8 @@ GAMES = [
         "src": "src/tousou/index.html",
         "extra_dirs": ["src/tousou/tex", "src/tousou/snd", "src/tousou/vid"],
         "share_tag": "#逃げろ",
+        # 短い URL /nigero は、専用サイトの遊ぶページへ転送する
+        "redirect": "https://nigero.pages.dev/play/stage1/",
     },
     {
         "slug": "softcream",
@@ -486,7 +488,8 @@ def build():
     # 短い URL(例:/nigero)で、すぐ遊ぶページへ飛べるようにする(Cloudflare Pages の _redirects)
     lines = []
     for g in GAMES:
-        lines += [f"/{g['slug']} /play/{g['slug']}/ 301", f"/{g['slug']}/ /play/{g['slug']}/ 301"]
+        to = g.get("redirect") or f"/play/{g['slug']}/"
+        lines += [f"/{g['slug']} {to} 301", f"/{g['slug']}/ {to} 301"]
     (SITE / "_redirects").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("built", SITE)
 
