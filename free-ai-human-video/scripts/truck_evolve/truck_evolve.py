@@ -65,7 +65,7 @@ DROP_Y = NECK_TOP - 30
 DROP_START = float(os.environ.get("DROP_START", 0.9))
 DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
-BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.62)), 0.4   # 少しはずむ
+BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.82)), 0.4   # よくはずむ
 GLASS_E, GLASS_F = 0.4, 0.4
 TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 52.5))
 OUTRO = 4.2
@@ -436,6 +436,28 @@ def vehicle(ctx, st, s, wa, t):
         _wheel(ctx, 0.55 * s, 0.35 * s, 0.42 * s, wa, rim=(0.85, 0.86, 0.9), spokes=6)
 
 
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "truck_evolve")
+_PHOTO = {}
+
+
+def photo(st):
+    """Higgs Field で作った乗り物の写真(背景透明)を、写っている所だけに切りぬいて cairo の絵にする。"""
+    if st not in _PHOTO:
+        from PIL import Image
+        im = Image.open(os.path.join(ASSETS, f"car{st + 1}.png")).convert("RGBA")
+        im = im.crop(im.getbbox())
+        a = np.asarray(im).astype(np.float32) / 255.0
+        rgb = a[..., :3] * a[..., 3:4]                      # cairo はアルファをかけた色
+        bgra = np.dstack([rgb[..., 2], rgb[..., 1], rgb[..., 0], a[..., 3]])
+        h, w = bgra.shape[:2]
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        buf = np.ndarray((h, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
+        buf[:, :w] = (bgra * 255 + 0.5).astype(np.uint8)
+        surf.mark_dirty()
+        _PHOTO[st] = surf
+    return _PHOTO[st]
+
+
 def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0, sq=0.0):
     """乗り物を、やわらかい色の玉(ぷにっとした光るまる)の中に描く。sq はつぶれ具合(+ でたてにつぶれる)。"""
     col = COLORS[st] if COLORS[st] is not None else hsv(t * 0.5)
@@ -444,9 +466,9 @@ def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0, sq=0.0):
     ctx.translate(x, y)
     ctx.scale(1 + sq, 1 - sq)
     g = cairo.RadialGradient(-rr * 0.3, -rr * 0.35, rr * 0.1, 0, 0, rr)
-    g.add_color_stop_rgba(0, *mix(col, (1, 1, 1), 0.75), 0.95)
-    g.add_color_stop_rgba(0.7, *mix(col, (1, 1, 1), 0.45), 0.85)
-    g.add_color_stop_rgba(1, *mix(col, (0, 0, 0), 0.1), 0.95)
+    g.add_color_stop_rgba(0, *mix(col, (1, 1, 1), 0.75), 0.30)
+    g.add_color_stop_rgba(0.7, *mix(col, (1, 1, 1), 0.45), 0.22)
+    g.add_color_stop_rgba(1, *col, 0.55)
     ctx.arc(0, 0, rr, 0, 2 * math.pi)
     ctx.set_source(g)
     ctx.fill()
@@ -454,7 +476,16 @@ def draw_hold(ctx, x, y, r, st, t, ang=0.0, k=1.0, sq=0.0):
     ctx.set_source_rgba(*mix(col, (0, 0, 0), 0.3), 0.9)
     ctx.set_line_width(max(2.0, rr * 0.05))
     ctx.stroke()
-    vehicle(ctx, st, rr * 0.78, ang * 3, t)
+    ph = photo(st)   # 本物そっくりの写真(いつも上向き)
+    w_, h_ = ph.get_width(), ph.get_height()
+    big = 1.35 if st <= 1 else (1.15 if st == 2 else 1.0)   # 小さい乗り物は写真だけ少し大きく(当たりの大きさは同じ)
+    sc = min(1.85 * rr * big / w_, 1.55 * rr * big / h_)
+    ctx.save()
+    ctx.scale(sc, sc)
+    ctx.set_source_surface(ph, -w_ / 2, -h_ / 2 + 0.06 * rr / sc)
+    ctx.get_source().set_filter(cairo.FILTER_GOOD)
+    ctx.paint()
+    ctx.restore()
     ctx.save()   # つやのハイライト
     ctx.translate(-rr * 0.38, -rr * 0.5)
     ctx.rotate(-0.5)
@@ -882,27 +913,16 @@ def evolve_sound(st):
 _SFX = {}
 
 
-PIPER_MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source",
-                           "icon_spiral", "piper", "en_US-norman-medium.onnx")
-WORD = "Dopa gaki!"
 
 
 def base_sfx():
-    """進化の声(どの段階でも同じ言葉「Dopa gaki!」)。Piper の英語の声 Norman で作り、前後の無音を切る。"""
-    import io
-    from piper import PiperVoice, SynthesisConfig
-    v = PiperVoice.load(PIPER_MODEL)
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        v.synthesize_wav(WORD, wf, syn_config=SynthesisConfig(length_scale=0.9, noise_scale=0.5))
-    buf.seek(0)
-    with wave.open(buf) as wf:
-        vsr = wf.getframerate()
-        x = np.frombuffer(wf.readframes(wf.getnframes()), np.int16).astype(float)
-    e = np.convolve(np.abs(x), np.ones(200) / 200, "same")
-    on = np.nonzero(e > 0.04 * e.max())[0]
-    x = x[max(0, on[0] - 200): min(len(x), on[-1] + 600)]
-    x = np.interp(np.linspace(0, len(x) - 1, int(len(x) * SR / vsr)), np.arange(len(x)), x)   # SR にそろえる
+    """進化の声「ドパガキ!」(Higgs Field の音声合成・男性の声 Grady で作った日本語)。前後の無音を切る。"""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(ASSETS, "dopagaki.mp3"),
+                          "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, np.int16).astype(float)
+    e = np.convolve(np.abs(x), np.ones(400) / 400, "same")
+    on = np.nonzero(e > 0.03 * e.max())[0]
+    x = x[max(0, on[0] - 300): min(len(x), on[-1] + 1500)]
     x *= np.minimum(1, np.arange(len(x)) / (0.003 * SR))
     return x / (np.abs(x).max() + 1e-9)
 
