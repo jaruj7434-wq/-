@@ -28,5 +28,10 @@ def auto_yomi(text: str) -> str:
         elif n["pos"] == "助詞" and n["read"] in ("ハ", "ヘ"):
             out.append(kata2hira(n["pron"]))   # 助詞の「は」「へ」は発音どおり「わ」「え」
         else:
-            out.append(kata2hira(n["read"]))   # 伸ばし棒ではなく普通のつづり(ぶちょう、めいじます)
+            pron, read = n["pron"].replace("’", ""), n["read"]
+            # 基本は発音形(促音化を含む: いっかい、いっぷん)。伸ばし棒だけは普通のつづりに戻す(ぶちょう)
+            if "ー" in pron and len(pron) == len(read):
+                out.append(kata2hira(read))
+            else:
+                out.append(kata2hira(pron.replace("ー", "う")))
     return "".join(out).replace("!", "！").replace("?", "？")
