@@ -38,6 +38,19 @@ def tts(text: str, cache_dir: Path, half_tone: float = 0.0, speed: float = 1.0, 
     return x
 
 
+def load_voice(path: Path) -> np.ndarray:
+    """生成済みの音声ファイル(mp3/wav)を 48kHz モノラルで読み込み、前後の無音を詰めて正規化する。"""
+    import subprocess
+
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
+                         check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, np.float32).copy()
+    nz = np.where(np.abs(x) > 0.01)[0]
+    if len(nz):
+        x = x[max(0, nz[0] - 1200): nz[-1] + 2400]
+    return (x / (np.abs(x).max() + 1e-9) * 0.8).astype(np.float32)
+
+
 def _env(n, a=0.005, r=0.1):
     t = np.arange(n) / SR
     e = np.minimum(1, t / max(a, 1e-4)) * np.exp(-t / max(r, 1e-4))

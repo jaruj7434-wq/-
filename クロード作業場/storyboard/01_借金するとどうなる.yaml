@@ -11,6 +11,9 @@
 title: 5千円の大当たり
 # Higgs Field で生成したコマ絵(n はコマの通し番号)。ファイルが無いコマは下の仮絵を使う
 panel_images: assets/generated/panels/c{:02d}.png
+# Higgs Field(Eleven v4)で生成した声。n は yomi のあるセリフの通し番号
+# 声: ナレ・ユウタ=Callum / ミカ=Hana / タカシ=Xavier / 母=Mabel / 部長=Harrison / 闇金=Vlad
+voice_files: assets/generated/voice/{:03d}.mp3
 voices:
   ナレ: {half_tone: 0, speed: 0.94}
   ユウタ: {half_tone: 1, speed: 1.0}

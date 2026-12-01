@@ -29,7 +29,7 @@ FPS = 30
 GAP, LEAD, TAIL = 0.6, 0.4, 1.1
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build" / "voice"
-WATERMARK = "試作版(仮音声)"
+WATERMARK = ""
 
 
 class Fmt:
@@ -95,8 +95,11 @@ def plan_cut(panel, voices, fmt: Fmt):
             t += ln.get("hold", 0.7)
             continue
         v = voices.get(who, {})
-        audio = A.tts(ln["text"].replace("\n", ""), CACHE, v.get("half_tone", 0), v.get("speed", 1.0),
-                      yomi=ln.get("yomi"))
+        if ln.get("voice_file"):
+            audio = A.load_voice(ln["voice_file"])
+        else:
+            audio = A.tts(ln["text"].replace("\n", ""), CACHE, v.get("half_tone", 0), v.get("speed", 1.0),
+                          yomi=ln.get("yomi"))
         voice_ev.append((t, audio))
         if anim == "pop":
             se_ev.append((t - 0.03, "pop"))
@@ -206,6 +209,7 @@ def main():
     ap.add_argument("--sheet")
     ap.add_argument("--vertical", action="store_true")
     ap.add_argument("--placeholder", action="store_true", help="生成した絵を使わず仮絵で書き出す")
+    ap.add_argument("--local-voice", action="store_true", help="生成した声を使わず読み上げソフトで書き出す")
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
     fmt = Fmt(a.vertical)
@@ -213,13 +217,22 @@ def main():
     voices = sb.get("voices", {})
     cuts, mood = [], "light"
     pattern = None if a.placeholder else sb.get("panel_images")  # 生成した絵があれば仮絵の代わりに使う
-    n = 0
+    vpattern = None if a.local_voice else sb.get("voice_files")  # 生成した声があれば読み上げソフトの代わりに使う
+    n = vn = 0
     for page in sb.get("chapters") or sb["pages"]:
         mood = page.get("bgm") or mood
         for p in page["panels"]:
             n += 1
             if pattern and (ROOT / pattern.format(n)).exists():
                 p = dict(p, art={"image": str(ROOT / pattern.format(n))})
+            lines = []
+            for ln in p.get("lines", []):
+                if "yomi" in ln:
+                    vn += 1
+                    if vpattern and (ROOT / vpattern.format(vn)).exists():
+                        ln = dict(ln, voice_file=str(ROOT / vpattern.format(vn)))
+                lines.append(ln)
+            p = dict(p, lines=lines)
             c = plan_cut(p, voices, fmt)
             c["bgm"] = p.get("bgm", mood)
             cuts.append(c)
