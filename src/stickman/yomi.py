@@ -1,0 +1,30 @@
+"""セリフの読み(ひらがな化)。
+
+読み上げエンジンが漢字を読み違えるのを防ぐため、生成に送る文章はひらがな(+カタカナ語)にする。
+自動変換(pyopenjtalk)の結果は prompts/<作品名>/yomi.tsv に書き出して人が確認し、
+間違いはそのファイルで直す(直した読みが優先される)。
+"""
+from __future__ import annotations
+
+import re
+
+KATA = re.compile(r"^[ァ-ヶー・]+$")
+PUNCT = set("、。…！？!?「」──〜ー,. ")
+
+
+def kata2hira(s: str) -> str:
+    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in s)
+
+
+def auto_yomi(text: str) -> str:
+    import pyopenjtalk
+    out = []
+    for n in pyopenjtalk.run_frontend(text):
+        surf = n["string"]
+        if all(c in PUNCT for c in surf):
+            out.append(surf)          # 句読点・三点リーダーは元のまま(間の取り方に効く)
+        elif KATA.match(surf):
+            out.append(surf)          # カタカナ語・人名はそのまま
+        else:
+            out.append(kata2hira(n["pron"].replace("’", "")))
+    return "".join(out).replace("!", "！").replace("?", "？")
