@@ -8,7 +8,8 @@
 - よくはずむ(反発0.9)。ぶつかるとグミのようにぽよんとつぶれて、ぷるぷるゆれてもどる。下まで来た電話と合体してできた電話は、
   重力がほとんどなくなり、ぷよぷよ浮かぶ。始まってすぐ2台つづけて落ちてきて、すぐ1回目の進化が起きる。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。
-- iPhone Duo ができれば成功(虹イルミ → 大当たり)、首までつまってあふれるか時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
+- iPhone Duo ができれば成功(虹イルミ → 大当たり)、時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
+  首の入り口がふさがっているあいだは落とすのを待つので、つまらない(「つまりそう」の文字や赤い線もなし)。
 - 進化するたびに同じ言葉「DOPA GAKI!」(61本目と同じ声)。最初は早送りで高く、進化するほどおそく低く。
 
 使い方:
@@ -56,19 +57,19 @@ COLORS = [(0.75, 0.75, 0.8), (0.3, 0.5, 1.0), (1.0, 0.5, 0.75), (0.5, 0.75, 1.0)
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
 FL_CX, FL_CY, FL_R = 540.0, 1080.0, 390.0
-NECK_HW = 72.0
+NECK_HW = 95.0   # 首(開口部)のはば。電話が引っかからない広さ
 NECK_TOP = 600.0
 NECK_Y = FL_CY - math.sqrt(FL_R ** 2 - NECK_HW ** 2)
 OVER_Y = NECK_Y + 10
 OVER_WAIT = 1.5
-DROP_Y = NECK_TOP - 30
+DROP_Y = NECK_TOP + 50   # 首の中から出す(ふちに引っかからないように)
 DROP_START = float(os.environ.get("DROP_START", 0.6))
 DROP_END = float(os.environ.get("DROP_END", 0.6))
 DROP_RAMP = 40.0
 DROP_VY = float(os.environ.get("DROP_VY", 900.0))   # 首から出てくるときの下向きの速さ(つまらないように、スッと速く)
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.75)), 0.4   # グミのようにやさしくはずむ
 GLASS_E, GLASS_F = 0.8, 0.4   # 丸いわくに当たっても、ぽよーんとやさしくはね返る
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 45.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -200,6 +201,10 @@ class Game:
 
     def step(self, dt):
         self.t += dt
+        if self.result is None and self.t >= self.next_drop and any(
+                c["shape"].bb.top < NECK_Y + 30 and abs(c["body"].position.x - FL_CX) < FL_R * 0.6 and self.t - c["born"] > 0.4
+                for c in self.balls):
+            self.next_drop = self.t + 0.1   # 首の入り口がふさがっているあいだは、落とすのを少し待つ(つまらないように)
         if self.result is None and self.t >= self.next_drop:
             if self.first_pair:
                 self.first_pair = False
@@ -244,16 +249,7 @@ class Game:
                     self.result, self.result_t = "success", self.t
                     self.events.append(("success", self.t, None))
         if self.result is None:
-            top = min((c["shape"].bb.bottom for c in self.balls
-                       if self.t - c["born"] > 1.5 and c["body"].velocity.length < 60), default=H)
-            if top < OVER_Y:
-                if self.over_since is None:
-                    self.over_since = self.t
-                if self.t - self.over_since > OVER_WAIT:
-                    self.result, self.result_t = "fail", self.t
-                    self.events.append(("fail", self.t, "overflow"))
-            else:
-                self.over_since = None
+            # つまって失敗にはしない(首の入り口があいているときだけ落とすので、つまらない)。失敗は時間切れだけ
             if self.result is None and self.t >= TIME_LIMIT:
                 self.result, self.result_t = "fail", self.t
                 self.events.append(("fail", self.t, "time"))
@@ -416,14 +412,6 @@ def draw_flask(ctx, t, best):
         ctx.set_source_rgba(*mix(col, (1, 1, 1), 0.5), al)
         ctx.set_line_width(wd)
         ctx.stroke()
-    ctx.new_path()
-    ctx.move_to(FL_CX - NECK_HW + 8, OVER_Y)
-    ctx.line_to(FL_CX + NECK_HW - 8, OVER_Y)
-    ctx.set_dash([10, 8])
-    ctx.set_source_rgba(1, 0.35, 0.35, 0.8)
-    ctx.set_line_width(4)
-    ctx.stroke()
-    ctx.set_dash([])
 
 
 def draw_merge_fx(ctx, x, y, st, age):
@@ -561,8 +549,6 @@ def render(seed):
                 keep.append(p)
         pops = keep
         ctx.restore()
-        if fr["over"] is not None and not over and int(t * 6) % 2 == 0:
-            chic(ctx, "つまりそう…", W / 2, OVER_Y + 70, 48, rgb=(1, 0.4, 0.4))
         # 上の文字(最小限)
         chic(ctx, "iPhone Duoにできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
         left = max(0.0, TIME_LIMIT - min(t, end_t if end_t is not None else t))
