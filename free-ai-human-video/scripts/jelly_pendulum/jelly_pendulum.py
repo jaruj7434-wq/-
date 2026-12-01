@@ -1,10 +1,10 @@
-"""59本目「振り子のトゲトゲ鉄球で、わくにへばりついたゼリーを全部つぶせる?」
+"""59本目「下がっていく振り子のトゲトゲ鉄球で、箱いっぱいのゼリーを全部つぶせる?」
 
-大きな丸いわくの内がわに、ぷるぷるの虹色ゼリーが13個へばりつき、てっぺんには巨大なボスゼリー(全部で14個)。
-まん中のモーターが腕を左右に振り、その先に自由に回る腕+トゲトゲの鉄球がぶら下がる(腕の振れはばは時間とともに大きくなる)。
-鉄球がゼリーをわくに押しつけて、ぺしゃんこ or 皮がやぶれるとはじける。1個つぶすたびに鉄球が少し大きく重くなる。
-TIME_LIMIT 秒以内に全部つぶせたら成功(虹イルミ → 大当たり)、残ったら失敗(虹イルミの幽霊 → 「Failed...」)。
-物理の中身は physics.py(pymunk・ねらい・補正なし)。描画・音の部品は 58本目(jelly_crush.py)を使い回す。
+長方形の鋼の箱に、ぷるぷるの虹色ゼリーが42個びっしり並ぶ(まん中はたてのレールで空いている)。
+レールにそってモーターがゆっくり下がりながら腕を左右に振り、腕の先のくさりのトゲトゲ鉄球がゼリーをつぶしていく。
+1個つぶすたびに鉄球が少し大きく重くなる。TIME_LIMIT 秒以内に全部つぶせたら成功(虹イルミ → 大当たり)、
+残ったら失敗(虹イルミの幽霊 → 「Failed...」)。物理の中身は physics.py(pymunk・ねらい・補正なし)。
+描画・音の部品は 58本目(jelly_crush.py)を使い回す。
 
 使い方:
     python jelly_pendulum.py search [-n 40]
@@ -35,7 +35,8 @@ W, H, FPS = P.W, P.H, P.FPS
 OUT_DIR = JC.OUT_DIR
 OUTRO, PRE = JC.OUTRO, JC.PRE
 WIN_DUR = JC.WIN_DUR
-N_ALL = len(P.JELLIES) + 1
+N_ALL = len(P.jelly_layout())
+JC.N_ALL = N_ALL   # ゼリーの色(虹)を、この回の個数で一周させる
 
 
 def simulate(seed, record=False):
@@ -49,7 +50,8 @@ def simulate(seed, record=False):
             frames.append({
                 "t": g.t,
                 "ball": (g.ball.position.x, g.ball.position.y, g.ball.angle, g.r, g.ball.velocity.x, g.ball.velocity.y),
-                "arm": g.rod1.angle,
+                "arm": g.hub.angle,
+                "hub": g.hub.position.y,
                 "j": {j.idx: np.array(j.points(), np.float32) for j in g.jellies if j.alive},
                 "left": N_ALL - g.crushed,
             })
@@ -103,9 +105,9 @@ def draw_spike_ball(ctx, x, y, ang, r):
     JC.draw_iron_ball(ctx, x, y, ang, r)
 
 
-def draw_arm(ctx, arm_ang, bx, by, r):
+def draw_arm(ctx, arm_ang, hub_y, bx, by, r):
     """モーターの腕(鋼の棒)と、鉄球までのくさり。"""
-    px, py = P.CX, P.CY
+    px, py = P.CX, hub_y
     ex, ey = px - P.L1 * math.sin(arm_ang), py + P.L1 * math.cos(arm_ang)
     # くさり(関節から鉄球まで)
     dx, dy = bx - ex, by - ey
@@ -164,57 +166,55 @@ def make_bg():
     g.add_color_stop_rgb(1, 0.02, 0.02, 0.05)
     c.set_source(g)
     c.paint()
-    # わくの中(奥)
-    c.arc(P.CX, P.CY, P.R + 4, 0, 2 * math.pi)
-    rg = cairo.RadialGradient(P.CX, P.CY, 50, P.CX, P.CY, P.R)
-    rg.add_color_stop_rgb(0, 0.16, 0.1, 0.24)
-    rg.add_color_stop_rgb(1, 0.05, 0.04, 0.09)
-    c.set_source(rg)
-    c.fill()
-    # 放射状のうすい線(奥の壁の模様)
+    # 箱の奥(タイル)
     c.save()
-    c.arc(P.CX, P.CY, P.R, 0, 2 * math.pi)
+    c.rectangle(P.X0, P.Y0, P.X1 - P.X0, P.Y1 - P.Y0)
     c.clip()
-    for k in range(36):
-        a = k * math.pi / 18
-        c.move_to(P.CX, P.CY)
-        c.line_to(P.CX + 600 * math.cos(a), P.CY + 600 * math.sin(a))
-        c.set_source_rgba(1, 1, 1, 0.025)
-        c.set_line_width(2)
-        c.stroke()
-    for rr in range(80, int(P.R), 80):
-        c.arc(P.CX, P.CY, rr, 0, 2 * math.pi)
-        c.set_source_rgba(1, 1, 1, 0.025)
-        c.stroke()
+    for yy in range(int(P.Y0), int(P.Y1), 60):
+        for xx in range(int(P.X0), int(P.X1), 60):
+            v = 0.07 + 0.015 * (((xx // 60) + (yy // 60)) % 2)
+            c.rectangle(xx + 1, yy + 1, 58, 58)
+            c.set_source_rgb(v, v * 0.95, v * 1.25)
+            c.fill()
+    rg = cairo.RadialGradient(W / 2, 1050, 100, W / 2, 1050, 900)
+    rg.add_color_stop_rgba(0, 0.3, 0.15, 0.4, 0.25)
+    rg.add_color_stop_rgba(1, 0, 0, 0, 0.4)
+    c.set_source(rg)
+    c.paint()
     c.restore()
+    # まん中のたてのレール(モーターが下がっていく)
+    for x in (P.CX - 34, P.CX + 26):
+        _steel(c, x, 250, x + 8, P.Y1, horiz=False, seed=int(x))
     return bg
 
 
 def make_front():
     f = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(f)
-    # 太い鋼のリング
-    c.arc(P.CX, P.CY, P.R + 44, 0, 2 * math.pi)
-    c.arc_negative(P.CX, P.CY, P.R, 2 * math.pi, 0)
-    g = cairo.RadialGradient(P.CX, P.CY, P.R, P.CX, P.CY, P.R + 44)
-    for k, m in ((0, 0.45), (0.25, 1.0), (0.6, 0.7), (1, 0.35)):
-        g.add_color_stop_rgb(k, 0.6 * m, 0.62 * m, 0.68 * m)
-    c.set_source(g)
+    th = 40
+    _steel(c, P.X0 - th, P.Y0 - th, P.X1 + th, P.Y0, seed=1)
+    _steel(c, P.X0 - th, P.Y1, P.X1 + th, P.Y1 + th, seed=2)
+    _steel(c, P.X0 - th, P.Y0 - th, P.X0, P.Y1 + th, horiz=False, seed=3)
+    _steel(c, P.X1, P.Y0 - th, P.X1 + th, P.Y1 + th, horiz=False, seed=4)
+    for x in np.linspace(P.X0 - 20, P.X1 + 20, 9):
+        _bolt(c, x, P.Y0 - 20, 8)
+        _bolt(c, x, P.Y1 + 20, 8)
+    for y in np.linspace(P.Y0 + 80, P.Y1 - 80, 9):
+        _bolt(c, P.X0 - 20, y, 8)
+        _bolt(c, P.X1 + 20, y, 8)
+    # 天井のレールの通る穴
+    c.rectangle(P.CX - 40, P.Y0 - th, 80, th)
+    c.set_source_rgb(0.03, 0.03, 0.05)
     c.fill()
-    for k in range(24):
-        a = k * math.pi / 12
-        _bolt(c, P.CX + (P.R + 24) * math.cos(a), P.CY + (P.R + 24) * math.sin(a), 8)
     return f
 
 
 def draw_ring_lights(ctx, t, power=0.5):
-    """リングのふちの電球(ゆっくり虹色に流れる)。"""
-    n = 48
-    for k in range(n):
-        a = k * 2 * math.pi / n + 0.065
-        x, y = P.CX + (P.R + 24) * math.cos(a), P.CY + (P.R + 24) * math.sin(a)
-        if k % 2 == 0:
-            continue
+    """箱のふちの電球(ゆっくり虹色に流れる)。"""
+    pts = [(x, P.Y0 - 20) for x in np.linspace(P.X0 + 40, P.X1 - 40, 14)] + \
+          [(x, P.Y1 + 20) for x in np.linspace(P.X0 + 40, P.X1 - 40, 14)]
+    n = len(pts)
+    for k, (x, y) in enumerate(pts):
         col = hsv(k / n + t * 0.15)
         on = 0.5 + 0.5 * math.sin(t * 5 - k * 0.6)
         rg = cairo.RadialGradient(x, y, 0, x, y, 16)
@@ -227,30 +227,30 @@ def draw_ring_lights(ctx, t, power=0.5):
 
 
 class Fx(JC.Fx):
-    """つぶれたあとのしみは、わくの内がわへ向けて描く。"""
+    """つぶれたあとは、奥のかべにゼリーの色のしみ(ぺしゃっと広がった形)が残る。"""
 
     def __init__(self, game):
-        super().__init__(game)
-        self.nrm = {j.idx: (j.nx, j.ny, j.bx, j.by) for j in game.jellies}
+        self.game = game
+        self.base = {j.idx: (None, j.w, j.h0, False) for j in game.jellies}
+        self.splats = []
+        self.drops = []
 
     def draw_puddles(self, ctx, t):
         for (t0, idx, cx, cy, boss) in self.splats:
-            base, w, h0, _ = self.base[idx]
-            nx, ny, bx, by = self.nrm[idx]
             k = min(1.0, (t - t0) / 0.15)
+            rng = np.random.default_rng(idx)
             ctx.save()
-            ctx.translate(bx, by)
-            ctx.rotate(math.atan2(ny, nx) + math.pi / 2)   # 内がわが「上」(-y)になる向き
-            ww = w * (0.6 + 0.55 * k) / 2
-            hh = 8 if not boss else 18
-            ctx.move_to(-ww, 0)
-            ctx.curve_to(-ww * 0.8, -hh * 1.2, ww * 0.8, -hh * 1.2, ww, 0)
+            ctx.translate(cx, cy)
+            n = 14
+            ctx.new_path()
+            for i in range(n + 1):
+                a = 2 * math.pi * (i % n) / n
+                rr = (30 + 26 * rng.random()) * (0.5 + 0.5 * k)
+                x, y = rr * math.cos(a), rr * math.sin(a) * 0.8
+                ctx.line_to(x, y)
             ctx.close_path()
-            ctx.set_source_rgba(*hsv(jelly_hue(idx), 0.75, 0.95), 0.85)
-            ctx.fill_preserve()
-            ctx.set_source_rgba(1, 1, 1, 0.3)
-            ctx.set_line_width(2)
-            ctx.stroke()
+            ctx.set_source_rgba(*hsv(jelly_hue(idx), 0.7, 0.85), 0.55)
+            ctx.fill()
             ctx.restore()
 
 
@@ -286,7 +286,7 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    ending = None if fail else JP.Jackpot(W, H, seed, W / 2, P.CY, reel_ball, n_kinds=7, win=6, shake=22,
+    ending = None if fail else JP.Jackpot(W, H, seed, W / 2, 1050, reel_ball, n_kinds=7, win=6, shake=22,
                                           texts=("Congratulations!!", "ALL CLEAR", ""), font="Playfair Display", slim=True)
     fever = RainbowFever(W, H, seed)
     grng = np.random.default_rng(seed + 5)
@@ -306,7 +306,7 @@ def render(seed):
         if win_b >= PRE:
             ending.draw(surf, ctx, win_b - PRE + JP.T_BIG)
             giragira(ctx, win_b - PRE, fever, glints, W, H, WIN_DUR)
-            illumi(ctx, win_b, W / 2, P.CY, 0.55 * max(0.0, min(1.0, (WIN_DUR - (win_b - PRE)) / 0.6)), seed)
+            illumi(ctx, win_b, W / 2, 1050, 0.55 * max(0.0, min(1.0, (WIN_DUR - (win_b - PRE)) / 0.6)), seed)
             ff.stdin.write(surf.get_data())
             continue
         if fail and over:
@@ -335,11 +335,11 @@ def render(seed):
         dx, dy = (math.sin(t * 61) * shake, math.cos(t * 53) * shake) if shake > 0.4 and not over else (0, 0)
         ctx.save()
         ctx.translate(dx, dy)
-        for idx, pts in fr["j"].items():
-            draw_jelly(ctx, pts, idx, idx == len(P.JELLIES), tt)
         fx.draw_puddles(ctx, t)
+        for idx, pts in fr["j"].items():
+            draw_jelly(ctx, pts, idx, False, tt)
         bx, by, ba, br, _, _ = fr["ball"]
-        draw_arm(ctx, fr["arm"], bx, by, br)
+        draw_arm(ctx, fr["arm"], fr["hub"], bx, by, br)
         draw_spike_ball(ctx, bx, by, ba, br)
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()
@@ -347,13 +347,13 @@ def render(seed):
         fx.draw_rings(ctx, t)
         fx.draw_drops(ctx, t)
         ctx.restore()
-        chic(ctx, "ゼリー全部つぶせる？", W / 2, 230, 70, rgb=(1, 0.88, 0.6))
+        chic(ctx, "ゼリー全部つぶせる？", W / 2, 150, 70, rgb=(1, 0.88, 0.6))
         left = fr["left"]
-        chic(ctx, f"のこり {left}", W / 2 - 120, 320, 56, rgb=(1, 1, 1) if left > 1 else (1, 0.5, 0.6), weight="Medium")
+        chic(ctx, f"のこり {left}", W / 2 - 120, 240, 56, rgb=(1, 1, 1) if left > 1 else (1, 0.5, 0.6), weight="Medium")
         lft = max(0.0, P.TIME_LIMIT - tt)
-        chic(ctx, f"{lft:4.1f}", W / 2 + 170, 318, 46, rgb=(1, 0.45, 0.45) if lft < 5 else (0.7, 0.75, 0.85), weight="Medium")
+        chic(ctx, f"{lft:4.1f}", W / 2 + 170, 238, 46, rgb=(1, 0.45, 0.45) if lft < 5 else (0.7, 0.75, 0.85), weight="Medium")
         if not over:
-            horror(ctx, "失敗したら…", W / 2, 1760, 74, t)
+            horror(ctx, "失敗したら…", W / 2, 1830, 70, t)
         if over and fail:
             ctx.set_operator(cairo.OPERATOR_HSL_SATURATION)
             ctx.set_source_rgba(0.5, 0.5, 0.5, min(1.0, after / 0.8))
@@ -376,7 +376,7 @@ def render(seed):
             ctx.set_source_rgba(*hsv(win_b * 1.6), 0.18 + 0.25 * k)
             ctx.paint()
             ctx.restore()
-            illumi(ctx, win_b, W / 2, P.CY, min(1.0, 0.35 + win_b * 1.2), seed)
+            illumi(ctx, win_b, W / 2, 1050, min(1.0, 0.35 + win_b * 1.2), seed)
             if k > 0.85:
                 ctx.set_source_rgba(1, 1, 1, ((k - 0.85) / 0.15) ** 2)
                 ctx.paint()
