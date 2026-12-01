@@ -40,19 +40,20 @@ CX, CY, R = 540.0, 1010.0, 440.0                 # 丸いわく
 HX, HY = CX, CY + R - 55.0                       # 刃の軸(いちばん下)
 BR = P.BR                                        # ボールの半径
 SPEED = float(os.environ.get("SPEED", 800.0))
-GRAV = float(os.environ.get("GRAV", 900.0))
+GRAV = float(os.environ.get("GRAV", 150.0))
 START = int(os.environ.get("START", 1))
 TARGET = int(os.environ.get("TARGET", 1000))
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 51.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 43.4))
 FLOOR_A = float(os.environ.get("FLOOR_A", 0.9))  # 床の線の、まっすぐ上からのかたむき(ラジアン)
 BETA = float(os.environ.get("BETA", 0.19))       # 刃の半分の開き(ラジアン・先ほど太い)
 HUB = 46.0                                       # 軸の半径
-BLADE_L = float(os.environ.get("BLADE_L", 420.0))  # 刃の長さ(軸から先まで)
+BLADE_L = float(os.environ.get("BLADE_L", 460.0))  # 刃の長さ(軸から先まで)
 AMP = FLOOR_A - BETA                             # ふれはば(はしで刃の面が床にぴったり重なる)
-F0 = float(os.environ.get("F0", 0.35))           # はじめの往復の速さ(回/秒)
-F1 = float(os.environ.get("F1", 1.1))           # 60秒のときの往復の速さ
+F0 = float(os.environ.get("F0", 0.7))           # はじめの往復の速さ(回/秒)
+F1 = float(os.environ.get("F1", 1.6))           # 60秒のときの往復の速さ
 VMAX = 6000.0
 RELAX = 3.0
+CAP = float(os.environ.get("CAP", 1.15))         # 刃にはじかれたときの、速さの上限(はじめの勢いの何倍まで)
 P.PRE = PRE = 3.0                                # 成功の瞬間(わくが割れる+虹イルミ)の長さ
 BURST = 1.1                                      # そのうち、わくが割れてボールが飛び散るのを見せる時間
 WIN_DUR = P.WIN_DUR
@@ -191,16 +192,18 @@ class Game:
             self.events.append(("snap", self.t, (side, len(caught), len(self.balls), [r for _, r, _ in caught])))
 
     def frame_fix(self, dt):
-        """1コマに1回:勢いをそろえる・わくや床から外へ出たボールをもどす。"""
+        """1コマに1回:刃にはじかれて速くなりすぎたボールだけ、少しずつ元の勢いまでおちつかせる(おそいボールを速くすることはしない)。
+        わくや床から外へ出たボールは、はね返してもどす。"""
         if self.result == "success":
             return
         for o in self.balls:
             b = o["b"]
             v = b.velocity
-            want = math.sqrt(max(SPEED ** 2 - 2 * GRAV * (HY - b.position.y), 80.0 ** 2))
+            want = CAP * math.sqrt(max(SPEED ** 2 - 2 * GRAV * (HY - b.position.y), 0.0) + 1.0)
             sp_ = v.length or 1.0
-            k = (want / sp_) ** min(1.0, dt * RELAX)
-            b.velocity = v * min(k, VMAX / sp_)
+            if sp_ > want:
+                k = (want / sp_) ** min(1.0, dt * RELAX)
+                b.velocity = v * min(k, VMAX / sp_)
             x, y = b.position
             dx, dy = x - CX, y - CY
             d = math.hypot(dx, dy)
