@@ -62,12 +62,12 @@ NECK_Y = FL_CY - math.sqrt(FL_R ** 2 - NECK_HW ** 2)
 OVER_Y = NECK_Y + 10
 OVER_WAIT = 1.5
 DROP_Y = NECK_TOP - 30
-DROP_START = float(os.environ.get("DROP_START", 1.0))
-DROP_END = float(os.environ.get("DROP_END", 0.45))
+DROP_START = float(os.environ.get("DROP_START", 0.6))
+DROP_END = float(os.environ.get("DROP_END", 0.6))
 DROP_RAMP = 40.0
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.75)), 0.4   # グミのようにやさしくはずむ
 GLASS_E, GLASS_F = 0.8, 0.4   # 丸いわくに当たっても、ぽよーんとやさしくはね返る
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 49.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 50.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -795,6 +795,18 @@ def evolve_sfx(st):
 SPEED = [1.5] + [1.5 * (0.6 / 1.5) ** ((k - 1) / 5) for k in range(1, 7)]   # 言葉が聞き取れるはんいで(1.5倍 → 0.6倍)
 
 
+def soft_pop(amp, seed):
+    """落ちてくるときの、やわらかくて気持ちのいい「ぽん」(まるい音の木琴+泡のような音)。音の高さは少しずつ変わる。"""
+    rng = np.random.default_rng(seed)
+    t = _t(0.35)
+    f = midi_hz(72 + [0, 2, 4, 7, 9, 12][int(rng.integers(0, 6))])   # どれが鳴ってもきれいにひびく音階
+    sweep = f * (0.82 + 0.18 * (1 - np.exp(-t / 0.015)))
+    body = np.sin(2 * np.pi * np.cumsum(sweep) / SR) * np.exp(-t * 11)
+    soft = 0.35 * np.sin(2 * np.pi * f * 2 * t) * np.exp(-t * 18)
+    y = (body + soft) * np.minimum(1, t / 0.006)   # 立ち上がりをやわらかく
+    return amp * y / (np.abs(y).max() + 1e-9)
+
+
 def click(amp, seed):
     """保留玉が落ちて当たる「カチッ」(パチンコ玉のような小さな金属音)。"""
     t = _t(0.08)
@@ -821,7 +833,7 @@ def synth_audio(res, duration, path):
         if end_t is not None and t > end_t + 0.01:
             continue
         if kind == "drop":
-            add(click(0.35, k), t + 0.25)
+            add(soft_pop(0.28, k), t + 0.25)   # コツンではなく、やわらかい「ぽん」
             k += 1
         elif kind == "merge":
             st = data[1]
