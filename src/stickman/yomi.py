@@ -1,4 +1,9 @@
-"""セリフの読み(ひらがな化)。
+"""セリフの読み(音声生成に送る文)。
+
+【方針(2026-12-01 改訂)】文全体をひらがなにするとアクセントが崩れる(ミナトが「港」の言い方になる等)。
+音声生成には漢字の台本を基本に送り、読み違いが起きる語だけを prompts/<作品名>/yomi_words.tsv で置き換える
+(tts_text)。以下の auto_yomi(全文ひらがな化)は読みの確認用に残している。
+
 
 読み上げエンジンが漢字を読み違えるのを防ぐため、生成に送る文章はひらがな(+カタカナ語)にする。
 自動変換(pyopenjtalk)の結果は prompts/<作品名>/yomi.tsv に書き出して人が確認し、
@@ -35,3 +40,20 @@ def auto_yomi(text: str) -> str:
             else:
                 out.append(kata2hira(pron.replace("ー", "う")))
     return "".join(out).replace("!", "！").replace("?", "？")
+
+
+def load_words(path) -> list[tuple[str, str]]:
+    rows = []
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        a, b = line.rstrip("\n").split("\t")
+        rows.append((a, b))
+    return rows
+
+
+def tts_text(text: str, words: list[tuple[str, str]]) -> str:
+    """漢字の台本のまま、読み違いが起きる語だけ置き換え、半角記号を全角にする。"""
+    for a, b in words:
+        text = text.replace(a, b)
+    return text.replace("!", "！").replace("?", "？")
