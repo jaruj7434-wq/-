@@ -169,7 +169,80 @@ def door(seed=13):
     return norm(y, 0.6)
 
 
-SFX = {"whoosh": whoosh, "heartbeat": heartbeat, "gust": gust, "door": door,
+def siren(dur=6.0, seed=14):
+    """パトカーのサイレン(高低を繰り返す)。"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 700 + 260 * (np.sin(2 * np.pi * 0.5 * t) > 0)
+    ph = np.cumsum(2 * np.pi * f / SR)
+    y = np.sign(np.sin(ph)) * 0.4 + np.sin(ph) * 0.6
+    y = band(y, 300, 3000) * np.clip(t / 1.5, 0, 1) * np.clip((dur - t) / 0.3, 0, 1)
+    return norm(y, 0.35)
+
+
+def static(dur=1.5, seed=15):
+    """ラジオのチューニングのノイズ。"""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = band(_rng(seed).normal(0, 1, n), 800, 6000)
+    sweep = np.sin(2 * np.pi * (400 + 900 * t / dur) * t) * 0.3
+    return norm((x + sweep) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * t) ** 2), 0.3)
+
+
+def punch(seed=16):
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * 90 * t) * np.exp(-t * 25) + band(_rng(seed).normal(0, 1, n), 300, 4000) * np.exp(-t * 60) * 0.8
+    return norm(y, 0.8)
+
+
+def pour(seed=17):
+    """グラスに注ぐ音。"""
+    n = int(1.4 * SR)
+    t = np.arange(n) / SR
+    x = band(_rng(seed).normal(0, 1, n), 500, 3000)
+    bub = np.sin(2 * np.pi * (500 + 400 * t) * t) * (np.sin(2 * np.pi * 14 * t) > 0.6) * 0.3
+    return norm((x * 0.5 + bub) * np.clip(t / 0.1, 0, 1) * np.clip((1.4 - t) / 0.3, 0, 1), 0.3)
+
+
+def engine(dur=3.0, seed=18):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * 38 * t) + 0.5 * np.sin(2 * np.pi * 76 * t + 1) + band(_rng(seed).normal(0, 1, n), 40, 400) * 0.6
+    y *= 0.7 + 0.3 * np.sin(2 * np.pi * 7 * t)
+    return norm(y * np.clip(t / 0.4, 0, 1) * np.clip((dur - t) / 0.6, 0, 1), 0.3)
+
+
+def drip(seed=19):
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    y = np.sin(2 * np.pi * (1400 - 2000 * t) * t) * np.exp(-t * 30)
+    return norm(y, 0.25)
+
+
+def clink(seed=20):
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    y = (np.sin(2 * np.pi * 2600 * t) + 0.6 * np.sin(2 * np.pi * 3900 * t)) * np.exp(-t * 12)
+    return norm(y, 0.3)
+
+
+def ambience_factory(dur, seed=21):
+    """廃工場の室内: 低い空調のような唸り+遠い風+ときどき金属のきしみ。"""
+    n = int(dur * SR)
+    r = _rng(seed)
+    out = norm(band(r.normal(0, 1, n), 30, 200), 0.07)
+    t = np.arange(n) / SR
+    out += np.sin(2 * np.pi * 50 * t) * 0.01
+    for _ in range(int(dur / 6)):
+        p = r.integers(0, max(1, n - SR))
+        tt = np.arange(SR) / SR
+        out[p:p + SR] += np.sin(2 * np.pi * (300 + 80 * np.sin(tt * 9)) * tt) * np.exp(-tt * 4) * 0.02
+    return out + wind(dur, seed + 7, 0.12)
+
+
+SFX = {"siren": siren, "static": static, "punch": punch, "pour": pour, "engine": engine, "drip": drip, "clink": clink,
+       "whoosh": whoosh, "heartbeat": heartbeat, "gust": gust, "door": door,
        "boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter}
 
 

@@ -33,6 +33,20 @@ def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing:
     elif prop == "bag_phone":  # ビニール袋に入ったスマホ
         draw.rounded_rectangle([hx - 20 * k, hy - 56 * k, hx + 20 * k, hy + 6 * k], radius=6 * k, fill=(205, 215, 225), outline=INK, width=max(1, int(2 * k)))
         draw.rounded_rectangle([hx - 13 * k, hy - 48 * k, hx + 13 * k, hy - 2 * k], radius=4 * k, fill=(38, 40, 48))
+    elif prop == "key":
+        draw.ellipse([hx - 9 * k, hy - 22 * k, hx + 9 * k, hy - 4 * k], outline=(210, 190, 110), width=max(2, int(4 * k)))
+        draw.line([(hx, hy - 4 * k), (hx + facing * 0 * k, hy + 22 * k)], fill=(210, 190, 110), width=max(2, int(4 * k)))
+        draw.line([(hx, hy + 14 * k), (hx + facing * 8 * k, hy + 14 * k)], fill=(210, 190, 110), width=max(2, int(4 * k)))
+    elif prop == "vial":
+        draw.rounded_rectangle([hx - 6 * k, hy - 30 * k, hx + 6 * k, hy + 2 * k], radius=3 * k, fill=(170, 210, 230), outline=INK, width=max(1, int(2 * k)))
+        draw.rectangle([hx - 5 * k, hy - 38 * k, hx + 5 * k, hy - 30 * k], fill=(240, 240, 240), outline=INK)
+    elif prop == "flip":
+        draw.rounded_rectangle([hx - 12 * k, hy - 46 * k, hx + 12 * k, hy + 2 * k], radius=4 * k, fill=(150, 152, 160), outline=INK, width=max(1, int(2 * k)))
+        draw.rectangle([hx - 8 * k, hy - 40 * k, hx + 8 * k, hy - 24 * k], fill=(240, 220, 200))
+    elif prop == "kit":
+        draw.rectangle([hx - 26 * k, hy - 34 * k, hx + 26 * k, hy + 4 * k], fill=(240, 240, 236), outline=INK, width=max(1, int(2 * k)))
+        draw.rectangle([hx - 4 * k, hy - 26 * k, hx + 4 * k, hy - 4 * k], fill=(210, 40, 40))
+        draw.rectangle([hx - 12 * k, hy - 19 * k, hx + 12 * k, hy - 11 * k], fill=(210, 40, 40))
     elif prop == "logs":  # 抱えた薪
         for i in range(3):
             y = hy - 18 * k - i * 16 * k
