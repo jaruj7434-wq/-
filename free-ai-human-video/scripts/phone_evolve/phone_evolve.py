@@ -1,13 +1,14 @@
-"""「ショルダーホンを、最新スマホまで進化させられる?」首のついた丸いフラスコに、昔のショルダーホンが上から落ちてきて、
-同じ携帯どうしがぶつかると次の携帯に進化(合体)する物理ショート(61本目のトラックと同じしくみ)。
+"""「黒電話を、iPhone Duo まで進化させられる?」首のついた丸いフラスコに、大きな黒電話が上から落ちてきて、
+同じ電話どうしがぶつかると次の電話に進化(合体)する物理ショート(61本目のトラックと同じしくみ)。
 
-- 進化の順番(7段階):ショルダーホン → レンガ型の携帯 → ストレート携帯 → 折りたたみ携帯 → スライド携帯 → 初期のスマホ → 最新スマホ(ゴール)
-  携帯は本物そっくりの写真(Higgs Field の Seedream 5.5・背景透明・実在メーカーのロゴやデザインなし)。
-- 携帯の写真の形そのままの当たり判定(玉にはしない)。進化するほどぐんと大きくなり、最後はフラスコがうまるくらい。
-- よくはずむ(反発0.9)。ぶつかるとグミのようにぽよんとつぶれて、ぷるぷるゆれてもどる。下まで来た携帯と合体してできた携帯は、
+- 進化の順番(7段階):黒電話 → ストレート携帯 → 折りたたみ携帯 → 初代iPhone → iPhone X → iPhone 18 Pro → iPhone Duo(ゴール)
+  電話は本物そっくりの写真(Higgs Field の Seedream 5.5・背景透明)。アップルのロゴは入れず、画面はオリジナルの壁紙だけ。
+  iPhone Duo は 2026年9月9日に発表された、アップル初の折りたたみ iPhone(10月23日発売)。
+- 電話の写真の形そのままの当たり判定(玉にはしない)。進化するほどぐんと大きくなり、最後はフラスコがうまるくらい。
+- よくはずむ(反発0.9)。ぶつかるとグミのようにぽよんとつぶれて、ぷるぷるゆれてもどる。下まで来た電話と合体してできた電話は、
   重力がほとんどなくなり、ぷよぷよ浮かぶ。始まってすぐ2台つづけて落ちてきて、すぐ1回目の進化が起きる。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。
-- 最新スマホができれば成功(虹イルミ → 大当たり)、首までつまってあふれるか時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
+- iPhone Duo ができれば成功(虹イルミ → 大当たり)、首までつまってあふれるか時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
 - 進化するたびに同じ言葉「DOPA GAKI!」(61本目と同じ声)。最初は早送りで高く、進化するほどおそく低く。
 
 使い方:
@@ -46,12 +47,12 @@ SR = 48000
 GRAVITY = 1500.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-NAMES = ["ショルダーホン", "レンガ型の携帯", "ストレート携帯", "折りたたみ携帯", "スライド携帯", "初期のスマホ", "最新スマホ"]
+NAMES = ["黒電話", "ストレート携帯", "折りたたみ携帯", "初代iPhone", "iPhone X", "iPhone 18 Pro", "iPhone Duo"]
 
 GOAL = len(NAMES) - 1
 RADII = [22, 31, 44, 61, 82, 108, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
-COLORS = [(0.9, 0.85, 0.7), (0.6, 0.62, 0.66), (0.3, 0.5, 1.0), (1.0, 0.5, 0.75),
-          (1.0, 0.55, 0.15), (0.92, 0.92, 0.95), None]   # フラスコのふちの光の色(最後は虹)
+COLORS = [(0.75, 0.75, 0.8), (0.3, 0.5, 1.0), (1.0, 0.5, 0.75), (0.5, 0.75, 1.0),
+          (0.95, 0.6, 0.9), (1.0, 0.55, 0.15), None]   # フラスコのふちの光の色(最後は虹)
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
 FL_CX, FL_CY, FL_R = 540.0, 1080.0, 390.0
@@ -66,7 +67,7 @@ DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.9)), 0.4   # とてもよくはずむ
 GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 45.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -166,7 +167,7 @@ class Game:
         self.pairs = []
         self.events = []
         self.t = 0.0
-        self.next_drop = 0.05   # 始まってすぐ、ショルダーホンが2台つづけて落ちてきて、すぐ1回目の進化が起きる
+        self.next_drop = 0.05   # 始まってすぐ、黒電話が2台つづけて落ちてきて、すぐ1回目の進化が起きる
         self.first_pair = True
         self.best = 0
         self.result, self.result_t = None, None
@@ -476,7 +477,7 @@ def render(seed):
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
     ending = None if fail else JP.Jackpot(W, H, seed, FL_CX, FL_CY, reel_ball, n_kinds=7, win=6, shake=22,
-                                          texts=("Congratulations!!", "LATEST PHONE", ""), font="Playfair Display", slim=True)
+                                          texts=("Congratulations!!", "iPhone Duo", ""), font="Playfair Display", slim=True)
     fever = RainbowFever(W, H, seed)
     grng = np.random.default_rng(seed + 5)
     glints = [(grng.uniform(0, W), grng.uniform(0, H), grng.uniform(0, 1), grng.uniform(1.5, 3.5), grng.uniform(30, 90))
@@ -559,7 +560,7 @@ def render(seed):
         if fr["over"] is not None and not over and int(t * 6) % 2 == 0:
             chic(ctx, "つまりそう…", W / 2, OVER_Y + 70, 48, rgb=(1, 0.4, 0.4))
         # 上の文字(最小限)
-        chic(ctx, "最新スマホにできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
+        chic(ctx, "iPhone Duoにできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
         left = max(0.0, TIME_LIMIT - min(t, end_t if end_t is not None else t))
         chic(ctx, f"{left:4.1f}", W / 2, 330, 48, rgb=(1, 0.45, 0.45) if left < 5 else (0.7, 0.75, 0.85), weight="Medium")
         if not over:
