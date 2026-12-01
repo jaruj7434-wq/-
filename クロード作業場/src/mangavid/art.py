@@ -150,6 +150,20 @@ def draw_bg(sd: SD, bg: dict):
         sd.rect([560, 300, 880, 520], fill=(25, 25, 30), outline=INK, width=4)
         sd.rect([580, 320, 860, 500], fill=(60, 90, 140))
         sd.rect([80, 800, 920, 1000], fill=(60, 55, 52))
+    elif t == "pachinko":
+        _grad(sd, (60, 20, 40), (30, 10, 25))
+        cols = [(230, 60, 80), (60, 140, 230), (240, 190, 40), (120, 200, 90), (200, 80, 220)]
+        for i, x in enumerate(range(-20, 1000, 170)):
+            c = cols[i % len(cols)]
+            sd.rrect([x, 60, x + 150, 640], 14, fill=c, outline=INK, width=4)
+            sd.ellipse([x + 20, 150, x + 130, 300], fill=(250, 250, 230), outline=INK, width=3)
+            sd.rect([x + 45, 200, x + 105, 250], fill=(30, 30, 60))
+            sd.rect([x + 10, 560, x + 140, 640], fill=(200, 200, 210), outline=INK, width=3)
+        for x in range(0, 1000, 60):
+            sd.ellipse([x, 20, x + 30, 50], fill=(255, 240, 120))
+        sd.rect([0, 640, 1000, 1000], fill=(150, 20, 30))
+        for x in range(0, 1000, 80):
+            sd.line([(x, 640), (x - 120, 1000)], fill=(120, 15, 25), width=6)
     elif t == "black":
         sd.rect([0, 0, 1000, 1000], fill=(5, 5, 8))
     elif t == "white":
@@ -398,6 +412,43 @@ def draw_item(sd: SD, it: dict):
             ox, oy = 180 + (i % 3) * 320, 300 + (i // 3) * 380
             sd.rrect([ox - 130, oy - 130, ox + 130, oy + 130], 20, fill=tuple(col), outline=INK, width=5)
             sd.text(label, ox, oy, 56, fill=(255, 255, 255), stroke=3, stroke_fill=INK)
+    elif typ == "pachinko_machine":
+        x, y = it.get("x", 500), it.get("y", 480)
+        sd.rrect([x - 330, y - 420, x + 330, y + 420], 30, fill=(220, 40, 70), outline=INK, width=8)
+        sd.ellipse([x - 270, y - 360, x + 270, y + 200], fill=(250, 250, 235), outline=INK, width=6)
+        sd.rect([x - 170, y - 190, x + 170, y + 30], fill=(20, 20, 50), outline=INK, width=6)
+        sd.text(it.get("screen", "7 7 7"), x, y - 80, 110, fill=(255, 220, 40), stroke=4, stroke_fill=(200, 30, 30))
+        rnd = random.Random(4)
+        for _ in range(40):
+            bx, by = x + rnd.uniform(-240, 240), y + rnd.uniform(-330, 180)
+            if abs(bx - x) < 180 and -200 < by - y < 40:
+                continue
+            sd.ellipse([bx - 10, by - 10, bx + 10, by + 10], fill=(210, 210, 220), outline=(120, 120, 130), width=2)
+        sd.rect([x - 300, y + 250, x + 300, y + 380], fill=(200, 200, 210), outline=INK, width=5)
+    elif typ == "ball_boxes":
+        x, y, n = it.get("x", 500), it.get("y", 800), it.get("n", 5)
+        for i in range(n):
+            bx = x - (n - 1) * 95 + i * 190
+            for j in range(it.get("stack", 2)):
+                by = y - j * 170
+                sd.rect([bx - 85, by - 160, bx + 85, by], fill=(40, 40, 50), outline=INK, width=4)
+                for k in range(18):
+                    cx = bx - 70 + (k % 6) * 28
+                    cy = by - 150 + (k // 6) * 24
+                    sd.ellipse([cx, cy, cx + 26, cy + 26], fill=(220, 220, 230), outline=(110, 110, 120), width=2)
+    elif typ == "money":
+        x, y, n = it.get("x", 500), it.get("y", 500), it.get("n", 5)
+        for i in range(n):
+            ox, oy = x + (i - n / 2) * 40, y - i * 14
+            sd.rect([ox - 160, oy - 80, ox + 160, oy + 80], fill=(200, 220, 190), outline=(60, 90, 60), width=4)
+            sd.ellipse([ox - 40, oy - 50, ox + 40, oy + 50], outline=(60, 90, 60), width=4)
+            sd.text("10000", ox + 90, oy + 45, 30, fill=(60, 90, 60))
+    elif typ == "wallet":
+        x, y = it.get("x", 500), it.get("y", 520)
+        sd.rrect([x - 300, y - 180, x + 300, y + 180], 30, fill=(110, 70, 40), outline=INK, width=8)
+        sd.rect([x - 270, y - 230, x + 270, y - 120], fill=(90, 55, 30), outline=INK, width=6)
+        if it.get("text"):
+            sd.text(it["text"], x, y + 30, 70, fill=(255, 255, 255), stroke=4, stroke_fill=INK)
     elif typ == "label":
         sd.text(it["text"], it["x"], it["y"], it.get("size", 60), fill=tuple(it.get("color", (255, 255, 255))),
                 stroke=it.get("stroke", 0), stroke_fill=INK)

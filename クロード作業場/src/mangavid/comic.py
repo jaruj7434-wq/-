@@ -26,7 +26,7 @@ from . import text as T
 from .page import (NARRATOR, ease, ease_out_back, narration_box, oval_balloon, sfx_image, spiky_balloon)
 
 FPS = 30
-GAP, LEAD, TAIL = 0.4, 0.35, 0.7
+GAP, LEAD, TAIL = 0.6, 0.4, 1.1
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build" / "voice"
 WATERMARK = "試作版(仮絵・仮音声)"
@@ -210,7 +210,7 @@ def main():
     sb = yaml.safe_load(Path(a.storyboard).read_text(encoding="utf-8"))
     voices = sb.get("voices", {})
     cuts, mood = [], "light"
-    for page in sb["pages"]:
+    for page in sb.get("chapters") or sb["pages"]:
         mood = page.get("bgm") or mood
         for p in page["panels"]:
             c = plan_cut(p, voices, fmt)

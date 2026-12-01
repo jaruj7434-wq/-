@@ -88,6 +88,14 @@ def se(name: str) -> np.ndarray:
         x = np.sin(2 * np.pi * np.cumsum(f) / SR) * _env(len(tt), 0.002, 0.35)
         x += _lowpass(_noise(len(tt), 1), 0.15) * _env(len(tt), 0.001, 0.08) * 1.5
         return (x * 0.8).astype(np.float32)
+    if name == "jackpot":
+        out = np.zeros(int(SR * 1.6), np.float32)
+        for i, m in enumerate([72, 76, 79, 84, 88, 91, 96]):
+            tt = t(0.35)
+            b = np.sign(np.sin(2 * np.pi * note(m) * tt)) * _env(len(tt), 0.002, 0.15) * 0.25
+            st = int(i * 0.09 * SR)
+            out[st:st + len(b)] += b.astype(np.float32)
+        return out
     if name == "swoosh":
         tt = t(0.5)
         x = _lowpass(_noise(len(tt), 2), 0.2) * np.sin(np.pi * tt / tt[-1]) ** 2

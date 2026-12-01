@@ -1,36 +1,36 @@
-# 台本 01「月々5千円から始まった」漫画ページ定義(試作版)
+# 台本 01「5千円の大当たり」— ギャンブルにハマり、借金で人生が崩壊するまで(1コマずつ進む形式)
 #
 # 書式
-# - pages[].rows   : コマ割り。h=行の高さの比率、cols=コマの幅の比率(右から読む)、slant=斜めの境界
-# - pages[].panels : コマ(右上から読む順)
+# - chapters[].bgm    : その章の BGM(light / tense / dark / danger / sad / none)
+# - chapters[].panels : コマ。1コマ = 画面に1枚の絵。セリフを積み上げてから次のコマへ
 #   - art   : 仮絵。bg=背景、items=人物や小物(1000×1000 の座標)、view=[x,y] と zoom で切り抜き位置
 #             本番では art: {image: assets/...png} で実際のイラストに差し替える
-#   - lines : who=ナレ(ナレーション枠) / 人物名(吹き出し)。kind: shout(叫び) / sfx(描き文字) / voice_only
-#             pos=[横,縦] はコマ内の位置(0〜1)、tail=吹き出しのしっぽの向き
-title: 月々5千円から始まった
+#   - lines : who=ナレ(左右の余白に縦書きナレーション) / 人物名(吹き出し)
+#             kind: shout(叫び) / sfx(描き文字) / voice_only(読み上げのみ)
+#             pos=[横,縦] は絵の中の位置(0〜1)、tail=吹き出しのしっぽの向き、se=効果音
+title: 5千円の大当たり
 voices:
-  ナレ: {half_tone: 0, speed: 0.98}
-  ユウタ: {half_tone: 1, speed: 1.05}
-  ミカ: {half_tone: 6, speed: 1.02}
-  タカシ: {half_tone: -1, speed: 1.1}
-  母: {half_tone: 5, speed: 0.98}
-  部長: {half_tone: -3, speed: 0.95}
-  闇金: {half_tone: -5, speed: 1.05}
+  ナレ: {half_tone: 0, speed: 0.94}
+  ユウタ: {half_tone: 1, speed: 1.0}
+  ミカ: {half_tone: 6, speed: 0.98}
+  タカシ: {half_tone: -1, speed: 1.05}
+  母: {half_tone: 5, speed: 0.95}
+  部長: {half_tone: -3, speed: 0.92}
+  闇金: {half_tone: -5, speed: 1.0}
 
-pages:
-  # ---------------------------------------------------------------- 1 普通の生活
+chapters:
+  # ================================================================ 1 平凡な日常
   - bgm: light
-    rows: [{h: 1.0}, {h: 1.15, cols: [1, 1]}, {h: 1.25}]
     panels:
       - art:
           bg: {type: street_morning}
           items:
             - {type: person, char: coworker, x: 150, y: 700, h: 560}
             - {type: person, char: coworker2, x: 850, y: 700, h: 560}
-            - {type: person, char: yuta_suit, x: 500, y: 650, h: 700, expr: normal}
+            - {type: person, char: yuta_suit, x: 500, y: 650, h: 700}
           view: [500, 400]
         lines:
-          - {text: "俺の名前は佐藤ユウタ、28歳。"}
+          - {text: "俺の名前は、佐藤ユウタ。28歳。"}
           - {text: "中堅メーカーで営業をしている、どこにでもいる会社員だ。"}
       - art:
           bg: {type: office}
@@ -39,15 +39,17 @@ pages:
             - {type: table, y: 820, color: [200, 190, 175]}
           view: [500, 400]
         lines:
-          - {text: "手取りは22万円。贅沢はできないが、仕事にも慣れてきた。", cols: 9}
+          - {text: "手取りは月22万円。決して多くはないが、生活に困ることはなかった。"}
+          - {text: "真面目なのが取り柄だと、上司からもよく言われていた。"}
       - art:
           bg: {type: izakaya}
           items:
-            - {type: person, char: mika, x: 500, y: 640, h: 760, expr: smile, holding: beer}
-          view: [500, 450]
-          zoom: 1.3
+            - {type: person, char: mika, x: 520, y: 640, h: 760, expr: smile, holding: beer}
+          view: [500, 400]
+          zoom: 1.2
         lines:
-          - {who: ミカ, text: "来年には、結婚したいね。", pos: [0.3, 0.25], tail: [1, 0.3]}
+          - {text: "そんな俺には、付き合って3年になる彼女がいる。ミカだ。"}
+          - {who: ミカ, text: "ねえ、来年の春には結婚式、挙げたいね。", pos: [0.2, 0.3], tail: [1, 0.3], cols: 7}
       - art:
           bg: {type: izakaya}
           items:
@@ -56,268 +58,364 @@ pages:
             - {type: table, y: 790}
           view: [500, 400]
         lines:
-          - {who: ユウタ, text: "おう!結婚資金、二人で貯めような!", pos: [0.14, 0.32], tail: [0.6, 0.6], cols: 6}
-          - {text: "彼女のミカと過ごす時間が、何よりの幸せだった。", cols: 8}
+          - {who: ユウタ, text: "ああ。そのために、二人で毎月3万ずつ貯金しような。", pos: [0.12, 0.3], tail: [0.7, 0.6], cols: 7}
+          - {who: ミカ, text: "うん!約束だよ。", pos: [0.88, 0.25], tail: [-0.7, 0.6], cols: 5}
+          - {text: "通帳の数字が少しずつ増えていくのが、俺たちの楽しみだった。"}
+      - art:
+          bg: {type: room}
+          items:
+            - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: smile, holding: bankbook}
+          view: [500, 400]
+        lines:
+          - {text: "二人の結婚資金は、もうすぐ100万円。"}
+          - {text: "平凡だけど、確かに幸せな毎日だった。"}
+          - {text: "……あの日、あいつに誘われるまでは。"}
 
-  # ---------------------------------------------------------------- 2 きっかけ
-  - rows: [{h: 1.0, cols: [1, 1]}, {h: 1.0}, {h: 1.2, cols: [1.15, 1], slant: 70}]
+  # ================================================================ 2 はじめての大当たり
+  - bgm: light
     panels:
       - art:
           bg: {type: office}
           items:
-            - {type: person, char: takashi, x: 500, y: 640, h: 760, expr: grin, holding: watch}
+            - {type: person, char: yuta_suit, x: 300, y: 650, h: 720, expr: normal}
+            - {type: person, char: takashi, x: 700, y: 650, h: 720, expr: grin}
           view: [500, 400]
+        lines:
+          - {who: タカシ, text: "なあユウタ、今日このあと、ちょっと付き合えよ。", pos: [0.88, 0.25], tail: [-0.5, 0.8], cols: 7}
+          - {who: ユウタ, text: "飲みか?", pos: [0.12, 0.25], tail: [0.6, 0.8]}
+          - {who: タカシ, text: "いや、パチンコ。たまには息抜きしようぜ。", pos: [0.88, 0.7], tail: [-0.8, -0.3], cols: 7}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: person, char: yuta_suit, x: 330, y: 700, h: 720, expr: worried}
+            - {type: person, char: takashi, x: 700, y: 700, h: 720, expr: grin}
+          view: [500, 450]
+        lines:
+          - {text: "パチンコなんて、学生の頃に一度行ったきりだった。"}
+          - {who: ユウタ, text: "うるさいな……。俺、ルールもよくわからないぞ。", pos: [0.12, 0.28], tail: [0.6, 0.7], cols: 7}
+          - {who: タカシ, text: "座って打つだけだって。5千円だけやってみな。", pos: [0.88, 0.28], tail: [-0.6, 0.7], cols: 7}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: pachinko_machine, screen: "7 7 7"}
           fx: [focus_white]
         lines:
-          - {who: タカシ, text: "見ろよこの時計。30万だぜ。", pos: [0.25, 0.22], tail: [1, 0.4]}
+          - {text: "打ち始めて、わずか20分後だった。"}
+          - {kind: sfx, text: "キュイーン!!", pos: [0.5, 0.88], size: 90, color: [255, 230, 60], se: jackpot, hold: 1.2}
       - art:
-          bg: {type: office}
+          bg: {type: pachinko}
           items:
             - {type: person, char: yuta_suit, x: 500, y: 640, h: 760, expr: shock}
           view: [500, 400]
           zoom: 1.2
           fx: [focus]
         lines:
-          - {who: ユウタ, kind: shout, text: "さ、30万!?", pos: [0.3, 0.18]}
+          - {who: ユウタ, kind: shout, text: "え!?当たった!?", pos: [0.2, 0.3], shake: true}
+          - {who: タカシ, text: "マジかよ!お前、初めてで大当たりかよ!", pos: [0.82, 0.3], tail: [1, 0.2], cols: 6}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: ball_boxes, x: 500, y: 960, n: 5, stack: 3}
+          view: [500, 600]
+          fx: [focus_white]
+        lines:
+          - {text: "銀色の玉は、みるみる箱にたまっていった。"}
+          - {text: "周りの客が、うらやましそうに俺を見ている。"}
+      - art:
+          bg: {type: night_street}
+          items:
+            - {type: person, char: yuta_suit, x: 500, y: 660, h: 760, expr: grin}
+            - {type: money, x: 500, y: 760, n: 5}
+          view: [500, 450]
+          fx: [focus_white]
+        lines:
+          - {text: "気づけば、5千円が5万円に化けていた。"}
+          - {who: ユウタ, text: "5千円が……5万円……!", pos: [0.15, 0.3], tail: [0.8, 0.5], cols: 6}
+          - {text: "頭がしびれるような、あの感覚。"}
+          - {text: "今思えば、あれがすべての始まりだった。"}
+
+  # ================================================================ 3 のめり込む
+  - bgm: tense
+    panels:
       - art:
           bg: {type: office}
           items:
-            - {type: person, char: yuta_suit, x: 290, y: 650, h: 720, expr: worried}
-            - {type: person, char: takashi, x: 710, y: 650, h: 720, expr: grin, holding: watch}
+            - {type: person, char: yuta_suit, x: 500, y: 640, h: 760, expr: normal, holding: phone}
           view: [500, 400]
         lines:
-          - {who: タカシ, text: "リボ払いだよ。毎月5千円払うだけ。余裕だろ?", pos: [0.86, 0.32], tail: [-0.4, 0.8], cols: 7}
-          - {text: "その時の俺は、それが地獄の入り口だとは思いもしなかった。", cols: 9, pos: [0.14, 0.33]}
+          - {text: "それから俺は、仕事中もパチンコのことばかり考えるようになった。"}
+          - {who: ユウタ, text: "今日は、新台の入れ替えか……。", pos: [0.2, 0.3], tail: [0.8, 0.4], cols: 6}
       - art:
-          bg: {type: grad, top: [255, 236, 200], bottom: [250, 200, 150]}
+          bg: {type: pachinko}
           items:
-            - {type: phone, x: 500, y: 500, w: 420, h: 760, color: [250, 250, 252], text: "リボ払いに\n変更で\nポイント5倍!\n\n【変更する】"}
-          zoom: 1.0
-          fx: [focus]
+            - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: grin}
+          view: [500, 450]
         lines:
-          - {kind: sfx, text: "ポチッ", pos: [0.72, 0.8], size: 70, color: [255, 220, 60], se: click}
-          - {who: ユウタ, text: "……これでいいのか。", pos: [0.22, 0.2], tail: [0.3, 1], cols: 6}
+          - {text: "最初は、週末だけのつもりだった。"}
+          - {text: "それが週に3回になり、やがて、仕事帰りに毎日通うようになった。"}
       - art:
-          bg: {type: room}
+          bg: {type: pachinko}
           items:
-            - {type: person, char: mika, x: 500, y: 640, h: 760, expr: grin, holding: gift}
-          view: [500, 400]
+            - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: angry}
+          view: [500, 450]
+          fx: [dark]
         lines:
-          - {who: ミカ, text: "えっ、こんな高いバッグ……いいの?", pos: [0.5, 0.2], tail: [0, 1], cols: 7}
-          - {who: ユウタ, text: "ボーナスも出るしさ!", pos: [0.28, 0.78], tail: [-1, 0.4], cols: 5}
-
-  # ---------------------------------------------------------------- 3 膨らむ残高
-  - bgm: tense
-    rows: [{h: 1.15}, {h: 1.0, cols: [1, 1]}, {h: 1.2}]
-    panels:
-      - art:
-          bg: {type: grad, top: [255, 245, 230], bottom: [240, 220, 200]}
-          items:
-            - {type: items_montage, items: [[服, [80, 120, 200]], [ゲーム, [120, 80, 180]], [飲み会, [220, 140, 40]], [家電, [70, 150, 120]], [旅行, [60, 160, 210]], [時計, [200, 160, 50]]]}
-          view: [500, 490]
-        lines:
-          - {text: "一度覚えた『月々定額』は、麻薬のようだった。", cols: 8}
-          - {text: "欲しい物は、全部リボで買った。", cols: 8}
+          - {text: "もちろん、毎回勝てるわけじゃない。"}
+          - {who: ユウタ, text: "くそっ……今日も3万負けた……。", pos: [0.2, 0.3], tail: [0.8, 0.4], cols: 6}
+          - {who: ユウタ, text: "でも、次は来る気がするんだよな……。", pos: [0.8, 0.3], tail: [-0.8, 0.4], cols: 6}
       - art:
           bg: {type: room_night}
           items:
-            - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: normal, holding: letter}
-          view: [500, 400]
+            - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: dark}
+          view: [500, 380]
+          zoom: 1.3
+          fx: [dark, vignette]
         lines:
-          - {text: "半年後。久しぶりに、明細を開いた。", cols: 9}
+          - {text: "負けた分は、勝って取り返せばいい。"}
+          - {text: "そう思えば思うほど、財布の中身は減っていった。"}
+      - art:
+          bg: {type: room_night}
+          items:
+            - {type: phone, x: 340, y: 500, w: 380, h: 700, color: [240, 250, 240], text: "ミカ\n\n今日も\n会えないの?\n\nさみしいな"}
+            - {type: person, char: yuta, x: 760, y: 680, h: 680, expr: worried, holding: phone}
+        lines:
+          - {text: "ミカとのデートも、なにかと理由をつけて断るようになった。"}
+          - {who: ユウタ, text: "ごめん、今日も残業でさ……。", pos: [0.8, 0.2], tail: [-0.2, 1], cols: 6}
+          - {text: "本当は、パチンコ屋にいたのに。"}
       - art:
           bg: {type: grad, top: [40, 40, 60], bottom: [10, 10, 20]}
           items:
-            - {type: paper, x: 500, y: 520, w: 640, h: 800, title: "ご利用明細", text: "リボ残高\n¥482,300", red: true}
+            - {type: wallet, x: 500, y: 520, text: "残り 3,200円"}
           fx: [focus_white]
         lines:
-          - {who: ユウタ, kind: shout, text: "よ、48万……!?", pos: [0.5, 0.82], se: don, shake: true}
-      - art:
-          bg: {type: room_night}
-          items:
-            - {type: paper, x: 280, y: 520, w: 420, h: 520, title: "今月のお支払い", text: "10,000円\nうち利息\n6,028円"}
-            - {type: person, char: yuta, x: 720, y: 660, h: 720, expr: despair}
-          view: [500, 400]
-          fx: [dark]
-        lines:
-          - {text: "毎月1万円払っても、そのうち6千円以上が利息。", cols: 8}
-          - {text: "元金は、ほとんど減っていなかった。", cols: 8}
+          - {text: "給料日から、たった10日。"}
+          - {who: ユウタ, kind: shout, text: "もう3千円しか残ってない……!?", pos: [0.5, 0.85], cols: 7, se: don, shake: true}
 
-  # ---------------------------------------------------------------- 4 取り返す
-  - rows: [{h: 1.0}, {h: 1.0, cols: [1, 1]}, {h: 1.05, cols: [1, 1], slant: 60}]
+  # ================================================================ 4 はじめての借金
+  - bgm: dark
     panels:
       - art:
           bg: {type: room_night}
           items:
-            - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: dark, holding: phone}
-          view: [500, 430]
-          zoom: 1.4
-          fx: [dark, vignette]
+            - {type: paper, x: 260, y: 430, w: 360, h: 460, title: "家賃", text: "75,000円\n未払い", red: true}
+            - {type: paper, x: 560, y: 520, w: 360, h: 460, title: "スマホ代", text: "9,800円"}
+            - {type: paper, x: 800, y: 440, w: 320, h: 420, title: "カード", text: "48,000円"}
         lines:
-          - {who: ユウタ, text: "……取り返せばいいんだ。", pos: [0.2, 0.3], tail: [1, 0.2], cols: 6}
+          - {text: "家賃、スマホ代、カードの支払い。"}
+          - {text: "払わなきゃいけないものは、次から次へとやってくる。"}
       - art:
-          bg: {type: grad, top: [30, 40, 80], bottom: [10, 15, 40]}
+          bg: {type: office}
           items:
-            - {type: phone, x: 500, y: 500, w: 440, h: 780, color: [255, 255, 255], text: "元手10万が\n1か月で\n100万に!\n\n#投資 #副業"}
+            - {type: person, char: yuta_suit, x: 300, y: 650, h: 720, expr: worried}
+            - {type: person, char: takashi, x: 700, y: 650, h: 720, expr: worried}
+          view: [500, 400]
         lines:
-          - {text: "SNSで見かけた投資の話に、俺は飛びついた。", cols: 8}
+          - {who: ユウタ, text: "タカシ……悪いけど、1万円貸してくれないか。", pos: [0.12, 0.28], tail: [0.6, 0.7], cols: 7}
+          - {who: タカシ, text: "お前、最近大丈夫か?……今回だけだぞ。", pos: [0.88, 0.28], tail: [-0.6, 0.7], cols: 7}
+          - {text: "人に金を借りたのは、これが初めてだった。"}
+      - art:
+          bg: {type: room_night}
+          items:
+            - {type: phone, x: 500, y: 500, w: 440, h: 800, color: [255, 255, 255], text: "はじめての方\n最大30日間\n利息0円!\n\nスマホで\nかんたん申込"}
+          fx: [focus]
+        lines:
+          - {text: "そんなとき、スマホに一つの広告が流れてきた。"}
+          - {who: ユウタ, text: "30日間、利息ゼロ……?", pos: [0.15, 0.75], tail: [1, -0.2], cols: 6}
       - art:
           bg: {type: atm}
           items:
-            - {type: person, char: yuta_suit, x: 500, y: 680, h: 760, expr: dark}
-          view: [500, 400]
+            - {type: person, char: yuta_suit, x: 500, y: 680, h: 760, expr: worried}
+          view: [500, 420]
         lines:
-          - {text: "元手は、カードローンで借りた。", cols: 8}
-          - {who: ユウタ, text: "勝てば一発で返せる……!", pos: [0.25, 0.8], tail: [1, -0.3], cols: 6}
+          - {text: "申し込みは、驚くほど簡単だった。"}
+          - {text: "スマホで手続きをして、その日のうちにATMから10万円。"}
       - art:
-          bg: {type: grad, top: [20, 60, 40], bottom: [10, 30, 20]}
+          bg: {type: atm}
           items:
-            - {type: chart, box: [80, 80, 920, 520], points: [0.1, 0.2, 0.15, 0.4, 0.35, 0.7, 0.9], label: "+8万円"}
-            - {type: person, char: yuta, x: 500, y: 880, h: 620, expr: grin}
-          view: [500, 400]
+            - {type: person, char: yuta_suit, x: 500, y: 660, h: 760, expr: grin}
+            - {type: money, x: 500, y: 780, n: 4}
+          view: [500, 450]
+        lines:
+          - {who: ユウタ, text: "こんなに簡単に、お金って借りられるのか……。", pos: [0.15, 0.3], tail: [0.8, 0.4], cols: 6}
+          - {text: "これが、俺の最初の借金だった。"}
+          - {text: "そして借りた10万円は、その週末、パチンコ屋に消えた。"}
+
+  # ================================================================ 5 借金が日常になる
+  - bgm: tense
+    panels:
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: grin}
+          view: [500, 450]
           fx: [focus_white]
         lines:
-          - {who: ユウタ, kind: shout, text: "よっしゃあ!!", pos: [0.25, 0.75], se: click}
+          - {text: "たまに勝つと、全部取り返せる気がした。"}
+          - {who: ユウタ, text: "よし!これで今月の返済は、なんとかなる!", pos: [0.18, 0.3], tail: [0.8, 0.4], cols: 6}
       - art:
-          bg: {type: grad, top: [60, 10, 10], bottom: [20, 0, 0]}
+          bg: {type: pachinko}
           items:
-            - {type: chart, box: [80, 80, 920, 520], points: [0.9, 0.85, 0.6, 0.65, 0.3, 0.15, 0.02], label: "-40万円"}
-            - {type: person, char: yuta, x: 500, y: 880, h: 620, expr: despair}
-          view: [500, 400]
-          fx: [focus]
+            - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: despair}
+          view: [500, 450]
+          fx: [dark]
         lines:
-          - {kind: sfx, text: "ガクッ", pos: [0.75, 0.7], size: 70, color: [255, 80, 80], se: don}
-          - {who: ユウタ, text: "嘘だろ……全部、消えた……", pos: [0.22, 0.75], tail: [1, 0], cols: 6}
-
-  # ---------------------------------------------------------------- 5 多重債務と嘘
-  - bgm: dark
-    rows: [{h: 1.0}, {h: 1.1, cols: [1, 1]}, {h: 1.2}]
-    panels:
+          - {text: "でも、勝った金は、また台に吸い込まれていく。"}
+          - {text: "返済のために打って、負けて、また借りる。"}
+      - art:
+          bg: {type: room_night}
+          items:
+            - {type: phone, x: 340, y: 500, w: 380, h: 700, color: [255, 255, 255], text: "ご利用可能額\n\n0円"}
+            - {type: person, char: yuta, x: 760, y: 680, h: 680, expr: despair}
+        lines:
+          - {text: "半年後、最初の会社の借入枠は、上限に達していた。"}
+          - {who: ユウタ, text: "足りない……どこか、他に借りられるところは……", pos: [0.8, 0.2], tail: [-0.2, 1], cols: 6}
       - art:
           bg: {type: grad, top: [50, 50, 60], bottom: [20, 20, 28]}
           items:
-            - {type: cards, x: 500, y: 430, n: 4}
-            - {type: label, text: "合計 180万円", x: 500, y: 680, size: 110, color: [255, 80, 80], stroke: 6}
-          view: [500, 540]
+            - {type: cards, x: 500, y: 380, n: 4}
+            - {type: label, text: "合計 180万円", x: 500, y: 650, size: 120, color: [255, 80, 80], stroke: 6}
         lines:
-          - {text: "返済のために借りて、借りたお金で返す。", cols: 8}
-          - {text: "気づけば4社から、合計180万円。", cols: 8}
+          - {text: "2社目、3社目、そしてクレジットカードのキャッシング。"}
+          - {text: "気がつけば、借金は4社から合計180万円。"}
+          - {text: "毎月の返済額は、7万円を超えていた。"}
+      - art:
+          bg: {type: room_night}
+          items:
+            - {type: paper, x: 300, y: 500, w: 460, h: 700, title: "今月の返済", text: "A社 20,000円\nB社 20,000円\nC社 15,000円\nD社 15,000円\n\n合計 70,000円"}
+            - {type: person, char: yuta, x: 760, y: 680, h: 680, expr: despair}
+          fx: [dark]
+        lines:
+          - {text: "手取り22万円のうち、7万円が借金の返済に消える。"}
+          - {text: "返すために、別の会社から借りる。もう完全に、自転車操業だった。"}
+
+  # ================================================================ 6 嘘と発覚
+  - bgm: danger
+    panels:
       - art:
           bg: {type: room}
           items:
-            - {type: person, char: mika, x: 500, y: 640, h: 760, expr: worried}
+            - {type: person, char: mika, x: 500, y: 640, h: 760, expr: worried, holding: letter}
           view: [500, 400]
         lines:
-          - {who: ミカ, text: "最近、元気ないね。大丈夫?", pos: [0.3, 0.2], tail: [0.8, 0.5]}
+          - {who: ミカ, text: "ユウタ……この郵便、何?消費者金融って書いてあるけど。", pos: [0.18, 0.3], tail: [0.8, 0.4], cols: 7}
+          - {who: ユウタ, text: "そ、それは……", pos: [0.85, 0.75], tail: [1, 0]}
       - art:
           bg: {type: room}
           items:
             - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: smile}
           view: [500, 400]
         lines:
-          - {who: ユウタ, text: "仕事が忙しいだけだって。", pos: [0.7, 0.2], tail: [-0.8, 0.5], cols: 6}
-          - {text: "俺は、ミカに嘘をつくようになった。", cols: 6, pos: [0.15, 0.6]}
+          - {who: ユウタ, text: "友達に頼まれて、ちょっと名前を貸しただけだよ。", pos: [0.8, 0.3], tail: [-0.8, 0.4], cols: 7}
+          - {text: "俺はまた、ミカに嘘をついた。"}
       - art:
           bg: {type: atm}
           items:
             - {type: person, char: yuta, x: 500, y: 660, h: 760, expr: dark, holding: bankbook}
-          view: [500, 400]
+          view: [500, 420]
           fx: [dark, vignette]
         lines:
-          - {text: "そして、二人で貯めていた結婚資金に手を付けた。", cols: 8}
-          - {who: ユウタ, text: "必ず、戻すから……", pos: [0.22, 0.7], tail: [1, -0.2], cols: 5}
-
-  # ---------------------------------------------------------------- 6 発覚
-  - bgm: danger
-    rows: [{h: 1.0, cols: [1, 1]}, {h: 1.05}, {h: 1.25}]
-    panels:
+          - {text: "そしてついに、二人で貯めた結婚資金に手を付けた。"}
+          - {who: ユウタ, text: "勝って、すぐに戻せばバレない……", pos: [0.15, 0.7], tail: [1, -0.2], cols: 6}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: despair}
+          view: [500, 450]
+          fx: [dark, vignette]
+        lines:
+          - {text: "結婚資金の100万円は、たった2か月でなくなった。"}
       - art:
           bg: {type: room_night}
           items:
-            - {type: phone, x: 500, y: 520, w: 420, h: 760, color: [250, 250, 252], text: "着信\n\n〇〇カード\n\n不在着信 23件"}
+            - {type: phone, x: 500, y: 500, w: 440, h: 800, color: [250, 250, 252], text: "着信\n\n〇〇ファイナンス\n\n不在着信 31件"}
           fx: [focus]
         lines:
-          - {kind: sfx, text: "ブーッ\nブーッ", pos: [0.3, 0.82], size: 50, se: vibrate, hold: 1.0}
-          - {text: "返済日を過ぎると、電話が鳴りやまなくなった。", cols: 8}
-      - art:
-          bg: {type: grad, top: [235, 235, 240], bottom: [210, 210, 220]}
-          items:
-            - {type: phone, x: 500, y: 520, w: 420, h: 760, color: [255, 255, 255], text: "審査の結果\n\nご希望に\n添いかねます"}
-            - {type: sfx, text: "✕", x: 500, y: 520, size: 420, color: [220, 30, 30], rotate: 0}
-        lines:
-          - {text: "新しく借りようにも、もう、どこも貸してくれない。", cols: 8}
+          - {kind: sfx, text: "ブーッ ブーッ", pos: [0.5, 0.9], size: 64, se: vibrate, hold: 1.2}
+          - {text: "返済日を過ぎると、督促の電話が鳴りやまなくなった。"}
+          - {text: "電話に出るのが怖くて、俺はスマホの電源を切った。"}
       - art:
           bg: {type: house}
           items:
             - {type: person, char: mother, x: 450, y: 640, h: 760, expr: shock, holding: letter}
           view: [500, 400]
         lines:
-          - {kind: sfx, text: "ドクン", pos: [0.82, 0.75], size: 60, se: heartbeat}
-          - {who: 母, text: "ユウタ……この督促状、何なの……!", pos: [0.8, 0.3], tail: [-1, 0.3], cols: 7}
+          - {kind: sfx, text: "ドクン", pos: [0.85, 0.8], size: 70, se: heartbeat}
+          - {who: 母, text: "ユウタ……実家に、こんな督促状が届いたのよ……!", pos: [0.85, 0.3], tail: [-1, 0.3], cols: 7}
+          - {who: 母, kind: shout, text: "あなた、一体いくら借りてるの!?", pos: [0.15, 0.3], cols: 6}
       - art:
           bg: {type: rain}
           items:
             - {type: person, char: yuta, x: 300, y: 660, h: 720, expr: despair}
             - {type: person, char: mika, x: 700, y: 640, h: 760, expr: cry, holding: bankbook}
-          view: [500, 400]
+          view: [500, 420]
           fx: [rain]
         lines:
-          - {who: ミカ, text: "結婚資金……どこにいったの?", pos: [0.85, 0.22], tail: [-0.5, 0.8], cols: 7}
-          - {who: ユウタ, text: "ごめん……", pos: [0.12, 0.25], tail: [0.6, 0.8]}
-          - {who: ミカ, text: "もう、あなたのこと信じられない。", pos: [0.85, 0.75], tail: [-0.6, -0.4], cols: 6}
-
-  # ---------------------------------------------------------------- 7 職場と差し押さえ
-  - bgm: sad
-    rows: [{h: 1.1}, {h: 1.0, cols: [1, 1]}, {h: 1.1, cols: [1, 1], slant: -60}]
-    panels:
+          - {who: ミカ, text: "通帳……見たよ。結婚資金、全部なくなってた。", pos: [0.88, 0.25], tail: [-0.5, 0.8], cols: 7}
+          - {who: ミカ, text: "パチンコ……なんでしょ?", pos: [0.88, 0.75], tail: [-0.6, -0.4], cols: 6}
+          - {who: ユウタ, text: "ごめん……必ず、取り返すから……", pos: [0.12, 0.25], tail: [0.6, 0.8], cols: 6}
       - art:
           bg: {type: rain}
           items:
-            - {type: person, char: mika, x: 750, y: 620, h: 520, facing: away}
-            - {type: person, char: yuta, x: 250, y: 720, h: 680, expr: cry}
+            - {type: person, char: mika, x: 500, y: 640, h: 760, expr: angry}
           view: [500, 400]
+          zoom: 1.2
+          fx: [rain, focus]
+        lines:
+          - {who: ミカ, kind: shout, text: "取り返すって何!?まだパチンコする気なの!?", pos: [0.2, 0.3], cols: 6, shake: true, se: don}
+          - {who: ミカ, text: "……もう無理。さよなら。", pos: [0.82, 0.7], tail: [-1, -0.3], cols: 6}
+      - art:
+          bg: {type: rain}
+          items:
+            - {type: person, char: mika, x: 760, y: 620, h: 520, facing: away}
+            - {type: person, char: yuta, x: 260, y: 720, h: 680, expr: cry}
+          view: [500, 420]
           fx: [rain, dark]
         lines:
-          - {text: "ミカは、雨の中に消えていった。", cols: 8}
+          - {text: "ミカは、雨の中に消えていった。"}
+          - {text: "3年間の思い出も、未来の約束も。全部、俺が壊したんだ。"}
+
+  # ================================================================ 7 すべてを失う
+  - bgm: sad
+    panels:
       - art:
           bg: {type: office}
           items:
             - {type: person, char: boss, x: 500, y: 640, h: 760, expr: angry, holding: letter}
           view: [500, 400]
         lines:
-          - {who: 部長, text: "佐藤。裁判所から、給料の差し押さえ通知が来ている。", pos: [0.25, 0.28], tail: [0.9, 0.3], cols: 7}
+          - {who: 部長, text: "佐藤、ちょっと来い。", pos: [0.2, 0.25], tail: [0.9, 0.3], cols: 5}
+          - {who: 部長, text: "裁判所から、お前の給料の差し押さえ通知が来ている。", pos: [0.82, 0.3], tail: [-0.9, 0.3], cols: 7}
       - art:
           bg: {type: office}
           items:
             - {type: person, char: coworker, x: 170, y: 620, h: 600, expr: worried}
             - {type: person, char: coworker2, x: 830, y: 620, h: 600, expr: worried}
             - {type: person, char: yuta_suit, x: 500, y: 700, h: 760, expr: despair}
-          view: [500, 400]
+          view: [500, 420]
           fx: [focus]
         lines:
-          - {kind: sfx, text: "ザワ…", pos: [0.25, 0.15], size: 50, color: [40, 40, 40], se: eerie}
-          - {text: "給料は差し押さえられ、会社中に知られた。", cols: 7, pos: [0.82, 0.5]}
+          - {kind: sfx, text: "ザワ…ザワ…", pos: [0.5, 0.12], size: 64, color: [40, 40, 40], se: eerie}
+          - {text: "返済を放置し続けた結果、裁判を起こされていたのだ。"}
+          - {text: "給料は差し押さえられ、会社中に知られることになった。"}
       - art:
           bg: {type: office}
           items:
             - {type: person, char: yuta_suit, x: 500, y: 640, h: 760, expr: sad, holding: resign}
           view: [500, 400]
         lines:
-          - {text: "居づらくなった俺は、会社を辞めた。", cols: 6}
+          - {text: "周りの視線に耐えられなくなった俺は、会社を辞めた。"}
+          - {text: "真面目だけが取り柄だった俺は、もうどこにもいなかった。"}
       - art:
           bg: {type: night_street}
           items:
             - {type: poster, x: 560, y: 450, w: 480, h: 600, text: "審査なし!\n即日融資!\nブラックOK"}
-            - {type: person, char: yuta, x: 820, y: 860, h: 520, expr: dark, facing: front}
-          view: [520, 400]
+            - {type: person, char: yuta, x: 830, y: 860, h: 520, expr: dark}
+          view: [520, 450]
           fx: [red, vignette]
         lines:
-          - {who: ユウタ, text: "……もう、ここしかない。", pos: [0.2, 0.75], tail: [1, 0.3], cols: 6}
-
-  # ---------------------------------------------------------------- 8 どん底
-  - bgm: danger
-    rows: [{h: 1.05}, {h: 1.0, cols: [1, 1]}, {h: 1.2}]
-    panels:
+          - {text: "仕事も、恋人も、信用も失った。"}
+          - {text: "それでも、借金だけは消えずに残っていた。"}
+          - {who: ユウタ, text: "審査なし……ブラックOK……", pos: [0.15, 0.7], tail: [1, 0.3], cols: 6}
       - art:
           bg: {type: night_street}
           items:
@@ -326,61 +424,95 @@ pages:
           view: [500, 400]
           fx: [vignette]
         lines:
-          - {who: 闇金, text: "トイチだよ、トイチ。10日で1割な。", pos: [0.85, 0.25], tail: [-0.6, 0.6], cols: 7}
-          - {text: "違法な闇金だとわかっていた。でも、もう止まれなかった。", cols: 9, pos: [0.12, 0.35]}
+          - {who: 闇金, text: "トイチだよ、トイチ。10日で1割な。", pos: [0.88, 0.22], tail: [-0.6, 0.7], cols: 7}
+          - {text: "違法な闇金だと、わかっていた。"}
+          - {text: "でも、もう俺に金を貸してくれるところは、ここしかなかった。"}
+
+  # ================================================================ 8 どん底
+  - bgm: danger
+    panels:
       - art:
           bg: {type: door}
           items: []
           fx: [focus, dark]
         lines:
-          - {kind: sfx, text: "ドンドンドン!", pos: [0.5, 0.1], size: 64, color: [255, 255, 255], se: don, shake: true}
-          - {who: 闇金, kind: shout, text: "佐藤さーん!いるのはわかってんだよ!", pos: [0.5, 0.66], cols: 6, shake: true}
+          - {kind: sfx, text: "ドンドンドン!!", pos: [0.5, 0.12], size: 80, se: don, shake: true}
+          - {who: 闇金, kind: shout, text: "佐藤さーん!いるのはわかってんだよ!", pos: [0.5, 0.6], cols: 6, shake: true}
+          - {text: "返済が1日でも遅れると、夜中でもお構いなしに取り立てに来た。"}
       - art:
           bg: {type: room_night}
           items:
             - {type: person, char: yuta, x: 500, y: 700, h: 760, expr: despair}
-          view: [500, 400]
+          view: [500, 420]
           fx: [dark, vignette]
         lines:
-          - {text: "夜中でも、おかまいなしだった。", cols: 6}
+          - {text: "家賃も払えず、ついにアパートを追い出された。"}
       - art:
           bg: {type: netcafe}
           items:
             - {type: person, char: yuta, x: 300, y: 760, h: 560, expr: despair}
-          view: [500, 560]
+          view: [500, 520]
           fx: [vignette]
         lines:
-          - {text: "家賃も払えず、アパートを追い出された。", cols: 8}
-          - {text: "今の俺の部屋は、ネットカフェの一畳半だ。", cols: 8}
+          - {text: "今の俺の部屋は、ネットカフェの一畳半だ。"}
+          - {text: "財布の中には、千円札が一枚だけ。"}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: person, char: yuta, x: 500, y: 760, h: 640, facing: away}
+          view: [500, 450]
+          fx: [dark, vignette]
+        lines:
+          - {text: "それなのに……"}
+          - {text: "気がつくと俺は、パチンコ屋の前に立っていた。"}
+          - {who: ユウタ, text: "この千円で、当たりさえすれば……", pos: [0.18, 0.3], tail: [0.8, 0.5], cols: 6}
+      - art:
+          bg: {type: black}
+          items:
+            - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: despair}
+          view: [500, 380]
+          zoom: 1.4
+          fx: [vignette]
+        lines:
+          - {text: "わかっている。"}
+          - {text: "俺はもう、自分ではやめられないんだ。"}
 
-  # ---------------------------------------------------------------- 9 結末
+  # ================================================================ 9 結末
   - bgm: sad
-    rows: [{h: 1.1}, {h: 1.1, cols: [1, 1]}, {h: 1.15}]
     panels:
       - art:
           bg: {type: netcafe}
           items:
-            - {type: phone, x: 500, y: 520, w: 420, h: 760, color: [240, 250, 240], text: "母\n\nご飯、ちゃんと\n食べてる?\n帰っておいで"}
-          view: [500, 520]
+            - {type: phone, x: 500, y: 500, w: 460, h: 820, color: [240, 250, 240], text: "母\n\nご飯、ちゃんと\n食べてる?\n\n借金のことは\n一緒に考えよう\n\n帰っておいで"}
         lines:
-          - {text: "スマホに、母からのメッセージが届いた。", cols: 8}
+          - {text: "その夜、スマホに母からメッセージが届いた。"}
       - art:
           bg: {type: netcafe}
           items:
             - {type: person, char: yuta, x: 500, y: 640, h: 760, expr: cry}
-          view: [500, 420]
-          zoom: 1.5
+          view: [500, 380]
+          zoom: 1.4
         lines:
-          - {who: ユウタ, text: "母さん……ごめん……", pos: [0.25, 0.75], tail: [0.8, -0.5], cols: 5}
+          - {who: ユウタ, text: "母さん……ごめん……ごめん……", pos: [0.2, 0.7], tail: [0.8, -0.4], cols: 6}
+      - art:
+          bg: {type: pachinko}
+          items:
+            - {type: person, char: yuta_suit, x: 330, y: 700, h: 720, expr: worried}
+            - {type: person, char: takashi, x: 700, y: 700, h: 720, expr: grin}
+          view: [500, 450]
+          fx: [sepia]
+        lines:
+          - {text: "あの日、タカシの誘いを断っていたら。"}
+          - {text: "あの日、最初の10万円を借りなければ。"}
       - art:
           bg: {type: izakaya}
           items:
             - {type: person, char: mika, x: 500, y: 640, h: 760, expr: smile, holding: beer}
-          view: [500, 450]
+          view: [500, 400]
           zoom: 1.2
           fx: [sepia]
         lines:
-          - {text: "あの日の『月々5千円』から、たった3年。", cols: 6}
+          - {text: "今ごろ俺は、ミカと結婚式を挙げていたのかもしれない。"}
       - art:
           bg: {type: black}
           items:
@@ -388,18 +520,17 @@ pages:
           view: [500, 520]
           fx: [vignette]
         lines:
-          - {text: "もし時間を戻せるなら、あの日の俺に言いたい。", cols: 8}
-          - {text: "借金は、見ないふりをした日から大きくなるんだと。", cols: 8}
+          - {text: "ギャンブルで負けた金は、ギャンブルでは取り返せない。"}
+          - {text: "そして借金は、見ないふりをした日から、大きくなっていく。"}
 
-  # ---------------------------------------------------------------- 締め
+  # ================================================================ 締め
   - bgm: none
-    end_hold: 2.5
-    rows: [{h: 1.0}]
     panels:
-      - art:
+      - hold: 2.0
+        art:
           bg: {type: white}
           items:
-            - {type: label, text: "借金は、\n見ないふりをした日から\n大きくなる。", x: 500, y: 430, size: 50, color: [20, 20, 24]}
-            - {type: label, text: "返済に困ったら、一人で抱えず\n早めに専門の窓口へ相談を", x: 500, y: 700, size: 36, color: [90, 90, 100]}
+            - {type: label, text: "ギャンブルで負けた金は\nギャンブルでは取り返せない。", x: 500, y: 400, size: 56, color: [20, 20, 24]}
+            - {type: label, text: "借金やギャンブルの悩みは、一人で抱えず\n早めに専門の窓口へ相談を", x: 500, y: 680, size: 34, color: [90, 90, 100]}
         lines:
-          - {who: ナレ, kind: voice_only, text: "借金は、見ないふりをした日から、大きくなる。"}
+          - {kind: voice_only, text: "ギャンブルで負けた金は、ギャンブルでは取り返せない。"}
