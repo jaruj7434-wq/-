@@ -14,7 +14,6 @@ import { cameraState, stageAt, T_SPLASH1, T_SPLASH2 } from './player.js';
 import { buildWorld } from './world.js';
 import { nightSky, volcanoSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
-import { makeBoards } from './boards.js';
 import { loadModels } from './realmon.js';
 
 const W = window.RW || 960, H = window.RH || 540;
@@ -234,12 +233,11 @@ function hud(t, cam) {
 }
 
 // ---------- 1フレーム ----------
-let world, boards = () => {};
+let world;
 function renderAt(t, withHud = true) {
   const cam = cameraState(t);
   atmosphere(t, cam);
   for (const f of world.upd) f(t, cam);
-  boards(t);
   camera.position.set(cam.x, cam.y, cam.z);
   camera.rotation.set(cam.pitch, cam.yaw, cam.roll);
   camera.fov = 72 + (cam.seg.type === 'sprint' ? 8 : 0) + (cam.seg.type === 'waterfall' ? 6 : 0);
@@ -260,6 +258,5 @@ await loadEnv();
 await loadUI();
 await loadModels();
 world = buildWorld(scene);
-boards = makeBoards(scene);
 renderAt(0.01);
 window.READY = true;

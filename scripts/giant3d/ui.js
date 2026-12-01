@@ -1,5 +1,5 @@
 // v10 画面デザイン：参考動画の雰囲気（極太の斜体英字・ポンと弾む見出し・黒画面＋集中線・
-// 黄色いポーズ看板・丸いバッジ・緑の進行バー＋走行距離）。日本語はひらがな・カタカナ中心。
+// 丸いバッジ・緑の進行バー＋走行距離）。日本語はひらがな・カタカナ中心。
 import { DUR, STAGES, SEGS } from './timeline.js';
 import { ss, frac, clamp, lerp } from './lib.js';
 import { kcalAt, KCAL_TOTAL, BODY_KG, stats, poseFor, joints, centerAlpha, rrect } from './coach.js';
@@ -61,34 +61,11 @@ function chibi(ctx, k, x, y, size, age = 1, wob = 0) {
   ctx.drawImage(im, -size / 2, -size / 2, size, size); ctx.restore();
 }
 
-// ---------- 人形（黒いシルエット） ----------
-function silhouette(ctx, pose, gx, gy, sc, color = '#111', w0 = 1) {
-  const J = joints(pose), pts = [J.pl, J.sc, J.head, ...J.ln, ...J.lf, ...J.an, ...J.af];
-  const minY = Math.min(...pts.map((q) => q.y));
-  const cx = pose.front ? 0 : (J.pl.x + J.sc.x + J.ln[2].x + J.lf[2].x) / 4;
-  const X = (q) => gx + (q.x - cx + (pose.shift || 0)) * sc, Y = (q) => gy - (q.y - minY + Math.max(0, pose.lift || 0)) * sc;
-  ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const line = (a, w) => { ctx.lineWidth = sc * w * w0; ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[0])); for (const q of a.slice(1)) ctx.lineTo(X(q), Y(q)); ctx.stroke(); };
-  line([J.pl, J.sc], 0.2);
-  if (J.front) { line([J.ln[0], J.lf[0]], 0.16); line([J.an[0], J.af[0]], 0.16); }
-  for (const k of ['ln', 'lf']) line(J[k], 0.14);
-  for (const k of ['an', 'af']) line(J[k], 0.11);
-  ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), 0.13 * sc, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-// 看板・バッジ用：種目ごとの代表ポーズ
+// バッジ用：種目ごとの代表ポーズ
 const SIG = { run: 'runA', sprint: 'runA', jump: 'air', roofjump: 'bigAir', duck: 'duck', squat: 'squat', highknees: 'hkA', airchair: 'chair', side: 'fStep', plank: 'plank', burpee: 'pushTop', pushup: 'pushBot' };
 import { POSE } from './coach.js';
+import { drawPerson, bigArrow } from './figure.js';
 export const sigPose = (type) => ({ ...POSE[SIG[type] || 'stand'], lift: 0 });
-
-// 黄色いポーズ看板のテクスチャ（3D看板用）
-export function boardCanvas(type) {
-  const c = document.createElement('canvas'); c.width = 640; c.height = 400; const g = c.getContext('2d');
-  g.fillStyle = YEL; g.fillRect(0, 0, 640, 400);
-  const p = sigPose(type);
-  silhouette(g, p, 320, 360, p.front ? 330 : 300, '#0a0a0a', 1.15);
-  return c;
-}
 
 // ---------- ことば（漢字少なめ） ----------
 const NAME = { run: ['RUN!', 'そのばダッシュ'], sprint: ['SPRINT!!', 'ぜんりょくダッシュ！'], jump: ['JUMP!', 'ジャンプ'], roofjump: ['BIG JUMP!', 'だいジャンプ'],
@@ -227,7 +204,7 @@ function badge(ctx, t, s, u, W) {
   const g = ctx.createRadialGradient(-R * 0.3, -R * 0.4, R * 0.1, 0, 0, R); g.addColorStop(0, '#5fa2ff'); g.addColorStop(1, '#1a3c94');
   ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
   ctx.lineWidth = 4 * u; ctx.strokeStyle = '#ffd23a'; ctx.beginPath(); ctx.arc(0, 0, R - 7 * u, 0, Math.PI * 2); ctx.stroke();
-  const p = sigPose(ty); silhouette(ctx, p, 0, R * 0.55, R * (p.front ? 1.0 : 0.95), '#fff', 1.1);
+  const p = sigPose(ty); drawPerson(ctx, p, 0, R * 0.55, R * (p.front ? 0.82 : 0.78), { ink: '#fff', far: 'rgba(255,255,255,0.45)', ground: false });
   // ラベル
   const label = BADGE[ty]; ctx.font = `italic 900 ${24 * u}px ${F_EN}`; const lw = ctx.measureText(label).width + 34 * u;
   rrect(ctx, -lw / 2, R - 8 * u, lw, 38 * u, 10 * u); ctx.fillStyle = '#0d1b45'; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#f4f6ff'; ctx.stroke();
@@ -238,7 +215,7 @@ function badge(ctx, t, s, u, W) {
 function coach(ctx, t, s, u, H, sideDir) {
   const ty = ALIAS[s.type] || s.type, tip = TIPS[ty]; if (!tip) return;
   const a = Math.min(ss((t - s.t0) / 0.35), 1 - ss((t - s.t1 + 0.35) / 0.35)); if (a <= 0) return;
-  const pw = 330 * u, ph = 330 * u, x0 = 34 * u, y0 = H - ph - 40 * u, sc = popScale(t - s.t0);
+  const pw = 340 * u, ph = 380 * u, x0 = 34 * u, y0 = H - ph - 40 * u, sc = popScale(t - s.t0);
   ctx.save(); ctx.globalAlpha = a; ctx.translate(x0 + pw / 2, y0 + ph / 2); ctx.scale(sc, sc); ctx.translate(-pw / 2, -ph / 2);
   ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 24 * u; ctx.shadowOffsetY = 8 * u;
   rrect(ctx, 0, 0, pw, ph, 22 * u); ctx.fillStyle = YEL; ctx.fill(); ctx.shadowColor = 'transparent';
@@ -246,25 +223,35 @@ function coach(ctx, t, s, u, H, sideDir) {
   ctx.font = `italic 900 ${34 * u}px ${F_EN}`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#111';
   ctx.fillText(NAME[ty][0].replace(/!+$/, ''), 22 * u, 36 * u);
   ctx.save(); ctx.translate(22 * u, 72 * u); ctx.transform(1, 0, -0.16, 1, 0, 0); ctx.font = `${24 * u}px ${F_JP}`; ctx.fillText(NAME[ty][1].replace('！', ''), 0, 0); ctx.restore();
-  const pose = poseFor(ty, s, t, sideDir); silhouette(ctx, pose, pw / 2, 250 * u, 88 * u, '#111');
-  ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.font = `${17 * u}px ${F_JP}`; ctx.textAlign = 'center';
-  ctx.fillText(tip[0], pw / 2, 278 * u); ctx.fillText(tip[1], pw / 2, 304 * u);
+  // お手本の人形（白いまどの中で大きく）
+  const bx = 16 * u, by = 92 * u, bw = pw - 32 * u, bh = 206 * u;
+  rrect(ctx, bx, by, bw, bh, 14 * u); ctx.fillStyle = '#fff6c9'; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#111'; ctx.stroke();
+  const pose = poseFor(ty, s, t, sideDir);
+  ctx.save(); rrect(ctx, bx, by, bw, bh, 14 * u); ctx.clip();
+  drawPerson(ctx, pose, pw / 2, by + bh - 22 * u, figScale(ty) * u);
+  moveArrow(ctx, pose, bx + bw - 34 * u, by + 60 * u, 24 * u);
   ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.88)'; ctx.font = `${18 * u}px ${F_JP}`; ctx.textAlign = 'center';
+  ctx.fillText(tip[0], pw / 2, 326 * u); ctx.fillText(tip[1], pw / 2, 354 * u);
+  ctx.restore();
+}
+// 人形の大きさ：ジャンプは上に伸びるので少し小さく
+const figScale = (ty) => ({ jump: 80, roofjump: 72, burpee: 80, plank: 118, pushup: 118, side: 100 }[ty] || 104);
+function moveArrow(ctx, pose, x, y, len) {
+  if (pose.vArrow) bigArrow(ctx, x, y + (pose.vArrow > 0 ? len * 0.4 : 0), 0, -pose.vArrow, len, RED);
+  else if (pose.arrow) bigArrow(ctx, x - len * 0.2, y, pose.arrow, 0, len, RED);
 }
 // 合図のときに画面右に大きく出す黄色いカード
 function centerMove(ctx, t, s, u, W, H, sideDir) {
   const a = centerAlpha(s.type, s, t); if (a <= 0) return;
-  const pose = poseFor(s.type, s, t, sideDir), cx = W * 0.85, cy = H * 0.3, w = 280 * u, h = 220 * u;
+  const pose = poseFor(s.type, s, t, sideDir), cx = W * 0.85, cy = H * 0.33, w = 300 * u, h = 300 * u;
   ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.rotate(-0.04); ctx.scale(0.8 + 0.2 * a, 0.8 + 0.2 * a);
   ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 24 * u; rrect(ctx, -w / 2, -h / 2, w, h, 16 * u); ctx.fillStyle = YEL; ctx.fill(); ctx.shadowColor = 'transparent';
   ctx.lineWidth = 5 * u; ctx.strokeStyle = '#111'; ctx.stroke();
-  silhouette(ctx, pose, 0, h / 2 - 18 * u, 125 * u, '#111');
-  if (pose.arrow || pose.vArrow) {
-    const dx = pose.arrow || 0, dy = -(pose.vArrow || 0); ctx.save(); ctx.translate(dx ? dx * 120 * u : 120 * u, -40 * u); ctx.rotate(Math.atan2(dy, dx));
-    const L = 40 * u; ctx.fillStyle = RED; ctx.strokeStyle = '#111'; ctx.lineWidth = 4 * u;
-    ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L * 0.1, -L * 0.7); ctx.lineTo(L * 0.1, -L * 0.28); ctx.lineTo(-L, -L * 0.28); ctx.lineTo(-L, L * 0.28); ctx.lineTo(L * 0.1, L * 0.28); ctx.lineTo(L * 0.1, L * 0.7); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
-  }
-  ctx.restore();
+  ctx.save(); rrect(ctx, -w / 2, -h / 2, w, h, 16 * u); ctx.clip();
+  drawPerson(ctx, pose, -10 * u, h / 2 - 26 * u, figScale(s.type) * 1.18 * u);
+  moveArrow(ctx, pose, w / 2 - 44 * u, -h / 2 + 70 * u, 32 * u);
+  ctx.restore(); ctx.restore();
 }
 // 見出し
 function headline(ctx, t, s, u, W, H, cam, sideDir) {

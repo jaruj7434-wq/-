@@ -221,11 +221,8 @@ place(fade(cut('slimy', 0.0, 8.0), 0.5, 1.5), 274.5, -8)
 place(fade(cut('collapse', 1.0, 9.0), 0.05, 2.0), 360.4, -2)   # 屋上を叩きつけてビルが崩れる
 for t0 in (275.4, 301.2): place(fade(cut('rumble', 1.0, 5.0), 0.1, 1.5), t0, -6)
 
-# ===================== v10：画面演出の効果音（黒画面の切り替え・看板の通過） =====================
+# ===================== v10：画面演出の効果音（黒画面の切り替え） =====================
 for t0 in (0.6, 144.2, 272.2, 370.2): place(fade(cut('whoosh', 0.0, 1.6), 0.01, 0.4), t0 - 0.1, -4)   # 黒画面＋集中線
-EXC = ('jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'pushup', 'roofjump', 'sprint')
-for sg in SEGS:
-    if sg['type'] in EXC: place(fade(cut('whoosh', 0.8, 1.9), 0.01, 0.3), sg['t0'] - 0.55, -14)   # 黄色い看板が横をすり抜ける
 
 # ===================== マスター：簡易リミッター → 書き出し =====================
 mx = np.abs(out).max(); print('peak before', mx)
