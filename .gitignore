@@ -17,3 +17,7 @@ assets/source/
 *.blend
 *.blend1
 render/
+
+# Python のキャッシュ
+__pycache__/
+*.pyc
