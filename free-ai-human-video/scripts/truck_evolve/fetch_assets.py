@@ -1,7 +1,7 @@
 """truck_evolve の素材(Higgs Field で生成)をダウンロードする。
 
 - 乗り物の写真7枚: Seedream 5.5・背景透明・1024x1024(1枚 1クレジット)
-- 進化の声「ドパガキ!」: text2speech_v2(minimax)・男性の声 Grady(約0.15クレジット)
+- 進化の声「DOPA GAKI!」: text2speech_v2(ElevenLabs)・男性の声 Grady(約0.15クレジット)
 
     python fetch_assets.py
 
@@ -22,7 +22,7 @@ FILES = {
     "car5.png": "hf_20261201_093001_cec7ac1c-fa03-48ee-aafe-199dd6502303.png",   # スポーツカー
     "car6.png": "hf_20261201_093002_65cee115-e557-4757-b0d1-deb236737699.png",   # ダンプカー
     "car7.png": "hf_20261201_093000_233a2293-a036-4e99-a016-d9a756ee7914.png",   # 巨大トラック
-    "dopagaki.mp3": "hf_20261201_093005_aa1792aa-63c0-4e68-8982-17ed17795a5f.mp3",   # 「ドパガキ!」
+    "dopa_1_elevenlabs.mp3": "hf_20261201_094903_0a31db47-bd99-4616-8bd8-8747dc22168d.mp3",   # 「DOPA GAKI!」(使う声)
 }
 
 if __name__ == "__main__":

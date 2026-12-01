@@ -942,8 +942,8 @@ _SFX = {}
 
 
 def base_sfx():
-    """進化の声「ドパガキ!」(Higgs Field の音声合成・男性の声 Grady で作った日本語)。前後の無音を切る。"""
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(ASSETS, "dopagaki.mp3"),
+    """進化の声「DOPA GAKI!」(Higgs Field の音声合成 ElevenLabs・男性の声 Grady)。前後の無音を切る。"""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(ASSETS, "dopa_1_elevenlabs.mp3"),
                           "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, np.int16).astype(float)
     e = np.convolve(np.abs(x), np.ones(400) / 400, "same")
