@@ -62,15 +62,16 @@ NECK_Y = FL_CY - math.sqrt(FL_R ** 2 - NECK_HW ** 2)
 OVER_Y = NECK_Y + 10
 OVER_WAIT = 1.5
 DROP_Y = NECK_TOP - 30
-DROP_START = float(os.environ.get("DROP_START", 0.9))
-DROP_END = float(os.environ.get("DROP_END", 0.3))
+DROP_START = float(os.environ.get("DROP_START", 1.0))
+DROP_END = float(os.environ.get("DROP_END", 0.45))
 DROP_RAMP = 40.0
-BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.9)), 0.4   # とてもよくはずむ
-GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 45.0))
+BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.75)), 0.4   # グミのようにやさしくはずむ
+GLASS_E, GLASS_F = 0.8, 0.4   # 丸いわくに当たっても、ぽよーんとやさしくはね返る
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 49.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
+WIN_HOLD = 1.0   # 成功したあと、できた iPhone Duo を見せる時間(ひと呼吸)
 
 
 def flask_points():
@@ -89,7 +90,7 @@ def drop_every(t):
     return max(DROP_END, DROP_START - (DROP_START - DROP_END) * t / DROP_RAMP)
 
 
-WIDTHS = [72, 112, 168, 248, 360, 510, 720]   # 携帯の大きさ(いちばん長い辺・px)。進化するほどぐんと大きく、最後はフラスコがうまるくらい
+WIDTHS = [118, 160, 215, 290, 390, 530, 730]   # 電話の大きさ(いちばん長い辺・px)。最初から何かわかる大きさで、進化するほどぐんと大きく、最後はフラスコがうまるくらい
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "phone_evolve")
 _SPR = {}
 
@@ -267,7 +268,7 @@ def simulate(seed, record=False):
                            "balls": [(c["id"], c["stage"], c["body"].position.x, c["body"].position.y, c["body"].angle)
                                      for c in g.balls]})
         if g.result is not None:
-            extra = OUTRO + SCARE_DUR if g.result == "fail" else PRE + WIN_DUR
+            extra = OUTRO + SCARE_DUR if g.result == "fail" else WIN_HOLD + PRE + WIN_DUR
             if not record or g.t > g.result_t + extra:
                 break
     return {"events": g.events, "frames": frames, "result": g.result, "result_t": g.result_t, "best": g.best}
@@ -501,7 +502,7 @@ def render(seed):
                 shake = max(shake, 2 + 3 * st)
             ev_i += 1
         over = end_t is not None and t >= end_t
-        win_b = (t - end_t) if (ending is not None and over) else -1.0
+        win_b = (t - end_t - WIN_HOLD) if (ending is not None and over) else -1.0   # iPhone Duo になってから、ひと呼吸おいて虹イルミ
         if win_b >= PRE:
             ending.draw(surf, ctx, win_b - PRE + JP.T_BIG)
             giragira(ctx, win_b - PRE, fever, glints, W, H, WIN_DUR)
@@ -524,17 +525,17 @@ def render(seed):
         ctx.translate(dx, dy)
         draw_flask(ctx, t, fr["best"])
         for cid, st, x, y, ang in fr["balls"]:   # ぶつかった強さ(速さの急な変わり方)から、ぷにっとつぶれる量を決める
-            if over:
+            if over and fail:
                 break
             pv = pvel.get(cid)
             pp = ppos.get(cid)
             v = ((x - pp[0]) * FPS, (y - pp[1]) * FPS) if pp else (0.0, 0.0)
             if pv is not None:
                 dv = math.hypot(v[0] - pv[0], v[1] - pv[1])
-                if dv > 150:
-                    amp = min(0.32, dv / 2200)
+                if dv > 60:
+                    amp = min(0.3, 0.05 + dv / 1500)
                     old = jig.get(cid)
-                    if old is None or amp > old[1] * math.exp(-5 * (t - old[0])):
+                    if old is None or amp > old[1] * math.exp(-3.2 * (t - old[0])):
                         jig[cid] = (t, amp)
             ppos[cid], pvel[cid] = (x, y), v
         for cid, st, x, y, ang in sorted(fr["balls"], key=lambda c: c[1]):
@@ -547,7 +548,7 @@ def render(seed):
             sq = 0.0
             if j_ is not None:
                 a_ = t - j_[0]
-                sq = j_[1] * math.exp(-5 * a_) * math.cos(18 * a_)   # グミのように、ぽよんとつぶれて、ぷるぷるゆれてもどる
+                sq = j_[1] * math.exp(-3.2 * a_) * math.cos(11 * a_)   # グミのように、ぽよーんとつぶれて、ゆっくりぷるぷるゆれてもどる
             draw_hold(ctx, x, y, RADII[st], st, t, ang, k, sq)
         keep = []
         for p in pops:
@@ -872,14 +873,14 @@ def synth_audio(res, duration, path):
         mus[:len(boom)] += 0.9 * boom
         mus *= np.minimum(1, (WIN_DUR - np.arange(n) / SR) / 0.6)
         mus = np.tanh(1.6 * mus / (np.abs(mus).max() + 1e-9)) / np.tanh(1.6)
-        i0 = int((end_t + PRE) * SR)
+        i0 = int((end_t + WIN_HOLD + PRE) * SR)
         m = min(len(mus), n_out - i0)
         extra[i0:i0 + m] += 1.1 * mus[:m]
         t2 = 0.0
         while t2 < PRE - 0.05:
             k = t2 / PRE
             ky = kyuin_one(1.0 + 0.6 * k)
-            i = int((end_t + t2) * SR)
+            i = int((end_t + WIN_HOLD + t2) * SR)
             m = min(len(ky), n_out - i)
             extra[i:i + m] += (0.35 + 0.35 * k) * ky[:m]
             t2 += 0.11 - 0.05 * k
