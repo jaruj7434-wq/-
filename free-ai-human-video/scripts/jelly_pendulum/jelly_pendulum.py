@@ -1,8 +1,8 @@
 """59本目「下がっていく振り子のトゲトゲ鉄球で、箱いっぱいのゼリーを全部つぶせる?」
 
-長方形の鋼の箱の下のほうに、ぷるぷるの虹色ゼリーが48個びっしり並ぶ。
-上の台車からくさりがたれ、先のトゲトゲ鉄球が自由な振り子としてゆれてゼリーをつぶしていく(根元の棒などはない)。
-台車は手でゆらすように左右に少し動きながら、ゆっくり下がっていく。
+長方形の鋼の箱に、ぷるぷるの虹色ゼリーが52個、上までびっしり並ぶ。
+天井の巻き上げ機(動かない支点)からくさりがたれ、先のトゲトゲ鉄球が自由な振り子として大きくゆれてゼリーをつぶしていく。
+巻き上げ機はブランコをこぐようにくさりを少し出し入れし、だんだん巻き出して下まで届くようにする。
 1個つぶすたびに鉄球が少し大きく重くなる。TIME_LIMIT 秒以内に全部つぶせたら成功(虹イルミ → 大当たり)、
 残ったら失敗(虹イルミの幽霊 → 「Failed...」)。物理の中身は physics.py(pymunk・ねらい・補正なし)。
 描画・音の部品は 58本目(jelly_crush.py)を使い回す。
@@ -107,47 +107,41 @@ def draw_spike_ball(ctx, x, y, ang, r):
 
 
 def draw_chain(ctx, hub, chain, bx, by):
-    """上の横はり+台車(支点)と、そこからたれるくさり。"""
+    """上の巻き上げ機(支点・動かない)と、そこからたれるくさり。"""
     hx, hy = hub
-    # 横はり(箱のはばいっぱい。台車といっしょに下がる)
-    _steel(ctx, P.X0, hy - 30, P.X1, hy - 12, seed=7)
-    # くさり(1こまずつ、向きを変えながらつなぐ)
-    pts = [(hx, hy)] + [(x, y) for x, y, _ in chain] + [(bx, by)]
-    ll = P.CHAIN / P.N_LINK
-    for k, (x, y, a) in enumerate(chain):
+    dx, dy = bx - hx, by - hy
+    L = math.hypot(dx, dy)
+    ang = math.atan2(dy, dx)
+    step = 22.0
+    n = max(2, int(L / step))
+    for k in range(n):
+        u = (k + 0.5) / n
+        x, y = hx + dx * u, hy + dy * u
         ctx.save()
         ctx.translate(x, y)
-        ctx.rotate(a)
+        ctx.rotate(ang)
         if k % 2 == 0:
-            ctx.scale(8, ll * 0.62)
+            ctx.scale(L / n * 0.62, 8)
         else:
-            ctx.scale(3.5, ll * 0.62)
+            ctx.scale(L / n * 0.62, 3.5)
         ctx.arc(0, 0, 1, 0, 2 * math.pi)
         ctx.restore()
-        ctx.set_source_rgb(0.7, 0.71, 0.76)
+        ctx.set_source_rgb(0.72, 0.73, 0.78)
         ctx.set_line_width(4)
         ctx.stroke()
-    # 最後のこまから鉄球まで
-    x0, y0, _ = chain[-1]
-    ctx.move_to(x0, y0)
-    ctx.line_to(bx, by)
-    ctx.set_source_rgb(0.7, 0.71, 0.76)
-    ctx.set_line_width(5)
-    ctx.stroke()
-    # 台車(支点)
-    ctx.rectangle(hx - 34, hy - 40, 68, 30)
-    g = cairo.LinearGradient(0, hy - 40, 0, hy - 10)
-    g.add_color_stop_rgb(0, 1.0, 0.8, 0.3)
-    g.add_color_stop_rgb(1, 0.6, 0.38, 0.05)
-    ctx.set_source(g)
+    # 巻き上げ機(天井にとめた、くさりを巻くドラム)
+    ctx.rectangle(hx - 60, P.Y0 - 4, 120, 22)
+    ctx.set_source_rgb(0.3, 0.31, 0.35)
     ctx.fill()
-    for dx in (-22, 22):
-        ctx.arc(hx + dx, hy - 40, 9, 0, 2 * math.pi)
-        ctx.set_source_rgb(0.25, 0.25, 0.28)
-        ctx.fill()
-    ctx.arc(hx, hy, 9, 0, 2 * math.pi)
-    ctx.set_source_rgb(0.85, 0.86, 0.9)
+    rg = cairo.RadialGradient(hx - 8, hy - 8, 3, hx, hy, 30)
+    rg.add_color_stop_rgb(0, 1.0, 0.85, 0.4)
+    rg.add_color_stop_rgb(1, 0.55, 0.35, 0.05)
+    ctx.arc(hx, hy, 30, 0, 2 * math.pi)
+    ctx.set_source(rg)
     ctx.fill()
+    for k in range(6):
+        a = k * math.pi / 3 + L / 30.0          # くさりの出し入れでドラムが回る
+        _bolt(ctx, hx + 19 * math.cos(a), hy + 19 * math.sin(a), 5)
 
 
 def make_bg():
@@ -185,6 +179,17 @@ def make_front():
     _steel(c, P.X0 - th, P.Y1, P.X1 + th, P.Y1 + th, seed=2)
     _steel(c, P.X0 - th, P.Y0 - th, P.X0, P.Y1 + th, horiz=False, seed=3)
     _steel(c, P.X1, P.Y0 - th, P.X1 + th, P.Y1 + th, horiz=False, seed=4)
+    for sgn in (-1, 1):   # 下の両すみのななめ板
+        xw = P.X0 if sgn < 0 else P.X1
+        c.move_to(xw, P.Y1 - P.CHAMF)
+        c.line_to(xw - sgn * P.CHAMF, P.Y1)
+        c.line_to(xw, P.Y1)
+        c.close_path()
+        g = cairo.LinearGradient(xw, P.Y1 - P.CHAMF, xw - sgn * P.CHAMF * 0.5, P.Y1)
+        g.add_color_stop_rgb(0, 0.62, 0.64, 0.7)
+        g.add_color_stop_rgb(1, 0.3, 0.31, 0.35)
+        c.set_source(g)
+        c.fill()
     for x in np.linspace(P.X0 - 20, P.X1 + 20, 9):
         _bolt(c, x, P.Y0 - 20, 8)
         _bolt(c, x, P.Y1 + 20, 8)
