@@ -65,9 +65,10 @@ DROP_Y = NECK_TOP - 30
 DROP_START = float(os.environ.get("DROP_START", 0.6))
 DROP_END = float(os.environ.get("DROP_END", 0.6))
 DROP_RAMP = 40.0
+DROP_VY = float(os.environ.get("DROP_VY", 900.0))   # 首から出てくるときの下向きの速さ(つまらないように、スッと速く)
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.75)), 0.4   # グミのようにやさしくはずむ
 GLASS_E, GLASS_F = 0.8, 0.4   # 丸いわくに当たっても、ぽよーんとやさしくはね返る
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 50.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 45.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -159,6 +160,8 @@ class Game:
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             s = pymunk.Segment(sp.static_body, a, b, 8)
             s.elasticity, s.friction = GLASS_E, GLASS_F
+            if a[1] < NECK_Y - 2 and b[1] < NECK_Y - 2:   # 首(開口部)のかべはつるつる・はね返らない → スッと落ちる
+                s.elasticity, s.friction = 0.0, 0.0
             s.set_neighbors(pts[max(i - 1, 0)], pts[min(i + 2, len(pts) - 1)])
             sp.add(s)
         for k in range(len(NAMES)):
@@ -204,7 +207,7 @@ class Game:
             else:
                 self.next_drop += drop_every(self.t)
             x = FL_CX + self.rng.uniform(-12, 12)
-            c = self.add(0, x, DROP_Y, vx=self.rng.uniform(-25, 25), w=self.rng.uniform(-2, 2), ang=self.rng.uniform(-0.3, 0.3))
+            c = self.add(0, x, DROP_Y, vx=self.rng.uniform(-25, 25), vy=DROP_VY, w=self.rng.uniform(-1, 1), ang=self.rng.uniform(-0.15, 0.15))   # 開口部でスッと速く落ちる
             self.events.append(("drop", self.t, c["id"]))
         # 下まで落ちた乗り物は、重力がほとんどなくなり、ぷよぷよ浮かぶ
         for c in self.balls:
