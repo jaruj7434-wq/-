@@ -1,0 +1,52 @@
+# 台本01 のサムネイル(絵は Higgs Field で生成、文字はコードで重ねる)
+# 実行: python3 -m src.mangavid.thumbnail storyboard/01_サムネイル.yaml
+# at = 置く位置(画面の割合)、anchor = 要素のどの点を at に合わせるか
+image: assets/generated/thumbnail/thumb_clean.png
+out: output/サムネイル.png
+size: [1920, 1080]
+hide:
+  - [0.49, 0.6, 0.56, 0.75]   # 缶のロゴ(左)
+  - [0.9, 0.58, 1.0, 0.95]    # 缶のロゴ(右)
+items:
+  # 左上:ジャンルのタグ
+  - type: text
+    text: "【漫画】"
+    font: black
+    size: 64
+    fill: [255, 255, 255]
+    strokes: [[10, [20, 20, 20]]]
+    box: [210, 20, 30]
+    pad: [18, 6]
+    radius: 6
+    at: [0.012, 0.018]
+    anchor: [0, 0]
+  # 左下:天国側
+  - type: stack
+    gap: 2
+    rotate: 6
+    items:
+      - {type: text, text: "5千円が", font: black, size: 66, fill: [255, 255, 255], strokes: [[16, [20, 20, 20]]], shadow: [5, 7, [0, 0, 0, 200], 6]}
+      - {type: text, text: "10万円に!?", font: black, size: 90, gradient: [[255, 250, 120], [255, 170, 0]], strokes: [[22, [20, 20, 20]], [12, [200, 20, 20]]], shadow: [6, 8, [0, 0, 0, 200], 6]}
+    at: [0.008, 0.745]
+    anchor: [0, 1]
+  # 右下:地獄側(赤い帯)
+  - type: stack
+    gap: 0
+    box: [190, 10, 20]
+    pad: [26, 14]
+    radius: 8
+    rotate: -4
+    items:
+      - {type: text, text: "借金", font: black, size: 62, fill: [255, 255, 255], strokes: [[10, [40, 0, 0]]]}
+      - {type: text, text: "180万円…", font: black, size: 80, fill: [255, 255, 255], strokes: [[12, [40, 0, 0]]]}
+    at: [0.995, 0.745]
+    anchor: [1, 1]
+  # 下:見出し
+  - type: row
+    gap: 6
+    max_w: 0.96
+    items:
+      - {type: text, text: "平凡な会社員の", font: black, size: 150, fill: [255, 255, 255], strokes: [[26, [20, 20, 20]], [14, [60, 60, 70]]], shadow: [8, 10, [0, 0, 0, 230], 8], tracking: -0.02}
+      - {type: text, text: "末路", font: black, size: 230, gradient: [[255, 245, 90], [255, 120, 0]], strokes: [[36, [20, 20, 20]], [20, [210, 20, 20]]], shadow: [10, 12, [0, 0, 0, 230], 8]}
+    at: [0.5, 0.985]
+    anchor: [0.5, 1]
