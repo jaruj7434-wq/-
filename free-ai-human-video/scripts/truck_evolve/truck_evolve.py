@@ -2,9 +2,11 @@
 同じ段階どうしが触れると次の段階に進化(合体)する物理ショート。
 
 - 進化の順番(7段階・絵はすべてプログラムで描いたオリジナル):
-  三輪車 → 自転車 → バイク → 軽自動車 → スポーツカー → ダンプカー → 巨大トラック(ゴール)。段階が上がるほど大きくなる。
+  三輪車 → 自転車 → バイク → 軽自動車 → スポーツカー → ミキサー車 → 巨大トラック(ゴール)。段階が上がるほど大きくなる。
 - 落ちてくるのはいつも「三輪車」。落ちる間隔はだんだん短くなる。
 - 乗り物はよくはずむ(反発0.9)。ぶつかるとグミのように、ぽよんとつぶれて、ぷるぷるゆれてもどる。
+- 下まで来た乗り物と、合体してできた乗り物は、重力がほとんどなくなり、ぷよぷよ浮かぶ(水の中のようにゆっくり)。
+- 始まってすぐ三輪車が2台つづけて落ちてきて、すぐ1回目の進化が起きる。
 - 進化するほどぐんと大きくなり、最後の巨大トラックはフラスコがうまるくらい大きい。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。乗り物の絵はいつも上向きのまま、タイヤが回る。
 - 合体は「同じ段階どうしが触れたら」必ず起きる(1回の接触で1回)。
@@ -48,12 +50,12 @@ SR = 48000
 GRAVITY = 1500.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-NAMES = ["三輪車", "自転車", "バイク", "軽自動車", "スポーツカー", "ダンプカー", "巨大トラック"]
+NAMES = ["三輪車", "自転車", "バイク", "軽自動車", "スポーツカー", "ミキサー車", "巨大トラック"]
 
 GOAL = len(NAMES) - 1
 RADII = [22, 31, 44, 61, 82, 108, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
 COLORS = [(1.0, 0.35, 0.4), (0.3, 0.6, 1.0), (1.0, 0.6, 0.15), (1.0, 0.85, 0.2),
-          (1.0, 0.2, 0.2), (1.0, 0.7, 0.1), None]   # フラスコのふちの光の色(最後は虹)
+          (1.0, 0.2, 0.2), (0.3, 0.9, 0.4), None]   # フラスコのふちの光の色(最後は虹)
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
 FL_CX, FL_CY, FL_R = 540.0, 1080.0, 390.0
@@ -68,7 +70,7 @@ DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.9)), 0.4   # とてもよくはずむ
 GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 44.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -90,7 +92,7 @@ def drop_every(t):
     return max(DROP_END, DROP_START - (DROP_START - DROP_END) * t / DROP_RAMP)
 
 
-WIDTHS = [95, 130, 178, 245, 335, 465, 690]   # 乗り物の横はば(px)。進化するほどぐんと大きく、最後はフラスコがうまるくらい
+WIDTHS = [68, 108, 165, 245, 360, 515, 745]   # 乗り物の横はば(px)。進化するほどぐんと大きく(1段で約1.4〜1.5倍)、最後はフラスコがうまるくらい
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "truck_evolve")
 _SPR = {}
 
@@ -137,6 +139,16 @@ def sprite(st):
 
 
 # ---------------------------------------------------------------- シミュレーション
+FLOAT_Y = float(os.environ.get("FLOAT_Y", 1180.0))   # ここより下まで来た乗り物は、ぷよぷよ浮かぶ
+FLOAT_G = float(os.environ.get("FLOAT_G", 0.12))     # 浮かんでいるときの重力の割合
+FLOAT_DAMP = float(os.environ.get("FLOAT_DAMP", 0.55))   # 浮かんでいるときの水の中のような抵抗(1秒でこの割合の速さが残る)
+
+
+def _floaty(body, gravity, damping, dt):
+    """重力をほとんどなくし、水の中のようにゆっくり止まる(はずむ力はそのまま)。"""
+    pymunk.Body.update_velocity(body, (gravity[0] * FLOAT_G, gravity[1] * FLOAT_G), FLOAT_DAMP ** dt, dt)
+
+
 class Game:
     def __init__(self, seed):
         self.rng = np.random.default_rng(seed)
@@ -158,7 +170,8 @@ class Game:
         self.pairs = []
         self.events = []
         self.t = 0.0
-        self.next_drop = 0.4
+        self.next_drop = 0.05   # 始まってすぐ、三輪車が2台つづけて落ちてきて、すぐ1回目の進化が起きる
+        self.first_pair = True
         self.best = 0
         self.result, self.result_t = None, None
         self.over_since = None
@@ -187,10 +200,20 @@ class Game:
     def step(self, dt):
         self.t += dt
         if self.result is None and self.t >= self.next_drop:
-            self.next_drop += drop_every(self.t)
+            if self.first_pair:
+                self.first_pair = False
+                self.next_drop += 0.3
+            else:
+                self.next_drop += drop_every(self.t)
             x = FL_CX + self.rng.uniform(-12, 12)
             c = self.add(0, x, DROP_Y, vx=self.rng.uniform(-25, 25), w=self.rng.uniform(-2, 2), ang=self.rng.uniform(-0.3, 0.3))
             self.events.append(("drop", self.t, c["id"]))
+        # 下まで落ちた乗り物は、重力がほとんどなくなり、ぷよぷよ浮かぶ
+        for c in self.balls:
+            b = c["body"]
+            if not c.get("float") and b.position.y > FLOAT_Y:
+                c["float"] = True
+                b.velocity_func = _floaty
         self.pairs = []
         self.space.step(dt)
         by_body = {c["body"]: c for c in self.balls}
@@ -211,6 +234,8 @@ class Game:
                 self.balls.remove(c)
             nc = self.add(st, x, y, vx=v.x, vy=v.y, w=(ba.angular_velocity + bb.angular_velocity) / 2,
                           ang=math.atan2(math.sin(ba.angle) + math.sin(bb.angle), math.cos(ba.angle) + math.cos(bb.angle)))
+            nc["float"] = True
+            nc["body"].velocity_func = _floaty
             self.events.append(("merge", self.t, (nc["id"], st, x, y)))
             if st > self.best:
                 self.best = st
@@ -424,7 +449,7 @@ def vehicle(ctx, st, s, wa, t):
         ctx.fill()
         _wheel(ctx, -0.55 * s, 0.28 * s, 0.25 * s, wa, rim=(0.85, 0.75, 0.3))
         _wheel(ctx, 0.58 * s, 0.28 * s, 0.25 * s, wa, rim=(0.85, 0.75, 0.3))
-    elif st == 5:   # ダンプカー
+    elif st == 5:   # ミキサー車
         ctx.new_path()
         ctx.move_to(-0.95 * s, -0.05 * s)
         ctx.line_to(-0.85 * s, -0.55 * s)
