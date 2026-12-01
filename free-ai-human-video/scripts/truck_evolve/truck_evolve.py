@@ -4,7 +4,8 @@
 - 進化の順番(7段階・絵はすべてプログラムで描いたオリジナル):
   三輪車 → 自転車 → バイク → 軽自動車 → スポーツカー → ダンプカー → 巨大トラック(ゴール)。段階が上がるほど大きくなる。
 - 落ちてくるのはいつも「三輪車」。落ちる間隔はだんだん短くなる。
-- 乗り物は少しはずむ(反発が大きめ)。ぶつかるとぷにっとつぶれて、ぷるんとゆれてもどる(やわらかい見た目)。
+- 乗り物はよくはずむ(反発0.9)。ぶつかるとグミのように、ぽよんとつぶれて、ぷるぷるゆれてもどる。
+- 進化するほどぐんと大きくなり、最後の巨大トラックはフラスコがうまるくらい大きい。
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。乗り物の絵はいつも上向きのまま、タイヤが回る。
 - 合体は「同じ段階どうしが触れたら」必ず起きる(1回の接触で1回)。
 - 巨大トラックができれば成功(虹イルミ → 大当たり)、首までつまってあふれるか時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
@@ -56,7 +57,7 @@ COLORS = [(1.0, 0.35, 0.4), (0.3, 0.6, 1.0), (1.0, 0.6, 0.15), (1.0, 0.85, 0.2),
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
 FL_CX, FL_CY, FL_R = 540.0, 1080.0, 390.0
-NECK_HW = 60.0
+NECK_HW = 72.0
 NECK_TOP = 600.0
 NECK_Y = FL_CY - math.sqrt(FL_R ** 2 - NECK_HW ** 2)
 OVER_Y = NECK_Y + 10
@@ -67,7 +68,7 @@ DROP_END = float(os.environ.get("DROP_END", 0.3))
 DROP_RAMP = 40.0
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.9)), 0.4   # とてもよくはずむ
 GLASS_E, GLASS_F = 0.4, 0.4
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 44.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
@@ -89,7 +90,7 @@ def drop_every(t):
     return max(DROP_END, DROP_START - (DROP_START - DROP_END) * t / DROP_RAMP)
 
 
-WIDTHS = [62, 82, 108, 140, 192, 240, 300]   # 乗り物の横はば(px)。段階が上がるほど大きい
+WIDTHS = [95, 130, 178, 245, 335, 465, 690]   # 乗り物の横はば(px)。進化するほどぐんと大きく、最後はフラスコがうまるくらい
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "truck_evolve")
 _SPR = {}
 
@@ -712,10 +713,10 @@ def render(seed):
             v = ((x - pp[0]) * FPS, (y - pp[1]) * FPS) if pp else (0.0, 0.0)
             if pv is not None:
                 dv = math.hypot(v[0] - pv[0], v[1] - pv[1])
-                if dv > 220:
-                    amp = min(0.22, dv / 3500)
+                if dv > 150:
+                    amp = min(0.32, dv / 2200)
                     old = jig.get(cid)
-                    if old is None or amp > old[1] * math.exp(-7 * (t - old[0])):
+                    if old is None or amp > old[1] * math.exp(-5 * (t - old[0])):
                         jig[cid] = (t, amp)
             ppos[cid], pvel[cid] = (x, y), v
         for cid, st, x, y, ang in sorted(fr["balls"], key=lambda c: c[1]):
@@ -728,7 +729,7 @@ def render(seed):
             sq = 0.0
             if j_ is not None:
                 a_ = t - j_[0]
-                sq = j_[1] * math.exp(-7 * a_) * math.cos(26 * a_)   # つぶれて、ぷるんとゆれてもどる
+                sq = j_[1] * math.exp(-5 * a_) * math.cos(18 * a_)   # グミのように、ぽよんとつぶれて、ぷるぷるゆれてもどる
             draw_hold(ctx, x, y, RADII[st], st, t, ang, k, sq)
         keep = []
         for p in pops:
