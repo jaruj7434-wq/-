@@ -8,3 +8,13 @@ assets/source/
 # Cloudflare Pages が GitHub から直接サイトを読み込んで公開するため、リポジトリに必要
 !site/**/*.jpg
 !site/**/*.png
+
+# 例外:ゲームの音と映像(サイトの公開と作り直しに必要)。上の階層で *.mp3 / *.mp4 が除外されているため
+!src/**/snd/*.mp3
+!src/**/vid/*.mp4
+!src/**/vid/*.webm
+!site/**/*.mp3
+!site/**/*.mp4
+!site/**/*.webm
+!src/tousou/tex/*.jpg
+!src/tousou/tex/*.png

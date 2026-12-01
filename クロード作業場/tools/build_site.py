@@ -29,11 +29,38 @@ LINKS = {
 # 新しいゲームほど上に書く
 GAMES = [
     {
+        "slug": "nigero",
+        "title": "逃げろ 深夜病棟",
+        "genre": "ホラー",
+        "color": "#d8312c",
+        "is_new": True,
+        "release": "2026.12.01",
+        "catch": "深夜の病院で、白い看護師が追ってくる。一度でもミスしたら、終わり。",
+        "lead": "YouTube の「逃走POV」シリーズを、自分の指で遊べるホラーゲームに。連打で走って距離をとり、合図の瞬間にスワイプして跳ぶ・しゃがむ・よける・角を曲がる。ロッカーで息を止め、分かれ道で道を選べ。出口へ続く道は、ひとつだけ。",
+        "time": "約1分",
+        "controls": "連打・スワイプ・長押し・円を描く",
+        "device": "スマホ / パソコン(3D表示・音あり推奨)",
+        "how": [
+            ("連打で走る", "画面を速く叩くほど速く走る。止まると、後ろの看護師に追いつかれる。"),
+            ("合図でスワイプ", "「跳べ」「しゃがめ」「よけろ」「曲がれ」が出たら、白い点が金色の帯に入った瞬間に指を動かす。早すぎても遅すぎてもアウト。"),
+            ("息を止める", "ロッカーでは長押しで息を止め、輪が金色に入ったら指を離す。"),
+            ("道を選ぶ", "分かれ道ではボタンで左右を選ぶ。どちらが出口かは、遊んで確かめて。"),
+        ],
+        "tips": [
+            "ホラー表現と、大きな音・叫び声があります。音量に気をつけて遊んでください。",
+            "パソコンでは矢印キーでスワイプ、スペースキーで連打・長押しもできます。",
+            "後半ほど速く連打しないと、距離のゲージがすぐ減ります。",
+        ],
+        "src": "src/tousou/index.html",
+        "extra_dirs": ["src/tousou/tex", "src/tousou/snd", "src/tousou/vid"],
+        "share_tag": "#逃げろ",
+    },
+    {
         "slug": "softcream",
         "title": "ソフトクリーム巻き",
         "genre": "シミュレーション",
         "color": "#f08aa6",
-        "is_new": True,
+        "is_new": False,
         "release": "2026.11.13",
         "catch": "くるくる回るコーンに、注文どおりの高さで巻き上げる。",
         "lead": "長押しでクリームをしぼり、指を左右にずらしてコーンを動かす。外側から少しずつ真ん中へ寄せて渦を巻き上げ、注文の高さで最後にツノを立てる。中心がずれると、傾いて倒れる。",
@@ -336,6 +363,11 @@ def build_play(g):
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n"
         f"<title>{esc(g['title'])} | {BRAND}</title>\n"
         f"<meta name=\"description\" content=\"{esc(g['catch'])}\">\n"
+        f"<meta property=\"og:title\" content=\"{esc(g['title'])} | {BRAND}\">\n"
+        f"<meta property=\"og:description\" content=\"{esc(g['catch'])}\">\n"
+        f"<meta property=\"og:image\" content=\"{SITE_URL}/img/{g['slug'] + ('_og' if (SITE / 'img' / (g['slug'] + '_og.jpg')).exists() else '')}.jpg\">\n"
+        f"<meta property=\"og:url\" content=\"{SITE_URL}/play/{g['slug']}/\">\n"
+        "<meta name=\"twitter:card\" content=\"summary_large_image\">\n"
         "<link rel=\"icon\" href=\"../../img/icon.svg\" type=\"image/svg+xml\">\n"
         + head + "</head>\n<body>\n"
         + "<a class=\"yk-home\" href=\"../../games/" + g["slug"] + "/index.html\" aria-label=\"遊び方と作品ページへ\">"
@@ -373,9 +405,9 @@ def build_static():
     </dl>
     <h3>クレジット</h3>
     <ul class="plain">
-      <li>フォント:Dela Gothic One、Zen Maru Gothic、DotGothic16(いずれも SIL Open Font License 1.1)</li>
+      <li>フォント:Dela Gothic One、Zen Maru Gothic、DotGothic16、しっぽり明朝 B1(いずれも SIL Open Font License 1.1)</li>
       <li>3D 表示:three.js(MIT License)</li>
-      <li>一部のゲームの質感画像は、画像生成サービス Higgsfield で作成しています。</li>
+      <li>一部のゲームの画像・効果音・映像は、生成サービス Higgsfield で作成しています。</li>
       <li>ゲームのプログラムは、AI(Claude)の補助を受けて制作しています。</li>
     </ul>
   </div>
@@ -451,6 +483,11 @@ def build():
         build_game_page(g)
         build_play(g)
     build_static()
+    # 短い URL(例:/nigero)で、すぐ遊ぶページへ飛べるようにする(Cloudflare Pages の _redirects)
+    lines = []
+    for g in GAMES:
+        lines += [f"/{g['slug']} /play/{g['slug']}/ 301", f"/{g['slug']}/ /play/{g['slug']}/ 301"]
+    (SITE / "_redirects").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("built", SITE)
 
 
