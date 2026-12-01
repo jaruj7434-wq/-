@@ -43,16 +43,17 @@ SPEED = float(os.environ.get("SPEED", 450.0))
 GRAV = float(os.environ.get("GRAV", 50.0))
 START = int(os.environ.get("START", 1))
 TARGET = int(os.environ.get("TARGET", 1000))
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 52.5))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 52.4))
 FLOOR_A = float(os.environ.get("FLOOR_A", 0.9))  # 床の線の、まっすぐ上からのかたむき(ラジアン)
 BETA = float(os.environ.get("BETA", 0.19))       # 刃の半分の開き(ラジアン・先ほど太い)
 HUB = 46.0                                       # 軸の半径
 BLADE_L = float(os.environ.get("BLADE_L", 460.0))  # 刃の長さ(軸から先まで)
 AMP = FLOOR_A - BETA                             # ふれはば(はしで刃の面が床にぴったり重なる)
-F0 = float(os.environ.get("F0", 0.9))           # はじめの往復の速さ(回/秒)
-F1 = float(os.environ.get("F1", 1.8))           # 60秒のときの往復の速さ
+F0 = float(os.environ.get("F0", 0.5))           # はじめの往復の速さ(回/秒)
+F1 = float(os.environ.get("F1", 1.0))           # 60秒のときの往復の速さ
 VMAX = 6000.0
 RELAX = 3.0
+CATCH = float(os.environ.get("CATCH", 1.6))     # すきまがボールの直径のこの倍までせまったら、はさまったとみなす
 CAP = float(os.environ.get("CAP", 1.15))         # 刃にはじかれたときの、速さの上限(はじめの勢いの何倍まで)
 P.PRE = PRE = 3.0                                # 成功の瞬間(わくが割れる+虹イルミ)の長さ
 BURST = 1.1                                      # そのうち、わくが割れてボールが飛び散るのを見せる時間
@@ -167,29 +168,31 @@ class Game:
         ang = self.blade.angle
         for sgn in (-1, 1):   # 刃と床のすきまがボールより小さくなった → あいだにいたボールはつぶされる
             gap = FLOOR_A - sgn * ang - BETA   # 刃の面と床のあいだの角度
-            if gap * HUB > 2 * BR + 3:
+            if gap * HUB > 2 * BR * CATCH or sgn * self.blade.angular_velocity <= 0:   # 刃がこちらの床へ閉じていくときだけ
                 continue
             for o in list(self.balls):
                 x, y = o["b"].position
                 a, r = polar(x, y)
-                if sgn * a > sgn * ang + BETA - 0.02 and HUB < r < BLADE_L + BR and r * max(gap, 0.0) < 2 * BR + 3:
+                # 刃と床の両方にはさまれた(すきまがボールの大きさ近くまでせまった)ボールは、つかまえて最後までしっかりはさむ
+                # (はさまれてから外へにゅるっと押し出されないように)
+                if sgn * a > sgn * ang + BETA - 0.02 and HUB < r < BLADE_L and r * max(gap, 0.0) < 2 * BR * CATCH:
                     self.balls.remove(o)
                     self.space.remove(o["b"], o["s"])
-                    self.crushed.append((sgn, r, o["g"]))
+                    self.crushed.append((sgn, r, o["g"], o["h"]))
         c = cycles(self.t)
         if c >= self.next_snap:   # シャキン!(刃が床にぴったり重なった)
             self.next_snap += 0.5
             side = 1 if blade_ang(self.t) > 0 else -1
             caught = [x for x in self.crushed]
             self.crushed = []
-            for k, (sgn, r, g) in enumerate(caught):   # つぶれたボールは次の色2個になって、刃の上(内がわ)へ飛び出す
+            for k, (sgn, r, g, _h) in enumerate(caught):   # つぶれたボールは次の色2個になって、刃の上(内がわ)へ飛び出す
                 for j in range(2):
                     rr = min(BLADE_L - BR, max(HUB + BR + 4, r + (j - 0.5) * (2 * BR + 2)))
                     a = sgn * (FLOOR_A - 2 * BETA) - sgn * (BR + 4 + 2 * BR * (k % 3)) / rr
                     x, y = HX + rr * math.sin(a), HY - rr * math.cos(a)
                     na = a - sgn * (math.pi / 2) + self.rng.normal(0, 0.35)   # 刃の面から離れる向き
                     self.add(x, y, SPEED * math.sin(na), -SPEED * math.cos(na), g + 1)
-            self.events.append(("snap", self.t, (side, len(caught), len(self.balls), [r for _, r, _ in caught])))
+            self.events.append(("snap", self.t, (side, len(caught), len(self.balls), [c_[1] for c_ in caught])))
 
     def frame_fix(self, dt):
         """1コマに1回:刃にはじかれて速くなりすぎたボールだけ、少しずつ元の勢いまでおちつかせる(おそいボールを速くすることはしない)。
@@ -234,6 +237,17 @@ class Game:
                 self.events.append(("fail", self.t, None))
 
 
+def held_pos(crushed, ang):
+    """はさまれているボールの位置とつぶれ具合(刃と床のあいだで、刃といっしょにぎゅっとつぶれていく)。"""
+    out = []
+    for sgn, r, g, h in crushed:
+        gap = max(0.0, FLOOR_A - sgn * ang - BETA)
+        a = sgn * (FLOOR_A - gap / 2)
+        sq = max(0.22, min(1.0, gap * r / (2 * BR)))
+        out.append((HX + r * math.sin(a), HY - r * math.cos(a), h, sq, a))
+    return out
+
+
 def simulate(seed, record=False):
     g = Game(seed)
     frames = []
@@ -244,7 +258,7 @@ def simulate(seed, record=False):
         g.frame_fix(1 / FPS)
         g.check()
         if record:
-            frames.append({"t": g.t, "n": len(g.balls) + len(g.crushed), "ang": g.blade.angle,
+            frames.append({"t": g.t, "n": len(g.balls) + len(g.crushed), "ang": g.blade.angle, "held": held_pos(g.crushed, g.blade.angle),
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["h"]) for o in g.balls], np.float32)})
         if g.result is not None:
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (PRE + WIN_DUR)
@@ -526,6 +540,14 @@ def render(seed):
             ctx.paint()
         ctx.set_source_surface(floor, 0, 0)
         ctx.paint()
+        for x, y, hh, sq, a in fr.get("held", []):   # はさまれてつぶれていくボール
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(a)
+            ctx.scale(sq, min(1.5, 1 / math.sqrt(sq)))
+            ctx.set_source_surface(P.ball_sprite(int(hh)), -BR * 2 - 2, -BR * 2 - 2)
+            ctx.paint()
+            ctx.restore()
         draw_blade(ctx, fr["ang"])
         if win_b < 0:
             draw_rim(ctx, t)
