@@ -7,9 +7,9 @@
 - 重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。転がると絵も一緒に回る。
 - 合体は「同じ段階どうしが触れたら」必ず起きる(1回の接触で1回)。
 - ブラックホールができれば成功(虹イルミ → 大当たり)、首までつまってあふれるか時間切れなら失敗(虹イルミの幽霊 → 「Failed...」)。
-- 進化するたびに、その名前を英語で言う声(Moon! / Earth! / … / Black hole!)。段階が上がるほど、
-  ゆっくり再生して低い声になっていく(テープをおそく回したように、速さと高さがいっしょに下がる)。
-  声は無料のオープンソース音声合成 Piper(MIT)の英語の声「Norman」(元の録音は LibriVox のパブリックドメイン)。
+- 進化するたびに、いつも同じ効果音(シュイーン+ポワン+鈴)。一番最初の進化は早送りで高く(2倍)、
+  段階が上がるほどおそく低くなる(ブラックホールで0.4倍。テープの早送り/おそ回しのように、速さと高さがいっしょに変わる)。
+- 上の進化表はなし。音・絵はすべてプログラムで作ったオリジナル。
 
 使い方:
     python space_evolve.py search [-n 80]
@@ -47,7 +47,7 @@ GRAVITY = 1500.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 NAMES = ["小石", "月", "地球", "土星", "太陽", "銀河", "ブラックホール"]
-WORDS = ["Rock!", "Moon!", "Earth!", "Saturn!", "Sun!", "Galaxy!", "Black hole!"]
+
 GOAL = len(NAMES) - 1
 RADII = [22, 31, 44, 61, 82, 108, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
 COLORS = [(0.7, 0.66, 0.6), (0.85, 0.85, 0.9), (0.3, 0.6, 1.0), (0.95, 0.8, 0.5),
@@ -557,25 +557,6 @@ def draw_merge_fx(ctx, x, y, st, age):
         ctx.stroke()
 
 
-def draw_chart(ctx, best, t):
-    """上の進化表:白→青→緑→紫→赤→金→虹。たどり着いた色は明るく。"""
-    y = 485
-    xs = [120 + k * 140 for k in range(len(NAMES))]
-    for k in range(len(NAMES) - 1):
-        chic(ctx, "›", (xs[k] + xs[k + 1]) / 2, y + 10, 30, rgb=(1, 1, 1), alpha=0.5)
-    for k, x in enumerate(xs):
-        reached = k <= best
-        rr = 20 + 3 * k
-        if reached or k == GOAL:
-            draw_hold(ctx, x, y, rr, k, t)
-        else:
-            draw_hold(ctx, x, y, rr, k, 0.0)
-            ctx.arc(x, y, rr * 1.5, 0, 2 * math.pi)
-            ctx.set_source_rgba(0.02, 0.02, 0.05, 0.6)
-            ctx.fill()
-        chic(ctx, NAMES[k], x, y + 60, 22 if len(NAMES[k]) <= 3 else 17, rgb=(1, 1, 1) if reached else (0.5, 0.5, 0.55), weight="Medium")
-
-
 def render(seed):
     res = simulate(seed, record=True)
     events, frames, result, end_t = res["events"], res["frames"], res["result"], res["result_t"]
@@ -676,7 +657,6 @@ def render(seed):
         chic(ctx, "ブラックホールにできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
         left = max(0.0, TIME_LIMIT - min(t, end_t if end_t is not None else t))
         chic(ctx, f"{left:4.1f}", W / 2, 330, 48, rgb=(1, 0.45, 0.45) if left < 5 else (0.7, 0.75, 0.85), weight="Medium")
-        draw_chart(ctx, fr["best"], t)
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1600, 74, t)
         if over and fail:
@@ -869,42 +849,40 @@ def evolve_sound(st):
     return np.zeros(10)
 
 
-PIPER_MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source",
-                           "icon_spiral", "piper", "en_US-norman-medium.onnx")
-SLOW = [1.0, 1.0, 0.88, 0.77, 0.66, 0.56, 0.45]   # 進化した段階ごとの再生の速さ(おそいほど低い声)
-_VOICE = {}
+_SFX = {}
 
 
-def voice(st):
-    """進化した天体の名前を英語で言う声。段階が上がるほど、おそく再生して低く・ゆっくりにする
-    (テープをおそく回したように、速さと高さがいっしょに下がる)。"""
-    if st not in _VOICE:
-        import io
-        from piper import PiperVoice, SynthesisConfig
-        v = PiperVoice.load(PIPER_MODEL)
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as wf:
-            v.synthesize_wav(WORDS[st], wf, syn_config=SynthesisConfig(length_scale=1.0, noise_scale=0.5))
-        buf.seek(0)
-        with wave.open(buf) as wf:
-            vsr = wf.getframerate()
-            x = np.frombuffer(wf.readframes(wf.getnframes()), np.int16).astype(float)
-        e = np.convolve(np.abs(x), np.ones(200) / 200, "same")
-        on = np.nonzero(e > 0.04 * e.max())[0]
-        x = x[max(0, on[0] - 200): min(len(x), on[-1] + 800)]
-        x /= (np.abs(x).max() + 1e-9)
-        n_out = int(len(x) / vsr * SR / SLOW[st])     # おそく再生 → 長く・低く
+def base_sfx():
+    """進化の効果音(どの段階でも同じ音):キラッと上がる「シュイーン」+ ぷくっとふくらむ「ポワン」+ 鈴の和音。"""
+    t = _t(0.9)
+    sw = np.sin(2 * np.pi * np.cumsum(500 + 1300 * (1 - np.exp(-t / 0.12))) / SR) * np.exp(-t * 6)
+    pw = np.sin(2 * np.pi * np.cumsum(180 + 260 * np.exp(-t / 0.05)) / SR) * np.exp(-t * 5)
+    bell_ = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, a, d in ((880, 0.5, 4), (1320, 0.35, 5), (1760, 0.25, 6), (2640, 0.15, 8)))
+    y = 0.6 * sw + 0.8 * pw + bell_
+    y *= np.minimum(1, t / 0.004)
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def evolve_sfx(st):
+    """同じ効果音を、段階ごとに速さを変えて再生する(テープの早送り/おそ回しのように、速さと高さがいっしょに変わる)。
+    一番最初の進化(月)は早送りで高く、段階が上がるほどおそく低くなる(ブラックホールでいちばん低い)。"""
+    if st not in _SFX:
+        x = base_sfx()
+        sp = SPEED[st]
+        n_out = int(len(x) / sp)
         y = np.interp(np.linspace(0, len(x) - 1, n_out), np.arange(len(x)), x)
-        # 段階が上がるほど、こだまを深く
-        for dd, g in ((0.09, 0.25 + 0.05 * st), (0.17, 0.12 + 0.04 * st)):
-            k = int(dd * SR / SLOW[st])
+        for dd, g in ((0.09, 0.15 + 0.06 * st), (0.17, 0.08 + 0.05 * st)):   # 段階が上がるほど、こだまを深く
+            k = int(dd * SR / sp)
             y2 = np.zeros(len(y) + k)
             y2[:len(y)] += y
             y2[k:] += g * y
             y = y2
-        y *= np.minimum(1, np.arange(len(y)) / (0.004 * SR))
-        _VOICE[st] = y / (np.abs(y).max() + 1e-9)
-    return _VOICE[st]
+        _SFX[st] = y / (np.abs(y).max() + 1e-9)
+    return _SFX[st]
+
+
+# 段階ごとの再生の速さ:月 2.0倍(早送り・高い) → … → ブラックホール 0.4倍(おそく・低い)
+SPEED = [2.0] + [2.0 * (0.4 / 2.0) ** ((k - 1) / 5) for k in range(1, 7)]
 
 
 def click(amp, seed):
@@ -937,11 +915,11 @@ def synth_audio(res, duration, path):
             k += 1
         elif kind == "merge":
             st = data[1]
-            # 進化するたびに名前を言う声(段階が上がるほど、おそく低い声に)。前の声が鳴っている間は、
-            # それより上の段階のときだけ重ねる(声がぐちゃぐちゃに重ならないように)
+            # 進化するたびに同じ効果音(はじめは早送りで高く、段階が上がるほどおそく低く)。前の音が鳴っている間は、
+            # それより上の段階のときだけ重ねる(音がぐちゃぐちゃに重ならないように)
             if t >= laugh_end or st > laugh_st:
-                vo = voice(st)
-                add(vo, t + 0.03, 0.5 + 0.08 * st)
+                vo = evolve_sfx(st)
+                add(vo, t + 0.03, 0.45 + 0.07 * st)
                 laugh_end, laugh_st = t + 0.03 + len(vo) / SR * 0.75, st
     wet = out.copy()
     for dd, g in ((0.043, 0.2), (0.071, 0.13)):
