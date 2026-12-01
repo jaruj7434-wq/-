@@ -38,13 +38,31 @@ def tts(text: str, cache_dir: Path, half_tone: float = 0.0, speed: float = 1.0, 
     return x
 
 
-def load_voice(path: Path) -> np.ndarray:
+def squeeze_silence(x: np.ndarray, max_gap: float = 0.18, thr: float = 0.012) -> np.ndarray:
+    """max_gap 秒より長い無音を max_gap 秒に縮める。"""
+    win = int(SR * 0.01)
+    n = len(x) // win
+    if n == 0:
+        return x
+    loud = np.abs(x[: n * win]).reshape(n, win).max(axis=1) > thr
+    keep, run, limit = [], 0, int(max_gap / 0.01)
+    for i in range(n):
+        run = 0 if loud[i] else run + 1
+        if run <= limit:
+            keep.append(x[i * win:(i + 1) * win])
+    keep.append(x[n * win:])
+    return np.concatenate(keep)
+
+
+def load_voice(path: Path, tempo: float = 1.08, max_gap: float = 0.18) -> np.ndarray:
     """生成済みの音声ファイル(mp3/wav)を 48kHz モノラルで読み込み、前後の無音を詰めて正規化する。"""
     import subprocess
 
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
-                         check=True, capture_output=True).stdout
+    # 少しだけ速く(音程は変えない)し、文中の長い無音を詰めてテンポを上げる
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(SR),
+                          "-af", f"atempo={tempo}", "-f", "f32le", "-"], check=True, capture_output=True).stdout
     x = np.frombuffer(raw, np.float32).copy()
+    x = squeeze_silence(x, max_gap)
     nz = np.where(np.abs(x) > 0.01)[0]
     if len(nz):
         x = x[max(0, nz[0] - 1200): nz[-1] + 2400]

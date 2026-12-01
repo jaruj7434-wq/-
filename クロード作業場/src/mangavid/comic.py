@@ -26,22 +26,32 @@ from . import text as T
 from .page import (NARRATOR, ease, ease_out_back, narration_box, oval_balloon, sfx_image, spiky_balloon)
 
 FPS = 30
-GAP, LEAD, TAIL = 0.6, 0.4, 1.1
+GAP, LEAD, TAIL = 0.22, 0.15, 0.45   # セリフ間の間・最初の間・コマ終わりの余韻(秒)
+SFX_HOLD = 0.6                        # 描き文字の表示時間の倍率
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build" / "voice"
 WATERMARK = ""
 
 
 class Fmt:
+    """画面レイアウト。吹き出しとナレーションは絵の外の余白(slots)に縦に積む。"""
+
     def __init__(self, vertical=False):
         if vertical:
             self.W, self.H = 1080, 1920
-            self.art = (40, 250, 1000, 1000)          # x, y, w, h
-            self.narr_area = [(1040, 1290, "right")]  # 絵の下に置く
+            self.art = (40, 160, 1000, 1000)
+            self.slots = {"left": (20, 540, 1190, 1900), "right": (540, 1060, 1190, 1900)}
         else:
             self.W, self.H = 1920, 1080
-            self.art = (360, 40, 1200, 1000)
-            self.narr_area = [(1895, 60, "right"), (25, 60, "left")]  # 右余白 → 左余白
+            self.art = (420, 90, 1080, 900)
+            self.slots = {"left": (12, 420, 20, 1060), "right": (1500, 1908, 20, 1060)}
+
+
+def _fit(img, max_w, max_h):
+    k = min(1.0, max_w / img.width, max_h / img.height)
+    if k < 1.0:
+        img = img.resize((max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS)
+    return img
 
 
 # ---------------------------------------------------------------- カット計画
@@ -50,41 +60,62 @@ def plan_cut(panel, voices, fmt: Fmt):
     art_img = AR.render_panel_art(panel.get("art", {}), aw, ah).convert("RGB")
     els, voice_ev, se_ev, shakes = [], [], [], []
     t = LEAD
-    narr_count = 0
+    cursor = {side: box[2] for side, box in fmt.slots.items()}
+    placed = {side: [] for side in fmt.slots}
+
+    def place(img, prefer, t_now):
+        order = [prefer] + [s for s in fmt.slots if s != prefer]
+        for side in order:
+            x0, x1, y0, y1 = fmt.slots[side]
+            if cursor[side] + img.height <= y1:
+                break
+        else:  # どちらにも入らない:希望側を消して上から並べ直す
+            side = prefer
+            for e in placed[side]:
+                e["until"] = t_now
+            placed[side] = []
+            cursor[side] = fmt.slots[side][2]
+        x0, x1, y0, y1 = fmt.slots[side]
+        x = (x0 + x1) / 2 - img.width / 2
+        x = max(0, min(fmt.W - img.width, x))
+        y = cursor[side]
+        cursor[side] += img.height + 12
+        return side, int(x), int(y)
+
     for ln in panel.get("lines", []):
         who = ln.get("who", NARRATOR)
         kind = ln.get("kind") or ("narration" if who == NARRATOR else "speech")
-        img, x, y, anim = None, 0, 0, "none"
+        img, x, y, anim, side = None, 0, 0, "none", None
+        slot_w = min(b[1] - b[0] for b in fmt.slots.values())
+        slot_h = min(b[3] - b[2] for b in fmt.slots.values())
         if kind == "narration":
-            ti = T.vertical(ln["text"], 42, 13)
-            img = narration_box(ti)
-            area = fmt.narr_area[narr_count % len(fmt.narr_area)]
-            ax0, ay0, side = area
-            x = ax0 - img.width if side == "right" else ax0
-            y = ay0
-            if len(fmt.narr_area) == 1 and narr_count:  # 縦型:2つ目以降は左へ並べる
-                prev = [e for e in els if e["kind"] == "narration"]
-                x = prev[-1]["x"] - img.width - 12
-            narr_count += 1
+            img = _fit(narration_box(T.vertical(ln["text"], 36, 11)), slot_w, slot_h)
+            side, x, y = place(img, "right", t)
             anim = "fade"
         elif kind in ("speech", "shout"):
+            prefer = "left" if ln.get("pos", [0.5])[0] < 0.5 else "right"
             if kind == "shout":
-                img = spiky_balloon(T.vertical(ln["text"], 52, ln.get("cols", 6), stroke=2, stroke_fill=(20, 20, 24)))
+                img = spiky_balloon(T.vertical(ln["text"], 44, min(ln.get("cols", 6), 6), stroke=2,
+                                               stroke_fill=(20, 20, 24)))
             else:
-                img = oval_balloon(T.vertical(ln["text"], 40, ln.get("cols", 7)), tuple(ln.get("tail", [0, 1])))
-            cx, cy = ax + aw * ln["pos"][0], ay + ah * ln["pos"][1]
-            x, y = cx - img.width / 2, cy - img.height / 2
+                tail = (1, 0.25) if prefer == "left" else (-1, 0.25)
+                img = oval_balloon(T.vertical(ln["text"], 36, min(ln.get("cols", 7), 7)), tail)
+            img = _fit(img, slot_w + 70, slot_h)
+            side, x, y = place(img, prefer, t)
             anim = "pop"
-        elif kind == "sfx":
-            img = sfx_image(ln["text"], int(ln.get("size", 70) * 0.75), ln.get("color", (255, 255, 255)),
+        elif kind == "sfx":  # 描き文字は絵の上(背景の効果なのでキャラに重ねない位置を pos で指定)
+            img = sfx_image(ln["text"], int(ln.get("size", 70) * 0.7), ln.get("color", (255, 255, 255)),
                             ln.get("rotate", -8))
             cx, cy = ax + aw * ln["pos"][0], ay + ah * ln["pos"][1]
-            x, y = cx - img.width / 2, cy - img.height / 2
-            anim = "stamp"
-        if img is not None:
+            x, y = int(cx - img.width / 2), int(cy - img.height / 2)
             x = max(0, min(fmt.W - img.width, x))
             y = max(0, min(fmt.H - img.height, y))
-            els.append(dict(img=img, x=int(x), y=int(y), t=t, anim=anim, kind=kind))
+            anim = "stamp"
+        if img is not None:
+            e = dict(img=img, x=x, y=y, t=t, anim=anim, kind=kind, until=None)
+            els.append(e)
+            if side:
+                placed[side].append(e)
         if ln.get("se"):
             se_ev.append((t + ln.get("se_delay", -0.05), ln["se"]))
         if ln.get("shake"):
@@ -92,7 +123,7 @@ def plan_cut(panel, voices, fmt: Fmt):
         if kind == "sfx":
             if not ln.get("se"):
                 se_ev.append((t, "don"))
-            t += ln.get("hold", 0.7)
+            t += ln.get("hold", 0.7) * SFX_HOLD
             continue
         v = voices.get(who, {})
         if ln.get("voice_file"):
@@ -104,11 +135,11 @@ def plan_cut(panel, voices, fmt: Fmt):
         if anim == "pop":
             se_ev.append((t - 0.03, "pop"))
         t += len(audio) / A.SR + GAP
-    t += TAIL - GAP + panel.get("hold", 0.0)
+    t += TAIL - GAP + panel.get("hold", 0.0) * 0.5
     if not panel.get("lines"):
-        t += 1.5
+        t += 0.8
     frames = int(round(t * FPS))
-    kb = panel.get("kb", [1.0, 1.05])
+    kb = panel.get("kb", [1.0, 1.04])
     return dict(art=art_img, els=els, voice=voice_ev, se=se_ev, shakes=shakes, frames=frames, dur=frames / FPS,
                 kb=kb)
 
@@ -131,7 +162,7 @@ def frame(cut, t, fmt: Fmt, wm):
     view = art.crop((int((aw - cw) / 2), int((ah - ch) / 2), int((aw + cw) / 2), int((ah + ch) / 2)))
     canvas.paste(view.resize((aw, ah), Image.BILINEAR), (ax + sx, ay + sy))
     for e in cut["els"]:
-        if e["t"] > t:
+        if e["t"] > t or (e.get("until") is not None and t >= e["until"]):
             continue
         dur = {"fade": 0.25, "pop": 0.2, "stamp": 0.18}[e["anim"]]
         k = min(1.0, (t - e["t"]) / dur)
