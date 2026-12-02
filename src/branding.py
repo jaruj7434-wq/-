@@ -320,6 +320,97 @@ def _plate(d, x, y, n, k=1.0):
     d.text((x, y), str(n), font=font(int(52 * k)), fill=INK, anchor="mm")
 
 
+HAT = (150, 104, 60)
+HAT_DARK = (104, 70, 40)
+COAT = (176, 140, 96)
+
+
+def detective_hat(img, cx, cy, r):
+    """探偵帽(チェック柄の鹿撃ち帽)。頭の中心 (cx, cy)、頭の半径 r。前後につば、てっぺんに耳あてのリボン。"""
+    d = ImageDraw.Draw(img)
+    ink = INK
+    w = max(2, int(r * 0.06))
+    base = cy - r * 0.1
+    # 前後のつば(帽子の下のふちから少し出る)
+    for sgn in (-1, 1):
+        x0 = cx + sgn * r * 0.75
+        x1 = cx + sgn * r * 1.32
+        d.polygon([(x0, base - r * 0.08), (x1, base + r * 0.04), (x1 - sgn * r * 0.1, base + r * 0.18), (x0 - sgn * r * 0.2, base + r * 0.12)],
+                  fill=HAT_DARK, outline=ink)
+    box = [cx - r * 1.04, cy - r * 1.12, cx + r * 1.04, cy + r * 0.92]
+    top = cy - r * 1.12
+    # 帽子の本体(ドーム)にだけチェック柄を描く
+    W_, H_ = img.size
+    mask = Image.new("L", (W_, H_), 0)
+    ImageDraw.Draw(mask).chord(box, 180, 360, fill=255)
+    pat = Image.new("RGB", (W_, H_), HAT)
+    pd = ImageDraw.Draw(pat)
+    for k in range(-5, 6):
+        x = cx + k * r * 0.22
+        pd.line([(x, top), (x, base)], fill=HAT_DARK, width=max(1, w // 2))
+    for k in range(1, 5):
+        y = top + k * (base - top) / 5
+        pd.line([(cx - r * 1.1, y), (cx + r * 1.1, y)], fill=HAT_DARK, width=max(1, w // 2))
+    img.paste(pat, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    d.chord(box, 180, 360, outline=ink, width=w)
+    # てっぺんのボタンとリボン
+    for sgn in (-1, 1):
+        d.polygon([(cx, top + r * 0.05), (cx + sgn * r * 0.34, top - r * 0.12), (cx + sgn * r * 0.3, top + r * 0.16)], fill=HAT_DARK, outline=ink)
+    d.ellipse([cx - r * 0.09, top - r * 0.09, cx + r * 0.09, top + r * 0.09], fill=HAT_DARK, outline=ink, width=max(1, w // 2))
+
+
+def magnifier(d, lx, ly, lr, ang=45, k=1.0, eye=True, base=None):
+    """虫めがね。レンズの中心 (lx, ly)、半径 lr。eye=True でレンズの中に大きな目。"""
+    import math as _m
+    a = _m.radians(ang)
+    hx0, hy0 = lx + _m.cos(a) * lr, ly + _m.sin(a) * lr
+    hx1, hy1 = lx + _m.cos(a) * lr * 2.3, ly + _m.sin(a) * lr * 2.3
+    d.line([(hx0, hy0), (hx1, hy1)], fill=INK, width=int(lr * 0.36))
+    d.line([(hx0, hy0), (hx1, hy1)], fill=(110, 70, 40), width=int(lr * 0.26))
+    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], fill=(226, 238, 248))
+    if eye:
+        er = lr * 0.42
+        d.ellipse([lx - er, ly - er, lx + er, ly + er], fill=(255, 255, 255), outline=INK, width=int(lr * 0.05))
+        d.ellipse([lx - er * 0.55, ly - er * 0.5, lx + er * 0.35, ly + er * 0.5], fill=INK)
+        d.ellipse([lx - er * 0.35, ly - er * 0.35, lx - er * 0.08, ly - er * 0.08], fill=(255, 255, 255))
+    d.arc([lx - lr * 0.8, ly - lr * 0.8, lx + lr * 0.8, ly + lr * 0.8], 200, 250, fill=(255, 255, 255), width=int(lr * 0.07))
+    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=(205, 165, 70), width=int(lr * 0.15))
+    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=INK, width=int(lr * 0.04))
+
+
+def sparkle(d, x, y, r, col=(255, 230, 120)):
+    d.polygon([(x, y - r), (x + r * 0.22, y - r * 0.22), (x + r, y), (x + r * 0.22, y + r * 0.22), (x, y + r),
+               (x - r * 0.22, y + r * 0.22), (x - r, y), (x - r * 0.22, y - r * 0.22)], fill=col)
+
+
+def detective_bust(img, cx, cy, hr, k=1.0):
+    """名探偵の上半身(アイコン・ヘッダー用)。トレンチコート、探偵帽、虫めがね、得意げな口。"""
+    d = ImageDraw.Draw(img)
+    ow = int(hr * 0.06)
+    # コート(肩から下)
+    sy = cy + hr * 1.05
+    d.polygon([(cx - hr * 1.25, sy + hr * 0.25), (cx + hr * 1.25, sy + hr * 0.25), (cx + hr * 1.55, sy + hr * 2.4), (cx - hr * 1.55, sy + hr * 2.4)],
+              fill=COAT, outline=INK, width=ow)
+    # 襟(えり)
+    for sgn in (-1, 1):
+        d.polygon([(cx, sy + hr * 0.25), (cx + sgn * hr * 0.75, sy + hr * 0.2), (cx + sgn * hr * 0.55, sy + hr * 1.1)], fill=(150, 116, 78), outline=INK, width=ow)
+    d.line([(cx, sy - hr * 0.05), (cx, sy + hr * 0.3)], fill=INK, width=ow)
+    # 顔
+    box = [cx - hr, cy - hr, cx + hr, cy + hr]
+    d.ellipse(box, fill=(250, 246, 238), outline=INK, width=ow)
+    d.chord(box, 180 + 25, 360 - 25, fill=(36, 30, 32), outline=INK, width=ow)
+    # 左目(片目を細めた得意顔)
+    ey = cy + hr * 0.2
+    d.arc([cx - hr * 0.62, ey - hr * 0.12, cx - hr * 0.3, ey + hr * 0.12], 200, 340, fill=INK, width=int(hr * 0.07))
+    # 口(にやり)
+    d.arc([cx - hr * 0.5, cy + hr * 0.38, cx + hr * 0.05, cy + hr * 0.72], 20, 150, fill=INK, width=int(hr * 0.07))
+    detective_hat(img, cx, cy, hr)
+    d = ImageDraw.Draw(img)
+    # 虫めがね(右目の前)
+    magnifier(d, cx + hr * 0.32, ey + hr * 0.02, hr * 0.6, ang=50)
+
+
 def channel_banner():
     """ヘッダー(2560x1440)。容疑者の面通し: 身長の目盛りの壁の前に、番号札を持った棒人間が並ぶ。
     チャンネル名とキャッチコピーは、全端末で表示される中央の安全領域(1546x423)に入れる。"""
@@ -348,7 +439,7 @@ def channel_banner():
     img = _img(a)
     d = ImageDraw.Draw(img)
     # 番号札を持った5人(真ん中だけ黒いシルエット)
-    xs = [520, 880, 1280, 1680, 2040]
+    xs = [980, 1260, 1540, 1820, 2100]
     for n, (x, dsn) in enumerate(zip(xs, GENERIC), 1):
         sc = 0.62
         dark = 0.88 if n == 3 else 0.0
@@ -360,58 +451,35 @@ def channel_banner():
         if n == 3:
             hcx, hcy, r = info["head"]
             d.text((hcx + r + 50, hcy - 10), "?", font=font(110), fill=RED, anchor="mm", stroke_width=6, stroke_fill=(20, 10, 10))
+    # 名探偵(左。虫めがねを容疑者の列に向ける)
+    detective_bust(img, 470, 900, 190)
+    d = ImageDraw.Draw(img)
     # 規制線テープ(四隅。安全領域の外)
-    _tape(img, 300, 200, 18, 1100, "立入禁止  KEEP OUT")
+    _tape(img, W - 380, 170, -16, 1100, "立入禁止  KEEP OUT")
     _tape(img, W - 300, H - 160, 18, 1100, "立入禁止  KEEP OUT")
     a = vignette(_arr(img), 0.55)
     a = grain(a, 4.0)
     img = _img(a)
     # 文字(安全領域内)
-    text_glow(img, (W / 2, 610), CHANNEL_NAME, 170, (250, 250, 250), glow=(150, 170, 255), glow_r=24, glow_a=90, spacing=10)
-    text_glow(img, (W / 2, 770), "犯人は、この中にいる。", 74, (255, 90, 90), glow=(255, 60, 60), glow_r=14, glow_a=70, spacing=8)
+    text_glow(img, (W / 2 + 120, 610), CHANNEL_NAME, 170, (250, 250, 250), glow=(150, 170, 255), glow_r=24, glow_a=90, spacing=10)
+    text_glow(img, (W / 2 + 120, 770), "犯人は、この中にいる。", 74, (255, 90, 90), glow=(255, 60, 60), glow_r=14, glow_a=70, spacing=8)
     return img
 
 
 def channel_icon():
-    """アイコン(800x800)。棒人間が大きな虫めがねをのぞきこむ(レンズの中の目が大きく見える)。文字なし。"""
+    """アイコン(800x800)。名探偵の棒人間(探偵帽・トレンチコート・虫めがね・得意げな顔)。文字なし。"""
     S, SS = 800, 2
     N = S * SS
     a = np.zeros((N, N, 3), np.float32)
     a[:] = np.array(NAVY, np.float32)
-    sp = light_layer((N, N), [("ellipse", [N * 0.1, N * 0.05, N * 0.9, N * 0.95], 0.7)], blur=N // 8)
-    a = a + sp * np.array([70, 78, 120], np.float32)
+    sp = light_layer((N, N), [("ellipse", [N * 0.05, N * 0.0, N * 0.95, N * 0.9], 0.75)], blur=N // 8)
+    a = a + sp * np.array([80, 86, 120], np.float32)
     img = _img(a)
+    detective_bust(img, N * 0.47, N * 0.5, 230 * SS)
     d = ImageDraw.Draw(img)
-    cx, cy, hr = N * 0.46, N * 0.52, 240 * SS
-    box = [cx - hr, cy - hr, cx + hr, cy + hr]
-    ow = 14 * SS
-    d.ellipse(box, fill=(250, 246, 238), outline=INK, width=ow)
-    d.chord(box, start=180 + 25, end=360 - 25, fill=(30, 28, 34), outline=INK, width=ow)
-    # 左目(普通の点)
-    ey = cy + hr * 0.18
-    d.ellipse([cx - hr * 0.42 - 16 * SS, ey - 16 * SS, cx - hr * 0.42 + 16 * SS, ey + 16 * SS], fill=INK)
-    # 口
-    d.ellipse([cx - hr * 0.28, cy + hr * 0.6, cx - hr * 0.12, cy + hr * 0.76], fill=INK)   # 「お」の口
-    # 虫めがね(右目の前)。レンズの中の目は大きく見える
-    lx, ly, lr = cx + hr * 0.3, ey + 10 * SS, 140 * SS
-    hx0, hy0 = lx + lr * 0.72, ly + lr * 0.72
-    d.line([(hx0, hy0), (hx0 + 190 * SS, hy0 + 190 * SS)], fill=(110, 70, 40), width=46 * SS)
-    d.line([(hx0, hy0), (hx0 + 190 * SS, hy0 + 190 * SS)], fill=INK, width=8 * SS)
-    lens = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-    ld = ImageDraw.Draw(lens)
-    ld.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], fill=(220, 236, 250, 120))
-    img.paste(lens, (0, 0), lens)
-    d = ImageDraw.Draw(img)
-    d.ellipse([lx - 58 * SS, ly - 58 * SS, lx + 58 * SS, ly + 58 * SS], fill=(255, 255, 255), outline=INK, width=6 * SS)
-    d.ellipse([lx - 30 * SS, ly - 26 * SS, lx + 22 * SS, ly + 26 * SS], fill=INK)
-    d.ellipse([lx - 18 * SS, ly - 18 * SS, lx - 4 * SS, ly - 4 * SS], fill=(255, 255, 255))
-    d.arc([lx - lr + 30 * SS, ly - lr + 30 * SS, lx + lr - 30 * SS, ly + lr - 30 * SS], 200, 250, fill=(255, 255, 255), width=10 * SS)
-    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=(200, 160, 70), width=22 * SS)
-    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=INK, width=6 * SS)
-    # 赤い「?」
-    qx, qy = N * 0.3, N * 0.22
-    d.text((qx, qy), "?", font=font(180 * SS), fill=RED, anchor="mm", stroke_width=10 * SS, stroke_fill=(20, 10, 10))
-    a = vignette(_arr(img), 0.4)
+    sparkle(d, N * 0.83, N * 0.3, 40 * SS)
+    sparkle(d, N * 0.76, N * 0.2, 22 * SS)
+    a = vignette(_arr(img), 0.45)
     return _img(a).resize((S, S), Image.LANCZOS)
 
 
