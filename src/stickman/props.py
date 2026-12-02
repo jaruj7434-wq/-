@@ -57,6 +57,13 @@ def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing:
     elif prop == "sake_tray":
         draw.rectangle([hx - 50 * k, hy - 8 * k, hx + 50 * k, hy + 4 * k], fill=(110, 70, 40), outline=INK)
         draw.rounded_rectangle([hx - 10 * k, hy - 52 * k, hx + 10 * k, hy - 8 * k], radius=4 * k, fill=(240, 240, 236), outline=INK)
+    elif prop == "crown":
+        draw.polygon([(hx - 24 * k, hy - 4 * k), (hx - 24 * k, hy - 34 * k), (hx - 12 * k, hy - 18 * k), (hx, hy - 38 * k),
+                      (hx + 12 * k, hy - 18 * k), (hx + 24 * k, hy - 34 * k), (hx + 24 * k, hy - 4 * k)],
+                     fill=(240, 200, 60), outline=INK, width=max(1, int(2 * k)))
+    elif prop == "script":
+        draw.rectangle([hx - 22 * k, hy - 34 * k, hx + 22 * k, hy + 4 * k], fill=(250, 250, 246), outline=INK, width=max(1, int(2 * k)))
+        draw.line([(hx - 14 * k, hy - 22 * k), (hx + 14 * k, hy - 22 * k)], fill=(150, 150, 150), width=max(1, int(2 * k)))
     elif prop == "logs":  # 抱えた薪
         for i in range(3):
             y = hy - 18 * k - i * 16 * k
