@@ -21,7 +21,8 @@ from faster_whisper import WhisperModel
 d = Path(sys.argv[1])
 model = WhisperModel(sys.argv[2] if len(sys.argv) > 2 else "large-v3", device="cpu", compute_type="int8")
 items = json.load(open(d / "manifest.json"))
-HIRA_PROMPT = "以下は、聞こえた音をそのまま、ひらがなだけで書き起こしたものです。かんじはつかいません。"
+# ひらがなだけの文を「直前の文」として与えると、単語に直さず聞こえた音に近いひらがなで書き出す
+HIRA_PROMPT = "きょうは あさから あめが ふっていた。 わたしは がっこうへ いって、 ともだちと はなした。 せんせいは くろばんに じを かいた。"
 
 
 def load(path):
@@ -54,7 +55,7 @@ for it in items:
     _, info = model.transcribe(a, language=None, beam_size=1)
     lang, lp = info.language, info.language_probability
     # 2. ひらがな書き起こし
-    segs, _ = model.transcribe(a, language="ja", beam_size=5, initial_prompt=HIRA_PROMPT, temperature=0.0)
+    segs, _ = model.transcribe(a, language="ja", beam_size=5, initial_prompt=HIRA_PROMPT, temperature=0.0, without_timestamps=True)
     heard = "".join(s.text for s in segs).strip()
     segs2, _ = model.transcribe(a, language="ja", beam_size=5, temperature=0.0)
     heard_word = "".join(s.text for s in segs2).strip()
