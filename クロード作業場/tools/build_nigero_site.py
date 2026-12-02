@@ -46,7 +46,6 @@ STAGES = [
     },
     {"slug": "stage3", "night": "第三夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
     {"slug": "stage4", "night": "第四夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
-    {"slug": "stage5", "night": "第五夜", "title": "夜の体育館", "playable": False, "hint": "マスクの下を、見てはいけない。"},
 ]
 
 esc = html.escape
@@ -118,7 +117,7 @@ def stage_card(s):
     if s["playable"]:
         return f"""
       <a class="stage rise" href="play/{s['slug']}/index.html" data-best="{esc(s['best_key'])}">
-        <div class="stage-img"><img src="{s['img']}" alt="{esc(s['night'])}「{esc(s['title'])}」の廊下" loading="lazy" width="540" height="720"></div>
+        <div class="stage-img"><img src="{s['img']}" alt="{esc(s['night'])}「{esc(s['title'])}」の場面" loading="lazy" width="540" height="720"></div>
         <div class="stage-body">
           <p class="stage-night">{esc(s['night'])}</p>
           <h3>{esc(s['title'])}</h3>
