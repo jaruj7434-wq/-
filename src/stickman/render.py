@@ -182,7 +182,7 @@ def render_frame(i: int) -> bytes:
     states = []
     for name, track in cut.actors.items():
         s = actor_state(track, t)
-        if line and line.speaker and line.speaker.split("(")[0] == name and line.start <= t < line.end:
+        if line and line.speaker and line.speaker.split("(")[0] == name.split("(")[0] and line.start <= t < line.end:
             ph = int(t * 11 + hash(name) % 5)
             s.mouth_open = [0.9, 0.3, 0.7, 0.0, 1.0, 0.4][ph % 6]
         s.bob += math.sin(t * 2.1 + hash(name) % 7) * 1.6
