@@ -47,11 +47,12 @@ SPEED = float(os.environ.get("SPEED", 450.0))
 GRAV = float(os.environ.get("GRAV", 500.0))
 START = int(os.environ.get("START", 1))
 R0 = float(os.environ.get("R0", 58.0))           # はじめの歯車の半径
-DR = float(os.environ.get("DR", 1.4))           # 1個つぶすごとに大きくなる半径
-ORBIT = float(os.environ.get("ORBIT", 1.6))      # 歯車がリングの中を回る速さ(ラジアン/秒)
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 52.5))
+DR = float(os.environ.get("DR", 0.9))           # 1個つぶすごとに大きくなる半径
+ORBIT = float(os.environ.get("ORBIT", 1.2))      # 歯車がリングの中を回る速さ(ラジアン/秒)
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 48.55))
 MAXB = int(os.environ.get("MAXB", 1500))         # 画面に出せるボールの上限(重すぎないように)
-BALL_E = float(os.environ.get("BALL_E", 0.75))  # ボールの反発(1より小さいので、はね返るたびに少しずつ勢いが落ちて下にたまる)
+BALL_E = float(os.environ.get("BALL_E", 0.3))   # ボールの反発(小さいので、下に着いたら少しはね返るだけで下にたまる)
+BIRTH_V = float(os.environ.get("BIRTH_V", 120.0))  # 新しく生まれたボールの、はじめの速さ(そっと出てきて重力で落ちる)
 CATCH = float(os.environ.get("CATCH", 2.2))     # すきまがボールの直径のこの倍までせまったら、はさまったとみなす
 VMAX = 5000.0
 RELAX = 3.0
@@ -128,7 +129,7 @@ class Game:
         b.position = (x, y)
         b.velocity = (vx, vy)
         s = pymunk.Circle(b, BR)
-        s.elasticity, s.friction = BALL_E, 0.3
+        s.elasticity, s.friction = BALL_E, 0.5
         s.collision_type = 1
         self.space.add(b, s)
         self.n_born += 1
@@ -189,7 +190,8 @@ class Game:
                 if p is None:
                     break
                 a = self.rng.uniform(0, 2 * math.pi)
-                self.add(p[0], p[1], SPEED * math.cos(a), SPEED * math.sin(a), o["g"] + 1)
+                v0 = self.rng.uniform(0, BIRTH_V)
+                self.add(p[0], p[1], v0 * math.cos(a), v0 * math.sin(a), o["g"] + 1)
 
     def frame_fix(self, dt):
         """1コマに1回:刃にはじかれて速くなりすぎたボールだけ少しずつ落ち着かせる。外へ出たボールはもどす。"""
