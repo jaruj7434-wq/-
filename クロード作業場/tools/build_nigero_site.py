@@ -33,6 +33,8 @@ STAGES = [
         "extra_dirs": ["src/tousou/tex", "src/tousou/snd", "src/tousou/vid"],
         "img": "img/stage1.jpg", "best_key": "tousou-hospital-best2",
         "hint": "白い看護師が、追ってくる。", "time": "約1分",
+        # 難易度(★1〜5)とクリア率(%)。ステージごとに書く
+        "difficulty": 4, "clear_rate": 27,
     },
     {"slug": "stage2", "night": "第二夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
     {"slug": "stage3", "night": "第三夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
@@ -92,6 +94,18 @@ def footer(depth):
 """
 
 
+def level(s):
+    """難易度の星とクリア率の表示。まだ決まっていないステージは ？ にする"""
+    d, c = s.get("difficulty"), s.get("clear_rate")
+    stars = ("★" * d + "☆" * (5 - d)) if d else "？？？"
+    rate = f'<span class="rate"><span class="rate-num">{c}%</span><span class="rate-bar"><i style="width:{c}%"></i></span></span>' if c is not None else '<span class="rate"><span class="rate-num">？</span></span>'
+    return f"""
+          <dl class="level">
+            <div><dt>難易度</dt><dd class="stars" aria-label="難易度 {d or '不明'} / 5">{stars}</dd></div>
+            <div><dt>クリア率</dt><dd>{rate}</dd></div>
+          </dl>"""
+
+
 def stage_card(s):
     if s["playable"]:
         return f"""
@@ -100,7 +114,7 @@ def stage_card(s):
         <div class="stage-body">
           <p class="stage-night">{esc(s['night'])}</p>
           <h3>{esc(s['title'])}</h3>
-          <p class="stage-hint">{esc(s['hint'])}</p>
+          <p class="stage-hint">{esc(s['hint'])}</p>{level(s)}
           <p class="stage-meta"><span class="chip red">逃げられる</span><span class="best"></span></p>
         </div>
       </a>"""
@@ -110,7 +124,7 @@ def stage_card(s):
         <div class="stage-body">
           <p class="stage-night">{esc(s['night'])}</p>
           <h3>？？？</h3>
-          <p class="stage-hint">{esc(s['hint'])}</p>
+          <p class="stage-hint">{esc(s['hint'])}</p>{level(s)}
           <p class="stage-meta"><span class="chip">近日公開</span></p>
         </div>
       </div>"""
@@ -147,7 +161,8 @@ def build_index():
     <p class="sub">逃走POV ― 自分の指で逃げる、ホラーゲーム</p>
     <a class="btn-run" href="play/{first['slug']}/index.html">
       <span class="btn-run-main">今すぐ逃げる</span>
-      <span class="btn-run-sub">{esc(first['night'])}「{esc(first['title'])}」 ｜ {esc(first['time'])} ｜ インストール不要</span>
+      <span class="btn-run-sub">{esc(first['night'])}「{esc(first['title'])}」 ｜ {esc(first['time'])}</span>
+      <span class="btn-run-sub">難易度 <b class="hero-stars">{'★' * first['difficulty']}{'☆' * (5 - first['difficulty'])}</b> ｜ クリア率 <b>{first['clear_rate']}%</b></span>
     </a>
     <p class="caution">音あり推奨。ホラー表現と、大きな音があります。</p>
   </div>

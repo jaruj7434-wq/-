@@ -151,3 +151,20 @@ a.stage:hover .stage-img img { transform: scale(1.05); filter: brightness(1); }
   .locked .stage-hint { font-size: 11px; }
   .q { font-size: 54px; }
 }
+
+/* 難易度とクリア率 */
+.level { margin: 0 0 14px; display: grid; gap: 4px; font-size: 12px; }
+.level div { display: flex; align-items: center; gap: 10px; }
+.level dt { width: 4.5em; color: var(--sub); letter-spacing: 0.1em; }
+.level dd { margin: 0; flex: 1; }
+.stars { color: var(--red-hi); letter-spacing: 0.15em; font-size: 14px; text-shadow: 0 0 8px rgba(255, 59, 47, 0.5); }
+.locked .stars { color: rgba(233, 228, 220, 0.3); text-shadow: none; }
+.rate { display: flex; align-items: center; gap: 8px; }
+.rate-num { font-weight: 800; font-size: 15px; color: var(--ink); min-width: 2.6em; }
+.rate-bar { flex: 1; height: 4px; background: rgba(233, 228, 220, 0.12); position: relative; max-width: 120px; }
+.rate-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--red); box-shadow: 0 0 8px rgba(216, 49, 44, 0.7); }
+@media (max-width: 600px) { .locked .level dt { width: 4em; font-size: 10px; } .locked .stars { font-size: 11px; letter-spacing: 0.05em; } }
+.level dt { white-space: nowrap; }
+.hero-stars { color: #ffd0c8; letter-spacing: 0.1em; font-weight: 500; }
+.btn-run-sub b { font-weight: 800; }
+@media (max-width: 600px) { .sub { letter-spacing: 0.08em; font-size: 13px; } .locked .level dt { width: auto; } }
