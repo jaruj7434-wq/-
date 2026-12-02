@@ -1,7 +1,8 @@
 """チャンネル(アカウント)用の画像をコードで作る。
 
-特定の話・ジャンルに寄せない、汎用の棒人間で作る(チャンネルではいろいろな動画を上げるため)。
-モチーフは「シアター(劇場)」: 赤い幕・スポットライト・舞台。
+2026-12-02 方針変更: チャンネルは「犯人を探す棒人間ミステリー」に絞る(ユーザー決定)。
+画像のモチーフは「容疑者の面通し(身長の目盛りの壁+番号札)」と「虫めがね」。特定の話の人物は使わない。
+旧デザイン(劇場の幕)は theater_icon / theater_banner として残す。
 使い方: python3 -m src.branding
 出力: assets/output/branding/
 """
@@ -109,7 +110,7 @@ def _draw_spaced(d, xy, text, f, fill, anchor, spacing):
 
 
 # ---- ヘッダー ----------------------------------------------------------------
-def channel_banner():
+def theater_banner():
     """ヘッダー(2560x1440)。夜の劇場の舞台。中央の安全領域(1546x423)にチャンネル名。"""
     W, H = 2560, 1440
     floor_y = 1060
@@ -218,7 +219,7 @@ def channel_banner():
 
 
 # ---- アイコン ----------------------------------------------------------------
-def channel_icon():
+def theater_icon():
     """アイコン(800x800)。閉じた幕のすき間から、棒人間がこっそり顔を出している。文字なし。"""
     S, SS = 800, 2
     N = S * SS
@@ -285,6 +286,133 @@ def channel_icon():
     a = vignette(_arr(img), 0.45)
     img = _img(a).resize((S, S), Image.LANCZOS)
     return img
+
+
+# ---- ミステリー版(2026-12-02〜) ---------------------------------------------------
+NAVY = (16, 18, 30)
+RED = (220, 50, 50)
+TAPE = (246, 206, 40)
+
+
+def _tape(img, cx, cy, ang, length, text):
+    """黄色い規制線テープ(斜め)。"""
+    w, h = int(length), 92
+    t = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(t)
+    d.rectangle([0, 0, w, h], fill=TAPE + (255,))
+    d.rectangle([0, 0, w, 8], fill=(30, 30, 30, 255))
+    d.rectangle([0, h - 8, w, h], fill=(30, 30, 30, 255))
+    f = font(52)
+    step = d.textlength(text, font=f) + 80
+    x = 30
+    while x < w:
+        d.text((x, h / 2), text, font=f, fill=(20, 20, 20, 255), anchor="lm")
+        x += step
+    t = t.rotate(ang, expand=True, resample=Image.BICUBIC)
+    sh = t.split()[3].filter(ImageFilter.GaussianBlur(10)).point(lambda v: v // 2)
+    img.paste(Image.new("RGB", t.size, (0, 0, 0)), (int(cx - t.width / 2 + 10), int(cy - t.height / 2 + 14)), sh)
+    img.paste(t, (int(cx - t.width / 2), int(cy - t.height / 2)), t)
+
+
+def _plate(d, x, y, n, k=1.0):
+    """胸の前に持つ番号札。"""
+    d.rectangle([x - 46 * k, y - 34 * k, x + 46 * k, y + 34 * k], fill=(240, 240, 232), outline=INK, width=int(4 * k))
+    d.text((x, y), str(n), font=font(int(52 * k)), fill=INK, anchor="mm")
+
+
+def channel_banner():
+    """ヘッダー(2560x1440)。容疑者の面通し: 身長の目盛りの壁の前に、番号札を持った棒人間が並ぶ。
+    チャンネル名とキャッチコピーは、全端末で表示される中央の安全領域(1546x423)に入れる。"""
+    W, H = 2560, 1440
+    floor_y = 1330
+    a = np.zeros((H, W, 3), np.float32)
+    yy = np.linspace(0, 1, H)[:, None, None]
+    a[:] = np.array([34, 37, 52], np.float32) * (1 - yy) + np.array([22, 24, 36], np.float32) * yy
+    img = _img(a)
+    d = ImageDraw.Draw(img)
+    # 身長の目盛り(壁)
+    for k, y in enumerate(range(floor_y, 120, -60)):
+        major = k % 5 == 0
+        d.line([(0, y), (W, y)], fill=(70, 76, 100) if major else (46, 50, 68), width=4 if major else 2)
+        if major:
+            cm = 100 + k * 10
+            for x in (60, W - 60):
+                d.text((x, y - 6), str(cm), font=font(40), fill=(110, 118, 150), anchor="mb")
+    # 床
+    d.rectangle([0, floor_y, W, H], fill=(14, 15, 22))
+    # スポットライト
+    a = _arr(img)
+    beam = light_layer((W, H), [("polygon", [(W / 2 - 160, -40), (W / 2 + 160, -40), (W / 2 + 1000, floor_y + 40), (W / 2 - 1000, floor_y + 40)], 0.28),
+                                 ("ellipse", [W / 2 - 1100, floor_y - 60, W / 2 + 1100, floor_y + 120], 0.6)], blur=110)
+    a = a * (1 + beam * 1.1) + beam * np.array([60, 56, 40], np.float32)
+    img = _img(a)
+    d = ImageDraw.Draw(img)
+    # 番号札を持った5人(真ん中だけ黒いシルエット)
+    xs = [520, 880, 1280, 1680, 2040]
+    for n, (x, dsn) in enumerate(zip(xs, GENERIC), 1):
+        sc = 0.62
+        dark = 0.88 if n == 3 else 0.0
+        s = ActorState(x=x, y=floor_y, scale=sc, facing=0, pose=dict(POSES["cards"]), tint=dark)
+        info = draw_character(d, dsn, s, 1)
+        hx = sum(v[0] for v in info["hands"].values()) / 2
+        hy = sum(v[1] for v in info["hands"].values()) / 2
+        _plate(d, hx, hy - 10, n, 0.9)
+        if n == 3:
+            hcx, hcy, r = info["head"]
+            d.text((hcx + r + 50, hcy - 10), "?", font=font(110), fill=RED, anchor="mm", stroke_width=6, stroke_fill=(20, 10, 10))
+    # 規制線テープ(四隅。安全領域の外)
+    _tape(img, 300, 200, 18, 1100, "立入禁止  KEEP OUT")
+    _tape(img, W - 300, H - 160, 18, 1100, "立入禁止  KEEP OUT")
+    a = vignette(_arr(img), 0.55)
+    a = grain(a, 4.0)
+    img = _img(a)
+    # 文字(安全領域内)
+    text_glow(img, (W / 2, 610), CHANNEL_NAME, 170, (250, 250, 250), glow=(150, 170, 255), glow_r=24, glow_a=90, spacing=10)
+    text_glow(img, (W / 2, 770), "犯人は、この中にいる。", 74, (255, 90, 90), glow=(255, 60, 60), glow_r=14, glow_a=70, spacing=8)
+    return img
+
+
+def channel_icon():
+    """アイコン(800x800)。棒人間が大きな虫めがねをのぞきこむ(レンズの中の目が大きく見える)。文字なし。"""
+    S, SS = 800, 2
+    N = S * SS
+    a = np.zeros((N, N, 3), np.float32)
+    a[:] = np.array(NAVY, np.float32)
+    sp = light_layer((N, N), [("ellipse", [N * 0.1, N * 0.05, N * 0.9, N * 0.95], 0.7)], blur=N // 8)
+    a = a + sp * np.array([70, 78, 120], np.float32)
+    img = _img(a)
+    d = ImageDraw.Draw(img)
+    cx, cy, hr = N * 0.46, N * 0.52, 240 * SS
+    box = [cx - hr, cy - hr, cx + hr, cy + hr]
+    ow = 14 * SS
+    d.ellipse(box, fill=(250, 246, 238), outline=INK, width=ow)
+    d.chord(box, start=180 + 25, end=360 - 25, fill=(30, 28, 34), outline=INK, width=ow)
+    # 左目(普通の点)
+    ey = cy + hr * 0.18
+    d.ellipse([cx - hr * 0.42 - 16 * SS, ey - 16 * SS, cx - hr * 0.42 + 16 * SS, ey + 16 * SS], fill=INK)
+    # 口
+    d.ellipse([cx - hr * 0.28, cy + hr * 0.6, cx - hr * 0.12, cy + hr * 0.76], fill=INK)   # 「お」の口
+    # 虫めがね(右目の前)。レンズの中の目は大きく見える
+    lx, ly, lr = cx + hr * 0.3, ey + 10 * SS, 140 * SS
+    hx0, hy0 = lx + lr * 0.72, ly + lr * 0.72
+    d.line([(hx0, hy0), (hx0 + 190 * SS, hy0 + 190 * SS)], fill=(110, 70, 40), width=46 * SS)
+    d.line([(hx0, hy0), (hx0 + 190 * SS, hy0 + 190 * SS)], fill=INK, width=8 * SS)
+    lens = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lens)
+    ld.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], fill=(220, 236, 250, 120))
+    img.paste(lens, (0, 0), lens)
+    d = ImageDraw.Draw(img)
+    d.ellipse([lx - 58 * SS, ly - 58 * SS, lx + 58 * SS, ly + 58 * SS], fill=(255, 255, 255), outline=INK, width=6 * SS)
+    d.ellipse([lx - 30 * SS, ly - 26 * SS, lx + 22 * SS, ly + 26 * SS], fill=INK)
+    d.ellipse([lx - 18 * SS, ly - 18 * SS, lx - 4 * SS, ly - 4 * SS], fill=(255, 255, 255))
+    d.arc([lx - lr + 30 * SS, ly - lr + 30 * SS, lx + lr - 30 * SS, ly + lr - 30 * SS], 200, 250, fill=(255, 255, 255), width=10 * SS)
+    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=(200, 160, 70), width=22 * SS)
+    d.ellipse([lx - lr, ly - lr, lx + lr, ly + lr], outline=INK, width=6 * SS)
+    # 赤い「?」
+    qx, qy = N * 0.3, N * 0.22
+    d.text((qx, qy), "?", font=font(180 * SS), fill=RED, anchor="mm", stroke_width=10 * SS, stroke_fill=(20, 10, 10))
+    a = vignette(_arr(img), 0.4)
+    return _img(a).resize((S, S), Image.LANCZOS)
 
 
 def main():
