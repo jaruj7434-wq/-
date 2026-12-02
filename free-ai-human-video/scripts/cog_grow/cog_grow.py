@@ -48,8 +48,9 @@ GRAV = float(os.environ.get("GRAV", 500.0))
 START = int(os.environ.get("START", 1))
 R0 = float(os.environ.get("R0", 58.0))           # はじめの歯車の半径
 DR = float(os.environ.get("DR", 0.9))           # 1個つぶすごとに大きくなる半径
+GROW_V = float(os.environ.get("GROW_V", 9.0))    # 歯車が大きくなる速さの上限(px/秒)
 ORBIT = float(os.environ.get("ORBIT", 1.2))      # 歯車がリングの中を回る速さ(ラジアン/秒)
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 48.55))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 65.0))
 MAXB = int(os.environ.get("MAXB", 1500))         # 画面に出せるボールの上限(重すぎないように)
 BALL_E = float(os.environ.get("BALL_E", 0.3))   # ボールの反発(小さいので、下に着いたら少しはね返るだけで下にたまる)
 BIRTH_V = float(os.environ.get("BIRTH_V", 120.0))  # 新しく生まれたボールの、はじめの速さ(そっと出てきて重力で落ちる)
@@ -82,6 +83,7 @@ class Game:
             sp.add(s)
             self.walls.append(s)
         self.r = R0
+        self.grow = 0.0   # これから大きくなる分(ためておいて、決まった速さ以下でゆっくり大きくなる)
         self.phi = math.pi * 0.35        # 歯車のいる向き(リングの中心から見た角度)
         gb = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         gb.position = self._center(self.phi, self.r)
@@ -157,6 +159,11 @@ class Game:
             self.gear.velocity = ((tx - self.gear.position.x) / dt, (ty - self.gear.position.y) / dt)
         else:
             self.gear.velocity = (0, 0)
+        if self.result is None and self.grow > 0:   # ためた分だけ、ゆっくり大きくなる(一気には大きくならない)
+            g_ = min(self.grow, GROW_V * dt)
+            self.grow -= g_
+            self.r = min(RR, self.r + g_)
+            self.gear_shape.unsafe_set_radius(self.r + GEAR_TIP)
         self.touch_ring.clear()
         self.touch_gear.clear()
         self.t += dt
@@ -183,8 +190,7 @@ class Game:
             self.space.remove(o["b"], s)
             self.crushed += 1
             self.frame_crush.append((o["b"].position.x, o["b"].position.y, o["h"]))
-            self.r = min(RR, self.r + DR)     # つぶすたびに歯車が大きくなる
-            self.gear_shape.unsafe_set_radius(self.r + GEAR_TIP)
+            self.grow += DR                   # つぶすたびに歯車が大きくなる(少しずつ、なめらかに)
             for _ in range(2):                # 新しいボール2個(あいている場所に生まれる)
                 if len(self.balls) >= MAXB:
                     break
@@ -222,8 +228,7 @@ class Game:
                 self.space.remove(b, s)
                 self.crushed += 1
                 self.frame_crush.append((b.position.x, b.position.y, o["h"]))
-                self.r = min(RR, self.r + DR)
-                self.gear_shape.unsafe_set_radius(self.r + GEAR_TIP)
+                self.grow += DR
 
     def check(self):
         if self.frame_crush:
