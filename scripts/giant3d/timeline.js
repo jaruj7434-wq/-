@@ -46,7 +46,7 @@ export const SEGS = [
   { t0: 272, t1: 282, type: 'run',       label: 'その場ダッシュ' },
   { t0: 282, t1: 297, type: 'burpee',    label: 'バーピー', reps: 5, period: 3 },
   { t0: 297, t1: 305, type: 'run',       label: 'その場ダッシュ' },
-  { t0: 305, t1: 319, type: 'pushup',    label: '腕立て伏せ', reps: 7, period: 2 },
+  { t0: 305, t1: 319, type: 'usagi',     label: '兎跳び', reps: 7, period: 2 },
   { t0: 319, t1: 327, type: 'ramp',      label: 'その場ダッシュ' },
   { t0: 327, t1: 342, type: 'roofjump',  label: '大ジャンプ', ev: [329, 332, 335, 338, 341] },
   { t0: 342, t1: 356, type: 'sprint',    label: '全力ダッシュ' },

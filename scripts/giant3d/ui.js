@@ -65,12 +65,12 @@ const LABEL = {
   run: ['ダッシュ', 'その場で、走ろう'], sprint: ['全力ダッシュ', '腕を速く、腿を高く'], jump: ['ジャンプ', '膝を曲げて、つま先で着地'],
   roofjump: ['大ジャンプ', '深くしゃがんで、高く跳ぶ'], duck: ['しゃがむ', '合図で、素早く低く'], squat: ['スクワット', 'お尻を後ろへ、ゆっくりと'],
   highknees: ['もも上げ', 'その場で、腿を腰の高さまで'], airchair: ['空気椅子', '膝は90度で、キープ'], side: ['サイドステップ', '合図の方へ、大きく一歩'],
-  plank: ['プランク', '頭から踵まで、まっすぐ'], burpee: ['バーピー', '伏せて、起きて、跳ぶ'], pushup: ['腕立て伏せ', '膝をついても、大丈夫'],
+  plank: ['プランク', '頭から踵まで、まっすぐ'], burpee: ['バーピー', '伏せて、起きて、跳ぶ'], usagi: ['兎跳び', 'しゃがんだまま、前へ跳ぶ'],
 };
 const ACC = { jump: GOLD, roofjump: GOLD, burpee: GOLD, side: MINT, duck: MINT };
-const SIG = { run: 'runA', sprint: 'runA', jump: 'fStand', roofjump: 'fStand', duck: 'fStand', squat: 'fStand', highknees: 'hkA', airchair: 'chair', side: 'fStand', plank: 'plank', burpee: 'fStand', pushup: 'pushTop' };
+const SIG = { run: 'runA', sprint: 'runA', jump: 'fStand', roofjump: 'fStand', duck: 'fStand', squat: 'fStand', highknees: 'hkA', airchair: 'chair', side: 'fStand', plank: 'plank', burpee: 'fStand', usagi: 'crouch' };
 const ALIAS = { eruption: 'run', cave: 'run', ramp: 'run', finale: 'sprint', stairs: 'run' };
-const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'pushup', 'roofjump', 'sprint']);
+const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'usagi', 'roofjump', 'sprint']);
 const STAGE_NAME = ['ジャングル', '火山の谷', '夜の大都市'];
 
 // ステージの切り替え（暗くした画面に明朝のタイトル）
@@ -122,7 +122,7 @@ const WARN = [
   [48.4, 52.0, 'ゴリラが、腕を振り回してくる', 'しゃがんで、かわせ'],
   [203.6, 205.4, 'ティラノが、噛みつきに来る', '左右に跳んで、かわせ'],
   [280.2, 282.5, 'タコの脚が、上と下から来る', '上は伏せる、足もとは跳ぶ'],
-  [302.4, 305.2, 'タコの脚が、道路をなぎ払う', '伏せたまま、腕立てで耐えろ'],
+  [302.4, 305.2, 'タコの脚が、足もとをなぎ払う', 'しゃがんで、跳んでかわせ'],
 ];
 for (const [a, b, l1, l2] of WARN) cue(a, b, '', l1, 'warn', { danger: true, sub2: l2 });
 // 種目ごと
@@ -134,7 +134,8 @@ for (const s of SEGS) {
   if (ty === 'jump' || ty === 'roofjump') s.ev.forEach((e) => cue(e - 0.95, e + 0.35, ty === 'jump' ? '跳べ' : '大きく、跳べ', '', 'ev'));
   if (ty === 'duck') s.ev.forEach((e) => cue(e - 0.9, e + 0.4, 'しゃがめ', '', 'ev'));
   if (ty === 'side') s.ev.forEach((e, i) => cue(e - 0.8, e + 0.3, '', '', 'side', { i }));
-  if (ty === 'squat' || ty === 'pushup') for (let r = 0; r < s.reps; r++) { const a = s.t0 + r * s.period; cue(a, a + s.period / 2, '下へ', '', 'rep'); cue(a + s.period / 2, a + s.period, '上へ', '', 'rep'); }
+  if (ty === 'usagi') for (let r = 0; r < s.reps; r++) { const a = s.t0 + r * s.period; cue(a, a + 0.9, 'しゃがめ', '', 'rep'); cue(a + 0.9, a + 1.75, '跳べ', '', 'rep'); }
+  if (ty === 'squat') for (let r = 0; r < s.reps; r++) { const a = s.t0 + r * s.period; cue(a, a + s.period / 2, '下へ', '', 'rep'); cue(a + s.period / 2, a + s.period, '上へ', '', 'rep'); }
   if (ty === 'burpee') for (let r = 0; r < s.reps; r++) { const a = s.t0 + r * s.period, P = s.period;
     cue(a, a + 0.22 * P, '伏せろ', '', 'rep'); cue(a + 0.22 * P, a + 0.62 * P, '動くな', '頭上を、触手が……', 'rep');
     cue(a + 0.62 * P, a + 0.72 * P, '起きて', '', 'rep'); cue(a + 0.72 * P, a + P, '跳べ', '', 'rep'); }
@@ -179,7 +180,7 @@ function coach(ctx, t, s, u, H, sideDir) {
   ctx.strokeStyle = 'rgba(243,241,234,0.4)'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.moveTo(x0, H - 360 * u); ctx.lineTo(x0, H - 56 * u); ctx.stroke();
   if (mode === 'next') txt(ctx, '次は', x0 + 32 * u, H - 336 * u, 22 * u, { align: 'left', sp: 0.2, alpha: 0.85 });
   let pose = mode === 'next' ? { ...POSE[SIG[ty]] } : poseFor(ty, seg, t, sideDir);
-  const big = ty === 'plank' || ty === 'pushup';
+  const big = ty === 'plank';
   lineFigure(ctx, pose, x0 + 130 * u, H - 150 * u, (big ? 120 : 150) * u, col, 4 * u);
   let name = LABEL[ty][0];
   if (ty === 'side' && seg.ev) { const i = Math.max(0, seg.ev.findIndex((e) => e > t - 0.3)); name = sideDir(i) > 0 ? '右へステップ' : '左へステップ'; }
@@ -242,10 +243,13 @@ function headline(ctx, t, s, u, W, H, sideDir) {
   const y = c.kind === 'praise' ? H * 0.42 : H * 0.46, sc = 1.06 - 0.06 * ss(age / 0.3);
   ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, y); ctx.scale(sc, sc); ctx.translate(-W / 2, -y);
   bigTxt(ctx, big, W / 2, y, size, age);
-  if (sub) txt(ctx, sub, W / 2, y + size * 0.62 + 18 * u, 40 * u, { sp: 0.14, maxW: W * 0.8 });
+  let subY = y + size * 0.62 + 18 * u;
+  // 残り秒数：見出しのすぐ下に大きく
+  if (c.remain) { txt(ctx, `残り　${Math.max(0, Math.ceil(c.remain - t))}秒`, W / 2, y + size * 0.62 + 34 * u, 66 * u, { w: 800, sp: 0.1 }); subY += 84 * u; }
+  if (sub) txt(ctx, sub, W / 2, subY, 40 * u, { sp: 0.14, maxW: W * 0.8 });
   ctx.restore();
   let info = '';
-  if (c.remain) info = `残り　${Math.max(0, Math.ceil(c.remain - t))}秒`;
+  if (c.remain) info = '';
   else if (s.ev && (c.kind === 'ev' || c.kind === 'side')) info = `残り　${s.ev.filter((x) => x > t - 0.3).length}回`;
   else if (s.reps) { const k = (t - s.t0) / s.period; info = `${Math.min(s.reps, Math.floor(k) + 1)}　/　${s.reps}`; }
   if (info) txt(ctx, info, W / 2, H * 0.92, 32 * u, { sp: 0.14, alpha: 0.9 });

@@ -11,7 +11,7 @@ export const BODY_KG = 60;
 const METS = {
   intro: 2.0, run: 8.0, eruption: 8.0, cave: 8.0, ramp: 8.0, stairs: 8.8, sprint: 10.0, finale: 9.0,
   jump: 8.0, roofjump: 8.0, duck: 5.0, squat: 5.0, highknees: 8.0, airchair: 4.0, side: 5.0,
-  plank: 4.0, burpee: 8.0, pushup: 3.8, cliff: 3.0, river: 1.5, rapids: 2.0, waterfall: 2.0,
+  plank: 4.0, burpee: 8.0, usagi: 8.0, cliff: 3.0, river: 1.5, rapids: 2.0, waterfall: 2.0,
   shore: 6.0, subway: 1.5, ending: 2.0,
 };
 const kcalRate = (type) => (METS[type] ?? 3) * BODY_KG * 1.05 / 3600; // kcal / 秒
@@ -30,7 +30,7 @@ export function stats() {
   return [
     ['ジャンプ', `${cnt('jump')} 回`], ['しゃがむ', `${cnt('duck')} 回`], ['スクワット', `${cnt('squat')} 回`],
     ['もも上げ', `${sec(['highknees'])} 秒`], ['空気椅子', `${sec(['airchair'])} 秒`], ['サイドステップ', `${cnt('side')} 回`],
-    ['プランク', `${sec(['plank'])} 秒`], ['バーピー', `${cnt('burpee')} 回`], ['腕立て伏せ', `${cnt('pushup')} 回`],
+    ['プランク', `${sec(['plank'])} 秒`], ['バーピー', `${cnt('burpee')} 回`], ['兎跳び', `${cnt('usagi')} 回`],
     ['大ジャンプ', `${cnt('roofjump')} 回`], ['ダッシュ', `${sec(['run', 'eruption', 'cave', 'ramp', 'stairs', 'sprint', 'finale'])} 秒`],
   ];
 }
@@ -50,7 +50,7 @@ const INFO = {
   side:      ['サイドステップ', '合図の方向へ大きく一歩', '腰を落として戻る'],
   plank:     ['プランク', 'ひじは肩の真下', '頭からかかとまで一直線'],
   burpee:    ['バーピー', 'しゃがむ→足を後ろへ', '戻ってジャンプ'],
-  pushup:    ['腕立て伏せ', '手は肩幅より少し広く', 'ひざつきでもOK'],
+  usagi:     ['兎跳び', '手は頭のうしろ', 'しゃがんだまま前へ'],
 };
 const ALIAS = { eruption: 'run', cave: 'run', ramp: 'run' };
 
@@ -104,7 +104,7 @@ export function poseFor(type, s, t, sideDir) {
       return { ...k, vArrow: t - e > -0.7 && t - e < 0.4 ? -1 : 0 };
     }
     case 'squat': { const p = frac((t - s.t0) / s.period); return { ...blend(POSE.stand, POSE.squat, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)), vArrow: p < 0.5 ? -1 : 1 }; }
-    case 'pushup': { const p = frac((t - s.t0) / s.period); return { ...blend(POSE.pushTop, POSE.pushBot, 0.5 - 0.5 * Math.cos(p * 2 * Math.PI)), vArrow: p < 0.5 ? -1 : 1 }; }
+    case 'usagi': { const p = frac((t - s.t0) / s.period); return { ...keys(p, [[0, POSE.crouch], [0.38, POSE.crouch], [0.48, blend(POSE.crouch, POSE.squat, 0.6)], [0.6, POSE.air], [0.8, POSE.crouch], [1, POSE.crouch]]), vArrow: p > 0.38 && p < 0.65 ? 1 : 0 }; }
     case 'airchair': { const b = Math.sin(t * 1.3) * 0.02; return { ...POSE.chair, lift: b, wall: true }; }
     case 'plank': return { ...POSE.plank, lift: Math.sin(t * 1.2) * 0.012 };
     case 'burpee': {

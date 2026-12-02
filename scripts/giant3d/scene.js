@@ -146,7 +146,7 @@ function txt(s, x, y, size, color = '#fff', stroke = '#000', align = 'center', w
   ctx.shadowColor = 'transparent'; ctx.fillStyle = color; ctx.fillText(s, x, y);
   ctx.restore();
 }
-const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'pushup', 'roofjump', 'sprint']);
+const EXC = new Set(['jump', 'duck', 'squat', 'highknees', 'airchair', 'side', 'plank', 'burpee', 'usagi', 'roofjump', 'sprint']);
 const REVEAL = [
   [10.4, 14.6, '巨大ゴリラが現れた！！', '#ff3020', 90],
   [147.2, 149.3, '……また地響き…？', '#fff', 64],
@@ -201,11 +201,11 @@ function hud(t, cam) {
       sub(`のこり ${s.ev.filter((e) => e > t - 0.25).length} 回`); break;
     }
     case 'duck': { const nxt = s.ev.find((e) => e > t - 0.3); if (nxt != null && nxt - t < 0.9) big('しゃがむ！', '#ff7020', H * 0.8, 140); sub(`のこり ${s.ev.filter((e) => e > t - 0.3).length} 回`); break; }
-    case 'squat': case 'pushup': case 'burpee': {
-      const k = (t - s.t0) / s.period, n = Math.min(s.reps, Math.floor(k) + 1), name = { squat: 'スクワット', pushup: '腕立て伏せ', burpee: 'バーピー' }[s.type];
+    case 'squat': case 'usagi': case 'burpee': {
+      const k = (t - s.t0) / s.period, n = Math.min(s.reps, Math.floor(k) + 1), name = { squat: 'スクワット', usagi: '兎跳び', burpee: 'バーピー' }[s.type];
       if (k < s.reps) { const p = frac(k);
         if (s.type === 'burpee') { big(p < 0.22 ? '伏せろ！' : p < 0.62 ? '頭の上を触手が…！' : p < 0.72 ? '起きて！' : '跳び越えろ！', p >= 0.22 && p < 0.62 ? '#fff' : '#ffe000', H * 0.76, p >= 0.22 && p < 0.62 ? 80 : 110); }
-        else { big(p < 0.5 ? '下へ ↓' : '上へ ↑', '#ffe000', H * 0.76, 110); if (s.type === 'pushup') txt('触手が頭上をなぎ払う！ 顔を上げるな', W / 2, H * 0.66, 40 * u, '#fff'); } }
+        else { big(p < 0.5 ? '下へ ↓' : '上へ ↑', '#ffe000', H * 0.76, 110); if (s.type === 'usagi') txt('触手が頭上をなぎ払う！ 顔を上げるな', W / 2, H * 0.66, 40 * u, '#fff'); } }
       sub(`${name}  ${n} / ${s.reps}`); break;
     }
     case 'highknees': big('もも上げ！', '#ff7020', H * 0.78, 110); sub(remain(s.t1 - t)); break;

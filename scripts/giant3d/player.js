@@ -33,7 +33,7 @@ function speedRaw(t, s) {
     case 'subway': return t < 258.6 ? 3 : t < 264.6 ? 0 : 3.2; // 休憩：止まって息を整える
     case 'stairs': return 3.2;
     case 'burpee': return 0.6;
-    case 'pushup': return 1.2;
+    case 'usagi': { const k = (t - s.t0) / s.period; if (k >= s.reps) return 0.4; const u = (frac(k) * s.period - 1.0) / 0.6; return 0.4 + (u > 0 && u < 1 ? 3.2 * Math.sin(PI * u) : 0); }
     case 'ramp': return 6;
     case 'roofjump': return 8;
     case 'sprint': return 11;
@@ -50,7 +50,7 @@ function eyeRaw(t, s) {
   switch (s.type) {
     case 'airchair': return t > 192.3 ? 1.15 : 0.85;   // 驚いて岩から顔が出る
     case 'plank': return 0.35;
-    case 'pushup': return 0.42;
+    case 'usagi': return 0.95;
     default: return 1.6;
   }
 }
@@ -58,7 +58,7 @@ function pitchRaw(t, s) {
   switch (s.type) {
     case 'plank': return 0.28;
     case 'airchair': return t > 192.3 ? 0.38 : 0;   // 目が合う → 見上げる
-    case 'pushup': return -0.06;
+    case 'usagi': return -0.08;
     case 'duck': return 0.12;
     case 'side': return 0.12;
     case 'squat': case 'burpee': return 0.05;
@@ -112,6 +112,9 @@ export const Z = {
   end: zAt(DUR),
 };
 
+// 滝つぼの砂浜の高さ（道の中央）：Z.shore+1 あたりが波打ち際
+export const beachY = (z) => lerp(Y2, YP - 4, ss((z - Z.shore + 1) / 7));
+
 export function lookAt(t) {
   let v = 0;
   for (const [a, b] of LOOKS) v = Math.max(v, Math.min(ss((t - a) / 0.6), ss((b - t) / 0.6)));
@@ -141,7 +144,14 @@ function evDy(t, s) {
     case 'duck': for (const e of s.ev) { const u = (t - e + 0.55) / 1.4; if (u > 0 && u < 1) dy -= 0.95 * Math.pow(Math.sin(PI * u), 0.6); } break;
     case 'squat': { const k = (t - s.t0) / s.period; if (k < s.reps) dy -= 0.75 * (0.5 - 0.5 * Math.cos(2 * PI * frac(k))); break; }
     case 'highknees': dy += 0.14 * Math.abs(Math.sin(PI * 3.5 * t)); break;
-    case 'pushup': { const k = (t - s.t0) / s.period; if (k < s.reps) dy -= 0.14 * (0.5 - 0.5 * Math.cos(2 * PI * frac(k))); break; }
+    case 'usagi': { // 兎跳び：しゃがんだまま、ためて → 前へ跳ぶ → 着地
+      const k = (t - s.t0) / s.period; if (k >= s.reps) break;
+      const q = frac(k) * s.period, ld = (q - 0.75) / 0.25, hp = (q - 1.0) / 0.6, la = (q - 1.6) / 0.3;
+      if (ld > 0 && ld < 1) dy -= 0.12 * Math.sin(PI * ld);
+      if (hp > 0 && hp < 1) dy += 0.75 * Math.sin(PI * hp);
+      if (la > 0 && la < 1) dy -= 0.14 * Math.sin(PI * la);
+      break;
+    }
     case 'burpee': {
       const k = (t - s.t0) / s.period;
       if (k < s.reps) {
@@ -196,10 +206,12 @@ export function cameraState(t) {
       y = YP + bob(0.1) - 1.4 * Math.sin(PI * clamp(d / 0.9));
       uw = clamp(1 - Math.abs(d - 0.45) / 0.45);
       pitch = -0.9 * (1 - ss((d - 0.4) / 1.2)) + 0.02 + 0.32 * look;
-      if (t > 143.5) { const c = ss((t - 143.5) / 1.5); y = lerp(y, Y2 + 1.6, c); pitch = lerp(pitch, -0.25, Math.sin(PI * c)); }
+      if (t > 143.5) { const c = ss((t - 143.5) / 1.5); y = lerp(y, Y2 + 1.6, c); pitch = lerp(pitch, 0.04, c); }
     }
   }
   if (t >= 145 && t < 147) y = Y2 + 1.6;
+  // 浜に上がるとき：地面の下にカメラが潜らないよう、砂浜の高さ＋目の高さを下限にする
+  if (t > T_SPLASH2 + 1 && t < 147) y = Math.max(y, beachY(z) + 0.85 + 0.75 * ss((t - 143.2) / 1.0), YP + 0.45 + 2.15 * ss((t - 142.4) / 1.1)); // 立ち上がって浅瀬を歩いて上陸
 
   // 揺れ
   if (s.type === 'eruption') shake = 0.06;
@@ -212,6 +224,7 @@ export function cameraState(t) {
   // 新しい怪獣が現れる前の地響き（だんだん強く → 咆哮で最大）
   for (const [a, b] of [[146.9, 154], [272.2, 280.5]]) if (t > a && t < b) shake = Math.max(shake, (0.02 + 0.05 * ss((t - a) / 3)) * (1 - ss((t - b + 1.2) / 1.2)));
   // バーピーのジャンプ中：足元をはらう触手を見下ろす
+  if (s.type === 'usagi') { const k = (t - s.t0) / s.period; if (k < s.reps) { const p = frac(k); pitch -= 0.3 * Math.sin(PI * clamp((p - 0.35) / 0.45)); } }
   if (s.type === 'burpee') { const k = (t - s.t0) / s.period; if (k < s.reps) { const p = frac(k); pitch -= 0.42 * Math.sin(PI * clamp((p - 0.6) / 0.35)); } }
   if (t > 359.8 && t < 361.5) shake = 0.12 * (1 - ss((t - 360.5) / 1));
   if (stageAt(t) === 1 && t < T_CLIFF && s.type !== 'intro') shake = Math.max(shake, 0.012);

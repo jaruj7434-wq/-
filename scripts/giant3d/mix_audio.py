@@ -69,7 +69,7 @@ SEGS = d['SEGS']
 evs = lambda tp: [e for s in SEGS if s['type'] == tp for e in s.get('ev', [])]
 JUMPS = [(e, 0.8) for e in evs('jump')] + [(e, 1.1) for e in evs('roofjump')]
 FOOT = {'intro', 'run', 'jump', 'duck', 'side', 'eruption', 'cave', 'subway', 'stairs', 'ramp', 'roofjump', 'sprint', 'finale', 'highknees', 'cliff'}
-EXER = {'squat', 'highknees', 'airchair', 'plank', 'burpee', 'pushup', 'side', 'jump', 'duck', 'roofjump', 'sprint'}
+EXER = {'squat', 'highknees', 'airchair', 'plank', 'burpee', 'usagi', 'side', 'jump', 'duck', 'roofjump', 'sprint'}
 type_at = lambda ts: [typ[min(len(typ) - 1, int(round(t * 20)))] for t in ts]
 
 # ===================== 環境音 =====================
@@ -163,7 +163,7 @@ place(fade(cut('monster', 10.3, 12.8), 0.02, 0.6), 276.4, -6)
 place(fade(cut('splash', 0.1, 3.0), 0.05, 1.0), 274.0, -12)
 place(fade(cut('octo', 0.0, 3.3), 0.02, 0.6), 279.0, -6)
 # 触手の攻撃：なぎ払い（ブンッ＋ぬめった音）→ ビルの1階に激突（ガラスと破片）
-BUR = [sg for sg in SEGS if sg['type'] == 'burpee'][0]; PU = [sg for sg in SEGS if sg['type'] == 'pushup'][0]
+BUR = [sg for sg in SEGS if sg['type'] == 'burpee'][0]; PU = [sg for sg in SEGS if sg['type'] == 'usagi'][0]
 for k in range(BUR['reps']):
     r0 = BUR['t0'] + k * BUR['period']
     place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), r0 + 0.5, 0)                       # 頭上をなぎ払う
@@ -173,10 +173,11 @@ for k in range(BUR['reps']):
     place(fade(cut('whoosh', 0.3, 2.6), 0.02, 0.3), r0 + 1.8, -2)
     place(fade(cut('bigstep', 0.1, 1.3), 0.005, 0.3), r0 + 2.15, -4)
 for k in range(PU['reps']):
-    r0 = PU['t0'] + k * PU['period'] + 0.15
-    place(fade(cut('whoosh', 0.0, 3.0), 0.02, 0.3), r0 + 0.1, -1)
-    place(fade(cut('slimy', 9.0 + k * 1.2, 10.4 + k * 1.2), 0.05, 0.3), r0 + 0.5, -6)
-    place(fade(cut('crash', 3.0, 6.0) if k % 2 else cut('crash', 0.5, 3.5), 0.005, 0.6), r0 + 1.35, -5, pan=0.5 if k % 2 else -0.5)
+    r0 = PU['t0'] + k * PU['period']                                                   # 兎跳び：足もとをはらう触手を跳んでかわす
+    place(fade(cut('whoosh', 0.3, 2.6), 0.02, 0.3), r0 + 0.85, -1)
+    place(fade(cut('debris', 3.8, 6.4), 0.005, 0.5), r0 + 1.0, -5, pan=0.4 if k % 2 else -0.4)
+    place(fade(cut('slimy', 9.0 + k * 1.2, 10.4 + k * 1.2), 0.05, 0.3), r0 + 1.1, -7)
+    place(fade(cut('bigstep', 0.1, 1.3), 0.005, 0.3), r0 + 1.62, -9)                  # 着地
 # タコがはって追ってくる：腕が道路を叩くドスン音
 t = 280.5
 while t < 356:

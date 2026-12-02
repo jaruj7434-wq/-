@@ -300,22 +300,27 @@ export function buildWorld(scene) {
   // ================= 2. 火山の谷（滝つぼ含む） =================
   const G2 = grp(scene); W.groups.volcano = G2;
   const valleyH = (x, z) => {
-    const ax = Math.abs(x), lake = ss((z - Z.shore) / 12);
+    const ax = Math.abs(x), lake = ss((z - Z.shore + 1 + 5 * (fbm(x * 0.09, 3.7, 2, 0, 9) - 0.5) * ss((ax - 2) / 5)) / 7); // 波打ち際は道の外で不規則に
     const walls = Math.pow(Math.max(0, ax - 9), 1.25) * 0.35 * (0.6 + fbm(x * 0.015, z * 0.015, 3, 0, 4)) + fbm(x * 0.08, z * 0.08, 3, 0, 5) * 2.2 * ss((ax - 3) / 6);
     const ground = Y2 + walls;
     return lerp(ground, Math.min(YP - 4 + ax * 0.02, ground), lake);
   };
   const volcGround = STD({ ...cloneSet(T.lavaRock, 1, 1), emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.92 });
   volcGround.emissiveMap.repeat.set(1, 1);
-  terrain(G2, { x0: -220, x1: 220, z0: Z.falls - 2, z1: Z.cave - 40, step: 3, h: valleyH, mat: volcGround, uv: 14 });
-  pathRibbon(G2, Z.shore, Z.cave + 2, Y2 + 0.03, STD({ ...cloneSet(T.basalt, 1, 1), color: 0x8a7a70, roughness: 1, transparent: true, alphaMap: alphaEdge }), 5.5);
+  // 浜辺は細かいメッシュ（近くで見ても角ばらないように）、その先は粗く
+  terrain(G2, { x0: -220, x1: 221, z0: Z.falls - 2, z1: Z.shore - 14, step: 1, h: valleyH, mat: volcGround, uv: 14, chunk: 200 });
+  terrain(G2, { x0: -220, x1: 221, z0: Z.shore - 14, z1: Z.cave - 40, step: 3, h: valleyH, mat: volcGround, uv: 14 });
+  pathRibbon(G2, Z.shore - 12, Z.cave + 2, Y2 + 0.03, STD({ ...cloneSet(T.basalt, 1, 1), color: 0x8a7a70, roughness: 1, transparent: true, alphaMap: alphaEdge }), 5.5);
   // 黒い砂浜
-  const pool = mesh(new THREE.PlaneGeometry(260, Z.falls - Z.shore + 20), STD({ color: 0x14302f, roughness: 0.05, metalness: 0.2, normalMap: T.water.clone(), normalScale: new THREE.Vector2(0.5, 0.5), transparent: true, opacity: 0.92 }));
+  const pool = mesh(new THREE.PlaneGeometry(260, Z.falls - Z.shore + 20), STD({ color: 0x14302f, roughness: 0.05, metalness: 0.2, normalMap: T.water.clone(), normalScale: new THREE.Vector2(0.5, 0.5) }));
   pool.material.normalMap.needsUpdate = true; pool.material.normalMap.repeat.set(10, 4);
   pool.rotation.x = -PI / 2; pool.position.set(0, YP, (Z.falls + Z.shore) / 2 - 8); G2.add(pool);
   // 岩・枯れ木
   const vrocks = [], dead = [];
   for (let i = 0; i < 900; i++) { const x = R.sign() * R.r(5, 140), z = R.r(Z.cave - 20, Z.shore); const s = R.r(0.5, Math.min(9, 0.6 + (Math.abs(x) - 4) * 0.3)); vrocks.push({ x, y: valleyH(x, z) + s * 0.15, z, s, sy: s * R.r(0.5, 1), ry: R() * 6 }); }
+  // 波打ち際の岩（水面から頭を出す）
+  { const Rp = rng(2718); for (let i = 0; i < 260; i++) { const x = Rp.r(-9, 9), z = Rp.r(Z.shore - 12, Z.shore + 3), s = Rp.r(0.06, 0.3); vrocks.push({ x, y: valleyH(x, z) + s * 0.05, z, s, sy: s * Rp.r(0.35, 0.7), ry: Rp() * 6 }); } } // 浜の小石
+  { const Rs = rng(1415); for (let i = 0; i < 70; i++) { const x = Rs.sign() * Rs.r(3.5, 45), z = Rs.r(Z.shore - 6, Z.shore + 14); const s = Rs.r(0.4, 1.4 + Math.abs(x) * 0.05); vrocks.push({ x, y: Math.max(valleyH(x, z), YP - 0.6) + s * 0.1, z, s, sy: s * Rs.r(0.4, 0.8), ry: Rs() * 6 }); } }
   for (let i = 0; i < 140; i++) { const x = R.sign() * R.r(8, 90), z = R.r(Z.cave, Z.shore); dead.push({ x, y: valleyH(x, z) - 0.3, z, s: R.r(0.6, 1.1), ry: R() * 6 }); }
   chunkedInstances(G2, rockGeo(21, 2), M.basalt, vrocks, 60, { castShadow: true, receiveShadow: true });
   chunkedInstances(G2, treeGeo(77, { h: 14, r: 0.5, crown: 0.7 }).bark, M.charred, dead, 60, { castShadow: true });
@@ -682,7 +687,7 @@ export function buildWorld(scene) {
     if (live) {
       const crawl = t * 1.15;
       oc.body.position.set(0.8 * Math.sin(t * 0.4), Y3 + 25 + rise + 1.2 * Math.sin(t * 1.3), mz);
-      oc.body.rotation.set(-0.08 + 0.05 * Math.sin(t * 0.9) + (s.type === 'pushup' || s.type === 'burpee' ? 0.15 : 0), 0.06 * Math.sin(t * 0.5), 0.04 * Math.sin(t * 0.7));
+      oc.body.rotation.set(-0.08 + 0.05 * Math.sin(t * 0.9) + (s.type === 'usagi' || s.type === 'burpee' ? 0.15 : 0), 0.06 * Math.sin(t * 0.5), 0.04 * Math.sin(t * 0.7));
       oc.eyes.forEach((e, i) => { const bl = frac(t / 4.3 + i * 0.02) < 0.04 ? 1 : 0; e.lidU.rotation.x = -0.35 + 1.1 * bl; });
       oc.root.updateMatrixWorld(true);
       const gy = gyAt(mz);
@@ -716,9 +721,10 @@ export function buildWorld(scene) {
         oc.arms[k].ctrlDefault = c;
       }
       // ---- 攻撃 ----
-      const pu = seg1('pushup'), bp = seg1('burpee');
+      const pu = seg1('usagi'), bp = seg1('burpee');
       let used = {};
-      for (let k = 0; k < pu.reps; k++) { const u = (t - (pu.t0 + k * pu.period + 0.15)) / 1.5; if (u > -0.3 && u < 1.15) { const sd = k % 2 ? 1 : -1, ai = sd > 0 ? 1 : 6; oc.arms[ai].ctrlDefault = blendCtrl(oc.arms[ai].ctrlDefault, sweepCtrl(AB[ai], sd, clamp(u), 2.1, cz, mz), Math.min(ss((u + 0.3) / 0.3), 1 - ss((u - 0.95) / 0.2))); used[ai] = u; } }
+      // 兎跳び：足もとを触手がはらう → 跳んだ真下を通過
+      for (let k = 0; k < pu.reps; k++) { const u = (t - (pu.t0 + k * pu.period + 1.3 - 0.475)) / 0.95; if (u > -0.3 && u < 1.15) { const sd = k % 2 ? 1 : -1, ai = sd > 0 ? 7 : 0; oc.arms[ai].ctrlDefault = blendCtrl(oc.arms[ai].ctrlDefault, sweepCtrl(AB[ai], -sd, clamp(u), 0.45, cz, mz), Math.min(ss((u + 0.3) / 0.3), 1 - ss((u - 0.95) / 0.2))); used[ai] = u; } }
       for (let k = 0; k < bp.reps; k++) {
         const r0 = bp.t0 + k * bp.period, sd = k % 2 ? 1 : -1;
         const uH = (t - r0 - 0.5) / 1.2, uL = (t - r0 - 1.85) / 0.95;
