@@ -353,7 +353,7 @@ export function buildWorld(scene) {
   const trex = makeTrex(); G2.add(trex.root);
   const trexSmoke = puffs(G2, [...Array(10).keys()].map((i) => ({ a: i * 0.63, k: R.r(0.7, 1.2) })), T.puff, { color: 0xc8c0b8, opacity: 0.6 });
 
-  const BITE_REACH = 1.8, BITE_OFF = -0.2;
+  const BITE_REACH = 6.5, BITE_OFF = 0.5;
   W.upd.push((t, cam) => {
     G2.visible = t > 128 && t < 262;
     if (!G2.visible) return;
