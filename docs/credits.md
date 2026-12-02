@@ -37,3 +37,20 @@
 - 2026-12-01: サエキの声を Landon に変更し43本を再生成(約10クレジット、聞き比べ約0.7クレジット)。
 - 2026-12-01: 読み違い37本をひらがな読みで再生成(約8.5クレジット)。
 - 2026-12-01: クロダ・ヨシノの声を変更し、2人の全セリフ80本をひらがな読みで再生成(約18クレジット、聞き比べ6本 約1.4クレジット)。
+
+## 第2話「3人の10分間」の声(Higgs Field / ElevenLabs v4、2026-12-02 生成、144本・約33クレジット)
+
+| 役 | Higgs Field プリセット音声 |
+|---|---|
+| ナレーション | Gideon(第1話と同じ) |
+| ソウタ | Benji |
+| レン | Ian |
+| ミユ | Daisy |
+| アカリ | Pixie |
+| カナエ | Sloane |
+| オオタ先生 | Marcus |
+
+- 音声ファイルは `assets/source/voices_hf_ep2/`(git 管理外)。対応表は `manifest.json`(送った文は `tts`)。
+- 読みの置き換え表は `prompts/sannin_no_juppun/yomi_words.tsv`。文の途中で字幕を分けたセリフは1文にまとめて生成している。
+- 生成後、`tools/check_voices.py`(faster-whisper medium、MIT ライセンス。モデルは Hugging Face から取得)で文字に起こし、
+  台本の読みと比べて確認した(平均一致度 0.966)。結果は `assets/source/voices_hf_ep2/check.json`。
