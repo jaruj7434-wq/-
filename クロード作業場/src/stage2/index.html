@@ -465,7 +465,7 @@ import * as THREE from 'three';
   function plane(w, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); scene.add(m); return m; }
   {
     // 苔の地面(谷のところだけ穴をあける)
-    const X0 = -150, X1 = 90, Z0 = -230, Z1 = 60;
+    const X0 = -150, X1 = 90, Z0 = -230, Z1 = 120;
     const rects = [[X0, X1, Z0, CHASM.z0], [X0, X1, CHASM.z1, Z1], [X0, CHASM.x0, CHASM.z0, CHASM.z1], [CHASM.x1, X1, CHASM.z0, CHASM.z1]];
     for (const [a, b, c, d] of rects) plane(b - a, d - c, texRepeat(M.moss, (b - a) / 4, (d - c) / 4), (a + b) / 2, 0, (c + d) / 2);
     // 谷:崖と、霧の底
@@ -492,6 +492,7 @@ import * as THREE from 'three';
       scene.add(gr);
     }
   }
+  road(0, 70, 0, 0);   // スタート地点の背後(大岩が転がってくる参道)
   const allPts = [COMMON, [COMMON[3]].concat(ROUTE.L), [COMMON[3]].concat(ROUTE.R)];
   for (const pts of allPts) for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
@@ -507,13 +508,13 @@ import * as THREE from 'three';
   }
   function nearPath(x, z) {
     let d = 1e9;
-    for (const pts of allPts.concat([[[0, 0], [0, 60]]])) for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
+    for (const pts of allPts.concat([[[0, 0], [0, 80]]])) for (let i = 0; i < pts.length - 1; i++) d = Math.min(d, distToSeg(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
     return d;
   }
   {
     const r = rng(77), cedars = [], bamboos = [];
-    for (let i = 0; i < 2600 && cedars.length < 520; i++) {
-      const x = -140 + r() * 220, z = 50 - r() * 260;
+    for (let i = 0; i < 3400 && cedars.length < 640; i++) {
+      const x = -140 + r() * 220, z = 100 - r() * 310;
       const d = nearPath(x, z);
       if (d < 2.3 + r() * 1.2) continue;
       if (x > CHASM.x0 - 1 && x < CHASM.x1 + 1 && z > CHASM.z0 - 1 && z < CHASM.z1 + 1) continue;
@@ -523,12 +524,12 @@ import * as THREE from 'three';
       else cedars.push([x, z, 0.75 + r() * 0.55]);
     }
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.58, 30, 12, 1, true), texRepeat(M.bark, 1.5, 12), cedars.length);
-    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.8, 14, 9), M.leaves, cedars.length);
+    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(3.4, 19, 9), M.leaves, cedars.length);
     const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
     cedars.forEach(([x, z, k], i) => {
       q.setFromEuler(new THREE.Euler(0, r() * 6.28, 0));
       mtx.compose(pos.set(x, 15, z), q, sc.set(k, 1, k)); trunk.setMatrixAt(i, mtx);
-      mtx.compose(pos.set(x, 26 + r() * 4, z), q, sc.set(k, 1, k)); crown.setMatrixAt(i, mtx);
+      mtx.compose(pos.set(x, 22 + r() * 4, z), q, sc.set(k, 1, k)); crown.setMatrixAt(i, mtx);
     });
     scene.add(trunk, crown);
     const bam = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.075, 0.085, 12, 8, 1, true), texRepeat(M.bamboo, 1, 10), bamboos.length);
@@ -537,9 +538,6 @@ import * as THREE from 'three';
       mtx.compose(pos.set(x, 6 * k, z), q, sc.set(1, k, 1)); bam.setMatrixAt(i, mtx);
     });
     scene.add(bam);
-    // 遠くの森(霧の向こうに見える写真)
-    const back = new THREE.Mesh(new THREE.CylinderGeometry(160, 160, 120, 40, 1, true), new THREE.MeshBasicMaterial({ map: T.back, side: THREE.BackSide, fog: false, transparent: true, opacity: 0.55 }));
-    back.position.set(-30, 40, -70); scene.add(back);
   }
 
   // ---------- 鳥居・吊り橋・山門 ----------
@@ -744,7 +742,7 @@ import * as THREE from 'three';
       if (after) after(tx.image);
     }, undefined, () => loadDone());
   }
-  for (const n of ['bark', 'dirt', 'moss', 'bamboo', 'red', 'gate', 'stone', 'rock', 'plank', 'back']) photo(n + '.jpg', T[n]);
+  for (const n of ['bark', 'dirt', 'moss', 'bamboo', 'red', 'gate', 'stone', 'rock', 'plank']) photo(n + '.jpg', T[n]);
 
   // ---------- 遊びの流れ(イベント) ----------
   // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
