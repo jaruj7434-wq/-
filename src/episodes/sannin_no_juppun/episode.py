@@ -365,7 +365,7 @@ def build():
     re = K(WIDE("レン", 1100, 1, "kneel"), 1.0, pose="phone")
     C("s08_f3", GYM, actors={"レン": re}, stage_fx=[fx.fx_props_box(open_=True, scissors=True)], cam=((1.1, 1300, 640), (1.2, 1350, 680)),
       lines=[L("レン", "小物の箱の、一番底にあった。", pause=0.3), L("レン", "リボンが、ちぎれてる。", pause=0.6)])
-    one("s08_g", CORR, "ソウタ", [L("ソウタ", "……ミユ。", pause=1.2)], eyes="down", lead=0.8)
+    one("s08_g", CORR, "ソウタ", [L("ソウタ", "……ミユ、お前だったんだな。", pause=1.2)], eyes="down", lead=0.8)
     mi = K(MED("ミユ", 960, 0, "relaxed", eyes="down"), 1.8, pose="slump")
     C("s08_h", CORR, actors={"ミユ": mi}, stage_fx=miyu_fx(mi, False), cam=((1.0, 960, 540), (1.08, 960, 520)), lead=2.0, drone=True,
       lines=[L("ミユ", "…………うん。", emotion="sad", pause=0.4), L("ミユ", "私が切った。", emotion="sad", pause=0.8)])
