@@ -51,6 +51,35 @@ class Line:
         return self.dur if self.dur else max(0.9, len(self.text) * CHAR_SEC + 0.35)
 
 
+SENTENCE_END = tuple("。!?！？」")
+
+
+def voice_groups(lines):
+    """[(行番号のリスト, まとめて生成する文)]。文の途中で分けた同じ話者の行をつなぐ。"""
+    groups, cur = [], []
+    for i, ln in enumerate(lines):
+        if not ln.voiced:
+            if cur:
+                groups.append(cur)
+                cur = []
+            continue
+        if cur and (lines[cur[-1]].speaker != ln.speaker or lines[cur[-1]].text.endswith(SENTENCE_END)):
+            groups.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        groups.append(cur)
+    out = []
+    for g in groups:
+        text = ""
+        for i in g:
+            if text and not text.endswith(("、", "…", "。", "!", "?", "！", "？")):
+                text += "、"   # 字幕の切れ目は、読みでは読点の短い間にする
+            text += lines[i].text
+        out.append((g, text))
+    return out
+
+
 @dataclass
 class Cut:
     name: str
@@ -79,13 +108,26 @@ class Cut:
     memory: bool = False         # 回想フィルター(少し色を抜き、白い枠)
 
     def layout(self):
-        # 読み上げ音声を合成し、その長さをセリフの尺にする
-        for ln in self.lines:
-            if VOICE and ln.voiced and ln.audio is None:
-                spk = ln.speaker.split("(")[0] if ln.speaker else None
-                ln.audio = voice.synth(ln.text, spk, ln.emotion)
-                if ln.dur is None:
-                    ln.dur = len(ln.audio) / voice.SR + 0.15
+        # 読み上げ音声を合成し、その長さをセリフの尺にする。
+        # 文の途中で字幕を分けたセリフ(同じ話者が続き、前の行が句点などで終わらない)は、
+        # 1つの文としてまとめて生成し(区切りが不自然にならないように)、字幕だけ文字数の比で分ける。
+        if VOICE:
+            for idx, text in voice_groups(self.lines):
+                first = self.lines[idx[0]]
+                if first.audio is not None or not first.voiced:
+                    continue
+                spk = first.speaker.split("(")[0] if first.speaker else None
+                first.audio = voice.synth(text, spk, first.emotion)
+                total = len(first.audio) / voice.SR + 0.15
+                n = sum(len(self.lines[i].text) for i in idx)
+                for k, i in enumerate(idx):
+                    ln = self.lines[i]
+                    if ln.dur is None:
+                        ln.dur = total * len(ln.text) / n
+                    if k < len(idx) - 1:
+                        ln.pause = 0.0
+                    if k > 0:
+                        ln.voiced = False
         t = self.lead
         for ln in self.lines:
             ln.start = t
