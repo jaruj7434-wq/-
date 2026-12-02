@@ -438,6 +438,10 @@ def build():
 def main():
     if "--no-voice" in sys.argv:
         render.VOICE = False
+    # 第2話の声(Higgs Field / ElevenLabs v4)。manifest.json の (話者, 文) で引く
+    from src.stickman import voice
+    voice.HF_DIR = Path(__file__).resolve().parents[3] / "assets" / "source" / "voices_hf_ep2"
+    voice._HF_INDEX = None
     cuts = build()
     print(f"カット数 {len(cuts)} / 合計 {sum(c.dur for c in cuts) / 60:.1f} 分")
     only = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")]
