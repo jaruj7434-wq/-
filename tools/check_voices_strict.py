@@ -19,6 +19,8 @@ import pyopenjtalk
 from faster_whisper import WhisperModel
 
 d = Path(sys.argv[1])
+TAKES = "--takes" in sys.argv   # takes/<番号>_<n>.mp3(作り直した候補)を調べる
+sys.argv = [a for a in sys.argv if a != "--takes"]
 model = WhisperModel(sys.argv[2] if len(sys.argv) > 2 else "large-v3", device="cpu", compute_type="int8")
 items = json.load(open(d / "manifest.json"))
 # ひらがなだけの文を「直前の文」として与えると、単語に直さず聞こえた音に近いひらがなで書き出す
@@ -47,9 +49,17 @@ def hira2kata(s):
     return "".join(chr(ord(c) + 0x60) if "ぁ" <= c <= "ゖ" else c for c in s)
 
 
-out = []
+jobs = []
 for it in items:
-    a = load(d / f"{it['i']:03d}.mp3")
+    if TAKES:
+        for f in sorted((d / "takes").glob(f"{it['i']:03d}_*.mp3")):
+            jobs.append((it, f))
+    else:
+        jobs.append((it, d / f"{it['i']:03d}.mp3"))
+
+out = []
+for it, f in jobs:
+    a = load(f)
     dur = len(a) / 16000
     # 1. 言語判定
     _, info = model.transcribe(a, language=None, beam_size=1)
@@ -68,9 +78,9 @@ for it in items:
             diff.append(f"{exp[i1:i2] or '∅'}→{got[j1:j2] or '∅'}")
     mora = max(1, len(exp))
     rate = dur / mora
-    row = {"i": it["i"], "speaker": it["speaker"], "text": it["text"], "tts": it.get("tts"), "dur": round(dur, 2),
+    row = {"file": f.name, "i": it["i"], "speaker": it["speaker"], "text": it["text"], "tts": it.get("tts"), "dur": round(dur, 2),
            "lang": lang, "lang_p": round(lp, 2), "heard_kana": heard, "heard_word": heard_word,
            "expect": exp, "got": got, "score": round(r, 2), "diff": diff, "sec_per_mora": round(rate, 3)}
     out.append(row)
-    print(f"{it['i']:03d} {r:.2f} {lang}:{lp:.2f} {rate:.3f}s | {it['text']} | {heard} | {heard_word} | {' '.join(diff)}", flush=True)
-json.dump(out, open(d / "check_strict.json", "w"), ensure_ascii=False, indent=1)
+    print(f"{f.name} {r:.2f} {lang}:{lp:.2f} {rate:.3f}s | {it['text']} | {heard} | {heard_word} | {' '.join(diff)}", flush=True)
+json.dump(out, open(d / ("check_takes.json" if TAKES else "check_strict.json"), "w"), ensure_ascii=False, indent=1)
