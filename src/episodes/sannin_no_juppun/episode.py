@@ -27,7 +27,7 @@ STAGE, CORR, ROOM, STAIRS, GYM, MAKEUP = "BG_STAGE", "BG_CORRIDOR", "BG_CLASSROO
 
 
 def C(name, bg, **kw) -> Cut:
-    kw.setdefault("ambience", "room")
+    kw.setdefault("ambience", "school")   # "room" は山小屋用(薪のはぜる音が入る)なので使わない
     if bg == STAGE:
         kw["stage_fx"] = [fx.fx_platform] + kw.get("stage_fx", [])
     c = Cut(name, bg, **kw)

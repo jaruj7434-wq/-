@@ -300,6 +300,8 @@ def build_audio(cut: Cut, path: Path, voice_dir: Path | None = None):
         tr.add(sound.room(cut.dur + 0.5, seed=len(cut.name)), 0)
     elif cut.ambience == "wind":
         tr.add(sound.wind(cut.dur + 0.5, seed=len(cut.name)), 0)
+    elif cut.ambience == "school":
+        tr.add(sound.school(cut.dur + 0.5, seed=len(cut.name)), 0)
     elif cut.ambience == "factory":
         tr.add(sound.ambience_factory(cut.dur + 0.5, seed=len(cut.name)), 0)
     if cut.drone:

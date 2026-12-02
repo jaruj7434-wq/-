@@ -227,6 +227,16 @@ def clink(seed=20):
     return norm(y, 0.3)
 
 
+def school(dur, seed=22):
+    """学校の室内: ごく小さな空調のうなりと、遠いざわめき(はぜる音は入れない)。"""
+    n = int(dur * SR)
+    r = _rng(seed)
+    hum = norm(band(r.normal(0, 1, n), 40, 220), 0.03)
+    t = np.arange(n) / SR
+    crowd = norm(band(r.normal(0, 1, n), 300, 1200), 0.012) * (0.7 + 0.3 * np.sin(2 * np.pi * 0.13 * t))
+    return hum + crowd
+
+
 def ambience_factory(dur, seed=21):
     """廃工場の室内: 低い空調のような唸り+遠い風+ときどき金属のきしみ。"""
     n = int(dur * SR)
