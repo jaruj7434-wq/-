@@ -140,6 +140,8 @@ class Game:
         for s in self.walls:
             self.space.remove(s)
         self.space.remove(self.gear_shape)
+        self.gear.position = (CX, CY)   # リングとぴったり同じ中心で、歯と歯がガッチリかみ合う
+        self.gear.velocity = (0, 0)
         self.space.gravity = (0, 1500)
         for o in self.balls.values():
             b = o["b"]
@@ -325,7 +327,7 @@ def make_ring():
     return s
 
 
-def draw_gear(ctx, gx, gy, r, phi):
+def draw_gear(ctx, gx, gy, r, phi, rot=0.0):
     """小さな歯車(リングの歯とかみ合う向きに歯をならべる)。"""
     tip, root = r + GEAR_TIP + 3, r - 11
     # リングとの接点(向き phi)で、歯車の歯どうしの間にリングの歯が入るように、歯の位置を弧の長さで合わせる
@@ -336,7 +338,7 @@ def draw_gear(ctx, gx, gy, r, phi):
     w = PITCH / r
     for j in range(-n // 2 - 1, n // 2 + 2):
         u = (k0 + j + 0.5) * PITCH - s0      # 接点からの弧の長さ(歯の中心)
-        a = phi + u / r
+        a = phi + u / r + rot
         if abs(u / r) > math.pi - 0.5 * w:   # うしろがわのつなぎ目は重ならないように
             continue
         for da, rad in ((-0.5, root), (-0.24, tip), (0.24, tip), (0.5, root)):
@@ -364,7 +366,7 @@ def draw_gear(ctx, gx, gy, r, phi):
     ctx.set_source_rgba(0.12, 0.12, 0.14, 0.9)
     ctx.set_line_width(2)
     ctx.stroke()
-    spin = phi - RR * phi / r   # 歯車そのものの回転(すべらずに転がる)
+    spin = phi - RR * phi / r + rot   # 歯車そのものの回転(すべらずに転がる)
     if r > 70:   # 段のついたリブと、穴
         ctx.new_path()
         ctx.arc(gx, gy, r * 0.78, 0, 2 * math.pi)
@@ -447,7 +449,8 @@ def render(seed):
     bc.set_source_rgba(0.1, 0.12, 0.2, 0.6)
     bc.fill()
     ring = make_ring()
-    sparks = []   # つぶれたときのかけら
+    sparks = []   # 砕けたボールのかけら
+    pops = []     # 砕けた瞬間のパッという光
     srng = np.random.default_rng(seed + 9)
     shake = 0.0
     ev_i = 0
@@ -479,12 +482,15 @@ def render(seed):
                 shake = 34
             ev_i += 1
         if not over:
-            for x, y, hh in fr["crush"]:
+            for x, y, hh in fr["crush"]:   # 歯車に引きこまれたボールが、ガラスのように砕ける
                 col = P.colorsys.hsv_to_rgb(hh / P.N_HUE, 0.85, 1.0)
-                for _ in range(5):
+                for _ in range(10):
                     a = srng.uniform(0, 2 * math.pi)
-                    v = srng.uniform(120, 380)
-                    sparks.append([x, y, v * math.cos(a), v * math.sin(a), t, col, srng.uniform(2.5, 5)])
+                    v = srng.uniform(150, 520)
+                    shape = [(srng.uniform(0.6, 1.0), a0) for a0 in sorted(srng.uniform(0, 2 * math.pi, 3))]
+                    sparks.append([x, y, v * math.cos(a), v * math.sin(a), t, col, srng.uniform(6, 11),
+                                   srng.uniform(0, 6.28), srng.normal(0, 14), shape])
+                pops.append((x, y, t, col))
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
         shake *= 0.86
@@ -497,25 +503,64 @@ def render(seed):
                 ctx.paint()
         if win_b < 0:
             balls()
-        keep = []
-        for sp_ in sparks:
-            age = t - sp_[4]
-            if age > 0.45:
-                continue
-            keep.append(sp_)
-            x = sp_[0] + sp_[2] * age
-            y = sp_[1] + sp_[3] * age + 300 * age * age
-            ctx.new_path()
-            ctx.arc(x, y, sp_[6] * (1 - age / 0.45) + 0.5, 0, 2 * math.pi)
-            ctx.set_source_rgba(*sp_[5], 1 - age / 0.45)
-            ctx.fill()
-        sparks = keep
         gx, gy = fr["gpos"]
-        draw_gear(ctx, gx, gy, fr["r"], fr["phi"])
+        lock = (math.pi / N_RING) * 0.6 * math.exp(-9 * win_b) * math.cos(28 * win_b) if win_b >= 0 else 0.0   # ガチッとはまる
+        draw_gear(ctx, gx, gy, fr["r"], fr["phi"], lock)
         ctx.set_source_surface(ring, 0, 0)
         ctx.paint()
+        keep = []
+        for sp_ in sparks:   # かけら(回りながら飛んで、重力で落ちて消える)
+            age = t - sp_[4]
+            if age > 0.6:
+                continue
+            keep.append(sp_)
+            k = 1 - age / 0.6
+            x = sp_[0] + sp_[2] * age
+            y = sp_[1] + sp_[3] * age + 700 * age * age
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.rotate(sp_[7] + sp_[8] * age)
+            ctx.new_path()
+            for j, (rr, a0) in enumerate(sp_[9]):
+                (ctx.move_to if j == 0 else ctx.line_to)(rr * sp_[6] * math.cos(a0), rr * sp_[6] * math.sin(a0))
+            ctx.close_path()
+            ctx.set_source_rgba(*sp_[5], k)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(1, 1, 1, 0.7 * k)
+            ctx.set_line_width(1)
+            ctx.stroke()
+            ctx.restore()
+        sparks = keep
+        keep = []
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        for x, y, t0, col in pops:   # 砕けた瞬間のパッという光
+            age = t - t0
+            if age > 0.15:
+                continue
+            keep.append((x, y, t0, col))
+            k = 1 - age / 0.15
+            g = cairo.RadialGradient(x, y, 0, x, y, BR * (1.5 + 3 * age / 0.15))
+            g.add_color_stop_rgba(0, 1, 1, 1, 0.9 * k)
+            g.add_color_stop_rgba(0.4, *col, 0.6 * k)
+            g.add_color_stop_rgba(1, *col, 0)
+            ctx.set_source(g)
+            ctx.paint()
+        ctx.restore()
+        pops = keep
         if win_b >= 0:   # 成功:残ったボールが歯車とリングの上へはじけ飛ぶ
             balls()
+            if win_b < 0.7:   # 歯車がリングにガッチリはまった瞬間、かみ合った歯が光る
+                k = 1 - win_b / 0.7
+                ctx.save()
+                ctx.set_operator(cairo.OPERATOR_ADD)
+                for wd, al in ((60, 0.25), (24, 0.5), (8, 0.9)):
+                    ctx.new_path()
+                    ctx.arc(CX, CY, RR, 0, 2 * math.pi)
+                    ctx.set_line_width(wd * (1 + 0.6 * win_b))
+                    ctx.set_source_rgba(1, 0.9, 0.55, al * k)
+                    ctx.stroke()
+                ctx.restore()
         ctx.restore()
         pct = min(100, int(100 * fr["r"] / RR))
         chic(ctx, "リングいっぱいにできる？", W / 2, 230, 62, rgb=(1, 0.88, 0.6))
@@ -576,12 +621,27 @@ def render(seed):
 
 # ---------------------------------------------------------------- 音
 def crunch_sound(seed, hit):
-    """ボールがつぶれる「パキッ」(短い割れる音+小さな金属のひびき)。"""
+    """ボールが砕ける「パリッ」(ガラスが割れるような、短く高い音)。"""
     rng = np.random.default_rng(seed)
-    t = P._t(0.25)
-    crack = rng.normal(0, 1, len(t)) * np.exp(-t * 70)
-    ring_ = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * dd) for f, a, dd in ((1800, 0.5, 30), (3300, 0.3, 40)))
-    y = crack + ring_
+    t = P._t(0.35)
+    n = rng.normal(0, 1, len(t))
+    n = n - np.concatenate([[0], n[:-1]])   # 高い音だけ残す
+    crack = n * np.exp(-t * 45)
+    tinkle = sum(rng.uniform(0.2, 0.45) * np.sin(2 * np.pi * rng.uniform(2800, 6500) * t) * np.exp(-t * rng.uniform(18, 35))
+                 for _ in range(4))
+    y = 0.8 * crack + tinkle
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def clank_sound():
+    """成功:歯車がリングにガッチリはまる「ガチャン!」(重い金属音)。"""
+    rng = np.random.default_rng(5)
+    t = P._t(1.6)
+    thump = np.sin(2 * np.pi * np.cumsum(110 * np.exp(-t * 25) + 55) / SR) * np.exp(-t * 6)
+    metal = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * dd)
+                for f, a, dd in ((210, 0.6, 4), (523, 0.5, 5), (1187, 0.35, 7), (2350, 0.25, 9), (3710, 0.15, 12)))
+    click = rng.normal(0, 1, len(t)) * np.exp(-t * 60)
+    y = 1.2 * thump + metal + 0.6 * click
     return y / (np.abs(y).max() + 1e-9)
 
 
@@ -636,7 +696,10 @@ def synth(res, duration, path):
         s = pop_sound()
         i0 = int(res["result_t"] * SR)
         m = min(len(s), len(a) - i0)
-        a[i0:i0 + m] += 0.6 * s[:m]
+        a[i0:i0 + m] += 0.45 * s[:m]
+        s = clank_sound()
+        m = min(len(s), len(a) - i0)
+        a[i0:i0 + m] += 0.8 * s[:m]
     a = np.clip(a, -0.98, 0.98)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
