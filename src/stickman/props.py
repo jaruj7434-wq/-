@@ -47,6 +47,16 @@ def draw_hand_prop(draw: ImageDraw.ImageDraw, prop: str, hand, k: float, facing:
         draw.rectangle([hx - 26 * k, hy - 34 * k, hx + 26 * k, hy + 4 * k], fill=(240, 240, 236), outline=INK, width=max(1, int(2 * k)))
         draw.rectangle([hx - 4 * k, hy - 26 * k, hx + 4 * k, hy - 4 * k], fill=(210, 40, 40))
         draw.rectangle([hx - 12 * k, hy - 19 * k, hx + 12 * k, hy - 11 * k], fill=(210, 40, 40))
+    elif prop == "icebag":
+        draw.rounded_rectangle([hx - 30 * k, hy - 50 * k, hx + 30 * k, hy + 8 * k], radius=8 * k, fill=(240, 240, 236), outline=INK, width=max(1, int(2 * k)))
+        for i, c in enumerate(((240, 120, 140), (120, 180, 240), (250, 220, 120))):
+            draw.rectangle([hx - 24 * k + i * 16 * k, hy - 66 * k, hx - 12 * k + i * 16 * k, hy - 46 * k], fill=c, outline=INK)
+    elif prop == "ice":
+        draw.rectangle([hx - 7 * k, hy - 40 * k, hx + 7 * k, hy - 12 * k], fill=(240, 150, 170), outline=INK, width=max(1, int(2 * k)))
+        draw.line([(hx, hy - 12 * k), (hx, hy + 4 * k)], fill=(220, 190, 140), width=max(2, int(4 * k)))
+    elif prop == "sake_tray":
+        draw.rectangle([hx - 50 * k, hy - 8 * k, hx + 50 * k, hy + 4 * k], fill=(110, 70, 40), outline=INK)
+        draw.rounded_rectangle([hx - 10 * k, hy - 52 * k, hx + 10 * k, hy - 8 * k], radius=4 * k, fill=(240, 240, 236), outline=INK)
     elif prop == "logs":  # 抱えた薪
         for i in range(3):
             y = hy - 18 * k - i * 16 * k
