@@ -93,7 +93,8 @@ def _load_mp3(path: Path) -> np.ndarray:
     return np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32767
 
 
-def _trim(x: np.ndarray, pad_head=0.03, pad_tail=0.08) -> np.ndarray:
+def _trim(x: np.ndarray, pad_head=0.08, pad_tail=0.08) -> np.ndarray:
+    # 出だしの弱い子音(「ぶ」など)を削らないよう、頭の余白は多めにとる
     nz = np.where(np.abs(x) > 0.02)[0]
     if not len(nz):
         return x
