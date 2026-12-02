@@ -602,8 +602,9 @@ def pop_sound():
 def tick_sound(seed):
     """歯車の歯がかみ合う、小さな「カチッ」。"""
     rng = np.random.default_rng(seed)
-    t = P._t(0.06)
-    y = rng.normal(0, 1, len(t)) * np.exp(-t * 160) + 0.6 * np.sin(2 * np.pi * 1400 * t) * np.exp(-t * 90)
+    t = P._t(0.15)
+    y = (0.5 * rng.normal(0, 1, len(t)) * np.exp(-t * 120) + 0.8 * np.sin(2 * np.pi * 900 * t) * np.exp(-t * 35)
+         + 0.5 * np.sin(2 * np.pi * 2100 * t) * np.exp(-t * 50))
     return y / (np.abs(y).max() + 1e-9)
 
 
@@ -613,17 +614,22 @@ def synth(res, duration, path):
     with wave.open(path, "rb") as w:
         a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32767
     a = a.copy()
-    # 歯車がリングの歯を1枚ずつ乗りこえる「カチ、カチ」(2枚ごと)。プレイ中だけ
+    # 歯車がリングの歯を1枚ずつ乗りこえる「カチ、カチ」(2枚ごと)。プレイ中だけ、いつも同じ大きさ(約 -22dB)で鳴らす
     end = res["result_t"]
+    ticks = np.zeros(len(a))
     step = 2 * PITCH / (ORBIT * RR)
     t, k = 0.0, 0
     while t < end:
         s = tick_sound(k % 7)
         i0 = int(t * SR)
         m = min(len(s), len(a) - i0)
-        a[i0:i0 + m] += (0.16 if k % 2 == 0 else 0.11) * s[:m]
+        ticks[i0:i0 + m] += (1.0 if k % 2 == 0 else 0.7) * s[:m]
         t += step
         k += 1
+    i_end = int(end * SR)
+    rms = np.sqrt(np.mean(ticks[:i_end] ** 2)) if i_end > 0 else 0.0
+    if rms > 0:
+        a += ticks * (10 ** (-22.0 / 20) / rms)
     if res["result"] == "success":
         s = pop_sound()
         i0 = int(res["result_t"] * SR)
