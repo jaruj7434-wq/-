@@ -22,9 +22,18 @@ def kana(s):
     return pyopenjtalk.g2p(s, kana=True).replace("ー", "") if s else ""
 
 
+def load(path):
+    """ffmpeg で 16kHz モノラルの float32 に読み込む(av ライブラリの版の違いを避ける)。"""
+    import subprocess
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, dtype=np.float32)
+
+
 out = []
 for it in items:
-    segs, _ = model.transcribe(str(d / f"{it['i']:03d}.mp3"), language="ja", beam_size=5, initial_prompt=None)
+    segs, _ = model.transcribe(load(d / f"{it['i']:03d}.mp3"), language="ja", beam_size=5)
     heard = "".join(s.text for s in segs).strip()
     a, b = kana(it["text"]), kana(heard)
     r = difflib.SequenceMatcher(None, a, b).ratio() if a or b else 1.0
