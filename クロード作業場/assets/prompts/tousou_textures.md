@@ -44,3 +44,31 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 - 最初の1.2秒(ゆっくり見上げる部分)を切り、3.83秒にして使用。1.48秒で落ちてくる、3.15秒で襲いかかる(CUT)
 | doom.mp3 | 17e1fe9c-4694-4452-a949-feb19980298d | 5 | 冒頭の予兆:だんだん迫るサイレンと重低音(1.6秒かけてフェードイン) |
 | bigalarm.mp3 | f752734b-40fc-42fb-b770-ea89f1591217 | 3.1 | DANGER の瞬間の巨大な警報(空襲警報+地鳴り+重低音)。非常警報 alarm.mp3 と重ねる |
+
+# 第二夜「大岩」(src/stage2/、2026-12-02)
+参考:ユーザーの動画「逃走POV_完成_v4.mp4」(霧の杉並木の参道を大岩が転がってくる → 分かれ道 → 左は吊り橋が崩落 / 右は竹林から山門へ、ボタンで門を閉める)
+
+## 写真(src/stage2/tex/、元画像は assets/source/stage2/)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| bark.jpg | 6fd060f3-da40-4783-8a1c-5ae8c5b0fc8a | 杉の樹皮(縦長のタイル) |
+| dirt.jpg | 1f767597-4d5e-4baa-889d-7d08659e7809 | 参道の土 |
+| moss.jpg | c3ab270e-2df0-476b-9d72-b067580f5193 | 苔むした地面 |
+| bamboo.jpg | e043d419-66a4-41eb-a6d5-cf809b6e7da3 | 竹の表面 |
+| red.jpg | 9d7005a7-ce8a-4a7d-b099-2abd15268fcf | 鳥居の朱塗り |
+| gate.jpg | 67607777-7004-43b4-9299-799573b7a412 | 山門の両開きの木の扉(左右に分けて使う) |
+| stone.jpg | 4fc4d89b-e86f-4075-8b27-9b2029abe454 | 境内の石畳 |
+| rock.jpg | 52cb4631-2f80-4fc2-99a1-265af634f168 | 大岩・崖の岩肌 |
+| plank.jpg | 45bce6ca-8e72-4551-b5ed-1bad3869be53 | 吊り橋の板と縄 |
+| back.jpg | 6cc9e645-b0cb-4eed-867a-5367d90bacf3 | 霧の杉林の遠景 |
+
+## 効果音(src/stage2/snd/、音量をそろえて保存)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| rumble.mp3 | f18f8d17-c673-4ecb-80ea-6d9b1a247836 | 大岩が転がる地鳴り(1.6秒以降を4.44秒のループに) |
+| forest.mp3 | 4caf0f3e-c1fd-4cdc-86ec-aa86d65084f8 | 霧の森の環境音(ループ) |
+| creak.mp3 | 93804860-c54b-4b4f-b52d-939b424e6c60 | 吊り橋・門がきしむ音 |
+| snap.mp3 | 4f904c5e-fdc9-4466-94b9-bc84c4584116 | 吊り橋の縄が切れる音 |
+| slam.mp3 | 6661e2d6-af82-45f4-851e-3929791b0136 | 門が閉まる音 |
+| crash.mp3 | 00fe725e-93d5-44f2-b10e-a67a7d80af0a | 大岩が激突する音 |
+- doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う
