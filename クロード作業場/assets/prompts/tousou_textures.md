@@ -114,3 +114,43 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 | vent.mp3 | 41484068-eb89-4185-bc19-c71204d5ad36 | 通気口の金網が外れる音 |
 | store.mp3 | 819a5fb0-4265-46a6-8fa1-220525d1bec3 | 店内の蛍光灯のうなり(ループ) |
 - doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う
+
+# 第四夜「雪山」(src/stage4/)
+逃走POV第5話(雪崩と雪男)をもとにした。スキーで滑って逃げる。
+
+## 画像(src/stage4/tex/)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| yeti.png | 0d615c3c-73a2-432b-a8dd-aae75f825b93 | 雪男の全身(透過) |
+| face.jpg | d9fa6442-d14a-4c21-a62a-040278b459d0 | 雪男の顔(つかまったときの画面) |
+| yeti_leap.png | ab13c916-8b89-4add-b7a8-5bd6261f68d9 | 飛びかかる雪男(透過) |
+| bear.png | c49f7aa2-2ac9-424d-a479-8c34774741c0 | 突進してくる熊(透過) |
+| snow.jpg | 7156cd8f-eb88-4690-8755-30dfd37edb29 | 雪面 |
+| mountains.jpg | b0c7e5ca-79b3-4aa1-899b-8ac0a24bfc39 | 遠くの山々(空) |
+| tree.png | 33c7823b-c5d2-40e5-8a69-513116710165 | 雪をかぶった針葉樹(透過) |
+| rock.jpg | 57888b6e-c54b-4a2a-849b-ddc88745f50b | 岩肌 |
+| avalanche.png | cd599927-60fd-4f70-a421-423a3e8ca188 | 雪崩の雲(透過) |
+| log.jpg | 8fc96f4d-87de-44be-9666-77ced245ad68 | 雪の積もった丸太 |
+| crate.jpg | 1ac0690b-3e45-4a4b-8511-ef923242842c | 木箱 |
+| lift.png | ef322850-9bc2-40b8-9d02-286bc3db56ab | リフトの鉄塔(透過) |
+| tunwall.jpg | 31e006e8-6438-439b-a71c-672397227702 | トンネルの壁(灯りつき) |
+| tunceil.jpg | 1d09a73e-e84d-4352-a6c2-630d793b35ed | トンネルの天井 |
+
+## 動画
+| ファイル | job_id | 内容 |
+|---|---|---|
+| yeti_run.png | f152fab5-b192-48e6-ac85-28ad0c0de395 | 雪男が走る動画(グリーンバック、seedance)→ 52コマの1周期から30コマを抜き出し、緑とランニングマシンを抜いて 6x5 のスプライトに |
+
+## 効果音(src/stage4/snd/)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| wind.mp3 | 7ddb1b15-a763-4c1a-8db4-1e34f413fb78 | 吹雪(ループ) |
+| ski.mp3 | d73ddd22-189e-47a4-b854-a5b0563cd219 | スキーで滑る音(ループ) |
+| avalanche.mp3 | ec2d9455-2850-44cc-9ea3-fce655d30796 | 雪崩の地鳴り(ループ) |
+| roar.mp3 | 4433d453-6c07-4209-ab72-70a415de0cf4 | 雪男のうなり声 |
+| bear.mp3 | f56c15d6-2a21-4688-beac-3e5c6d6bcb42 | 熊のうなり声 |
+| leap.mp3 | 2da6265d-b3a1-4589-9e11-4c299909c12b | 飛びかかる風切り音 |
+| land.mp3 | 16310cb1-bcab-4750-b94d-b08f998ba7a1 | 着地の音 |
+| bury.mp3 | 867edf88-12d2-46f3-a89f-7d5362371289 | 入口が雪で埋まる音 |
+| lift.mp3 | e3071527-33a4-41f6-9c3a-84f7d818e005 | リフトのきしみ |
+- doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う

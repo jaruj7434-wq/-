@@ -21,6 +21,8 @@ assets/source/
 !src/stage2/tex/*.jpg
 !src/stage3/tex/*.jpg
 !src/stage3/tex/*.png
+!src/stage4/tex/*.jpg
+!src/stage4/tex/*.png
 !nigero-site/**/*.jpg
 !nigero-site/**/*.png
 !nigero-site/**/*.mp3
