@@ -100,7 +100,7 @@ import * as THREE from 'three';
     'ペースが上がる': 'PICK UP THE PACE', 'もっと速く': 'FASTER', '全力で連打': 'TAP FOR YOUR LIFE',
     '雪山': 'Snow Mountain', '― 第四夜 ―': '— Night Four —', '一度でもミスしたら、終わり。': 'One mistake, and it is over.',
     'タップでスタート': 'Tap to start', '音が出ます。イヤホン推奨': 'Sound on. Headphones recommended.', '吹雪の山頂': 'A blizzard. The summit.',
-    '……何か、いる': '...something is there', '雪崩と雪男が、迫ってくる': 'An avalanche. And something white.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '跳ぶ・しゃがむ・よける・連打・円を描く': 'Jump · Duck · Dodge · Tap · Circle',
+    '……何か、いる': '...something is there', '雪崩と雪男が、迫ってくる': 'An avalanche. And something white.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '長押し・跳ぶ・しゃがむ・よける・円を描く': 'Hold · Jump · Duck · Dodge · Circle', '長押しで、加速': 'Hold to speed up', '加速中': 'SPEEDING', '加速': 'GO', '長押し': 'HOLD', 'スピード': 'Speed', '絶対に、離すな': 'DO NOT LET GO',
     'タップして、早く': 'Tap, fast', '距離': 'Distance', 'ペース': 'Pace', '今': 'NOW',
     '……横に、いる': '...it is right beside me', '……熊！？': '...a bear!?', '……雪崩だ': '...avalanche', '……来る': '...here it comes', '……埋まった': '...buried', '……光だ': '...light',
     'タップ！': 'TAP!', '2回タップでかわせ': 'Tap twice to dodge', '限界まで、連打': 'Tap like your life depends on it', '出口': 'Exit',
@@ -128,7 +128,7 @@ import * as THREE from 'three';
   const C = { ink: tok('--ink'), red: tok('--red'), gold: tok('--gold'), green: tok('--green') };
   const FS = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif';
   try {
-    document.fonts.load('800 20px "Shippori Mincho B1"', '、。々「」『』〜あいうえかがきぎくぐけげこごさざしじすずせそぞただちっつづてでとどなにねのはばぱびぶへべほまみむめもゃやゆよらりるれろわをんアィイェカキクゲコシジスタッテトドネバピフプベペホボマミムメャヤラリルロワン・ー一上下並中丸乱予井今付代件位何作側備像兆先光入全内円再写出分切初到前力功動十半南反収口叩台右合同向吹告品員四回図固地坂埋報場塔境壁声変外夜大天太失奨好始子字定実害対小少屋山岩崩工左巨巻帯幅幕広床店度引影後心息感成戻房手打抜押指挟振推描揺撃撮操敗数文新方早明時普暗曲更書最木本材条来板林枚枠横次止段毎求決流減渡満準滅滑灯点熊物環用男画界白目直真瞬知破秒移積空立第筒箱粒素終組続縮罠置聞背自色苦落蛍行衝表複見視角触記読誰警象貼赤走越足距跳転輪込近返迫迷追送逃逆透途速連進遊道達遠避部重量金鉄録開間降限隔障離雪静面音頂順頭顔飛高鳴！？SURVIVEDDEADWARNINGDANGERPERFECTNICE0123456789%');
+    document.fonts.load('800 20px "Shippori Mincho B1"', '、。々「」『』〜あいうえかがきぎくぐけげこごさざしじすずせそぞただちっつづてでとどなにねのはばぱびぶへべほまみむめもゃやゆよらりるれろわをんアィイェカキクゲコシジスタッテトドネバピフプベペホボマミムメャヤラリルロワン・ー一上下並中丸乱予井今付代件位体何作倍側備像兆先光入全内円再写出分切初到前力功加動十半南反収口台右合同向吹告品員四回図固地坂埋報場塔境壁声変外夜大天太失奨好始子字定実害対小少屋山岩崩工左巨巻帯幅幕広床店度引影後心息感成戻房手打抜押指挟振推描揺撃撮操敗数文新方早明時普暗曲更書最木本材条来板林枚枠横次止段毎求決流減渡満準滅滑灯点熊物環用男画界白目真瞬知破秒移積空立第筒箱粒素終組絶続縮罠置聞背自色苦落蛍行衝表複見視角触記読誰警象貼赤走越足距跳転輪込近返迫迷追送逃逆透途速連進遊道達遠避部重量金鉄録長開間降限隔障離雪静面音頂順頭顔飛高鳴！？SURVIVEDDEADWARNINGDANGERPERFECTNICE0123456789%');
     document.fonts.load('600 14px "Shippori Mincho B1"', 'タップでスタート音が出ますイヤホン推奨ハイスコアリトライクリアタイム秒判定');
   } catch (e) {}
 
@@ -425,8 +425,11 @@ import * as THREE from 'three';
 
   // ---------- コース(上から見た滑る道順) ----------
   // 山頂 → 南へ滑る → 少し右へ → 分かれ道:左は林のコース(熊)、右はリフトのコース → トンネル
-  const COMMON = [[0, 0], [0, -60], [14, -110], [14, -175]];
-  const ROUTE = { L: [[-6, -215], [-6, -261]], R: [[34, -215], [34, -351]] };
+  // スピードが上がったぶん、全体を 1.4 倍に広げて障害物の間隔を空ける
+  const K = 1.4;
+  const TZ0 = -427, TZ1 = TZ0 - 40;   // トンネルの入口・出口(z)
+  const COMMON = [[0, 0], [0, -60], [14, -110], [14, -175]].map(([x, z]) => [x * K, z * K]);
+  const ROUTE = { L: [[-6 * K, -215 * K], [-6 * K, -261 * K]], R: [[34 * K, -215 * K], [34 * K, TZ1 - 6]] };
   const ROUTE_NAME = { L: '林のコースへ', R: 'リフトのコースへ' };
   function makePath(pts) {
     const segs = []; let total = 0;
@@ -447,10 +450,11 @@ import * as THREE from 'three';
     const a = rawPos(P, s - 3), b = rawPos(P, s), c = rawPos(P, s + 3);
     return { x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3, dx: b.dx, dz: b.dz };
   }
-  const BRANCH_S = 176.9;          // 分かれ道
-  const TUN0 = 221.6 + 90;         // トンネルの入口(z=-305)
-  const TUN1 = 221.6 + 130;        // トンネルの出口(z=-345)
-  const TX = 34, TZ0 = -305, TZ1 = -345, TW = 3.6, TH = 4.6;   // トンネルの中心・幅の半分・高さ
+  const BRANCH_S = PATHS.C.segs[2].s0 + PATHS.C.segs[2].len;   // 分かれ道
+  const segT = PATHS.R.segs[PATHS.R.segs.length - 1];
+  const TUN0 = segT.s0 + (segT.az - TZ0);   // トンネルの入口
+  const TUN1 = TUN0 + 40;                   // トンネルの出口
+  const TX = 34 * K, TW = 3.6, TH = 4.6;   // トンネルの中心・幅の半分・高さ
   const inTunnel = (x, z) => Math.abs(x - TX) < TW + 0.5 && z < TZ0 + 0.3 && z > TZ1 - 1;
 
   // ---------- 部品 ----------
@@ -469,7 +473,7 @@ import * as THREE from 'three';
   sky.position.y = 100; sky.renderOrder = -1; scene.add(sky);
   M.sky.map.repeat.set(4, 1);
   // 一面の雪
-  plane(1200, 1200, texRepeat(M.snow, 160, 160), 20, 0, -160);
+  plane(1700, 1700, texRepeat(M.snow, 220, 220), 30, 0, -240);
 
   // ---------- 木(切り抜き写真を十字に組んだ板。1回の描画でまとめて出す) ----------
   const treeMat = new THREE.MeshLambertMaterial({ map: T2.tree, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -488,11 +492,11 @@ import * as THREE from 'three';
   {
     const r = rng(77), mats = [];
     const tmp = new THREE.Object3D();
-    for (let i = 0; i < 6000 && mats.length < 2600; i++) {
-      const x = -70 + r() * 160, z = 40 - r() * 400;
+    for (let i = 0; i < 9000 && mats.length < 3800; i++) {
+      const x = -90 + r() * 220, z = 50 - r() * 560;
       if (x > TX - 40 && x < TX + 40 && z < TZ0 + 2) continue;   // トンネルのある山の中
       const d = pathDist(x, z, segsAll), df = pathDist(x, z, forestSegs);
-      const inForest = df < 18 && z < -175;
+      const inForest = df < 18 && z < -175 * K;
       const minD = inForest ? 3.6 : 6.5;
       if (d < minD || d > 60) continue;
       if (!inForest && r() < 0.55 + Math.min(0.35, d / 120)) continue;
@@ -512,8 +516,8 @@ import * as THREE from 'three';
   const liftMat = new THREE.MeshLambertMaterial({ map: T2.lift, alphaTest: 0.5, side: THREE.DoubleSide });
   {
     const tops = [];
-    const pathX = z => z > -60 ? 0 : z > -110 ? (-60 - z) * 0.28 : z > -175 ? 14 : z > -215 ? 14 + (-175 - z) * 0.5 : TX;
-    for (let z = -92; z > -300; z -= 22) {
+    const pathX = z => { for (const g of PATHS.R.segs) { const z1 = g.az + g.dz * g.len; if (z <= g.az && z >= z1) return g.ax + g.dx * ((g.az - z) / -g.dz); } return TX; };
+    for (let z = -92 * K; z > TZ0 + 4; z -= 26) {
       const x = pathX(z) + 7.5;
       const h = 12, w = h * 0.56;
       for (const k of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), liftMat); m.position.set(x, h / 2, z); m.rotation.y = k + 0.2; scene.add(m); }
@@ -755,47 +759,47 @@ import * as THREE from 'three';
 
   // ---------- 遊びの流れ(イベント) ----------
   // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
-  // 第四夜は ★3:帯は広め。そのかわりスキーは速く、合図の間隔がつまっている
-  const Z1 = [4.6, 1.4], Z2 = [4.3, 1.5], Z3 = [4.0, 1.6], ZS = [7.5, 1.0];
+  // 第四夜は ★3:長押しで加速するスキー。速いぶん、障害物の間隔と帯は広め
+  const Z1 = [6.0, 1.8], Z2 = [5.6, 1.9], Z3 = [5.2, 2.0], ZS = [11, 1.3];   // 速いぶん、帯(m)も広い
   const POUNCE = { n: 2, dur: 1.0, R0: 120, R: 34, band: [20, 50], t0: 1.5, gap: 0.55 };   // 飛びかかり:縮む輪が金色の輪に重なった瞬間にタップ
   const LIGHT_N = 20, LIGHT_T = 3.6;
   const EVENTS = {
     C: [
       { type: 'mash', s: 0.2, dur: 3.0, title: '滑れ', glance: true },
-      { type: 'up', s: 14, title: '跳べ', zone: Z1 },
-      { type: 'left', s: 22, title: 'よけろ', zone: Z1 },
-      { type: 'right', s: 30, title: 'よけろ', zone: Z1 },
-      { type: 'down', s: 38, title: 'しゃがめ', zone: Z1 },
-      { type: 'up', s: 46, title: '跳べ', zone: Z1 },
-      { type: 'spin', s: 58, title: '回れ', zone: ZS },
-      { type: 'left', s: 68, title: 'よけろ', zone: Z2 },
-      { type: 'down', s: 76, title: 'しゃがめ', zone: Z2 },
-      { type: 'pounce', s: 82, title: '飛びかかってくる！' },
-      { type: 'mash', s: 100, dur: 1.4, title: '滑れ', glance: true },
-      { type: 'right', s: 112, title: 'よけろ', zone: Z2 },
-      { type: 'up', s: 120, title: '跳べ', zone: Z2 },
-      { type: 'left', s: 128, title: 'よけろ', zone: Z2 },
-      { type: 'down', s: 136, title: 'しゃがめ', zone: Z2 },
-      { type: 'right', s: 144, title: 'よけろ', zone: Z2 },
-      { type: 'up', s: 152, title: '跳べ', zone: Z2 },
-      { type: 'choice', s: 158, title: 'どっちに逃げる' },
+      { type: 'up', s: 19.6, title: '跳べ', zone: Z1 },
+      { type: 'left', s: 30.8, title: 'よけろ', zone: Z1 },
+      { type: 'right', s: 42, title: 'よけろ', zone: Z1 },
+      { type: 'down', s: 53.2, title: 'しゃがめ', zone: Z1 },
+      { type: 'up', s: 64.4, title: '跳べ', zone: Z1 },
+      { type: 'spin', s: 81.2, title: '回れ', zone: ZS },
+      { type: 'left', s: 95.2, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 106.4, title: 'しゃがめ', zone: Z2 },
+      { type: 'pounce', s: 114.8, title: '飛びかかってくる！' },
+      { type: 'mash', s: 140, dur: 1.4, title: '滑れ', glance: true },
+      { type: 'right', s: 156.8, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 168, title: '跳べ', zone: Z2 },
+      { type: 'left', s: 179.2, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 190.4, title: 'しゃがめ', zone: Z2 },
+      { type: 'right', s: 201.6, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 212.8, title: '跳べ', zone: Z2 },
+      { type: 'choice', s: 221.2, title: 'どっちに逃げる' },
     ],
     L: [   // 林のコース:熊 → 引き返すと、雪男。挟まれる(罠)
-      { type: 'mash', s: 181, dur: 1.6, title: '滑れ' },
-      { type: 'bear', s: 196, title: '引き返せ' },
+      { type: 'mash', s: 253.4, dur: 1.6, title: '滑れ' },
+      { type: 'bear', s: 274.4, title: '引き返せ' },
     ],
     R: [   // リフトのコース:障害物 → ジャンプ台 → 雪崩 → トンネル
-      { type: 'right', s: 190, title: 'よけろ', zone: Z3 },
-      { type: 'up', s: 198, title: '跳べ', zone: Z3 },
-      { type: 'spin', s: 209, title: '回れ', zone: ZS },
-      { type: 'left', s: 219, title: 'よけろ', zone: Z3 },
-      { type: 'down', s: 227, title: 'しゃがめ', zone: Z3 },
-      { type: 'up', s: 235, title: '跳べ', zone: Z3 },
-      { type: 'right', s: 243, title: 'よけろ', zone: Z3 },
-      { type: 'left', s: 251, title: 'よけろ', zone: Z3 },
-      { type: 'down', s: 259, title: 'しゃがめ', zone: Z3 },
-      { type: 'up', s: 267, title: '跳べ', zone: Z3 },
-      { type: 'rush', s: 273, title: 'トンネルへ、飛び込め' },
+      { type: 'right', s: 266, title: 'よけろ', zone: Z3 },
+      { type: 'up', s: 277.2, title: '跳べ', zone: Z3 },
+      { type: 'spin', s: 292.6, title: '回れ', zone: ZS },
+      { type: 'left', s: 306.6, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 317.8, title: 'しゃがめ', zone: Z3 },
+      { type: 'up', s: 329, title: '跳べ', zone: Z3 },
+      { type: 'right', s: 340.2, title: 'よけろ', zone: Z3 },
+      { type: 'left', s: 351.4, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 362.6, title: 'しゃがめ', zone: Z3 },
+      { type: 'up', s: 373.8, title: '跳べ', zone: Z3 },
+      { type: 'rush', s: 382.2, title: 'トンネルへ、飛び込め' },
       { type: 'tunnel', s: TUN0 + 2.5, title: '' },
       { type: 'light', s: TUN0 + 2.5, title: '光へ、走れ' },
     ],
@@ -803,7 +807,7 @@ import * as THREE from 'three';
   for (const r of ['C', 'L', 'R']) for (const e of EVENTS[r]) if (['up', 'down', 'left', 'right', 'spin'].includes(e.type)) placeObstacle(r, e);
   const OBST = { up: 1, down: 1, left: 1, right: 1, spin: 1 };
   const need = e => e.type;   // 求める指の動き
-  const PRE = { up: 9, down: 9, left: 9, right: 9, spin: 12 };   // 合図が出る距離(m)。スローにはしない
+  const PRE = { up: 12, down: 12, left: 12, right: 12, spin: 16 };   // 合図が出る距離(m)。スローにはしない
   const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ', spin: '指で円を描け' };
   const DEATH_MSG = {
     mash: '追いつかれた。', up: 'つまずいた。', down: '丸太に頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', early: '早すぎた。', wrong: '逆に動いた。',
@@ -818,11 +822,8 @@ import * as THREE from 'three';
   let yaw = Math.PI, look = Math.PI, lookSpeed = 6, lat = 0, camY = 0, shake = 0, camRoll = 0, spinYaw = 0;
   let pts = 0, deaths = 0, runTime = 0;
   let popup = null, banner = null, sub = null, deadEv = null, deadWhy = null, flash = 0, leap = null;
-  const TAP_ADD = 0.1;
   const PRE_T = 3.6;
   let tunDark = 0, tunFlick = false;
-  const tapTimes = [];
-  let tapRate = 0, tapClock = 0;
   let extraY = 0;
   let paceLvl = 0, breathT = 0, pitch = 0, alarmCyc = -1, alarmReal = false;
   const ALARM_T = 0.42;   // 警告の点滅・警告音の間隔(秒)
@@ -835,7 +836,7 @@ import * as THREE from 'three';
   function resetRun() {
     s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
     evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
-    gauge = 1; paceLvl = 0; pitch = 0; revived = false; tapTimes.length = 0; tapRate = 0; tapClock = 0; alarmCyc = -1; alarmReal = false;
+    gauge = 1; paceLvl = 0; pitch = 0; revived = false; alarmCyc = -1; alarmReal = false;
     lat = 0; camY = 0; camRoll = 0; spinYaw = 0; pts = 0; deaths = 0; runTime = 0; extraY = 0;
     popup = null; banner = null; sub = null; result = null; newBest = false; leap = null; tunDark = 0; tunFlick = false;
     NU.mode = 'stand'; NU.s = -14; NU.lat = 0; NU.route = 'C'; NU.jy = 0; NU.flip = false; NU.y = 0; nurse.visible = true;
@@ -921,7 +922,7 @@ import * as THREE from 'three';
       for (let i = 0; i < idx; i++) if (evs[i].st === 'ok' && evs[i].type !== 'choice' && !MASHY(evs[i].type)) cp = Math.max(cp, evs[i].s + 5);
       for (let i = idx; i < evs.length; i++) { const q = evs[i]; q.st = 'wait'; delete q.early; delete q.actS; delete q.why; }
     }
-    s = Math.max(0, Math.min(cp, s)); v = 4; gauge = 1; tapTimes.length = 0; tapClock = 0;
+    s = Math.max(0, Math.min(cp, s)); v = 6; gauge = 1;
     cur = null; lat = 0; look = 0; pitch = 0; result = null; extraY = 0; camRoll = 0; spinYaw = 0; leap = null;
     NU.mode = 'run'; NU.route = route || 'C'; NU.flip = false; NU.jy = 0; nurse.visible = true;
     banner = { text: 'ここから再開', t: 0 };
@@ -933,7 +934,7 @@ import * as THREE from 'three';
     if (e.type === 'choice') { e.pick = null; e.tick = 3; sfx.tick(); }
     if (e.type === 'pounce') { e.ring = 0; e.ringT = POUNCE.t0; e.done = 0; e.said = false; e.roared = false; e.side = -1; }
     if (e.type === 'bear') { e.bs = s + 19; e.turn = false; bear3d.visible = true; }
-    if (e.type === 'rush') { AV.on = true; AV.route = route || 'R'; AV.s = s - 19; playBuf('avalanche', { vol: 1.2 }); shake = 0.6; }
+    if (e.type === 'rush') { AV.on = true; AV.route = route || 'R'; AV.s = s - 24; playBuf('avalanche', { vol: 1.2 }); shake = 0.6; }
     if (e.type === 'tunnel') { e.buried = false; }
     if (e.type === 'light') { e.taps = 0; e.go = false; e.s0 = s; e.prog = 0; }
   }
@@ -943,7 +944,6 @@ import * as THREE from 'three';
     audio();
     if (state === 'title') { resetRun(); setState('intro'); return; }
     if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
-    if (state === 'run' && (!cur || MASHY(cur.type))) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 滑っている間はいつも連打(速く叩くほど速く滑る)
     if (state !== 'run' || !cur) return;
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
     if (cur.type === 'light' && cur.go) { cur.taps++; sfx.tap(); }
@@ -1041,8 +1041,9 @@ import * as THREE from 'three';
   function autoplay(dt) {   // 撮影・テスト用の自動操作
     if (state !== 'run') return;
     const e = cur;
-    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
-    const mashing = MASHY(e.type) || (e.type === 'light' && e.go);
+    inp.key = !e || MASHY(e.type);   // 長押しで加速
+    if (!e) return;
+    const mashing = e.type === 'light' && e.go;
     if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
     if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) { if (e.type === 'spin') spinGesture(); else swipe(need(e)); }
     if (e.type === 'pounce') { const rg = pounceRing(e); if (rg && rg.r <= POUNCE.R + 2) press(W / 2, 330); }
@@ -1091,11 +1092,8 @@ import * as THREE from 'three';
     }
     if (state === 'run') {
       runTime += rdt;
-      // 滑る速さ:直近1.2秒のタップ回数で決まる
-      if (!cur || MASHY(cur.type)) tapClock += rdt;
-      while (tapTimes.length && tapTimes[0] < tapClock - 1.2) tapTimes.shift();
-      tapRate = tapTimes.length / Math.min(1.2, Math.max(0.4, tapClock));
-      vTarget = Math.min(11, 5.5 + tapRate * 0.55) + (route ? 0.3 : 0);
+      // 滑る速さ:長押ししている間は加速、離すと減速(ゲージ=スピード)
+      vTarget = 7 + Math.max(0, gauge) * 7.5 + (route ? 0.3 : 0);
       lookSpeed = 6;
       look = 0;
       pitch += (-0.05 - pitch) * Math.min(1, rdt * 6);   // 下り坂を見下ろす
@@ -1158,7 +1156,7 @@ import * as THREE from 'three';
           } else nurse.visible = false;
         } else if (e.type === 'rush') {   // 雪崩:トンネルまで全力で滑る
           vTarget += 0.3;
-          AV.s += rdt * 8.2;
+          AV.s += rdt * 11.5;
           const gap = s - AV.s;
           danger = Math.max(danger, Math.min(1, Math.max(0, 1 - (gap - 1.5) / 14)));
           look = e.t > 0.6 && e.t < 1.3 ? Math.PI : 0;
@@ -1169,7 +1167,7 @@ import * as THREE from 'three';
         } else if (e.type === 'tunnel') {   // トンネルの中で振り返る:入口に雪男 → 雪で埋まる → 光だ
           const T = e.t;
           vTarget = 0; v *= Math.exp(-rdt * 2.4);
-          AV.s = Math.min(AV.s + rdt * 8.2, TUN0 - 5);
+          AV.s = Math.min(AV.s + rdt * 11.5, TUN0 - 5);
           look = T > 0.5 && T < 4.2 ? Math.PI : 0; lookSpeed = 5;
           danger = T < 2.0 ? 0.9 : T < 4.2 ? 0.5 : 0.3;
           if (T < 2.25) { nurse.visible = T > 0.4; NU.route = 'R'; NU.lat = 0; NU.s = TUN0 - 2 + Math.min(1.6, Math.max(0, T - 0.6)) * 1.1; NU.mode = T < 1.1 ? 'stand' : 'walk'; }
@@ -1197,11 +1195,11 @@ import * as THREE from 'three';
       // 滑っている間はゲージが減り続ける
       if (state === 'run' && (!cur || MASHY(cur.type))) {
         const p = Math.min(1, s / PATHS.R.total);
-        const dec = (0.3 + 0.35 * p) * (cur ? 1.1 : 1);
-        if (runTime > 0.5) gauge -= rdt * dec;
+        const dec = (0.45 + 0.4 * p) * (cur ? 1.1 : 1);
+        if (runTime > 0.3) gauge = Math.min(1, gauge + rdt * (holding() ? 0.6 : -dec));
         danger = Math.max(danger, 1 - gauge);
         const lvl = p > 0.78 ? 3 : p > 0.5 ? 2 : p > 0.2 ? 1 : 0;
-        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '全力で連打'][lvl], t: 0 }; }
+        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '絶対に、離すな'][lvl], t: 0 }; }
         if (gauge <= 0) die(cur || { type: 'mash' });
       }
       // 追ってくる雪男(普段は背後の見えない位置)
@@ -1218,7 +1216,7 @@ import * as THREE from 'three';
     if (state === 'ending') {   // トンネルを抜けた:白い光の中へ
       const T = stateT;
       look = 0; lookSpeed = 6; nurse.visible = false; AV.on = false;
-      s = Math.min(TUN1 + 2, s + rdt * 6);
+      s = Math.min(TUN1 + 2, s + rdt * 8);
       if (T > 6.4) finish();
     }
     bear3d.visible = !!(cur && cur.type === 'bear') || (state === 'dead' && deadWhy === 'bear');
@@ -1249,8 +1247,8 @@ import * as THREE from 'three';
     if (ambLoop) ambLoop.g.gain.setTargetAtTime(inside ? 0.05 : state === 'title' ? 0.35 : 0.5, actx.currentTime, 0.3);
     if (skiLoop) {
       const on = state === 'run' && v > 1 && !inside;
-      skiLoop.g.gain.setTargetAtTime(on ? 0.12 + Math.min(1, v / 11) * 0.35 : 0, actx.currentTime, 0.08);
-      skiLoop.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, v / 11) * 0.4, actx.currentTime, 0.1);
+      skiLoop.g.gain.setTargetAtTime(on ? 0.12 + Math.min(1, v / 14) * 0.38 : 0, actx.currentTime, 0.08);
+      skiLoop.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, v / 14) * 0.45, actx.currentTime, 0.1);
     }
     if (avalLoop) {
       const d = s - AV.s, vol = AV.on && !buried ? (state === 'title' || state === 'intro' ? 0.25 : Math.min(1, Math.max(0.15, 1 - d / 40))) : 0;
@@ -1556,17 +1554,20 @@ import * as THREE from 'three';
       if (on) text('DANGER', W / 2, 150, 48, '#ff3b2f', { a: a * 0.8, ls: 6, glow: 'rgba(255,90,60,0.9)' });
       text('雪崩と雪男が、迫ってくる', W / 2, 186, 14, C.ink, { a: a * Math.min(1, ut * 2), w: 600, ls: 2 });
       text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, ut - 0.5) * 3) });
-      text('跳ぶ・しゃがむ・よける・連打・円を描く', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
+      text('長押し・跳ぶ・しゃがむ・よける・円を描く', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
       return;
     }
     if (state === 'run' || state === 'intro') drawEvent(t);
     if (state === 'run' && (!cur || MASHY(cur.type))) {   // 滑っている間:いつも連打
       const g = Math.max(0, gauge), low = g < 0.3;
-      text('タップして、早く', W / 2, 440, 15, low ? C.red : C.ink, { w: 600, ls: 4 });
-      tapIcon(W / 2, 498, t * (1 + paceLvl * 0.6), 1);
+      const held = holding();
+      text(held ? '加速中' : '長押しで、加速', W / 2, 440, 15, held ? C.gold : low ? C.red : C.ink, { w: 600, ls: 4 });
+      ring(W / 2, 498, 32, held ? 1 : 0.6 + Math.sin(t * 6) * 0.3, held ? C.gold : C.ink, held ? 5 : 2);
+      ctx.fillStyle = held ? C.gold : 'rgba(241,239,233,0.85)'; ctx.beginPath(); ctx.arc(W / 2, 498, held ? 21 : 18 + Math.sin(t * 6) * 2, 0, Math.PI * 2); ctx.fill();
+      text(held ? '加速' : '長押し', W / 2, 499, 11, '#111', { w: 800 });
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
       ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
-      text('距離', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
+      text('スピード', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
       text(L('ペース') + ' ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
     }
     if (popup) {

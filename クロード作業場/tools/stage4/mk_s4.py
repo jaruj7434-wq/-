@@ -19,7 +19,7 @@ EN = r"""  const EN = {
     'ペースが上がる': 'PICK UP THE PACE', 'もっと速く': 'FASTER', '全力で連打': 'TAP FOR YOUR LIFE',
     '雪山': 'Snow Mountain', '― 第四夜 ―': '— Night Four —', '一度でもミスしたら、終わり。': 'One mistake, and it is over.',
     'タップでスタート': 'Tap to start', '音が出ます。イヤホン推奨': 'Sound on. Headphones recommended.', '吹雪の山頂': 'A blizzard. The summit.',
-    '……何か、いる': '...something is there', '雪崩と雪男が、迫ってくる': 'An avalanche. And something white.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '跳ぶ・しゃがむ・よける・連打・円を描く': 'Jump · Duck · Dodge · Tap · Circle',
+    '……何か、いる': '...something is there', '雪崩と雪男が、迫ってくる': 'An avalanche. And something white.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '長押し・跳ぶ・しゃがむ・よける・円を描く': 'Hold · Jump · Duck · Dodge · Circle', '長押しで、加速': 'Hold to speed up', '加速中': 'SPEEDING', '加速': 'GO', '長押し': 'HOLD', 'スピード': 'Speed', '絶対に、離すな': 'DO NOT LET GO',
     'タップして、早く': 'Tap, fast', '距離': 'Distance', 'ペース': 'Pace', '今': 'NOW',
     '……横に、いる': '...it is right beside me', '……熊！？': '...a bear!?', '……雪崩だ': '...avalanche', '……来る': '...here it comes', '……埋まった': '...buried', '……光だ': '...light',
     'タップ！': 'TAP!', '2回タップでかわせ': 'Tap twice to dodge', '限界まで、連打': 'Tap like your life depends on it', '出口': 'Exit',

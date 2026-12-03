@@ -77,8 +77,11 @@
 
   // ---------- コース(上から見た滑る道順) ----------
   // 山頂 → 南へ滑る → 少し右へ → 分かれ道:左は林のコース(熊)、右はリフトのコース → トンネル
-  const COMMON = [[0, 0], [0, -60], [14, -110], [14, -175]];
-  const ROUTE = { L: [[-6, -215], [-6, -261]], R: [[34, -215], [34, -351]] };
+  // スピードが上がったぶん、全体を 1.4 倍に広げて障害物の間隔を空ける
+  const K = 1.4;
+  const TZ0 = -427, TZ1 = TZ0 - 40;   // トンネルの入口・出口(z)
+  const COMMON = [[0, 0], [0, -60], [14, -110], [14, -175]].map(([x, z]) => [x * K, z * K]);
+  const ROUTE = { L: [[-6 * K, -215 * K], [-6 * K, -261 * K]], R: [[34 * K, -215 * K], [34 * K, TZ1 - 6]] };
   const ROUTE_NAME = { L: '林のコースへ', R: 'リフトのコースへ' };
   function makePath(pts) {
     const segs = []; let total = 0;
@@ -99,10 +102,11 @@
     const a = rawPos(P, s - 3), b = rawPos(P, s), c = rawPos(P, s + 3);
     return { x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3, dx: b.dx, dz: b.dz };
   }
-  const BRANCH_S = 176.9;          // 分かれ道
-  const TUN0 = 221.6 + 90;         // トンネルの入口(z=-305)
-  const TUN1 = 221.6 + 130;        // トンネルの出口(z=-345)
-  const TX = 34, TZ0 = -305, TZ1 = -345, TW = 3.6, TH = 4.6;   // トンネルの中心・幅の半分・高さ
+  const BRANCH_S = PATHS.C.segs[2].s0 + PATHS.C.segs[2].len;   // 分かれ道
+  const segT = PATHS.R.segs[PATHS.R.segs.length - 1];
+  const TUN0 = segT.s0 + (segT.az - TZ0);   // トンネルの入口
+  const TUN1 = TUN0 + 40;                   // トンネルの出口
+  const TX = 34 * K, TW = 3.6, TH = 4.6;   // トンネルの中心・幅の半分・高さ
   const inTunnel = (x, z) => Math.abs(x - TX) < TW + 0.5 && z < TZ0 + 0.3 && z > TZ1 - 1;
 
   // ---------- 部品 ----------
@@ -121,7 +125,7 @@
   sky.position.y = 100; sky.renderOrder = -1; scene.add(sky);
   M.sky.map.repeat.set(4, 1);
   // 一面の雪
-  plane(1200, 1200, texRepeat(M.snow, 160, 160), 20, 0, -160);
+  plane(1700, 1700, texRepeat(M.snow, 220, 220), 30, 0, -240);
 
   // ---------- 木(切り抜き写真を十字に組んだ板。1回の描画でまとめて出す) ----------
   const treeMat = new THREE.MeshLambertMaterial({ map: T2.tree, alphaTest: 0.5, side: THREE.DoubleSide });
@@ -140,11 +144,11 @@
   {
     const r = rng(77), mats = [];
     const tmp = new THREE.Object3D();
-    for (let i = 0; i < 6000 && mats.length < 2600; i++) {
-      const x = -70 + r() * 160, z = 40 - r() * 400;
+    for (let i = 0; i < 9000 && mats.length < 3800; i++) {
+      const x = -90 + r() * 220, z = 50 - r() * 560;
       if (x > TX - 40 && x < TX + 40 && z < TZ0 + 2) continue;   // トンネルのある山の中
       const d = pathDist(x, z, segsAll), df = pathDist(x, z, forestSegs);
-      const inForest = df < 18 && z < -175;
+      const inForest = df < 18 && z < -175 * K;
       const minD = inForest ? 3.6 : 6.5;
       if (d < minD || d > 60) continue;
       if (!inForest && r() < 0.55 + Math.min(0.35, d / 120)) continue;
@@ -164,8 +168,8 @@
   const liftMat = new THREE.MeshLambertMaterial({ map: T2.lift, alphaTest: 0.5, side: THREE.DoubleSide });
   {
     const tops = [];
-    const pathX = z => z > -60 ? 0 : z > -110 ? (-60 - z) * 0.28 : z > -175 ? 14 : z > -215 ? 14 + (-175 - z) * 0.5 : TX;
-    for (let z = -92; z > -300; z -= 22) {
+    const pathX = z => { for (const g of PATHS.R.segs) { const z1 = g.az + g.dz * g.len; if (z <= g.az && z >= z1) return g.ax + g.dx * ((g.az - z) / -g.dz); } return TX; };
+    for (let z = -92 * K; z > TZ0 + 4; z -= 26) {
       const x = pathX(z) + 7.5;
       const h = 12, w = h * 0.56;
       for (const k of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), liftMat); m.position.set(x, h / 2, z); m.rotation.y = k + 0.2; scene.add(m); }

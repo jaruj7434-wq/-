@@ -8,7 +8,7 @@
       for (let i = 0; i < idx; i++) if (evs[i].st === 'ok' && evs[i].type !== 'choice' && !MASHY(evs[i].type)) cp = Math.max(cp, evs[i].s + 5);
       for (let i = idx; i < evs.length; i++) { const q = evs[i]; q.st = 'wait'; delete q.early; delete q.actS; delete q.why; }
     }
-    s = Math.max(0, Math.min(cp, s)); v = 4; gauge = 1; tapTimes.length = 0; tapClock = 0;
+    s = Math.max(0, Math.min(cp, s)); v = 6; gauge = 1;
     cur = null; lat = 0; look = 0; pitch = 0; result = null; extraY = 0; camRoll = 0; spinYaw = 0; leap = null;
     NU.mode = 'run'; NU.route = route || 'C'; NU.flip = false; NU.jy = 0; nurse.visible = true;
     banner = { text: 'ここから再開', t: 0 };
@@ -20,7 +20,7 @@
     if (e.type === 'choice') { e.pick = null; e.tick = 3; sfx.tick(); }
     if (e.type === 'pounce') { e.ring = 0; e.ringT = POUNCE.t0; e.done = 0; e.said = false; e.roared = false; e.side = -1; }
     if (e.type === 'bear') { e.bs = s + 19; e.turn = false; bear3d.visible = true; }
-    if (e.type === 'rush') { AV.on = true; AV.route = route || 'R'; AV.s = s - 19; playBuf('avalanche', { vol: 1.2 }); shake = 0.6; }
+    if (e.type === 'rush') { AV.on = true; AV.route = route || 'R'; AV.s = s - 24; playBuf('avalanche', { vol: 1.2 }); shake = 0.6; }
     if (e.type === 'tunnel') { e.buried = false; }
     if (e.type === 'light') { e.taps = 0; e.go = false; e.s0 = s; e.prog = 0; }
   }
@@ -30,7 +30,6 @@
     audio();
     if (state === 'title') { resetRun(); setState('intro'); return; }
     if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
-    if (state === 'run' && (!cur || MASHY(cur.type))) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 滑っている間はいつも連打(速く叩くほど速く滑る)
     if (state !== 'run' || !cur) return;
     if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
     if (cur.type === 'light' && cur.go) { cur.taps++; sfx.tap(); }
@@ -128,8 +127,9 @@
   function autoplay(dt) {   // 撮影・テスト用の自動操作
     if (state !== 'run') return;
     const e = cur;
-    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
-    const mashing = MASHY(e.type) || (e.type === 'light' && e.go);
+    inp.key = !e || MASHY(e.type);   // 長押しで加速
+    if (!e) return;
+    const mashing = e.type === 'light' && e.go;
     if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
     if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) { if (e.type === 'spin') spinGesture(); else swipe(need(e)); }
     if (e.type === 'pounce') { const rg = pounceRing(e); if (rg && rg.r <= POUNCE.R + 2) press(W / 2, 330); }
@@ -178,11 +178,8 @@
     }
     if (state === 'run') {
       runTime += rdt;
-      // 滑る速さ:直近1.2秒のタップ回数で決まる
-      if (!cur || MASHY(cur.type)) tapClock += rdt;
-      while (tapTimes.length && tapTimes[0] < tapClock - 1.2) tapTimes.shift();
-      tapRate = tapTimes.length / Math.min(1.2, Math.max(0.4, tapClock));
-      vTarget = Math.min(11, 5.5 + tapRate * 0.55) + (route ? 0.3 : 0);
+      // 滑る速さ:長押ししている間は加速、離すと減速(ゲージ=スピード)
+      vTarget = 7 + Math.max(0, gauge) * 7.5 + (route ? 0.3 : 0);
       lookSpeed = 6;
       look = 0;
       pitch += (-0.05 - pitch) * Math.min(1, rdt * 6);   // 下り坂を見下ろす
@@ -245,7 +242,7 @@
           } else nurse.visible = false;
         } else if (e.type === 'rush') {   // 雪崩:トンネルまで全力で滑る
           vTarget += 0.3;
-          AV.s += rdt * 8.2;
+          AV.s += rdt * 11.5;
           const gap = s - AV.s;
           danger = Math.max(danger, Math.min(1, Math.max(0, 1 - (gap - 1.5) / 14)));
           look = e.t > 0.6 && e.t < 1.3 ? Math.PI : 0;
@@ -256,7 +253,7 @@
         } else if (e.type === 'tunnel') {   // トンネルの中で振り返る:入口に雪男 → 雪で埋まる → 光だ
           const T = e.t;
           vTarget = 0; v *= Math.exp(-rdt * 2.4);
-          AV.s = Math.min(AV.s + rdt * 8.2, TUN0 - 5);
+          AV.s = Math.min(AV.s + rdt * 11.5, TUN0 - 5);
           look = T > 0.5 && T < 4.2 ? Math.PI : 0; lookSpeed = 5;
           danger = T < 2.0 ? 0.9 : T < 4.2 ? 0.5 : 0.3;
           if (T < 2.25) { nurse.visible = T > 0.4; NU.route = 'R'; NU.lat = 0; NU.s = TUN0 - 2 + Math.min(1.6, Math.max(0, T - 0.6)) * 1.1; NU.mode = T < 1.1 ? 'stand' : 'walk'; }
@@ -284,11 +281,11 @@
       // 滑っている間はゲージが減り続ける
       if (state === 'run' && (!cur || MASHY(cur.type))) {
         const p = Math.min(1, s / PATHS.R.total);
-        const dec = (0.3 + 0.35 * p) * (cur ? 1.1 : 1);
-        if (runTime > 0.5) gauge -= rdt * dec;
+        const dec = (0.45 + 0.4 * p) * (cur ? 1.1 : 1);
+        if (runTime > 0.3) gauge = Math.min(1, gauge + rdt * (holding() ? 0.6 : -dec));
         danger = Math.max(danger, 1 - gauge);
         const lvl = p > 0.78 ? 3 : p > 0.5 ? 2 : p > 0.2 ? 1 : 0;
-        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '全力で連打'][lvl], t: 0 }; }
+        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '絶対に、離すな'][lvl], t: 0 }; }
         if (gauge <= 0) die(cur || { type: 'mash' });
       }
       // 追ってくる雪男(普段は背後の見えない位置)
@@ -305,7 +302,7 @@
     if (state === 'ending') {   // トンネルを抜けた:白い光の中へ
       const T = stateT;
       look = 0; lookSpeed = 6; nurse.visible = false; AV.on = false;
-      s = Math.min(TUN1 + 2, s + rdt * 6);
+      s = Math.min(TUN1 + 2, s + rdt * 8);
       if (T > 6.4) finish();
     }
     bear3d.visible = !!(cur && cur.type === 'bear') || (state === 'dead' && deadWhy === 'bear');
@@ -336,8 +333,8 @@
     if (ambLoop) ambLoop.g.gain.setTargetAtTime(inside ? 0.05 : state === 'title' ? 0.35 : 0.5, actx.currentTime, 0.3);
     if (skiLoop) {
       const on = state === 'run' && v > 1 && !inside;
-      skiLoop.g.gain.setTargetAtTime(on ? 0.12 + Math.min(1, v / 11) * 0.35 : 0, actx.currentTime, 0.08);
-      skiLoop.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, v / 11) * 0.4, actx.currentTime, 0.1);
+      skiLoop.g.gain.setTargetAtTime(on ? 0.12 + Math.min(1, v / 14) * 0.38 : 0, actx.currentTime, 0.08);
+      skiLoop.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, v / 14) * 0.45, actx.currentTime, 0.1);
     }
     if (avalLoop) {
       const d = s - AV.s, vol = AV.on && !buried ? (state === 'title' || state === 'intro' ? 0.25 : Math.min(1, Math.max(0.15, 1 - d / 40))) : 0;

@@ -100,17 +100,20 @@
       if (on) text('DANGER', W / 2, 150, 48, '#ff3b2f', { a: a * 0.8, ls: 6, glow: 'rgba(255,90,60,0.9)' });
       text('雪崩と雪男が、迫ってくる', W / 2, 186, 14, C.ink, { a: a * Math.min(1, ut * 2), w: 600, ls: 2 });
       text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, ut - 0.5) * 3) });
-      text('跳ぶ・しゃがむ・よける・連打・円を描く', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
+      text('長押し・跳ぶ・しゃがむ・よける・円を描く', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
       return;
     }
     if (state === 'run' || state === 'intro') drawEvent(t);
     if (state === 'run' && (!cur || MASHY(cur.type))) {   // 滑っている間:いつも連打
       const g = Math.max(0, gauge), low = g < 0.3;
-      text('タップして、早く', W / 2, 440, 15, low ? C.red : C.ink, { w: 600, ls: 4 });
-      tapIcon(W / 2, 498, t * (1 + paceLvl * 0.6), 1);
+      const held = holding();
+      text(held ? '加速中' : '長押しで、加速', W / 2, 440, 15, held ? C.gold : low ? C.red : C.ink, { w: 600, ls: 4 });
+      ring(W / 2, 498, 32, held ? 1 : 0.6 + Math.sin(t * 6) * 0.3, held ? C.gold : C.ink, held ? 5 : 2);
+      ctx.fillStyle = held ? C.gold : 'rgba(241,239,233,0.85)'; ctx.beginPath(); ctx.arc(W / 2, 498, held ? 21 : 18 + Math.sin(t * 6) * 2, 0, Math.PI * 2); ctx.fill();
+      text(held ? '加速' : '長押し', W / 2, 499, 11, '#111', { w: 800 });
       ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
       ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
-      text('距離', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
+      text('スピード', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
       text(L('ペース') + ' ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
     }
     if (popup) {
