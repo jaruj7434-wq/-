@@ -141,6 +141,14 @@ a.stage:hover .stage-img img { transform: scale(1.05); filter: brightness(1); }
   .rise { opacity: 1; transform: none; }
 }
 
+/* PC・タブレット:遊べるステージは3列、近日公開は残りの幅に横長で並べ、1枚だけ余らないようにする */
+@media (min-width: 601px) {
+  .stages { grid-template-columns: repeat(6, 1fr); }
+  .stage { grid-column: span 2; }
+  .stages > .locked { grid-column: span 3; display: grid; grid-template-columns: 1fr 1.4fr; }
+  .locked .stage-img { aspect-ratio: auto; min-height: 220px; }
+}
+
 /* スマホ:遊べるステージは大きく、近日公開は2列に */
 @media (max-width: 600px) {
   .stages { grid-template-columns: 1fr 1fr; gap: 12px; }

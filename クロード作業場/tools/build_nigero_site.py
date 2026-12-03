@@ -44,8 +44,16 @@ STAGES = [
         "hint": "巨大な岩が、迫っている。", "time": "約1分",
         "difficulty": 3, "clear_rate": 61,
     },
-    {"slug": "stage3", "night": "第三夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
-    {"slug": "stage4", "night": "第四夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
+    {
+        "slug": "stage3", "night": "第三夜", "title": "深夜コンビニ", "en": "Midnight Konbini",
+        "playable": True, "src": "src/stage3/index.html",
+        "extra_dirs": ["src/stage3/tex", "src/stage3/snd"],
+        "img": "img/stage3.jpg", "best_key": "tousou-konbini-best",
+        "hint": "店員の目が、笑っていない。", "time": "約1分",
+        "difficulty": 5, "clear_rate": 18,
+    },
+    {"slug": "stage4", "night": "第四夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
+    {"slug": "stage5", "night": "第五夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
 ]
 
 esc = html.escape

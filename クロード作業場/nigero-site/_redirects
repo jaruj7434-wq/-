@@ -2,5 +2,7 @@
 /stage1/ /play/stage1/ 301
 /stage2 /play/stage2/ 301
 /stage2/ /play/stage2/ 301
+/stage3 /play/stage3/ 301
+/stage3/ /play/stage3/ 301
 /play /play/stage1/ 302
 /play/ /play/stage1/ 302
