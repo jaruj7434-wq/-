@@ -100,7 +100,7 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
 export function handDemo(camera, B, introBeats, { W, H }) {
   const A = H / W; // 画面の縦横比(横=1 の座標系)
   const hand = M.makeHand({ fingerOnly: true });
-  const S = 0.62; // 指の太さ ≒ 0.165*2*S = 画面幅の約2割
+  const S = 0.8; // 指の太さ ≒ 0.165*2*S = 画面幅の約2.6割(参考動画の腕の太さ)
   hand.scale.setScalar(S);
   const tilt = new THREE.Group(); // 爪が見えるように少しだけ寝かせる
   tilt.rotation.y = -0.25;
