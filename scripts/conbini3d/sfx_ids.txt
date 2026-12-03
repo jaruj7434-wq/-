@@ -1,0 +1,25 @@
+# Epidemic Sound (via Higgsfield download_sound_effect) - conbini_escape_v1 用に新規ダウンロード
+drone   epidemic_sound:ec981264-7bae-448a-8df4-db0a4d273f8b
+tension epidemic_sound:9aa5c7ef-f4c1-4a01-951a-0c95b180af8c
+store   epidemic_sound:0ee89b3b-640d-4bce-84d4-c7d2e5fca115
+chime   epidemic_sound:9affb016-54d1-4d2f-930b-b18c04a574be
+street  epidemic_sound:f92d8d67-fcbc-45ef-9ee8-6f68f55b6f6f
+steps   epidemic_sound:e8a5c137-4c7d-4937-9586-790abdd8b3a1
+bike    epidemic_sound:013ac355-81cc-453f-8339-485624091631
+brake   epidemic_sound:bbe3fa7b-13b3-4f45-8fa3-776df4bad59e
+crash   epidemic_sound:1dd79bdf-0c1c-4ee0-9e5b-edc0b43dfe30
+cat     epidemic_sound:a6ba1def-9b4c-4853-9abe-faec97bc86d9
+punch   epidemic_sound:131d6755-aadd-4242-85af-ab785e113569
+box     epidemic_sound:ba5ec224-af75-4893-abb7-7c95439fe4b7
+freezer epidemic_sound:53685afb-be0b-45d2-8611-f40dffd57066
+knock   epidemic_sound:33784584-ea09-42e7-93b8-673db4391b33
+duct    epidemic_sound:0b27768a-d962-4030-8b65-5d6868c4770a
+roof    epidemic_sound:d7a09f94-ced5-46e1-b995-2568f8f6fc46
+heart   epidemic_sound:bd398989-bf31-42ce-8695-7bcd5b2edbeb
+rewind  epidemic_sound:a5e859a8-50e9-406a-bc5b-851d658b9ce0
+sting   epidemic_sound:3c7e0fbe-d5ad-424d-9e1f-9d5c1309c02d
+bell    epidemic_sound:153e7fc9-d327-4bfa-8785-485b6208589d
+ending  epidemic_sound:499b79e3-06f4-43b7-bbd9-4e0b2153e252
+lock    epidemic_sound:96f1a283-0047-4997-b7eb-37f101695509
+whoosh  epidemic_sound:c9829aea-1aba-4cb4-8a46-de5a7f42dd18
+failhit epidemic_sound:271e6592-1aed-4f3c-ab4e-f68944d88797
