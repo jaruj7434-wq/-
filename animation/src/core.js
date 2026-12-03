@@ -97,7 +97,7 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
 // ・下: 指先 (36%, 80%)、指はほぼ水平 / 上: 指先 (45%, 35%)、指は左上へ約38度
 // ・各拍の位置でピタッと止まり、拍の頭で約0.18秒かけて移動(少しだけ行き過ぎて戻る)
 // 手は透明キャンバスに画面座標の正投影で描き、CSS で白いフチを付ける。偶数拍=上、奇数拍=下。
-export function handDemo(camera, B, introBeats, { W, H }) {
+export function handDemo(camera, B, introBeats, { W, H, returnAt = null }) {
   const A = H / W; // 画面の縦横比(横=1 の座標系)
   const hand = M.makeHand({ fingerOnly: true });
   const S = 0.8; // 指の太さ ≒ 0.165*2*S = 画面幅の約2.6割(参考動画の腕の太さ)
@@ -159,6 +159,7 @@ export function handDemo(camera, B, introBeats, { W, H }) {
     level,
     update(t) {
       out = ease(clamp01((t - introBeats * B) / 0.3));
+      if (returnAt != null && t >= returnAt - 0.3) out = 1 - ease(clamp01((t - (returnAt - 0.3)) / 0.3)); // 最後にもう一度出てくる
       lv = level(t);
     },
     screen() {

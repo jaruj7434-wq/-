@@ -27,6 +27,7 @@ node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書�
 |---|---|---|
 | `ep01_animal_beat` | りんご・風船・トランポリンの3シーン(上で何か起きて下で着地) | `prompts/finger_rhythm/ep01_animal_beat.md` |
 | `ep02_tower` | テンポ一定で4場面(もちつき → 氷上つり → びっくり箱 → 花火)。冒頭は人間の指の見本 | `prompts/finger_rhythm/ep02_tower.md` |
+| `ep03_dopagaki` | ドパガキの日常(帰宅 → ゲーム⇔スマホ → お母さん激怒 → 宿題…)。人間の子ども・日本語の文字。オチはスマホの中 | `prompts/finger_rhythm/ep03_dopagaki.md` |
 
 ## 新しいエピソードの作り方
 
@@ -53,6 +54,7 @@ node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書�
 ## ファイル
 
 - `src/models.js` — 動物(ねこ・うさぎ・パンダ・ひよこ・ぶた・いぬ)、木、風船、トランポリン、月、UFO などのモデル
+- `src/kid.js` — EP03 用の人間キャラ(子ども・お母さん、表情の切り替え)と家の小物
 - `src/core.js` — エピソード共通のしくみ(描画準備、イージング、カメラの段取り、手の見本)
 - `src/main.js` — `?ep=` で指定されたエピソードを読み込む
 - `src/episodes/*.js` — 各エピソードの中身。`window.renderAt(t)` で任意の時刻を描画

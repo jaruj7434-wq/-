@@ -273,7 +273,52 @@ def thud():
     return np.sin(2 * np.pi * (45 + 60 * np.exp(-t * 12)) * t) * np.exp(-t * 4) * 1.3 + bandpass(rng.standard_normal(len(t)), 100, 1500) * np.exp(-t * 6) * 0.5
 
 
+# ---------- EP03 用 ----------
+def door():
+    t = tt(0.6)
+    crack = bandpass(rng.standard_normal(len(t)), 300, 5000) * np.exp(-t * 30) * 0.9
+    return thud()[: len(t)] * 0.8 + crack
+
+
+def bleep():
+    out = np.zeros(int(0.3 * SR))
+    for i, n in enumerate([84, 88, 91]):
+        t = tt(0.09)
+        sq = np.sign(np.sin(2 * np.pi * hz(n) * t)) * np.exp(-t * 18) * 0.35
+        add_i = int(i * 0.06 * SR)
+        out[add_i:add_i + len(sq)] += sq[: len(out) - add_i]
+    return out
+
+
+def swipe():
+    t = tt(0.16)
+    env = np.sin(np.pi * t / 0.16) ** 2
+    f = 2500 + 5000 * t / 0.16
+    return bandpass(rng.standard_normal(len(t)), 2500, 9000) * env * 0.8 + np.sin(2 * np.pi * np.cumsum(f) / SR) * env * 0.08
+
+
+def angry():
+    t = tt(0.42)
+    f = 150 + 20 * np.sin(2 * np.pi * 9 * t)
+    ph = np.cumsum(f) / SR
+    saw = 2 * (ph % 1) - 1
+    env = np.clip(t / 0.02, 0, 1) * np.exp(-t * 3)
+    return np.tanh(saw * 3) * env * 0.5
+
+
+def slam():
+    t = tt(0.3)
+    return bandpass(rng.standard_normal(len(t)), 300, 6000) * np.exp(-t * 35) * 1.1 + np.sin(2 * np.pi * (90 + 60 * np.exp(-t * 30)) * t) * np.exp(-t * 18)
+
+
 SFX = {
+    "door": lambda e: (door(), 0.8),
+    "bleep": lambda e: (bleep(), 0.5),
+    "swipe": lambda e: (swipe(), 0.55),
+    "angry": lambda e: (angry(), 0.55),
+    "slam": lambda e: (slam(), 0.75),
+    "sparkle": lambda e: (arpeggio([84, 88, 91, 96], 0.04, 0.4), 0.3),
+    "fin": lambda e: (arpeggio([72, 76, 79, 84, 88, 91], 0.08, 1.2), 0.55),
     "pettan": lambda e: (pettan(e.get("n", 0)), 0.75),
     "yank": lambda e: (yank(), 0.5),
     "thud": lambda e: (thud(), 0.8),
