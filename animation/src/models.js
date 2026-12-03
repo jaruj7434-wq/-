@@ -963,3 +963,260 @@ export function makeLauncher() {
   g.userData.tube = tube;
   return g;
 }
+
+// ---------- 冒頭の見本:人間の手(人差し指を立てた手の甲側) ----------
+// 指は回転体(Lathe)で1本のなめらかな形にし、関節のふくらみ・しわ・爪で「指らしさ」を出す
+export function makeHand() {
+  const skin = new THREE.MeshPhysicalMaterial({ color: 0xf2c0a2, roughness: 0.5, metalness: 0, sheen: 0.6, sheenColor: new THREE.Color(0xffd9c8), sheenRoughness: 0.6 });
+  const blush = new THREE.MeshPhysicalMaterial({ color: 0xeaa58c, roughness: 0.55, transparent: true, opacity: 0.55, depthWrite: false });
+  const nailMat = new THREE.MeshPhysicalMaterial({ color: 0xf7d6cf, roughness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+  const nailTip = new THREE.MeshPhysicalMaterial({ color: 0xfff4f0, roughness: 0.2, clearcoat: 0.6 });
+  const crease = new THREE.MeshStandardMaterial({ color: 0xc98a70, roughness: 0.8 });
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x3f6fc4, roughness: 0.9 });
+  const g = new THREE.Group();
+  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+
+  // 人差し指:根元 → 第2関節 → 第1関節 → 指先 を1本の輪郭で
+  const prof = [[0.0, -0.05], [0.165, -0.05], [0.168, 0.15], [0.158, 0.4], [0.163, 0.58], [0.15, 0.75], [0.148, 0.95], [0.152, 1.06], [0.142, 1.2], [0.13, 1.36], [0.11, 1.47], [0.075, 1.55], [0.0, 1.59]];
+  const pts = [];
+  for (let i = 0; i < prof.length - 1; i++) {
+    const [r0, y0] = prof[i], [r1, y1] = prof[i + 1];
+    for (let k = 0; k < 4; k++) { const s = k / 4; pts.push(new THREE.Vector2(r0 + (r1 - r0) * s, y0 + (y1 - y0) * s)); }
+  }
+  pts.push(new THREE.Vector2(0, 1.59));
+  const fingerGeo = new THREE.LatheGeometry(pts, 48);
+  fingerGeo.computeVertexNormals();
+  const IX = -0.28;
+  const finger = add(new THREE.Mesh(fingerGeo, skin), IX, 0.0, 0.02);
+  finger.scale.z = 0.86;
+  // 関節のしわ(手の甲側)
+  for (const [y, w] of [[0.58, 0.11], [0.62, 0.09], [1.06, 0.1], [1.1, 0.08]]) {
+    const c = add(new THREE.Mesh(new THREE.TorusGeometry(w, 0.007, 4, 20, Math.PI * 0.6), crease), IX, y, 0.13);
+    c.rotation.z = Math.PI * 1.2;
+    c.scale.y = 0.3;
+  }
+  // 指先・関節のほんのり赤み
+  for (const [y, sc] of [[1.42, 0.13], [0.58, 0.14], [1.06, 0.13]]) {
+    const b = add(new THREE.Mesh(new THREE.SphereGeometry(sc, 20, 12), blush), IX, y, 0.06);
+    b.scale.set(1, 0.8, 0.6);
+  }
+  // 爪
+  const nail = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 20), nailMat), IX, 1.38, 0.112);
+  nail.scale.set(1.0, 1.5, 0.3);
+  nail.rotation.x = -0.12;
+  const tip = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 12), nailTip), IX, 1.51, 0.095);
+  tip.scale.set(0.9, 0.38, 0.28);
+
+  // 手の甲 + 握ったこぶし(1つのなめらかな塊に)
+  const back = add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 48, 32), skin), 0.1, -0.5, -0.02);
+  back.scale.set(1.0, 1.0, 0.52);
+  const fist = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.72, 12, 32), skin), 0.17, -0.06, -0.08);
+  fist.rotation.z = Math.PI / 2 + 0.12;
+  fist.scale.set(1, 1, 1.25);
+  // こぶしの山(中指・薬指・小指の付け根)
+  [[-0.02, 0.07, 0.15], [0.24, 0.03, 0.145], [0.48, -0.06, 0.13]].forEach(([x, y, r]) => {
+    const k = add(new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), skin), x, y, 0.08);
+    k.scale.set(1, 0.85, 0.9);
+  });
+  // 指のすき間の線
+  [0.11, 0.36].forEach((x) => {
+    const l = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.18, 2, 6), crease), x, -0.05, 0.2);
+    l.rotation.z = 0.1;
+  });
+  // 人差し指の付け根のこぶし
+  const ik = add(new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 20), skin), IX, 0.02, 0.06);
+  ik.scale.set(1, 0.85, 0.9);
+  // 親指(こぶしの前側に添える:手の甲側からは付け根だけ見える)
+  const thumbProf = [[0, -0.02], [0.17, -0.02], [0.17, 0.25], [0.155, 0.45], [0.15, 0.6], [0.12, 0.72], [0.07, 0.79], [0, 0.81]].map(([r, y]) => new THREE.Vector2(r, y));
+  const thumb = add(new THREE.Mesh(new THREE.LatheGeometry(thumbProf, 40), skin), -0.42, -0.78, -0.16);
+  thumb.rotation.set(0, 0, -0.9);
+  thumb.scale.z = 0.85;
+  const thBase = add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 28, 20), skin), -0.38, -0.72, -0.02);
+  thBase.scale.set(0.9, 1.2, 0.7);
+  // 手首〜腕
+  const wrist = add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.43, 1.0, 40), skin), 0.1, -1.3, -0.04);
+  wrist.scale.z = 0.62;
+  const arm = add(new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.5, 2.6, 40), skin), 0.1, -2.9, -0.04);
+  arm.scale.z = 0.7;
+  // そで
+  const sleeve = add(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 3.0, 40), sleeveMat), 0.1, -3.45, -0.04);
+  sleeve.scale.z = 0.8;
+  for (let i = 0; i < 7; i++) {
+    const rib = add(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.03, 8, 40), sleeveMat), 0.1, -1.98 - i * 0.065, -0.04);
+    rib.rotation.x = Math.PI / 2;
+    rib.scale.set(1, 0.8, 1);
+  }
+  g.userData.tipLocal = new THREE.Vector3(IX, 1.6, 0.02);
+  return g;
+}
+
+// ---------- もちつき ----------
+export function makeMortar() {
+  const g = new THREE.Group();
+  const body = part(new THREE.CylinderGeometry(0.95, 0.8, 1.0, 32), 0x9b6a3f, { outline: 0.03 });
+  body.position.y = 0.5;
+  g.add(body);
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.02, 32), toon(0x6b4426));
+  inner.position.y = 1.005;
+  g.add(inner);
+  const rim = part(new THREE.TorusGeometry(0.86, 0.09, 8, 32), 0xb57e4c, { outline: 0.08 });
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 1.0;
+  g.add(rim);
+  for (let i = 0; i < 2; i++) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.9 - i * 0.06, 0.03, 6, 32), toon(0x7a5030));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.3 + i * 0.4;
+    g.add(band);
+  }
+  return g;
+}
+
+export function makeMallet() {
+  const g = new THREE.Group(); // 原点=にぎり、+Y 方向に柄がのびる
+  const handle = part(new THREE.CylinderGeometry(0.055, 0.06, 1.3, 10), 0xc9925a, { outline: 0.15 });
+  handle.position.y = 0.6;
+  g.add(handle);
+  const head = part(new THREE.CylinderGeometry(0.27, 0.27, 0.78, 24), 0xb57e4c, { outline: 0.05 });
+  head.rotation.z = Math.PI / 2;
+  head.position.y = 1.3;
+  g.add(head);
+  for (const s of [-1, 1]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 6, 24), toon(0x7a5030));
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(s * 0.32, 1.3, 0);
+    g.add(ring);
+  }
+  return g;
+}
+
+// ふわふわ落ちる粒(花びら・雪)
+export function makeFalling({ n = 160, color = 0xffc0d9, size = 0.18, w = 14, h = 16, d = 8, speed = 0.8, seed = 1 } = {}) {
+  const r = rng(seed);
+  const base = Array.from({ length: n }, () => [r() * w - w / 2, r() * h, r() * d - d / 2 + 1, r() * 6.28]);
+  const pos = new Float32Array(n * 3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color, size, map: DOT, transparent: true, depthWrite: false, fog: false });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.update = (t, y0 = 0) => {
+    base.forEach(([x, y, z, ph], i) => {
+      const yy = (((y - t * speed) % h) + h) % h;
+      pos.set([x + Math.sin(t * 1.3 + ph) * 0.35, y0 + yy, z + Math.cos(t + ph) * 0.2], i * 3);
+    });
+    geo.attributes.position.needsUpdate = true;
+  };
+  return pts;
+}
+
+// ---------- 氷上つり ----------
+export function makePine(h = 3, seed = 1) {
+  const g = new THREE.Group();
+  const trunk = part(new THREE.CylinderGeometry(0.12, 0.16, 0.6, 8), 0x7a5030, { outline: 0.05 });
+  trunk.position.y = 0.3;
+  g.add(trunk);
+  for (let i = 0; i < 3; i++) {
+    const rr = (1 - i * 0.25) * h * 0.33;
+    const y = 0.5 + i * h * 0.27;
+    const c = part(new THREE.ConeGeometry(rr, h * 0.42, 10), 0x2f7d4f, { outline: 0.03 });
+    c.position.y = y + h * 0.21;
+    g.add(c);
+    const snow = new THREE.Mesh(new THREE.ConeGeometry(rr * 0.55, h * 0.2, 10), toon(0xffffff));
+    snow.position.y = y + h * 0.33;
+    g.add(snow);
+  }
+  return g;
+}
+
+export function makeBeanie(color = 0xff5a6e) {
+  const g = new THREE.Group();
+  const cap = part(new THREE.SphereGeometry(0.62, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), color, { outline: 0.05 });
+  cap.scale.y = 0.8;
+  g.add(cap);
+  const band = part(new THREE.TorusGeometry(0.6, 0.11, 10, 32), 0xffffff, { outline: 0.06 });
+  band.rotation.x = Math.PI / 2;
+  g.add(band);
+  const pom = part(new THREE.SphereGeometry(0.17, 16, 12), 0xffffff, { outline: 0.08 });
+  pom.position.y = 0.55;
+  g.add(pom);
+  return g;
+}
+
+export function makeFish(color = 0x5fb7ff, size = 1) {
+  const g = new THREE.Group();
+  const body = part(new THREE.SphereGeometry(0.5, 24, 16), color, { outline: 0.05 });
+  body.scale.set(1.35, 0.8, 0.55);
+  g.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 12), toon(0xffffff));
+  belly.scale.set(1.0, 0.5, 0.5);
+  belly.position.set(0.05, -0.15, 0.03);
+  g.add(belly);
+  const tail = part(new THREE.ConeGeometry(0.35, 0.5, 4), color, { outline: 0.06 });
+  tail.rotation.z = Math.PI / 2;
+  tail.scale.z = 0.3;
+  tail.position.x = -0.82;
+  g.add(tail);
+  const fin = part(new THREE.ConeGeometry(0.18, 0.3, 4), color, { outline: 0.08 });
+  fin.position.set(0, 0.45, 0);
+  fin.scale.z = 0.3;
+  g.add(fin);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), basic(0x1b1414));
+    eye.position.set(0.4, 0.1, s * 0.24);
+    const hl = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), basic(0xffffff));
+    hl.position.set(0.03, 0.03, s * 0.06);
+    eye.add(hl);
+    g.add(eye);
+  }
+  g.scale.setScalar(size);
+  return g;
+}
+
+export function makeOctopus() {
+  const g = new THREE.Group();
+  const head = part(new THREE.SphereGeometry(0.6, 28, 20), 0xff8fb8, { outline: 0.04 });
+  head.scale.y = 1.1;
+  head.position.y = 0.45;
+  g.add(head);
+  const legs = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const leg = part(new THREE.CapsuleGeometry(0.11, 0.55, 6, 10), 0xff8fb8, { outline: 0.08 });
+    leg.position.set(Math.cos(a) * 0.35, -0.15, Math.sin(a) * 0.35);
+    g.add(leg);
+    legs.push({ leg, a });
+  }
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), basic(0x1b1414));
+    eye.position.set(s * 0.2, 0.5, 0.55);
+    g.add(eye);
+    const ck = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), basic(0xff5a8a, 0.8));
+    ck.scale.set(1.2, 0.6, 0.3);
+    ck.position.set(s * 0.36, 0.36, 0.5);
+    g.add(ck);
+  }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), basic(0x7a2a4a));
+  mouth.position.set(0, 0.33, 0.6);
+  g.add(mouth);
+  g.userData.wiggle = (t) => legs.forEach(({ leg, a }, i) => {
+    leg.rotation.set(Math.sin(a) * 0.6 + Math.sin(t * 9 + i) * 0.3, 0, -Math.cos(a) * 0.6 + Math.cos(t * 9 + i) * 0.3);
+  });
+  return g;
+}
+
+export function makeRod() {
+  const g = new THREE.Group(); // 原点=にぎり、+Y にのびる
+  const grip = part(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 8), 0x3a2a2a, { outline: 0.1 });
+  grip.position.y = 0.2;
+  g.add(grip);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.035, 2.0, 6), toon(0xffd23f));
+  pole.position.y = 1.4;
+  g.add(pole);
+  const reel = part(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12), 0xdddddd, { outline: 0.1 });
+  reel.rotation.z = Math.PI / 2;
+  reel.position.set(0.1, 0.45, 0);
+  g.add(reel);
+  g.userData.tipLocal = new THREE.Vector3(0, 2.4, 0);
+  return g;
+}

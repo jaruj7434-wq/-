@@ -91,3 +91,71 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
   render(0);
   window.READY = true;
 }
+
+// ---- 冒頭の「人間の指」の見本(人差し指を立てた手が上下する) ----
+// 偶数拍=上、奇数拍=下。手は専用のシーンに置き、背景の上に重ねて描く(地面にめり込まない)。
+export function handDemo(camera, B, introBeats) {
+  const hand = M.makeHand();
+  const overlay = new THREE.Scene();
+  overlay.add(new THREE.HemisphereLight(0xffffff, 0xb08a78, 1.4));
+  const key = new THREE.DirectionalLight(0xfff4ea, 2.4);
+  key.position.set(-2, 3, 4);
+  overlay.add(key);
+  const rim = new THREE.DirectionalLight(0xffe2f0, 1.2);
+  rim.position.set(3, 2, -2);
+  overlay.add(rim);
+  const holder = new THREE.Group(); // カメラと同じ位置・向きに追従
+  holder.add(hand);
+  overlay.add(holder);
+  const X = 0.35, Z = -5.2, Y_UP = -0.15, Y_DOWN = -1.75, PRE = 0.06, LEN = 0.16;
+  const level = (t) => {
+    const k = Math.floor((t + PRE) / B);
+    const cur = k % 2 === 0 ? 1 : 0;
+    const prev = k - 1 < 0 ? 0 : (k - 1) % 2 === 0 ? 1 : 0;
+    return prev + (cur - prev) * ease(clamp01((t - (k * B - PRE)) / LEN));
+  };
+  const v = new THREE.Vector3();
+  const follow = () => {
+    camera.updateMatrixWorld(true);
+    holder.position.copy(camera.position);
+    holder.quaternion.copy(camera.quaternion);
+    holder.updateMatrixWorld(true);
+  };
+  const toScreen = (y) => {
+    hand.position.y = y;
+    hand.updateMatrixWorld(true);
+    v.copy(hand.userData.tipLocal);
+    hand.localToWorld(v);
+    v.project(camera);
+    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  };
+  let y = Y_DOWN;
+  return {
+    level,
+    update(t) {
+      const out = clamp01((t - introBeats * B) / 0.35);
+      hand.visible = out < 1;
+      y = Y_DOWN + (Y_UP - Y_DOWN) * level(t) - ease(out) * 3.5;
+      hand.position.set(X, y, Z);
+      hand.rotation.set(-0.05, -0.38, 0.03);
+    },
+    // カメラの位置が決まった後に呼ぶ:指先と上下の端の画面位置(0〜1)
+    screen() {
+      follow();
+      const up = toScreen(Y_UP), down = toScreen(Y_DOWN), tip = toScreen(y);
+      hand.position.y = y;
+      hand.updateMatrixWorld(true);
+      return { up, down, tip };
+    },
+    // 背景を描いた後に呼ぶ
+    renderOver(renderer) {
+      if (!hand.visible) return;
+      follow();
+      const ac = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(overlay, camera);
+      renderer.autoClear = ac;
+    },
+  };
+}

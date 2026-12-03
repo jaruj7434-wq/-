@@ -254,7 +254,29 @@ def burst(big=False):
     return boom * (1.2 if big else 1.0) + crackle * 0.4
 
 
+def pettan(n=0):
+    t = tt(0.3)
+    thud = np.sin(2 * np.pi * (90 + 120 * np.exp(-t * 35)) * t) * np.exp(-t * 14)
+    squish = bandpass(rng.standard_normal(len(t)), 300, 2500) * np.exp(-t * 18) * 0.5
+    pitch = np.sin(2 * np.pi * hz(67 + n * 2) * t) * np.exp(-t * 12) * 0.35
+    return thud + squish + pitch
+
+
+def yank():
+    t = tt(0.25)
+    f = 400 + 2000 * (t / 0.25) ** 2
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 6) * 0.6 + bandpass(rng.standard_normal(len(t)), 2000, 8000) * np.exp(-t * 15) * 0.3
+
+
+def thud():
+    t = tt(0.9)
+    return np.sin(2 * np.pi * (45 + 60 * np.exp(-t * 12)) * t) * np.exp(-t * 4) * 1.3 + bandpass(rng.standard_normal(len(t)), 100, 1500) * np.exp(-t * 6) * 0.5
+
+
 SFX = {
+    "pettan": lambda e: (pettan(e.get("n", 0)), 0.75),
+    "yank": lambda e: (yank(), 0.5),
+    "thud": lambda e: (thud(), 0.8),
     "splash": lambda e: (splash(), 0.6),
     "spout": lambda e: (spout(), 0.55),
     "clack": lambda e: (clack(), 0.6),

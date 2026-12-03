@@ -26,13 +26,13 @@ node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書�
 | ep | 内容 | 台本 |
 |---|---|---|
 | `ep01_animal_beat` | りんご・風船・トランポリンの3シーン(上で何か起きて下で着地) | `prompts/finger_rhythm/ep01_animal_beat.md` |
-| `ep02_tower` | テンポ一定で4場面(どうぶつタワー → クジラ → びっくり箱 → 花火) | `prompts/finger_rhythm/ep02_tower.md` |
+| `ep02_tower` | テンポ一定で4場面(もちつき → 氷上つり → びっくり箱 → 花火)。冒頭は人間の指の見本 | `prompts/finger_rhythm/ep02_tower.md` |
 
 ## 新しいエピソードの作り方
 
 1. `src/episodes/epXX_name.js` を作る(`ep02_tower.js` をひな形にするのが早い)
 2. `src/core.js` の `setup()` で描画の準備、`cameraAt(steps, t)` でカメラの段取り、
-   `pawDemo()` で冒頭の手の見本、`publish()` で書き出し用の関数を登録する
+   `handDemo()` で冒頭の人間の指の見本(`renderOver()` で背景の上に重ねる)、`publish()` で書き出し用の関数を登録する
 3. 音は `events`(効果音の時刻)と `music`(区間ごとの曲の雰囲気: intro / normal)を渡せば
    `scripts/audio.py` が自動で合成する
 4. `npm run stills -- --ep epXX_name` で確認 → preview → render
