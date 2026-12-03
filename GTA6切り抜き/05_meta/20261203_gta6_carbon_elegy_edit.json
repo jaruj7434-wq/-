@@ -1,0 +1,132 @@
+{
+ "name": "20261203_gta6_carbon_elegy",
+ "source": "https://www.youtube.com/watch?v=gZ_RtKLzs3Y",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.12,
+ "x": 0.5,
+ "title": [
+  "GTA6",
+  "黒く塗るとフルカーボン"
+ ],
+ "hook": [
+  "GTA6の",
+  "隠し仕様"
+ ],
+ "hook_big": "隠れカーボン",
+ "hook_big_y": 590,
+ "outro": [
+  "詳しい場所は",
+  "概要欄の元動画で!"
+ ],
+ "outro_sec": 3.4,
+ "credit": "素材: DPJ (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../03_edit/narr16/line1.mp3",
+   "clips": [
+    [
+     4,
+     12
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../03_edit/narr16/line2.mp3",
+   "clips": [
+    [
+     64,
+     69
+    ],
+    [
+     96,
+     104
+    ]
+   ],
+   "game_audio": false,
+   "l1": "場所",
+   "l2": "ケリー郡/レース場近くのガレージ"
+  },
+  {
+   "narr": "../03_edit/narr16/line3.mp3",
+   "clips": [
+    [
+     139,
+     149
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ANNIS DRIFTER ELEGY",
+   "l2": "ドリフト仕様"
+  },
+  {
+   "narr": "../03_edit/narr16/line4.mp3",
+   "clips": [
+    [
+     168,
+     176
+    ]
+   ],
+   "game_audio": false,
+   "hold": 0.5,
+   "l1": "PAY N SPRAY",
+   "l2": "修理工場へ持ち込む"
+  },
+  {
+   "narr": "../03_edit/narr16/line5.mp3",
+   "clips": [
+    [
+     200,
+     214
+    ]
+   ],
+   "game_audio": false,
+   "hold": 0.5,
+   "l1": "塗装",
+   "l2": "黒に塗り直すと…"
+  },
+  {
+   "narr": "../03_edit/narr16/line6.mp3",
+   "clips": [
+    [
+     238,
+     244
+    ],
+    [
+     248,
+     252
+    ]
+   ],
+   "game_audio": false,
+   "hold": 0.8,
+   "l1": "FULL CARBON",
+   "l2": "ボディ全体がカーボン柄!"
+  },
+  {
+   "narr": "../03_edit/narr16/line7.mp3",
+   "clips": [
+    [
+     288,
+     300
+    ]
+   ],
+   "game_audio": false,
+   "hold": 0.5,
+   "l1": "TUNER SHOP",
+   "l2": "カスタムでさらにカッコよく"
+  },
+  {
+   "narr": "../03_edit/narr16/line8.mp3",
+   "clips": [
+    [
+     304,
+     316
+    ]
+   ],
+   "game_audio": false
+  }
+ ]
+}
