@@ -22,6 +22,15 @@ SITE_EN = "NIGERO"
 SITE_URL = "https://nigero.pages.dev"
 # YouTube チャンネルの URL。空のあいだは「動画で見る」を出さない
 YOUTUBE_URL = "https://www.youtube.com/channel/UCt-MLE888o9tnzhGQcC3zIw"
+# Cloudflare Web Analytics のトークン(サイトの管理 → JS スニペットの "token" の値)。空なら計測コードを入れない
+CF_BEACON_TOKEN = ""
+
+
+def beacon():
+    if not CF_BEACON_TOKEN:
+        return ""
+    return ("<script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" "
+            "data-cf-beacon='{\"token\": \"" + CF_BEACON_TOKEN + "\"}'></script>\n")
 STUDIO = "ゆびさき工房"
 STUDIO_URL = "https://yubisaki-kobo-games.pages.dev/"
 
@@ -80,7 +89,7 @@ def head(title, desc, depth, og="img/og.jpg"):
 <link rel="icon" href="{base}img/icon.svg" type="image/svg+xml">
 {FONT}
 <link rel="stylesheet" href="{base}assets/style.css">
-</head>
+{beacon()}</head>
 <body>
 <div class="grain" aria-hidden="true"></div>
 """
@@ -251,7 +260,7 @@ def build_play(s):
         f'<meta property="og:description" content="{esc(s["hint"])}一度でもミスしたら、終わり。">\n'
         f'<meta property="og:image" content="{esc(og)}">\n<meta name="twitter:card" content="summary_large_image">\n'
         '<link rel="icon" href="../../img/icon.svg" type="image/svg+xml">\n'
-        + gh + "</head>\n<body>\n"
+        + gh + beacon() + "</head>\n<body>\n"
         + '<a class="nb-home" href="../../index.html" aria-label="逃げろ トップへ">逃</a>\n'
         + '<style>.nb-home{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:50;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.5);color:#d8312c;border:1px solid rgba(216,49,44,.45);font:800 17px "Shippori Mincho B1",serif;text-decoration:none}</style>\n'
         + gb + "</body>\n</html>\n"
