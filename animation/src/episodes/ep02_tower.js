@@ -3,7 +3,7 @@
 // 4秒ごとに場面が変わる:桜の庭のもちつき → 氷の上のつり → おもちゃ部屋のびっくり箱 → 夜空の花火(エンディング)
 import * as THREE from 'three';
 import * as M from '../models.js';
-import { setup, clamp01, lerp, ease, smooth, impact, hop, blinkAt, pop, cameraAt, handDemo, eventList, publish } from '../core.js';
+import { setup, clamp01, lerp, ease, smooth, impact, hop, blinkAt, pop, cameraAt, handDemo, introBlur, eventList, publish } from '../core.js';
 
 const { W, H, BPM, B, renderer, camera, ov, tb } = setup();
 
@@ -410,40 +410,41 @@ function sceneFireworks() {
 }
 
 const scenes = [sceneMochi(), sceneFishing(), sceneJack(), sceneFireworks()];
-const paw = handDemo(camera, B, INTRO);
+const paw = handDemo(camera, B, INTRO, { W, H });
 
 // ---------------- 文字 ----------------
 ov.innerHTML = `
   <div id="title" class="txt" style="position:absolute;top:8%;left:50%;font-size:calc(var(--u)*84px);line-height:1.08">
     <div>MOVE YOUR FINGER</div><div style="color:#ffe14a">TO THE BEAT!</div>
   </div>
-  <div id="guide" style="position:absolute;width:0;border-left:calc(var(--u)*8px) dashed rgba(255,255,255,0.9);filter:drop-shadow(0 0 calc(var(--u)*3px) #2b1d3a)"></div>
-  <div id="gUp" class="txt" style="position:absolute;font-size:calc(var(--u)*70px)">▲</div>
-  <div id="gDn" class="txt" style="position:absolute;font-size:calc(var(--u)*70px)">▼</div>
+  <svg id="guide" width="${W}" height="${H}" style="position:absolute;left:0;top:0;overflow:visible">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffe14a" stroke="#2b1d3a" stroke-width="1.2"/></marker></defs>
+    <path id="gPath" fill="none" stroke="#ffffff" stroke-width="${10 * W / 1080}" stroke-dasharray="${22 * W / 1080} ${16 * W / 1080}" stroke-linecap="round" marker-start="url(#ah)" marker-end="url(#ah)" style="filter:drop-shadow(0 0 ${3 * W / 1080}px #2b1d3a)"/>
+  </svg>
   <div id="ud" class="txt" style="position:absolute;font-size:calc(var(--u)*110px)"></div>
   <div id="big" class="txt" style="position:absolute;top:47%;left:50%;font-size:calc(var(--u)*150px);opacity:0;color:#ffe14a"></div>
   <div id="ending" class="txt" style="position:absolute;top:12%;left:50%;font-size:calc(var(--u)*150px);opacity:0;color:#ff7ab6">PERFECT!</div>`;
-const el = Object.fromEntries(['title', 'guide', 'gUp', 'gDn', 'ud', 'big', 'ending'].map((id) => [id, document.getElementById(id)]));
+const el = Object.fromEntries(['title', 'guide', 'gPath', 'ud', 'big', 'ending'].map((id) => [id, document.getElementById(id)]));
 
 function updateOverlay(t) {
   const ph = t - tb(Math.floor(t / B));
   const out = clamp01((t - (tb(INTRO) - 0.25)) / 0.25);
   el.title.style.opacity = String(1 - out);
   el.title.style.transform = `translateX(-50%) scale(${1 + 0.05 * Math.exp(-ph * 10)})`;
-  // 指の動く範囲(点線)と UP!/DOWN! の表示
+  // 指先の動く道すじ(弧)と UP!/DOWN! の表示
   const sp = paw.screen();
-  const gx = Math.max(sp.up.x, sp.down.x) * W + 95 * (W / 1080);
-  const gy0 = sp.up.y * H, gy1 = sp.down.y * H;
   const vis = String(1 - out);
-  Object.assign(el.guide.style, { left: `${gx}px`, top: `${gy0}px`, height: `${gy1 - gy0}px`, opacity: vis });
-  Object.assign(el.gUp.style, { left: `${gx}px`, top: `${gy0}px`, opacity: vis, transform: `translate(-50%,-80%) scale(${paw.level(t) > 0.5 ? 1.3 : 0.9})`, color: paw.level(t) > 0.5 ? '#ffe14a' : '#ffffff' });
-  Object.assign(el.gDn.style, { left: `${gx}px`, top: `${gy1}px`, opacity: vis, transform: `translate(-50%,-20%) scale(${paw.level(t) > 0.5 ? 0.9 : 1.3})`, color: paw.level(t) > 0.5 ? '#ffffff' : '#7fe0ff' });
+  const off = 120 * (W / 1080);
+  const x0 = sp.down.x * W - off, y0 = sp.down.y * H, x1 = sp.up.x * W - off, y1 = sp.up.y * H;
+  const cx = (x0 + x1) / 2 - 90 * (W / 1080), cy = (y0 + y1) / 2;
+  el.gPath.setAttribute('d', `M${x0},${y0 + 30 * (W / 1080)} Q${cx},${cy} ${x1},${y1 - 30 * (W / 1080)}`);
+  el.guide.style.opacity = vis;
   const kb = Math.floor((t + 0.06) / B);
   const upNow = kb % 2 === 0;
   el.ud.textContent = upNow ? 'UP!' : 'DOWN!';
   el.ud.style.color = upNow ? '#ffe14a' : '#7fe0ff';
-  Object.assign(el.ud.style, { left: `${sp.tip.x * W - 70 * (W / 1080)}px`, top: `${sp.tip.y * H}px`, opacity: t < tb(INTRO - 2) ? vis : '0',
-    transform: `translate(-100%,-30%) scale(${pop(t - (tb(kb) - 0.06), 0.2)})` });
+  Object.assign(el.ud.style, { left: `${sp.tip.x * W}px`, top: `${sp.tip.y * H - 40 * (W / 1080)}px`, opacity: t < tb(INTRO - 2) ? vis : '0',
+    transform: `translate(-50%,-100%) scale(${pop(t - (tb(kb) - 0.06), 0.2)})` });
   let txt = null, from = 0, to = 0;
   if (t >= tb(INTRO - 2) && t < tb(INTRO)) { txt = 'READY?'; from = tb(INTRO - 2); to = tb(INTRO); }
   else if (t >= tb(INTRO) && t < tb(INTRO + 1.2)) { txt = 'GO!'; from = tb(INTRO); to = tb(INTRO + 1.2); }
@@ -476,7 +477,8 @@ function render(t) {
   paw.update(t);
   updateOverlay(t);
   renderer.render(sc.world.scene, camera);
-  paw.renderOver(renderer);
+  paw.renderOver();
+  introBlur(renderer, t, B, INTRO, W);
   return true;
 }
 

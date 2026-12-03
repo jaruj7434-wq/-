@@ -92,70 +92,84 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
   window.READY = true;
 }
 
-// ---- 冒頭の「人間の指」の見本(人差し指を立てた手が上下する) ----
-// 偶数拍=上、奇数拍=下。手は専用のシーンに置き、背景の上に重ねて描く(地面にめり込まない)。
-export function handDemo(camera, B, introBeats) {
+// ---- 冒頭の「人間の指」の見本:ショート動画をスワイプするときの人差し指 ----
+// 参考動画と同じく、腕は画面の右下(画面外)を支点にして振れる。
+// 下 = 腕が寝て指先が画面の中ほど下 / 上 = 腕が起きて指先が上へ(指先が画面をなぞるように弧を描く)
+// 手は別の透明キャンバスに描き、CSS で白いフチ(ステッカー風)を付ける。偶数拍=上、奇数拍=下。
+export function handDemo(camera, B, introBeats, { W, H }) {
   const hand = M.makeHand();
-  const overlay = new THREE.Scene();
-  overlay.add(new THREE.HemisphereLight(0xffffff, 0xb08a78, 1.4));
+  hand.scale.setScalar(0.78);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xb08a78, 1.5));
   const key = new THREE.DirectionalLight(0xfff4ea, 2.4);
   key.position.set(-2, 3, 4);
-  overlay.add(key);
-  const rim = new THREE.DirectionalLight(0xffe2f0, 1.2);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffe2f0, 1.0);
   rim.position.set(3, 2, -2);
-  overlay.add(rim);
-  const holder = new THREE.Group(); // カメラと同じ位置・向きに追従
-  holder.add(hand);
-  overlay.add(holder);
-  const X = 0.35, Z = -5.2, Y_UP = -0.15, Y_DOWN = -1.75, PRE = 0.06, LEN = 0.16;
+  scene.add(rim);
+  const cam = new THREE.PerspectiveCamera(50, W / H, 0.1, 100); // 画面に固定したカメラ
+  const swing = new THREE.Group(); // 支点(画面の右下の外)
+  swing.position.set(1.75, -2.75, -5);
+  swing.add(hand);
+  scene.add(swing);
+
+  const r2 = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  r2.setPixelRatio(1);
+  r2.setSize(W, H);
+  r2.setClearColor(0x000000, 0);
+  const u = W / 1080, o = Math.max(2, Math.round(7 * u));
+  Object.assign(r2.domElement.style, {
+    position: 'absolute', left: '0', top: '0', zIndex: '1',
+    filter: `drop-shadow(${o}px 0 0 #fff) drop-shadow(-${o}px 0 0 #fff) drop-shadow(0 ${o}px 0 #fff) drop-shadow(0 -${o}px 0 #fff) drop-shadow(0 ${Math.round(10 * u)}px ${Math.round(14 * u)}px rgba(0,0,0,0.35))`,
+  });
+  document.getElementById('stage').appendChild(r2.domElement);
+  document.getElementById('ov').style.zIndex = '2';
+
+  // 角度と腕の伸び(下→上)
+  const DOWN = { ang: 0.98, ext: 0.95 }, UP = { ang: 0.5, ext: 1.75 };
+  const PRE = 0.06, LEN = 0.15;
   const level = (t) => {
     const k = Math.floor((t + PRE) / B);
     const cur = k % 2 === 0 ? 1 : 0;
     const prev = k - 1 < 0 ? 0 : (k - 1) % 2 === 0 ? 1 : 0;
     return prev + (cur - prev) * ease(clamp01((t - (k * B - PRE)) / LEN));
   };
-  const v = new THREE.Vector3();
-  const follow = () => {
-    camera.updateMatrixWorld(true);
-    holder.position.copy(camera.position);
-    holder.quaternion.copy(camera.quaternion);
-    holder.updateMatrixWorld(true);
+  const setPose = (lv, out = 0) => {
+    swing.rotation.z = lerp(DOWN.ang, UP.ang, lv) - out * 0.5;
+    hand.position.set(0, lerp(DOWN.ext, UP.ext, lv) - out * 3, 0);
+    hand.rotation.set(-0.42, -0.35, 0.0); // 画面に指を当てているように奥へ倒す
+    scene.updateMatrixWorld(true);
   };
-  const toScreen = (y) => {
-    hand.position.y = y;
-    hand.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  const toScreen = () => {
     v.copy(hand.userData.tipLocal);
     hand.localToWorld(v);
-    v.project(camera);
+    v.project(cam);
     return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
   };
-  let y = Y_DOWN;
+  let lv = 0, out = 0;
   return {
     level,
     update(t) {
-      const out = clamp01((t - introBeats * B) / 0.35);
-      hand.visible = out < 1;
-      y = Y_DOWN + (Y_UP - Y_DOWN) * level(t) - ease(out) * 3.5;
-      hand.position.set(X, y, Z);
-      hand.rotation.set(-0.05, -0.38, 0.03);
+      out = ease(clamp01((t - introBeats * B) / 0.35));
+      lv = level(t);
     },
-    // カメラの位置が決まった後に呼ぶ:指先と上下の端の画面位置(0〜1)
     screen() {
-      follow();
-      const up = toScreen(Y_UP), down = toScreen(Y_DOWN), tip = toScreen(y);
-      hand.position.y = y;
-      hand.updateMatrixWorld(true);
+      setPose(0); const down = toScreen();
+      setPose(1); const up = toScreen();
+      setPose(lv, out); const tip = toScreen();
       return { up, down, tip };
     },
-    // 背景を描いた後に呼ぶ
-    renderOver(renderer) {
-      if (!hand.visible) return;
-      follow();
-      const ac = renderer.autoClear;
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.render(overlay, camera);
-      renderer.autoClear = ac;
+    renderOver() {
+      setPose(lv, out);
+      hand.visible = out < 1;
+      r2.render(scene, cam);
     },
   };
+}
+
+// 冒頭の見本の間は背景をぼかす(参考動画と同じ)。GO! で一気にピントが合う
+export function introBlur(renderer, t, B, introBeats, W) {
+  const k = 1 - clamp01((t - (introBeats * B - 0.1)) / 0.25);
+  renderer.domElement.style.filter = k > 0 ? `blur(${(9 * k * W) / 1080}px)` : 'none';
 }
