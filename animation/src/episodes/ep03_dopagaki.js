@@ -64,6 +64,35 @@ function lights(S, { sky = 0xffffff, ground = 0x9b8a7a, hemi = 1.5, sun = 2.0, s
 // 放物線で飛ばす(p: 0..1)
 const arc = (a, b, p, h) => new THREE.Vector3().lerpVectors(a, b, p).add(v(0, 4 * h * p * (1 - p), 0));
 
+// ---------- アニメーション・カメラの共通部品 ----------
+const backOut = (x, c = 1.5) => 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+// 拍の上下(0=下,1=上)。少し行き過ぎて戻る
+function camLevel(t, len = 0.22, c = 1.2) {
+  const k = Math.floor((t + PRE) / B);
+  const cur = isUp(k) ? 1 : 0;
+  return 1 - cur + (2 * cur - 1) * backOut(clamp01((t - (tb(k) - PRE)) / len), c);
+}
+const wob = (t, f, ph = 0) => Math.sin(t * f + ph) * 0.6 + Math.sin(t * f * 2.13 + ph * 1.7) * 0.4; // ゆらぎ
+const blinkK = (t, seed) => { const p = (t + seed * 1.37) % 2.7; return p < 0.14 ? Math.sin((p / 0.14) * Math.PI) : 0; };
+const spring = (dt, f = 18, d = 7) => (dt < 0 ? 0 : Math.exp(-dt * d) * Math.cos(dt * f)); // 減衰するばね
+const la = (a, b, k) => a.map((x, i) => lerp(x, b[i] ?? 0, k));
+const kick = (dt, d = 9) => (dt < 0 ? 0 : Math.exp(-dt * d));
+const S_ = (pos, look, fov = 45, roll = 0) => ({ pos, look, fov, roll }); // カメラのショット
+function mixShot(a, b, k, arcV = null) {
+  const pos = new THREE.Vector3().lerpVectors(a.pos, b.pos, k);
+  if (arcV) pos.addScaledVector(arcV, Math.sin(Math.PI * clamp01(k)));
+  return { pos, look: new THREE.Vector3().lerpVectors(a.look, b.look, k), fov: lerp(a.fov, b.fov, k), roll: lerp(a.roll, b.roll, k) };
+}
+// 物を投げる腕:[横, 前, ひじ](振りかぶり → 投げ → フォロースルー)。範囲外は null
+function throwArm(t, tr) {
+  const d = t - tr;
+  if (d < -0.28 || d > 0.45) return null;
+  if (d < -0.06) { const s = smooth((d + 0.28) / 0.22); return [0.45, lerp(0.4, -0.8, s), lerp(0.5, 1.7, s)]; }
+  if (d < 0.08) { const s = smooth((d + 0.06) / 0.14); return [0.45, lerp(-0.8, 2.6, s), lerp(1.7, 0.15, s)]; }
+  const s = smooth((d - 0.08) / 0.37);
+  return [0.45 + 0.2 * s, lerp(2.6, 1.4, s), lerp(0.15, 0.6, s)];
+}
+
 // ============ 場面1: 帰宅(玄関・夕方) ============
 // 上 = ドアを開けて大ジャンプ、空中で持ち物をポイッ / 下 = 着地。投げた物が床に落ちて散らかる
 function sceneHome() {
@@ -118,54 +147,94 @@ function sceneHome() {
     S.add(dust);
     ev.add(tl, 'land');
     if (it.txt) say(tl, it.txt[0], it.txt[1], () => it.land.clone().add(v(0, 0.5, 0)), 92);
-    return { ...it, tr, tl, dust };
+    return { ...it, tr, tl, dust, side: it.u % 4 === 0 ? 1 : -1 };
   });
   ev.add(tb(SC[0]) - 0.3, 'door');
   say(tb(SC[0]) - 0.02, 'ただいまーッ!!', '#ffffff', () => ({ x: 0.5, y: 0.27 }), 110, 0.9);
   [SC[0] + 2, SC[0] + 4, SC[0] + 6].forEach((u, i) => { ev.add(tb(u) - 0.04, 'pop'); say(tb(u) - 0.02, ['ポイッ', 'ポポイッ', 'ブンッ'][i], '#ffe14a', () => kidHead.clone().add(v(0.9, 0.3, 0)), 88); });
   const kidHead = new THREE.Vector3();
 
-  // ジャンプの段取り:最初はドアから飛び込み、以降はその場で頂点=偶数拍、着地=奇数拍
+  // ジャンプの段取り:最初はドアから飛び込み、以降は「着地→0.12秒しゃがむ→踏み切り」で頂点=偶数拍、着地=奇数拍
   const T_ENTER = tb(SC[0]) - 0.3;
-  const spots = [v(0, 0, 0.3), v(-0.25, 0, 0.35), v(0.25, 0, 0.3), v(0, 0, 0.4)];
-  const JH = 2.0;
+  const spots = [v(0, 0, 0.3), v(-0.3, 0, 0.35), v(0.3, 0, 0.3), v(0, 0, 0.45)];
+  const lands = [1, 3, 5, 7].map((d) => tb(SC[0] + d));
+  const JH = 2.0, PUSH = 0.12;
   function kidState(t) {
-    if (t < T_ENTER) return { pos: v(0, 0, -3.5), air: 0, vis: false, land: -9 };
-    const i = Math.min(3, Math.floor((t - T_ENTER) / (2 * B) + 0.0001));
-    const tA = tb(SC[0] + 2 * i), tL = tb(SC[0] + 2 * i + 1);
-    const t0 = i === 0 ? T_ENTER : tb(SC[0] + 2 * i - 1) + 0.04;
+    if (t < T_ENTER) return { pos: v(0, 0, -3.5), y: 0, vis: false, rising: false, i: -1 };
+    const i = lands.slice(0, 3).filter((l) => t >= l + PUSH).length;
+    const tA = tb(SC[0] + 2 * i), tL = lands[i];
+    const t0 = i === 0 ? T_ENTER : lands[i - 1] + PUSH;
     const from = i === 0 ? v(0, 0, -2.6) : spots[i - 1], to = spots[i];
-    if (t >= tL || i > 3) return { pos: to.clone(), air: 0, vis: true, land: tL };
-    let y, p;
-    if (t < tA) { const s = clamp01((t - t0) / (tA - t0)); y = JH * (1 - (1 - s) * (1 - s)); p = 0.5 * s; }
-    else { const s = clamp01((t - tA) / (tL - tA)); y = JH * (1 - s * s); p = 0.5 + 0.5 * s; }
-    return { pos: new THREE.Vector3().lerpVectors(from, to, p).setY(y), air: y / JH, vis: true, land: i > 0 ? tb(SC[0] + 2 * i - 1) : -9 };
+    if (i > 0 && t < t0) return { pos: from.clone(), y: 0, vis: true, rising: false, i };
+    if (t >= tL) return { pos: to.clone(), y: 0, vis: true, rising: false, i };
+    let y, p, rising;
+    if (t < tA) { const s = clamp01((t - t0) / (tA - t0)); y = JH * (1 - (1 - s) * (1 - s)); p = 0.5 * s; rising = true; }
+    else { const s = clamp01((t - tA) / (tL - tA)); y = JH * (1 - s * s); p = 0.5 + 0.5 * s; rising = false; }
+    return { pos: new THREE.Vector3().lerpVectors(from, to, p).setY(y), y, vis: true, rising, i };
   }
-  const steps = beatSteps(P([0, 1.75, 7.2], [0, 1.05, 0]), SC[0], SC[1],
-    () => P([0, 3.7, 7.2], [0, 3.45, -0.3]), () => P([0, 1.75, 7.2], [0, 1.05, 0]));
-
+  const CEN = v(0, 0.95, 0.35);
   LK.realify(S);
   return {
-    S, steps,
+    S,
+    shot(t) {
+      const u = clamp01((t - tb(SC[0])) / 4);
+      const a = lerp(0.6, -0.5, smooth(u));
+      const ky = t >= T_ENTER ? Math.max(0, kidHead.y - 1.32) : 0;
+      const down = S_(CEN.clone().add(v(Math.sin(a) * 4.4, -0.5 + 0.25 * ky, Math.cos(a) * 4.4)), CEN.clone().add(v(0, 0.3 + 0.55 * ky, 0)), 44, 0.02);
+      if (t < tb(SC[0]) - PRE) { // 冒頭:ゆっくりドアへ寄る
+        const k = 1 - smooth(clamp01(t / (tb(SC[0]) - PRE)));
+        down.pos.add(v(0.6 * k, 0.6 * k, 2.2 * k));
+        down.look.add(v(0, 0.2 * k, -2 * k));
+        return down;
+      }
+      const up = S_(kidHead.clone().add(v(Math.sin(a) * 3.0, -0.75, Math.cos(a) * 3.0)), kidHead.clone().add(v(0, 0.05, 0)), 40, -0.07 * Math.sin(a + 0.3));
+      return mixShot(down, up, camLevel(t), v(0, 0.2, 0.7));
+    },
+    shake(t) {
+      let s = 0;
+      for (const l of lands) s += kick(t - l, 10) * 0.035;
+      for (const it of items) s += kick(t - it.tl, 12) * 0.02;
+      return s;
+    },
     update(t) {
-      // ドア
+      // ドア(勢いよく開いて、ばねで揺れる)
       const od = t - (T_ENTER - 0.06);
-      const ang = od < 0 ? 0 : -1.75 * smooth(clamp01(od / 0.12)) + (od > 0.12 ? 0.25 * Math.exp(-(od - 0.12) * 6) * Math.sin((od - 0.12) * 18) : 0);
+      const ang = od < 0 ? 0 : -1.75 * smooth(clamp01(od / 0.12)) + (od > 0.12 ? 0.3 * spring(od - 0.12, 16, 5) : 0);
       door.userData.hinge.rotation.y = ang;
-      // 子ども
       const k = kidState(t);
       kid.visible = k.vis;
       kid.position.copy(k.pos);
-      const lb = lastBeat(t);
-      const sinceLand = t - Math.max(k.land, items.filter((i) => i.tl <= t).reduce((m, i) => Math.max(m, i.tl), -9));
-      const landing = k.air === 0 ? impact(t - tb(Math.max(SC[0] + 1, lb - (isUp(lb) ? 1 : 0))), 0.5) : 0;
-      const a = k.air;
-      K.posePerson(kid, {
-        squash: k.air > 0 ? -0.12 * a : landing * 0.35,
-        armL: [0.4 + 2.2 * a, 0], armR: [0.4 + 2.2 * a + (k.air > 0.6 ? 0.3 * Math.sin(t * 30) : 0), 0.2 * a],
-        legL: 0.9 * a, legR: -0.5 * a, headX: -0.15 * a,
+      const a = k.y / JH;
+      const lastLand = lands.filter((l) => l <= t).pop() ?? -9;
+      const dtL = t - lastLand;
+      const grounded = k.y === 0;
+      // 着地でしゃがみ → 踏み切り(最後の着地はばねで戻る)
+      let crouch = 0;
+      if (grounded && dtL >= 0) crouch = k.i === 3 && lastLand === lands[3] ? 0.2 * Math.max(0, spring(dtL, 14, 6)) : 0.2 * Math.sin(Math.PI * clamp01(dtL / PUSH));
+      // 空中:ももを引きつけ、上昇中は腕を振り上げる
+      const tuck = smooth(a);
+      let armL = [0.45 + 1.5 * a * (k.rising ? 1 : 0.7), 0.35 * a, 0.5], armR = [0.45 + 1.5 * a * (k.rising ? 1 : 0.7), 0.35 * a, 0.5];
+      if (grounded) { const bal = Math.max(0, spring(dtL, 12, 5)); armL = [0.5 + 0.9 * bal, 0.3, 0.4]; armR = [0.5 + 0.9 * bal, 0.3, 0.4]; }
+      // 投げる腕(振りかぶり → 投げ → フォロースルー)
+      let twist = 0;
+      items.forEach((it, j) => {
+        const arm = throwArm(t, it.tr);
+        if (!arm) return;
+        if (it.side > 0) armR = arm; else armL = arm;
+        twist = it.side * 0.35 * Math.sin(Math.PI * clamp01((t - it.tr + 0.28) / 0.7));
       });
-      U.setFace(a > 0.5 ? 'star' : sinceLand < 0.25 ? 'squeeze' : 'happy', a > 0.3 ? 'grin' : 'grin', null, true);
+      K.posePerson(kid, {
+        squash: grounded ? 0.06 * Math.max(0, spring(dtL, 16, 9)) : -0.05 * a,
+        crouch,
+        armL, armR,
+        legL: grounded ? 0 : [0.9 * tuck, 1.6 * tuck], legR: grounded ? 0 : [0.5 * tuck, 1.2 * tuck],
+        spine: [grounded ? 0.25 * crouch / 0.2 : -0.12 * a, 0, twist],
+        headX: -0.3 * a + (grounded ? 0.3 * Math.max(0, spring(dtL, 14, 6)) : 0),
+        hair: [(k.rising ? 0.12 : -0.18) * a - 0.2 * (grounded ? Math.max(0, spring(dtL, 22, 7)) : 0), 0.05 * Math.sin(t * 7)],
+        blink: grounded ? blinkK(t, 1) : 0,
+        look: [0, 0.15 * a],
+      });
+      U.setFace(a > 0.55 ? 'star' : grounded && dtL < 0.22 ? 'squeeze' : 'happy', 'grin', null, true);
       U.headG.getWorldPosition(kidHead);
       // 持ち物
       U.randoseru.visible = t < items[0].tr;
@@ -177,14 +246,18 @@ function sceneHome() {
         if (!o.visible) continue;
         const p = clamp01((t - it.tr) / (it.tl - it.tr));
         if (p < 1) {
-          const start = kidHead.clone().add(v(0.2, -0.5, 0));
+          const start = kidHead.clone().add(v(it.side * 0.45, 0.1, 0.15));
           o.position.copy(arc(start, it.land, p, it.h));
           o.rotation.set(it.rx * p + p * 6, it.ry + p * 8, p * 3);
+          o.scale.setScalar(1);
         } else {
-          const im = impact(t - it.tl, 0.5);
-          o.position.copy(it.land);
-          o.rotation.set(it.rx, it.ry, 0);
-          o.scale.set(1 + im * 0.4, 1 - im * 0.5, 1 + im * 0.4);
+          // 着地してはねる
+          const dt = t - it.tl;
+          const bounce = Math.max(0, Math.sin(dt * 14) * Math.exp(-dt * 7)) * 0.12;
+          const im = Math.max(0, spring(dt, 22, 9));
+          o.position.copy(it.land).add(v(0, bounce, 0));
+          o.rotation.set(it.rx + 0.15 * spring(dt, 18, 6), it.ry, 0.1 * spring(dt, 14, 6));
+          o.scale.set(1 + im * 0.25, 1 - im * 0.3, 1 + im * 0.25);
         }
         it.dust.position.copy(it.land);
         it.dust.userData.update(t - it.tl, 0.45);
@@ -240,7 +313,6 @@ function sceneScreens() {
   const ctrl = K.makeController();
   S.add(phone);
   U.body.add(ctrl);
-  const CAM_DOWN = [1.3, 2.45, 1.55];
 
   const COMBOS = [12, 48, 156, 999];
   const CARDS = [
@@ -312,34 +384,61 @@ function sceneScreens() {
       else card(g, w, h, CARDS[n], 0);
     });
   }
-  const steps = beatSteps(P(CAM_DOWN, [0.6, 0.8, 0.0]), SC[1], SC[2],
-    () => P([0.7, 2.75, 4.6], [0, 2.95, -2.8]), () => P(CAM_DOWN, [0.6, 0.8, 0.0]));
+  const PHONE0 = v(0.6, 0.72, 0.05);
+  const camDown = new THREE.Vector3();
+  const kidHead = new THREE.Vector3();
+  function downShot(t) {
+    const u = clamp01((t - tb(SC[1])) / 4);
+    const a = lerp(1.0, 0.35, smooth(u));
+    camDown.copy(PHONE0).add(v(Math.sin(a) * 0.95, 1.25, Math.cos(a) * 0.95 + 0.25));
+    return S_(camDown.clone(), PHONE0.clone().add(v(-0.1, 0.05, 0)), 42, 0.04 * Math.sin(a * 3));
+  }
 
   LK.realify(S);
   return {
-    S, steps,
+    S,
+    shot(t) {
+      const u = clamp01((t - tb(SC[1])) / 4);
+      const k = Math.floor((t + PRE) / B);
+      const up = S_(v(lerp(0.6, 0.42, u), lerp(1.55, 1.5, u), lerp(2.2, 1.35, smooth(u))), v(-0.05, 2.85, -2.88), lerp(46, 36, u), (Math.floor(k / 2) % 2 ? 1 : -1) * 0.035);
+      return mixShot(downShot(t), up, camLevel(t), v(0.35, 0.25, 0.25));
+    },
+    shake(t) {
+      let s = 0;
+      for (const uu of ups) s += kick(t - tb(uu), 9) * 0.018;
+      return s;
+    },
     update(t) {
-      // 上の拍はゲーム、下の拍はスマホに顔と手が向く
+      // 上の拍はゲーム、下の拍はスマホに顔と手が向く(行き過ぎて戻る素早い首振り)
       const lb = lastBeat(t + PRE);
       const toUp = isUp(lb) ? 1 : 0;
-      const prog = ease(clamp01((t - (tb(lb) - PRE)) / 0.14));
-      const lv = lb < SC[1] ? 0 : toUp ? prog : 1 - prog;
-      const hit = impact(t - tb(lb), 0.4);
+      const lv = lb < SC[1] ? 0 : camLevel(t, 0.16, 2.2);
+      const lvc = clamp01(lv);
+      const sinceB = t - (tb(lb) - PRE);
+      const mash = Math.sin(t * 46) * 0.12; // ボタン連打
       K.posePerson(kid, {
-        squash: hit * 0.2,
-        legL: Math.PI / 2, legR: Math.PI / 2,
-        armR: [0.25, lerp(0.7, 1.55, lv)], armL: [0.25, lerp(1.25, 0.6, lv)],
-        headX: lerp(0.42, -0.42, lv), headZ: 0.08 * Math.sin(t * 18) * (1 - Math.abs(lv - 0.5) * 2),
+        squash: kick(sinceB, 10) * 0.05,
+        legL: [1.5, 0.35], legR: [1.45, 0.45],
+        armR: [0.3, lerp(0.55, 1.25, lvc), lerp(1.5, 0.7, lvc) + mash * lvc, 0.2],
+        armL: [0.3, lerp(0.95, 1.25, lvc), lerp(1.3, 0.7, lvc) - mash * lvc * 0.8, 0.2],
+        spine: [lerp(0.32, -0.04, lv), 0.06 * Math.sin(t * 3), 0.04 * Math.sin(t * 2.3)],
+        headX: lerp(0.5, -0.38, lv), headY: 0.06 * wob(t, 2.1), headZ: 0.07 * Math.sin(t * 17) * (1 - Math.abs(lvc - 0.5) * 2),
+        hair: [-0.25 * (lv - lvc) * 4 + 0.05 * Math.sin(t * 9), 0.06 * wob(t, 4)],
+        blink: blinkK(t, 2) * (sinceB > 0.2 ? 1 : 0),
+        look: [0, lerp(-0.25, 0.2, lvc)],
       });
-      U.setFace(lv > 0.5 ? 'star' : 'spiral', lv > 0.5 ? 'grin' : 'drool', null, true);
-      phone.position.set(0.6, lerp(0.8, 0.6, lv), lerp(0.0, 0.1, lv));
-      phone.lookAt(CAM_DOWN[0], CAM_DOWN[1], CAM_DOWN[2]);
-      ctrl.position.set(0.28, lerp(0.62, 1.35, lv), lerp(0.32, 0.5, lv));
-      ctrl.rotation.set(lerp(0.2, 1.1, lv), 0, 0);
+      U.setFace(lvc > 0.5 ? 'star' : 'spiral', lvc > 0.5 ? 'grin' : 'drool', null, true);
+      U.headG.getWorldPosition(kidHead);
+      downShot(t);
+      phone.position.copy(PHONE0).add(v(0, -0.12 * lvc + 0.015 * Math.sin(t * 5), 0.05 * lvc));
+      phone.lookAt(camDown);
+      phone.rotateZ(0.08 * Math.sin(t * 2));
+      ctrl.position.set(0.28, lerp(0.6, 1.3, lvc), lerp(0.32, 0.5, lvc));
+      ctrl.rotation.set(lerp(0.2, 1.1, lvc) + mash * 0.15 * lvc, 0.05 * Math.sin(t * 23) * lvc, 0);
       phone.getWorldPosition(phoneW);
       drawTV(t);
       drawPhone(t);
-      const fl = Math.exp(-Math.max(0, t - (tb(lb) - PRE)) * 5);
+      const fl = Math.exp(-Math.max(0, sinceB) * 5);
       glow.intensity = toUp ? 6 + 10 * fl : 3;
       glow.color.setHSL(((lb * 0.17) % 1), 0.8, 0.6);
     },
@@ -401,26 +500,56 @@ function sceneMom() {
   // 積み上がる高さ
   bundles.forEach((b, i) => { b.base = TOP + bundles.slice(0, i).reduce((s, x) => s + x.thick, 0); });
   const handW = new THREE.Vector3();
-  const steps = beatSteps(P([0, 2.0, 5.2], [0, 0.9, 0]), SC[2], SC[3],
-    () => P([-0.2, 2.25, 4.4], [0.3, 2.15, -0.9]), () => P([0, 2.1, 3.3], [0, 0.45, 0.45]));
   const hemi0 = L.h.color.clone();
+  const TABLE_C = v(0, TOP, 0.45);
 
   LK.realify(S);
+  let anger = 0;
   return {
-    S, steps,
+    S,
+    shot(t) {
+      const n = ups.filter((u) => t >= tb(u) - PRE).length;
+      const lb = lastBeat(t + PRE);
+      const inB = clamp01((t - (tb(lb) - PRE)) / B);
+      const up = S_(v(-0.05 + 0.05 * n, 0.8, 2.55 - 0.12 * n - 0.15 * smooth(inB)), momHead.clone().add(v(0, -0.32, 0)), 44 - 2 * n, -(0.05 + 0.04 * n) * (n % 2 ? 1 : 0.6));
+      const nd = downs.filter((d) => t >= tb(d) - PRE).length;
+      const down = S_(v(0.3 - 0.12 * nd, 2.6, 1.5), TABLE_C.clone().add(v(0, 0, 0)), 46, 0.06 * (nd % 2 ? 1 : -1));
+      const sh = mixShot(down, up, camLevel(t), v(-0.4, 0.3, 0.3));
+      for (const b of bundles) sh.fov *= 1 - 0.16 * kick(t - b.td, 7) * (t >= b.td ? 1 : 0);
+      return sh;
+    },
+    shake(t) {
+      let s = 0;
+      for (const b of bundles) s += kick(t - b.td, 9) * 0.06;
+      for (const u of ups) s += kick(t - tb(u), 6) * 0.03;
+      return s;
+    },
     update(t) {
       const n = ups.filter((u) => t >= tb(u) - PRE).length; // 怒りレベル 0..4
       const lb = lastBeat(t);
       const sinceUp = n ? t - tb(ups[n - 1]) : 9;
-      // 投げる腕:下の拍の 0.3秒前に振りかぶって、拍で振り下ろす
-      const nd = downs.find((d) => t < tb(d) + 0.2 && t > tb(d) - 0.45);
-      let armR = [0.35, 1.3 + 0.2 * Math.sin(t * 14)];
-      if (nd != null) {
-        const s = (t - (tb(nd) - 0.45)) / 0.65;
-        armR = s < 0.45 ? [0.25, lerp(1.3, 2.9, smooth(s / 0.45))] : [0.25, lerp(2.9, 0.7, smooth((s - 0.45) / 0.3))];
+      // 右手:ふだんは子どもを指さして小刻みに振る。下の拍で振りかぶって宿題をたたきつける
+      let armR = [0.25, 1.45, 0.2 + 0.28 * (0.5 + 0.5 * Math.sin(t * 17)), 0], sp = 0;
+      for (const b of bundles) {
+        const d = t - b.td;
+        if (d < -0.48 || d > 0.32) continue;
+        if (d < -0.18) { const s = smooth((d + 0.48) / 0.3); armR = [0.25, lerp(1.45, 3.05, s), lerp(0.3, 1.6, s), 0]; sp = lerp(0, -0.2, s); }
+        else if (d < -0.04) { const s = smooth((d + 0.18) / 0.14); armR = [0.25, lerp(3.05, 0.75, s), lerp(1.6, 0.1, s), 0]; sp = lerp(-0.2, 0.3, s); }
+        else { const s = smooth((d + 0.04) / 0.36); armR = [0.25, lerp(0.75, 1.45, s), lerp(0.1, 0.3, s), 0]; sp = lerp(0.3, 0, s); }
       }
-      const shake = n ? 0.04 * Math.sin(t * 50) * Math.exp(-sinceUp * 4) : 0;
-      K.posePerson(mom, { squash: impact(sinceUp, 0.25) * 0.3, armL: [0.5, 1.0], armR, headX: -0.05 + shake, headZ: shake, lean: 0.06 * Math.exp(-sinceUp * 4), red: Math.min(0.75, n * 0.19) });
+      const shout = n ? kick(sinceUp, 4) : 0;
+      const shake = 0.06 * Math.sin(t * 42) * shout;
+      K.posePerson(mom, {
+        squash: kick(sinceUp, 8) * 0.06,
+        armL: [0.4, 0.75 + 0.05 * Math.sin(t * 5), 1.25],
+        armR,
+        spine: [sp + 0.025 * Math.sin(t * 4.5) - 0.06 * shout, 0, 0.05 * Math.sin(t * 2)],
+        headX: -0.12 * shout - 0.04 + 0.02 * Math.sin(t * 4.5), headY: shake, headZ: shake * 0.5,
+        hipX: 0.02 * Math.sin(t * 2.2),
+        red: Math.min(0.75, n * 0.19),
+        blink: shout > 0.3 ? 0 : blinkK(t, 3),
+        look: [-0.25, -0.15],
+      });
       MU.setFace(n === 0 ? 'normal' : 'angry', n === 0 ? 'smile' : sinceUp < 0.35 ? 'shout' : 'frown', n === 0 ? 'normal' : 'angry', n === 0);
       MU.marks.forEach((m, i) => { m.visible = i < n; m.scale.setScalar((1 + 0.25 * Math.sin(t * 20 + i)) * pop(t - tb(ups[i]), 0.25)); });
       MU.steam.forEach((s, i) => {
@@ -440,23 +569,36 @@ function sceneMom() {
         const p = clamp01((t - b.tr) / (b.td - b.tr));
         const land = v(0, b.base, 0.45).add(b.off);
         if (p < 1) {
-          b.g.position.copy(arc(handW, land, p * p, 0.35));
+          b.g.position.copy(arc(handW, land, p * p, 0.25));
           b.g.rotation.set(0.6 * (1 - p), b.rot + (1 - p) * 4, 0.3 * (1 - p));
           b.g.scale.set(1, 1, 1);
         } else {
+          const dt = t - b.td;
           b.g.position.copy(land);
           b.g.rotation.set(0, b.rot, 0);
-          const im = impact(t - b.td, 0.5);
-          b.g.scale.set(1 + 0.08 * im, 1 - 0.5 * im, 1 + 0.08 * im);
+          const im = Math.max(0, spring(dt, 26, 8));
+          b.g.scale.set(1 + 0.1 * im, 1 - 0.5 * im, 1 + 0.1 * im);
           hitT = Math.max(hitT, b.td);
         }
         b.flakes.position.copy(land).add(v(0, 0.15, 0));
         b.flakes.userData.update(t - b.td, 0.5);
       }
-      // 子ども:バンッでびくっ
-      const flinch = t - hitT;
-      K.posePerson(kid, { squash: impact(flinch, 0.5) * 0.4, legL: Math.PI / 2, legR: Math.PI / 2, armL: [flinch < 0.4 ? 1.6 : 0.3, 0.5], armR: [flinch < 0.4 ? 1.6 : 0.3, 0.5], headX: isUp(lb) ? -0.35 : 0.15 });
-      KU.setFace(flinch < 0.4 ? 'shock' : 'normal', flinch < 0.4 ? 'o' : 'wavy', 'worried', true);
+      // 子ども:バンッで頭をかかえて縮こまる → そっと顔を上げる
+      const fl = t - hitT;
+      const c = fl < 0 ? 0 : fl < 0.07 ? fl / 0.07 : clamp01(1 - (fl - 0.3) / 0.22);
+      const scared = clamp01(n / 2);
+      K.posePerson(kid, {
+        squash: kick(fl, 12) * 0.12,
+        legL: [1.5, 0.5 + 0.3 * c], legR: [1.4, 0.6 + 0.3 * c],
+        armL: [lerp(0.3, 0.75, c), lerp(0.7, 2.6, c), lerp(0.9, 2.0, c), 0],
+        armR: [lerp(0.3, 0.75, c), lerp(0.7, 2.6, c), lerp(0.9, 2.0, c), 0],
+        spine: [lerp(0.1 + 0.1 * scared, 0.45, c), 0, 0.03 * Math.sin(t * 30) * scared],
+        headX: lerp(isUp(lb) ? -0.35 : 0.05, 0.5, c), headY: -0.15,
+        hair: [-0.2 * kick(fl, 10), 0],
+        blink: c > 0.5 ? 1 : blinkK(t, 5),
+        look: [0.2, isUp(lb) ? 0.3 : 0],
+      });
+      KU.setFace(c > 0.3 ? 'squeeze' : 'shock', c > 0.3 ? 'o' : 'wavy', 'worried', true);
       // だんだん赤く
       L.h.color.copy(hemi0).lerp(new THREE.Color(0xff6a5a), Math.min(1, n / 4) * 0.7);
       S.background.setRGB(1, lerp(0.88, 0.55, n / 4), lerp(0.8, 0.5, n / 4));
@@ -523,40 +665,65 @@ function sceneDesk() {
   // 下の拍で一番上のプリントを飛ばす(上から順に)
   const flies = downs.map((d, i) => ({ td: tb(d), sh: sheets[NS - 1 - i], dir: i % 2 ? 1 : -1 }));
   flies.forEach((f) => { ev.add(f.td - 0.05, 'swipe'); if (f.td < tb(END)) say(f.td, 'シュッ', '#7fe0ff', () => v(0.25 + f.dir * 0.6, TOP + 0.4, 0.8), 92); });
-  const steps = beatSteps(P([0, 1.95, 3.6], [0, 1.45, -0.3]), SC[3], TOTAL,
-    () => P([0, 1.95, 3.6], [0, 1.5, -0.35]), () => P([0.1, 2.55, 2.0], [0.2, 0.74, 0.45]));
+  const STACK = v(0.25, TOP + 0.05, 0.45);
+  const flyW = STACK.clone();
 
   LK.realify(S);
   return {
-    S, steps,
+    S,
+    shot(t) {
+      const u = clamp01((t - tb(SC[3])) / 4);
+      const k = Math.floor((t + PRE) / B);
+      const up = S_(v(0.32, 1.22, lerp(1.95, 1.45, smooth(u))), kidHead.clone().add(v(0, -0.05, 0)), 38, (Math.floor(k / 2) % 2 ? 1 : -1) * 0.045);
+      const a = 0.5 * Math.sin(t * 0.9);
+      const down = S_(v(0.25 + 0.35 * a, 2.5, 1.4), new THREE.Vector3().lerpVectors(STACK, flyW, 0.3), 46, -0.04 * a);
+      return mixShot(down, up, camLevel(t), v(0.3, 0.2, 0.25));
+    },
+    shake(t) {
+      let s = 0;
+      for (const f of flies) s += kick(t - f.td, 10) * 0.015;
+      return s;
+    },
     update(t) {
       const lb = lastBeat(t + PRE);
       const up = isUp(lb);
-      const prog = ease(clamp01((t - (tb(lb) - PRE)) / 0.16));
-      const lv = up ? prog : 1 - prog;
-      // 下の拍の直前に、右手で手前へスワイプ
-      const sw = clamp01((t - (tb(lb) - 0.2)) / 0.25);
-      const swipe = !up ? Math.sin(sw * Math.PI) : 0;
+      const lv = camLevel(t, 0.18, 1.8);
+      const lvc = clamp01(lv);
+      // 下の拍の直前に、右手で手前へシュッとスワイプ
+      const sw = clamp01((t - (tb(lb) - 0.22)) / 0.3);
+      const swipe = !up && lb >= SC[3] ? sw : 0;
+      let armR = la([0.2, 1.15, 0.95, 0], [0.35, 2.95, 0.2, 0], lvc);
+      if (!up && lb >= SC[3] && sw < 1) {
+        armR = sw < 0.45 ? la(armR, [0.15, 1.35, 0.55, 0], smooth(sw / 0.45)) : la([0.15, 1.35, 0.55, 0], [0.55, 0.95, 0.15, 0.6], smooth((sw - 0.45) / 0.55));
+      }
       K.posePerson(kid, {
-        squash: impact(t - tb(lb), 0.3) * 0.2,
-        legL: Math.PI / 2, legR: Math.PI / 2,
-        armL: [0.2, lerp(1.0, 0.5, lv)],
-        armR: up || sw >= 1 ? [lerp(0.2, 0.35, lv), lerp(0.9, 2.9, lv)] : [0.15, lerp(1.25, 0.75, sw)],
-        headX: lerp(0.35, -0.1, lv), lean: lerp(0.18, -0.05, lv) + 0.06 * swipe,
+        squash: kick(t - tb(lb), 10) * 0.05,
+        legL: [1.5, 1.35], legR: [1.45, 1.4],
+        armL: [0.25, lerp(1.1, 0.85, lvc), lerp(1.0, 1.3, lvc), 0],
+        armR,
+        spine: [lerp(0.32, -0.1, lv), 0, -0.12 * Math.sin(Math.PI * swipe)],
+        headX: lerp(0.4, -0.15, lv), headY: 0.08 * Math.sin(Math.PI * swipe), headZ: lerp(0.1, 0, lvc),
+        hair: [-0.25 * (lv - lvc) * 4, 0.05 * Math.sin(t * 3)],
+        blink: blinkK(t, 7),
+        look: [0, lerp(-0.35, 0.1, lvc)],
       });
-      KU.setFace(lv > 0.5 ? 'star' : 'spiral', lv > 0.5 ? 'grin' : 'drool', lv > 0.5 ? 'angry' : null, true);
+      KU.setFace(lvc > 0.5 ? 'star' : 'spiral', lvc > 0.5 ? 'grin' : 'drool', lvc > 0.5 ? 'angry' : null, true);
       KU.headG.getWorldPosition(kidHead);
       pencil.visible = true;
+      flyW.copy(STACK);
       for (const f of flies) {
         const p = (t - (f.td - 0.06)) / 0.38;
         const o = f.sh.s;
         if (p < 0) { o.position.copy(f.sh.base); o.rotation.set(0, f.sh.ry, 0); o.visible = true; continue; }
         o.visible = p < 1;
         const q = clamp01(p);
-        o.position.copy(f.sh.base).add(v(f.dir * 1.6 * q, 0.9 * q - 2.2 * q * q, 2.6 * q));
-        o.rotation.set(-1.4 * q, f.sh.ry + f.dir * 2.5 * q, f.dir * 1.2 * q);
+        // ふわっと浮いてから飛んでいく(空気抵抗っぽく減速しながらひらひら)
+        const e = 1 - Math.pow(1 - q, 2.2);
+        o.position.copy(f.sh.base).add(v(f.dir * 1.6 * e, 0.9 * e - 2.0 * q * q * q, 2.6 * e));
+        o.rotation.set(-1.4 * e + 0.3 * Math.sin(q * 14), f.sh.ry + f.dir * 2.5 * e, f.dir * (1.2 * e + 0.25 * Math.sin(q * 11)));
+        if (p < 1) flyW.copy(o.position);
       }
-      lampL.intensity = 3.5;
+      lampL.intensity = 3.5 + 0.4 * lvc;
     },
   };
 }
@@ -653,13 +820,18 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function render(t) {
   const k = Math.max(0, Math.floor((t + PRE) / B));
   const sc = scenes[sceneOfBeat(k)];
-  const c = cameraAt(sc.steps, t, camPos, camLook);
-  camPos.x += Math.sin(t * 0.9) * 0.04;
+  sc.update(t); // キャラの位置を先に決めてから、カメラが追いかける
+  const sh = sc.shot(t);
+  const sk = sc.shake ? sc.shake(t) : 0;
+  // 手持ちカメラのゆらぎ + 衝撃のブレ
+  camPos.copy(sh.pos).add(v(wob(t, 1.3) * 0.025 + Math.sin(t * 61) * sk, wob(t, 1.1, 2) * 0.02 + Math.sin(t * 47 + 1) * sk, wob(t, 0.8, 4) * 0.02));
+  camLook.copy(sh.look).add(v(Math.sin(t * 53) * sk * 0.5, Math.cos(t * 43) * sk * 0.5, 0));
   camera.position.copy(camPos);
+  camera.up.set(0, 1, 0);
   camera.lookAt(camLook);
-  camera.fov = 50 + (c.moving ? 3 * Math.sin(Math.PI * c.p) : 0);
+  camera.rotateZ(sh.roll + 0.006 * wob(t, 0.9, 1) + sk * 0.4 * Math.sin(t * 37));
+  camera.fov = sh.fov;
   camera.updateProjectionMatrix();
-  sc.update(t);
   finger.update(t);
   const endK = ease(clamp01((t - tb(END)) / 0.3));
   updateOverlay(t, endK);

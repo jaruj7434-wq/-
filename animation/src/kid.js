@@ -156,22 +156,35 @@ const BROW = { normal: [0, 0], up: [0.06, -0.08], angry: [-0.04, 0.5], worried: 
 
 // 足元が原点。正面は +Z。
 function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMat, bottom = 0x2d3a6b, skirt = false, kidHair = true, bun = false, legLen = 0.42, torsoLen = 0.32, collar = 0xffffff }) {
+  // 骨組み: root → body(全体) → pelvis(腰) → [脚(股関節→ひざ→足首), spine(背骨) → [胴, 腕(肩→ひじ→手), neck → head]]
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
   const skinMat = L.SKIN(skin).clone();
   const hairMat = L.HAIR(hair);
   const hipY = legLen + 0.06;
-  // 足
+  const pelvis = new THREE.Group();
+  pelvis.position.y = hipY;
+  body.add(pelvis);
+  const LT = legLen * 0.5, LS = legLen * 0.5; // もも・すね
   const legs = [-1, 1].map((s) => {
     const hip = new THREE.Group();
-    hip.position.set(s * 0.12, hipY, 0);
-    const leg = meshS(new THREE.CapsuleGeometry(0.075, legLen - 0.12, 8, 20), skinMat);
-    leg.position.y = -legLen / 2 + 0.02;
-    hip.add(leg);
-    const sock = meshS(new THREE.CylinderGeometry(0.083, 0.083, 0.12, 20), L.CLOTH(0xf7f4ee));
-    sock.position.y = -legLen + 0.12;
-    hip.add(sock);
+    hip.position.set(s * 0.12, 0, 0);
+    const thigh = meshS(new THREE.CapsuleGeometry(0.078, LT - 0.04, 8, 20), skinMat);
+    thigh.position.y = -LT / 2;
+    hip.add(thigh);
+    const knee = new THREE.Group();
+    knee.position.y = -LT;
+    hip.add(knee);
+    const shin = meshS(new THREE.CapsuleGeometry(0.072, LS - 0.06, 8, 20), skinMat);
+    shin.position.y = -LS / 2 + 0.02;
+    knee.add(shin);
+    const sock = meshS(new THREE.CylinderGeometry(0.08, 0.08, 0.11, 20), L.CLOTH(0xf7f4ee));
+    sock.position.y = -LS + 0.1;
+    knee.add(sock);
+    const ankle = new THREE.Group();
+    ankle.position.y = -LS + 0.04;
+    knee.add(ankle);
     const shoe = new THREE.Group();
     const up = meshS(new THREE.CapsuleGeometry(0.088, 0.13, 8, 16), skirt ? L.LEATHER(0x7a4a34) : L.CLOTH(0xe8463c));
     up.rotation.x = Math.PI / 2;
@@ -179,66 +192,72 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
     const sole = meshS(new RoundedBoxGeometry(0.19, 0.045, 0.34, 3, 0.02), L.mat(0xf2efe8, { rough: 0.7 }));
     sole.position.y = -0.065;
     shoe.add(sole);
-    shoe.position.set(0, -legLen + 0.04, 0.05);
-    hip.add(shoe);
-    hip.userData.shoe = shoe;
-    body.add(hip);
+    shoe.position.set(0, 0, 0.05);
+    ankle.add(shoe);
+    hip.userData = { shoe, knee, ankle };
+    pelvis.add(hip);
     return hip;
   });
   if (skirt) {
     const sk = meshS(new THREE.CylinderGeometry(0.21, 0.37, 0.58, 32, 1, true), L.CLOTH(bottom));
     sk.material.side = THREE.DoubleSide;
-    sk.position.y = hipY - 0.06;
-    body.add(sk);
+    sk.position.y = -0.06;
+    pelvis.add(sk);
   } else {
     const sh = meshS(new THREE.CylinderGeometry(0.235, 0.255, 0.22, 32), L.CLOTH(bottom));
-    sh.position.y = hipY + 0.02;
-    body.add(sh);
-    for (const s of [-1, 1]) {
-      const leg = meshS(new THREE.CylinderGeometry(0.1, 0.11, 0.12, 20), L.CLOTH(bottom));
-      leg.position.set(s * 0.12, hipY - 0.1, 0);
-      body.add(leg);
+    sh.position.y = 0.02;
+    pelvis.add(sh);
+    for (const [i, s] of [-1, 1].entries()) {
+      const leg = meshS(new THREE.CylinderGeometry(0.1, 0.11, 0.13, 20), L.CLOTH(bottom));
+      leg.position.y = -0.08;
+      legs[i].add(leg);
     }
   }
-  // 胴
-  const torsoY = hipY + 0.12 + torsoLen / 2;
+  const spine = new THREE.Group();
+  spine.position.y = 0.08;
+  pelvis.add(spine);
+  const torsoY = 0.04 + torsoLen / 2;
   const torso = meshS(new THREE.CapsuleGeometry(0.235, torsoLen - 0.1, 10, 28), shirtMat);
   torso.position.y = torsoY;
   torso.scale.z = 0.85;
-  body.add(torso);
+  spine.add(torso);
   const shoulderY = torsoY + torsoLen / 2 - 0.02;
   const col = meshS(new THREE.TorusGeometry(0.12, 0.03, 10, 28), L.CLOTH(collar));
   col.rotation.x = Math.PI / 2;
   col.position.y = shoulderY + 0.07;
-  body.add(col);
-  // 腕
+  spine.add(col);
   const arms = [-1, 1].map((s) => {
     const sh = new THREE.Group();
     sh.position.set(s * 0.29, shoulderY, 0);
     const sleeve = meshS(new THREE.CylinderGeometry(0.095, 0.09, 0.16, 20), shirtMat);
     sleeve.position.y = -0.06;
     sh.add(sleeve);
-    const arm = meshS(new THREE.CapsuleGeometry(0.058, 0.28, 8, 16), skinMat);
-    arm.position.y = -0.22;
-    sh.add(arm);
+    const upper = meshS(new THREE.CapsuleGeometry(0.058, 0.14, 8, 16), skinMat);
+    upper.position.y = -0.12;
+    sh.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.2;
+    sh.add(elbow);
+    const fore = meshS(new THREE.CapsuleGeometry(0.054, 0.14, 8, 16), skinMat);
+    fore.position.y = -0.09;
+    elbow.add(fore);
     const hand = new THREE.Group();
-    hand.position.y = -0.42;
-    const palm = meshS(new THREE.SphereGeometry(0.08, 20, 16), skinMat);
+    hand.position.y = -0.21;
+    const palm = meshS(new THREE.SphereGeometry(0.078, 20, 16), skinMat);
     palm.scale.set(1, 1.1, 0.75);
     hand.add(palm);
-    const thumb = meshS(new THREE.CapsuleGeometry(0.028, 0.05, 6, 10), skinMat);
+    const thumb = meshS(new THREE.CapsuleGeometry(0.027, 0.05, 6, 10), skinMat);
     thumb.position.set(-s * 0.06, 0.0, 0.04);
     thumb.rotation.z = s * 0.7;
     hand.add(thumb);
-    sh.add(hand);
-    sh.userData.hand = hand;
-    body.add(sh);
+    elbow.add(hand);
+    sh.userData = { hand, elbow };
+    spine.add(sh);
     return sh;
   });
-  // 頭
   const neck = new THREE.Group();
   neck.position.y = shoulderY + 0.02;
-  body.add(neck);
+  spine.add(neck);
   const nk = meshS(new THREE.CylinderGeometry(0.07, 0.08, 0.1, 16), skinMat);
   nk.position.y = 0.02;
   neck.add(nk);
@@ -337,7 +356,7 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
       headG.add(side);
     }
   }
-  root.userData = { body, legs, arms, neck, headG, head, face, mouthMat, skinMat, skin: new THREE.Color(skin), hipY, shoulderY, hairG, eyes, iris };
+  root.userData = { body, pelvis, spine, legs, arms, neck, headG, head, face, mouthMat, skinMat, skin: new THREE.Color(skin), hipY, shoulderY, hairG, eyes, iris, LT, LS };
   let lastKey = '';
   root.userData.setFace = (ex = 'normal', mouth = 'smile', brows = null, blush = true) => {
     const key = [ex, mouth, brows, blush].join('|');
@@ -349,6 +368,8 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
       if (E.ball.material.map !== t) { E.ball.material.map = t; E.ball.material.needsUpdate = true; }
       E.up.rotation.x = e.up;
       E.low.rotation.x = e.low;
+      E.upBase = e.up;
+      E.lowBase = e.low;
       E.lids.rotation.z = E.s * e.tilt;
       const b = BROW[brows || e.brow] || BROW.normal;
       E.browG.position.y = 0.22 + b[0];
@@ -433,16 +454,44 @@ export function makeMom() {
   return m;
 }
 
-// arms: { L:[横に上げる, 前に上げる], R:[...] }(ラジアン)
-export function posePerson(p, { squash = 0, armL = [0.1, 0], armR = [0.1, 0], legL = 0, legR = 0, headX = 0, headY = 0, headZ = 0, lean = 0, red = 0 } = {}) {
+// ポーズ(すべてラジアン)
+//  armL/armR: [横に上げる, 前に上げる, ひじを曲げる, ねじり]
+//  legL/legR: 数値(股関節を前へ)か [股関節を前へ, ひざを曲げる, 足首]
+//  crouch: 腰を落とす量(m)。地面に足をつけたまま、ひざが自動で曲がる
+//  spine: [前かがみ, 横に倒す, ひねり] / head: headX(うなずき) headY(左右) headZ(かしげ)
+//  hair: [前後, 左右] 髪のゆれ / blink: 0..1 / look: [左右, 上下] 目線
+export function posePerson(p, { squash = 0, armL = [0.1, 0], armR = [0.1, 0], legL = 0, legR = 0, crouch = 0, spine = [0, 0, 0], headX = 0, headY = 0, headZ = 0, lean = 0, red = 0, hair = [0, 0], blink = 0, look = [0, 0], hipX = 0 } = {}) {
   const u = p.userData;
   u.body.scale.set(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
   u.body.rotation.x = lean;
-  u.arms[0].rotation.set(-armL[1], 0, -armL[0]);
-  u.arms[1].rotation.set(-armR[1], 0, armR[0]);
-  u.legs[0].rotation.x = -legL;
-  u.legs[1].rotation.x = -legR;
+  u.pelvis.position.set(hipX, u.hipY - crouch, 0);
+  u.spine.rotation.set(spine[0], spine[2], spine[1]);
+  const arm = (g, a, s) => {
+    g.rotation.set(-(a[1] || 0), (a[3] || 0) * s, s * (a[0] || 0));
+    g.userData.elbow.rotation.set(-(a[2] || 0), 0, 0);
+  };
+  arm(u.arms[0], armL, -1);
+  arm(u.arms[1], armR, 1);
+  // 脚:crouch があればひざを自動で曲げる(太もも・すね同じ長さの2関節)
+  const legLen = u.LT + u.LS;
+  const auto = crouch > 0 ? Math.acos(Math.max(-1, Math.min(1, (legLen - crouch) / legLen))) : 0;
+  const leg = (g, l) => {
+    const [f, k, a] = Array.isArray(l) ? l : [l, 0, 0];
+    g.rotation.set(-(f + auto), 0, 0);
+    g.userData.knee.rotation.set(k + 2 * auto, 0, 0);
+    g.userData.ankle.rotation.set(f - k - auto + (a || 0), 0, 0);
+  };
+  leg(u.legs[0], legL);
+  leg(u.legs[1], legR);
   u.headG.rotation.set(headX, headY, headZ);
+  u.hairG.rotation.set(hair[0], 0, hair[1]);
+  for (const E of u.eyes) {
+    if (E.upBase != null) {
+      E.up.rotation.x = E.upBase + (0.12 - E.upBase) * blink;
+      E.low.rotation.x = E.lowBase + (0.0 - E.lowBase) * blink * 0.6;
+    }
+    E.ball.rotation.set(-look[1], look[0], 0);
+  }
   u.skinMat.color.copy(u.skin).lerp(new THREE.Color(0xff5a4a), red);
 }
 
