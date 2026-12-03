@@ -222,7 +222,44 @@ def jump():
     return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 5)
 
 
+def splash():
+    t = tt(0.35)
+    p = plop()
+    p = np.pad(p, (0, max(0, len(t) - len(p))))[: len(t)]
+    return bandpass(rng.standard_normal(len(t)), 300, 5000) * np.exp(-t * 10) * 0.8 + p * 0.6
+
+
+def spout():
+    t = tt(0.4)
+    env = np.minimum(1, t / 0.03) * np.exp(-t * 6)
+    return bandpass(rng.standard_normal(len(t)), 800, 7000) * env + np.sin(2 * np.pi * np.cumsum(300 + 900 * t / 0.4) / SR) * env * 0.25
+
+
+def clack():
+    t = tt(0.08)
+    return (np.sin(2 * np.pi * 1800 * t) * 0.6 + bandpass(rng.standard_normal(len(t)), 1000, 6000) * 0.6) * np.exp(-t * 70)
+
+
+def launch():
+    t = tt(0.48)
+    f = 900 + 1500 * t / 0.48
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.35 * np.minimum(1, t / 0.05) + bandpass(rng.standard_normal(len(t)), 3000, 9000) * 0.15
+
+
+def burst(big=False):
+    d = 1.4 if big else 1.0
+    t = tt(d)
+    boom = np.sin(2 * np.pi * (70 + 60 * np.exp(-t * 20)) * t) * np.exp(-t * 6)
+    crackle = bandpass(rng.standard_normal(len(t)), 2000, 10000) * (rng.random(len(t)) < 0.02) * 4 * np.exp(-t * 2.5)
+    return boom * (1.2 if big else 1.0) + crackle * 0.4
+
+
 SFX = {
+    "splash": lambda e: (splash(), 0.6),
+    "spout": lambda e: (spout(), 0.55),
+    "clack": lambda e: (clack(), 0.6),
+    "launch": lambda e: (launch(), 0.35),
+    "burst": lambda e: (burst(e.get("big")), 0.7),
     "stack": lambda e: (stack(e.get("n", 0)), 0.65),
     "wobble": lambda e: (wobble(), 0.45),
     "stop": lambda e: (record_stop(), 0.6),

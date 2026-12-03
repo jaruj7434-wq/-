@@ -286,7 +286,7 @@ export function makeSky(top, bottom) {
 }
 
 // 空・地面・丘・草花・雲・ライトをまとめた共通ワールド
-export function makeWorld({ top, bottom, ground, hill = 0x6cbf55, seed = 1, flowers = [0xffffff, 0xffe066, 0xff8fb1] }) {
+export function makeWorld({ top, bottom, ground, hill = 0x6cbf55, seed = 1, flowers = [0xffffff, 0xffe066, 0xff8fb1], grass = true, cloudCount = 9 }) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(bottom, 45, 170);
   const sky = makeSky(top, bottom);
@@ -319,7 +319,7 @@ export function makeWorld({ top, bottom, ground, hill = 0x6cbf55, seed = 1, flow
   // 草と花
   const grassGeo = new THREE.ConeGeometry(0.06, 0.38, 4);
   const grassMat = toon(new THREE.Color(ground).multiplyScalar(0.8).getHex());
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < (grass ? 260 : 0); i++) {
     const a = r() * Math.PI * 2, d = 2.6 + r() * 22;
     const x = Math.cos(a) * d, z = Math.sin(a) * d - 4;
     if (z > 7) continue;
@@ -340,7 +340,7 @@ export function makeWorld({ top, bottom, ground, hill = 0x6cbf55, seed = 1, flow
   }
 
   const clouds = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < cloudCount; i++) {
     const c = makeCloud(seed * 10 + i, 1 + r() * 1.2);
     c.position.set(-22 + r() * 44, 6 + r() * 18, -22 - r() * 25);
     c.userData.speed = 0.15 + r() * 0.25;
@@ -352,6 +352,8 @@ export function makeWorld({ top, bottom, ground, hill = 0x6cbf55, seed = 1, flow
   return {
     scene,
     sky,
+    hemi: scene.children.find((o) => o.isHemisphereLight),
+    ground: g,
     update(t, camera) {
       sky.position.copy(camera.position);
       for (const c of clouds) c.position.x = c.userData.x0 + Math.sin(t * 0.1 + c.userData.x0) * 1.5 + t * c.userData.speed;
@@ -659,4 +661,305 @@ export function makeStarfield(n = 500, radius = 350, seed = 9) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
   return new THREE.Points(geo, mat);
+}
+
+// ---------- EP02 v2: 海・おもちゃ部屋・花火 ----------
+export function makeWhale() {
+  const g = new THREE.Group();
+  const pivot = new THREE.Group();
+  g.add(pivot);
+  const RX = 2.32, RY = 1.28, RZ = 1.52, CY = 0.35;
+  const body = part(new THREE.SphereGeometry(1.6, 40, 28), 0x4a86e0, { outline: 0.03 });
+  body.scale.set(RX / 1.6, RY / 1.6, RZ / 1.6);
+  body.position.y = CY;
+  pivot.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(1.6, 32, 20), toon(0xe3f3ff));
+  belly.scale.set(1.25, 0.5, 1.0);
+  belly.position.set(0.25, -0.05, 0.05);
+  pivot.add(belly);
+  const zAt = (x, y) => RZ * Math.sqrt(Math.max(0, 1 - (x / RX) ** 2 - ((y - CY) / RY) ** 2));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 14), basic(0x1b1414));
+  eye.scale.z = 0.5;
+  eye.position.set(1.3, 0.6, zAt(1.3, 0.6));
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), basic(0xffffff));
+  hl.position.set(0.04, 0.06, 0.08);
+  eye.add(hl);
+  pivot.add(eye);
+  const ck = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), basic(0xff8fa3, 0.75));
+  ck.scale.set(1.3, 0.7, 0.3);
+  ck.position.set(1.55, 0.3, zAt(1.55, 0.3) - 0.02);
+  pivot.add(ck);
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 16, Math.PI * 0.8), basic(0x2a2a3a));
+  mouth.rotation.z = Math.PI * 1.1;
+  mouth.position.set(1.85, 0.2, zAt(1.85, 0.2) - 0.05);
+  pivot.add(mouth);
+  const fin = part(new THREE.SphereGeometry(0.4, 16, 10), 0x3f74c8, { outline: 0.06 });
+  fin.scale.set(1, 0.3, 0.6);
+  fin.position.set(0.4, -0.15, 1.35);
+  fin.rotation.set(0.4, 0, -0.4);
+  pivot.add(fin);
+  const tail = new THREE.Group();
+  tail.position.set(-2.2, 0.55, 0);
+  for (const s of [-1, 1]) {
+    const f = part(new THREE.SphereGeometry(0.55, 16, 10), 0x4a86e0, { outline: 0.05 });
+    f.scale.set(0.45, 0.2, 1.0);
+    f.position.set(-0.35, 0.35, s * 0.4);
+    f.rotation.x = s * 0.5;
+    f.rotation.z = 0.6;
+    tail.add(f);
+  }
+  pivot.add(tail);
+  g.userData = { pivot, tail, spout: new THREE.Vector3(0.9, 1.5, 0) };
+  return g;
+}
+
+export function makeSwimRing(color = 0xff5a5a) {
+  const g = new THREE.Group();
+  const t = part(new THREE.TorusGeometry(0.5, 0.16, 12, 32), color, { outline: 0.05 });
+  t.rotation.x = Math.PI / 2;
+  g.add(t);
+  for (let i = 0; i < 4; i++) {
+    const w = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.165, 12, 8, 0.55), toon(0xffffff));
+    w.rotation.set(Math.PI / 2, 0, (i / 4) * Math.PI * 2);
+    g.add(w);
+  }
+  return g;
+}
+
+export function makeSpout() {
+  const g = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(0.22, 0.4, 1, 16, 1, true);
+  geo.translate(0, 0.5, 0);
+  const col = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.85, gradientMap: GRADIENT, side: THREE.DoubleSide }));
+  g.add(col);
+  const crown = new THREE.Group();
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), toon(i % 2 ? 0xffffff : 0xbdeeff));
+    d.position.set(Math.cos(a) * 0.35, 0.05 + (i % 2) * 0.12, Math.sin(a) * 0.35);
+    crown.add(d);
+  }
+  g.add(crown);
+  g.userData.setHeight = (h) => {
+    g.visible = h > 0.02;
+    col.scale.y = Math.max(0.001, h);
+    crown.position.y = h;
+  };
+  return g;
+}
+
+export function makeJackBox() {
+  const g = new THREE.Group();
+  const box = part(new THREE.BoxGeometry(1.6, 1.6, 1.6), 0xff5a6e, { outline: 0.03 });
+  box.position.y = 0.8;
+  g.add(box);
+  for (const y of [0.08, 1.52]) {
+    const band = part(new THREE.BoxGeometry(1.66, 0.16, 1.66), 0xffd23f, { outline: 0.03 });
+    band.position.y = y;
+    g.add(band);
+  }
+  [[-0.4, 0.6], [0.35, 1.05], [0.3, 0.45], [-0.3, 1.15]].forEach(([x, y], i) => {
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.14, 20), basic(i % 2 ? 0xffffff : 0x7fd3ff));
+    dot.position.set(x, y, 0.811);
+    g.add(dot);
+  });
+  const crank = part(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 8), 0xdddddd, { outline: 0.1 });
+  crank.rotation.z = Math.PI / 2;
+  crank.position.set(1.0, 0.9, 0);
+  g.add(crank);
+  const knob = part(new THREE.SphereGeometry(0.11, 12, 8), 0xffd23f, { outline: 0.1 });
+  knob.position.set(1.2, 0.9, 0.2);
+  g.add(knob);
+  const lid = new THREE.Group();
+  lid.position.set(0, 1.6, -0.82);
+  const lp = part(new THREE.BoxGeometry(1.72, 0.14, 1.72), 0x4ab0ff, { outline: 0.03 });
+  lp.position.set(0, 0.07, 0.82);
+  lid.add(lp);
+  g.add(lid);
+  g.userData = { lid, knob };
+  return g;
+}
+
+export function makeSpring(n = 10, color = 0xffd23f) {
+  const g = new THREE.Group();
+  const rings = [];
+  for (let i = 0; i < n; i++) {
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 6, 20), toon(color));
+    r.rotation.x = Math.PI / 2;
+    g.add(r);
+    rings.push(r);
+  }
+  g.userData.setLength = (L) => rings.forEach((r, i) => {
+    r.position.set(Math.sin(i * 1.3) * 0.04, (i / (n - 1)) * L, 0);
+    r.rotation.z = (i % 2 ? 1 : -1) * 0.2;
+  });
+  return g;
+}
+
+export function makeRoom() {
+  const g = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), toon(0xf0c48c));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  g.add(floor);
+  for (let i = -10; i <= 10; i++) {
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 40), basic(0xd9a86f));
+    line.rotation.x = -Math.PI / 2;
+    line.position.set(i * 1.2, 0.005, 0);
+    g.add(line);
+  }
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), toon(0xffd8e6));
+  wall.position.set(0, 20, -5);
+  wall.receiveShadow = true;
+  g.add(wall);
+  for (let i = -18; i <= 18; i++) {
+    const st = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 40), toon(0xffc7da));
+    st.position.set(i * 1.5, 20, -4.99);
+    g.add(st);
+  }
+  const base = new THREE.Mesh(new THREE.BoxGeometry(60, 0.5, 0.2), toon(0xffffff));
+  base.position.set(0, 0.25, -4.9);
+  g.add(base);
+  // 窓
+  const win = new THREE.Group();
+  const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), basic(0x8fd3ff));
+  win.add(pane);
+  const cl = makeCloud(5, 0.35);
+  cl.position.set(-0.3, 0.4, 0.05);
+  cl.scale.z = 0.1;
+  win.add(cl);
+  for (const [w, h, x, y] of [[2.9, 0.18, 0, 1.65], [2.9, 0.18, 0, -1.65], [0.18, 3.4, -1.4, 0], [0.18, 3.4, 1.4, 0], [0.12, 3.2, 0, 0], [2.6, 0.12, 0, 0]]) {
+    const f = part(new THREE.BoxGeometry(w, h, 0.12), 0xffffff, { outline: 0.02 });
+    f.position.set(x, y, 0.06);
+    win.add(f);
+  }
+  win.position.set(2.7, 7.6, -4.95);
+  g.add(win);
+  // ガーランド
+  const cols = [0xff5a6e, 0xffd23f, 0x4ab0ff, 0x6ad46a, 0xb98cff];
+  for (const [y, x0] of [[10.2, -5], [5.6, -5]]) {
+    for (let i = 0; i < 12; i++) {
+      const x = x0 + i * 0.85;
+      const tri = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 3), toon(cols[i % cols.length]));
+      tri.rotation.set(0, 0, Math.PI);
+      tri.position.set(x, y - 0.35 - Math.sin((i / 11) * Math.PI) * 0.5, -4.7);
+      g.add(tri);
+    }
+  }
+  // 壁の星
+  [[-3.2, 7.8], [-1.8, 12.5], [1.0, 11.6], [3.6, 3.6], [-3.6, 3.2]].forEach(([x, y], i) => {
+    const s = makeStar([0xffd23f, 0xffffff, 0x7fe0ff][i % 3]);
+    s.scale.setScalar(0.45);
+    s.position.set(x, y, -4.85);
+    g.add(s);
+  });
+  // 床のおもちゃ
+  const r = rng(12);
+  [[-2.8, 0.6], [2.9, 0.9], [-2.2, -1.8], [2.2, -2.2], [-3.6, 1.8]].forEach(([x, z], i) => {
+    const b = part(new THREE.BoxGeometry(0.6, 0.6, 0.6), cols[i % cols.length], { outline: 0.05 });
+    b.position.set(x, 0.3, z);
+    b.rotation.y = r() * 2;
+    g.add(b);
+  });
+  const ball = part(new THREE.SphereGeometry(0.45, 24, 16), 0x4ab0ff, { outline: 0.04 });
+  ball.position.set(3.4, 0.45, -0.6);
+  g.add(ball);
+  return g;
+}
+
+// 花火用の丸い光の点
+const DOT = (() => {
+  const n = 32, d = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const r = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2);
+    const a = Math.max(0, 1 - r) ** 1.5;
+    d.set([255, 255, 255, Math.round(a * 255)], (y * n + x) * 4);
+  }
+  const t = new THREE.DataTexture(d, n, n);
+  t.needsUpdate = true;
+  return t;
+})();
+
+// 花火の形(2D、だいたい半径1)
+export const SHAPES = {
+  ring: (n) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.cos(a), Math.sin(a)]; }),
+  heart: (n) => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return [(16 * Math.sin(a) ** 3) / 17, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17 + 0.15];
+  }),
+  star: (n) => {
+    const P = [];
+    for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.45 : 1.05, a = (k / 10) * Math.PI * 2 + Math.PI / 2; P.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    return Array.from({ length: n }, (_, i) => {
+      const f = (i / n) * 10, k = Math.floor(f), s = f - k, A = P[k], B = P[(k + 1) % 10];
+      return [A[0] + (B[0] - A[0]) * s, A[1] + (B[1] - A[1]) * s];
+    });
+  },
+  paw: (n) => {
+    const out = [], m = Math.floor(n * 0.4), toes = [[-0.62, 0.5], [-0.22, 0.85], [0.22, 0.85], [0.62, 0.5]];
+    for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; out.push([Math.cos(a) * 0.55, Math.sin(a) * 0.42 - 0.35]); }
+    const k = Math.floor((n - m) / 4);
+    for (const [x, y] of toes) for (let i = 0; i < k; i++) { const a = (i / k) * Math.PI * 2; out.push([x + Math.cos(a) * 0.2, y + Math.sin(a) * 0.24]); }
+    return out;
+  },
+  cat: (n) => {
+    const out = [], m = Math.floor(n * 0.6);
+    for (let i = 0; i < m; i++) { const a = (i / m) * Math.PI * 2; out.push([Math.cos(a) * 0.85, Math.sin(a) * 0.72]); }
+    const ear = (sx) => { const P = [[sx * 0.35, 0.65], [sx * 0.75, 1.15], [sx * 0.8, 0.45]]; const k = Math.floor(n * 0.08); for (let i = 0; i < k; i++) { const f = (i / k) * 2, j = Math.floor(f), s = f - j; out.push([P[j][0] + (P[j + 1][0] - P[j][0]) * s, P[j][1] + (P[j + 1][1] - P[j][1]) * s]); } };
+    ear(-1); ear(1);
+    const rest = n - out.length;
+    for (let i = 0; i < rest; i++) { const side = i % 2 ? -1 : 1, a = (i / rest) * Math.PI * 4; out.push([side * 0.32 + Math.cos(a) * 0.09, 0.12 + Math.sin(a) * 0.12]); }
+    return out;
+  },
+};
+
+export function makeFirework(shape, colors, n = 170, seed = 1) {
+  const pts = SHAPES[shape](n);
+  const r = rng(seed);
+  const pos = new Float32Array(pts.length * 3);
+  const col = new Float32Array(pts.length * 3);
+  const jit = pts.map(() => [r() - 0.5, r() - 0.5, r() - 0.5]);
+  const c = new THREE.Color();
+  pts.forEach((_, i) => { c.set(colors[i % colors.length]); col.set([c.r, c.g, c.b], i * 3); });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({ size: 0.42, map: DOT, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.visible = false;
+  points.userData.update = (dt, R = 3, life = 1.5) => {
+    if (dt < 0 || dt > life) { points.visible = false; return; }
+    points.visible = true;
+    const e = 1 - Math.pow(1 - Math.min(1, dt / 0.4), 3);
+    const droop = 0.7 * Math.max(0, dt - 0.35) ** 2;
+    pts.forEach(([x, y], i) => {
+      const j = jit[i];
+      pos[i * 3] = (x * R + j[0] * 0.4) * e;
+      pos[i * 3 + 1] = (y * R + j[1] * 0.4) * e - droop;
+      pos[i * 3 + 2] = j[2] * 0.6 * e;
+    });
+    geo.attributes.position.needsUpdate = true;
+    mat.opacity = 1 - Math.max(0, Math.min(1, (dt - life * 0.45) / (life * 0.55)));
+    mat.size = 0.42 * (1 + 0.15 * Math.sin(dt * 40));
+  };
+  return points;
+}
+
+export function makeLauncher() {
+  const g = new THREE.Group();
+  const base = part(new THREE.CylinderGeometry(0.55, 0.65, 0.3, 16), 0x6b4a2a, { outline: 0.05 });
+  base.position.y = 0.15;
+  g.add(base);
+  const tube = part(new THREE.CylinderGeometry(0.32, 0.36, 1.3, 16), 0xff5a6e, { outline: 0.04 });
+  tube.position.y = 0.95;
+  g.add(tube);
+  for (const y of [0.55, 1.45]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.05, 6, 20), toon(0xffd23f));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    g.add(band);
+  }
+  g.userData.tube = tube;
+  return g;
 }

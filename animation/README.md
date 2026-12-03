@@ -26,14 +26,14 @@ node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書�
 | ep | 内容 | 台本 |
 |---|---|---|
 | `ep01_animal_beat` | りんご・風船・トランポリンの3シーン(上で何か起きて下で着地) | `prompts/finger_rhythm/ep01_animal_beat.md` |
-| `ep02_tower` | どうぶつタワー。上下しながら宇宙まで積み上げ、STOP!・FASTER! を経て月へ | `prompts/finger_rhythm/ep02_tower.md` |
+| `ep02_tower` | テンポ一定で4場面(どうぶつタワー → クジラ → びっくり箱 → 花火) | `prompts/finger_rhythm/ep02_tower.md` |
 
 ## 新しいエピソードの作り方
 
 1. `src/episodes/epXX_name.js` を作る(`ep02_tower.js` をひな形にするのが早い)
 2. `src/core.js` の `setup()` で描画の準備、`cameraAt(steps, t)` でカメラの段取り、
    `pawDemo()` で冒頭の手の見本、`publish()` で書き出し用の関数を登録する
-3. 音は `events`(効果音の時刻)と `music`(区間ごとの曲の雰囲気: intro / normal / stop / fast)を渡せば
+3. 音は `events`(効果音の時刻)と `music`(区間ごとの曲の雰囲気: intro / normal)を渡せば
    `scripts/audio.py` が自動で合成する
 4. `npm run stills -- --ep epXX_name` で確認 → preview → render
 
@@ -65,3 +65,8 @@ node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書�
 - テンポ: `--bpm`(拍の長さが変わるだけで、構成は自動で追従する)
 - 構成(拍数): 各エピソードファイル冒頭の定数
 - カメラの上と下の位置: 各シーンの `poses.up` / `poses.down`
+
+## 制作ルール(ユーザー指定)
+
+- **テンポは最後まで絶対に一定**(停止・倍速などテンポを変える演出は入れない)
+- **3〜4回場面を変える**(目安は 4秒=8拍ごと)。場所・色・仕掛けを場面ごとに変えて飽きさせない
