@@ -41,7 +41,7 @@ def build(cfg, cfg_dir, src, outdir):
              "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
              "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
              f"atempo={speed},aresample=48000", "-ac", "2", nw])
-        d = round((dur(nw) + gap) * 30) / 30
+        d = round((dur(nw) + gap + s.get("hold", 0)) * 30) / 30  # hold: 短い文の後に映像を少し長く見せる
         clips = s["clips"]
         each = d / len(clips)
         vparts = []
