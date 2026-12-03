@@ -5,9 +5,12 @@
 import * as THREE from 'three';
 import * as M from '../models.js';
 import * as K from '../kid.js';
+import * as LK from '../look.js';
 import { setup, clamp01, lerp, ease, smooth, impact, blinkAt, pop, cameraAt, handDemo, introBlur, eventList, publish } from '../core.js';
 
 const { W, H, BPM, B, renderer, camera, ov, tb } = setup();
+const look = LK.setupLook(renderer);
+const comp = LK.makeComposer(renderer, W, H);
 const JP = K.JP;
 const TEXTS = '指を上下にリズムよく動かして!よーい…スタート!ただいまーッ!!ドサッポイッパサッポポイッゴロンブンッドスッピコーン!シュッコラーッ!!宿題は!?ゲームばっかり!!いいかげんにしなさーい!!バンッ!!よし、やるぞ!集中…!今度こそ!あと1問…!…スワイプしてる君もね?帰宅0.1秒ゲーム⇔スマホ無限ループお母さんブチギレ宿題…やる…はずドーパミン%コンボねこジャンプ失敗デカ盛り5kgドッキリ大成功おもしろ動画100連発いいね万さんすうこくごかんじけいさんドリルしゅくだい0123456789+=';
 await document.fonts.load(`900 40px "M PLUS Rounded 1c"`, TEXTS);
@@ -43,14 +46,18 @@ function beatSteps(first, from, to, upPose, downPose) {
   return steps;
 }
 function lights(S, { sky = 0xffffff, ground = 0x9b8a7a, hemi = 1.5, sun = 2.0, sunColor = 0xffffff, sunPos = [3, 7, 6] } = {}) {
-  const h = new THREE.HemisphereLight(sky, ground, hemi);
+  S.environment = look.env;
+  S.environmentIntensity = 0.5;
+  const h = new THREE.HemisphereLight(sky, ground, hemi * 0.55);
   S.add(h);
   const d = new THREE.DirectionalLight(sunColor, sun);
   d.position.set(...sunPos);
   d.castShadow = true;
-  d.shadow.mapSize.set(1024, 1024);
+  d.shadow.mapSize.set(2048, 2048);
+  d.shadow.radius = 10;
+  d.shadow.blurSamples = 16;
   Object.assign(d.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 30 });
-  d.shadow.bias = -0.0015;
+  d.shadow.bias = -0.0005;
   S.add(d);
   return { h, d };
 }
@@ -63,8 +70,8 @@ function sceneHome() {
   const S = new THREE.Scene();
   S.background = new THREE.Color(0xffe3c4);
   const L = lights(S, { sky: 0xfff1dc, ground: 0xc58f5e, hemi: 1.55, sun: 1.8, sunColor: 0xffd4a0 });
-  S.add(K.makeRoom({ floor: 0xd9a066, wall: 0xfff0d8, side: 0xffe6c4, depth: 3 }));
-  const tile = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), M.toon(0xbdb4aa));
+  S.add(K.makeRoom({ floor: 0xc88a52, wall: 0xfff0d8, side: 0xffe6c4, depth: 3, floorKind: 'wood', wallKind: 'stripe', seed: 11 }));
+  const tile = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), LK.mat(0xffffff, { rough: 0.35, coat: 0.4, map: LK.tileTex(0xbdb4aa, 5, [2.6, 1.4]) }));
   tile.rotation.x = -Math.PI / 2;
   tile.position.set(0, 0.006, -2.3);
   tile.receiveShadow = true;
@@ -89,7 +96,7 @@ function sceneHome() {
   leaf.position.set(-1.7, 0.85, -2.6);
   leaf.scale.set(1, 1.3, 1);
   S.add(leaf);
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), M.toon(0x8fd0ff));
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), LK.mat(0x8fd0ff, { rough: 0.3, coat: 1 }));
   pic.position.set(1.7, 2.0, -2.98);
   S.add(pic);
 
@@ -137,6 +144,7 @@ function sceneHome() {
   const steps = beatSteps(P([0, 1.75, 7.2], [0, 1.05, 0]), SC[0], SC[1],
     () => P([0, 3.7, 7.2], [0, 3.45, -0.3]), () => P([0, 1.75, 7.2], [0, 1.05, 0]));
 
+  LK.realify(S);
   return {
     S, steps,
     update(t) {
@@ -181,7 +189,6 @@ function sceneHome() {
         it.dust.position.copy(it.land);
         it.dust.userData.update(t - it.tl, 0.45);
       }
-      L.h.intensity = 1.55;
     },
   };
 }
@@ -192,10 +199,10 @@ function sceneScreens() {
   const S = new THREE.Scene();
   S.background = new THREE.Color(0x241d45);
   const L = lights(S, { sky: 0xb9a8ff, ground: 0x4a3a7a, hemi: 1.35, sun: 1.2, sunColor: 0xd9ccff, sunPos: [3, 6, 5] });
-  S.add(K.makeRoom({ floor: 0x6d5aa8, wall: 0x3b2f6b, side: 0x33295e, base: 0xff5ad1, depth: 3 }));
+  S.add(K.makeRoom({ floor: 0x6d5aa8, wall: 0x3b2f6b, side: 0x33295e, base: 0xff5ad1, depth: 3, floorKind: 'carpet', wallKind: 'dots', seed: 21 }));
   // ネオンのライン
   [[0xff5ad1, 4.6], [0x4de1ff, 4.75]].forEach(([c, y]) => {
-    const n = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.05, 0.05), M.basic(c));
+    const n = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
     n.position.set(0, y, -2.97);
     S.add(n);
   });
@@ -308,6 +315,7 @@ function sceneScreens() {
   const steps = beatSteps(P(CAM_DOWN, [0.6, 0.8, 0.0]), SC[1], SC[2],
     () => P([0.7, 2.75, 4.6], [0, 2.95, -2.8]), () => P(CAM_DOWN, [0.6, 0.8, 0.0]));
 
+  LK.realify(S);
   return {
     S, steps,
     update(t) {
@@ -334,7 +342,6 @@ function sceneScreens() {
       const fl = Math.exp(-Math.max(0, t - (tb(lb) - PRE)) * 5);
       glow.intensity = toUp ? 6 + 10 * fl : 3;
       glow.color.setHSL(((lb * 0.17) % 1), 0.8, 0.6);
-      L.h.intensity = 1.35;
     },
   };
 }
@@ -345,7 +352,7 @@ function sceneMom() {
   const S = new THREE.Scene();
   S.background = new THREE.Color(0xffe0cc);
   const L = lights(S, { sky: 0xfff0e0, ground: 0xc58f6e, hemi: 1.5, sun: 1.9 });
-  S.add(K.makeRoom({ floor: 0xcf9f6c, wall: 0xffe9d6, side: 0xffdcc4, depth: 3 }));
+  S.add(K.makeRoom({ floor: 0xc0905e, wall: 0xffe9d6, side: 0xffdcc4, depth: 3, floorKind: 'wood', wallKind: 'stripe', seed: 31 }));
   const win = K.makeWindow('#ff9a5c', '#ffd8a0', 1.6, 1.2);
   win.position.set(-1.6, 2.4, -2.96);
   S.add(win);
@@ -398,6 +405,7 @@ function sceneMom() {
     () => P([-0.2, 2.25, 4.4], [0.3, 2.15, -0.9]), () => P([0, 2.1, 3.3], [0, 0.45, 0.45]));
   const hemi0 = L.h.color.clone();
 
+  LK.realify(S);
   return {
     S, steps,
     update(t) {
@@ -462,11 +470,11 @@ function sceneDesk() {
   const S = new THREE.Scene();
   S.background = new THREE.Color(0x1b2350);
   const L = lights(S, { sky: 0x8fa0ff, ground: 0x30285a, hemi: 1.15, sun: 0.9, sunColor: 0xa8b8ff, sunPos: [-3, 6, 4] });
-  S.add(K.makeRoom({ floor: 0x5a4a78, wall: 0x2f3d7a, side: 0x2a356c, base: 0x8fa0ff, depth: 2.6 }));
+  S.add(K.makeRoom({ floor: 0x5a4a78, wall: 0x2f3d7a, side: 0x2a356c, base: 0x8fa0ff, depth: 2.6, floorKind: 'carpet', wallKind: 'stars', seed: 41 }));
   const win = K.makeWindow('#0d1240', '#3a3f8f', 1.5, 1.2);
   win.position.set(1.4, 2.5, -2.56);
   S.add(win);
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), M.basic(0xfff3b0));
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), new THREE.MeshBasicMaterial({ color: 0xfff3b0, toneMapped: false }));
   moon.position.set(1.7, 2.75, -2.54);
   S.add(moon);
   for (let i = 0; i < 9; i++) {
@@ -474,7 +482,7 @@ function sceneDesk() {
     st.position.set(0.8 + ((i * 0.37) % 1.2), 2.0 + ((i * 0.53) % 0.9), -2.545);
     S.add(st);
   }
-  const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.1), M.toon(0xff8fc8));
+  const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.1), LK.mat(0xff8fc8, { rough: 0.3, coat: 1 }));
   poster.position.set(-1.5, 2.6, -2.58);
   S.add(poster);
   const desk = K.makeTable({ w: 2.1, d: 0.95, h: 0.78, color: 0xe2b27c });
@@ -518,6 +526,7 @@ function sceneDesk() {
   const steps = beatSteps(P([0, 1.95, 3.6], [0, 1.45, -0.3]), SC[3], TOTAL,
     () => P([0, 1.95, 3.6], [0, 1.5, -0.35]), () => P([0.1, 2.55, 2.0], [0.2, 0.74, 0.45]));
 
+  LK.realify(S);
   return {
     S, steps,
     update(t) {
@@ -548,7 +557,6 @@ function sceneDesk() {
         o.rotation.set(-1.4 * q, f.sh.ry + f.dir * 2.5 * q, f.dir * 1.2 * q);
       }
       lampL.intensity = 3.5;
-      L.h.intensity = 1.15;
     },
   };
 }
@@ -655,7 +663,7 @@ function render(t) {
   finger.update(t);
   const endK = ease(clamp01((t - tb(END)) / 0.3));
   updateOverlay(t, endK);
-  renderer.render(sc.S, camera);
+  comp.render(sc.S, camera, t, { focus: camPos.distanceTo(camLook) });
   finger.renderOver();
   introBlur(renderer, t, B, INTRO, W);
   return true;
