@@ -966,7 +966,7 @@ export function makeLauncher() {
 
 // ---------- 冒頭の見本:人間の手(人差し指を立てた手の甲側) ----------
 // 指は回転体(Lathe)で1本のなめらかな形にし、関節のふくらみ・しわ・爪で「指らしさ」を出す
-export function makeHand() {
+export function makeHand({ fingerOnly = false } = {}) {
   const skin = new THREE.MeshPhysicalMaterial({ color: 0xf2c0a2, roughness: 0.5, metalness: 0, sheen: 0.6, sheenColor: new THREE.Color(0xffd9c8), sheenRoughness: 0.6 });
   const blush = new THREE.MeshPhysicalMaterial({ color: 0xeaa58c, roughness: 0.55, transparent: true, opacity: 0.55, depthWrite: false });
   const nailMat = new THREE.MeshPhysicalMaterial({ color: 0xf7d6cf, roughness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.2 });
@@ -1007,6 +1007,13 @@ export function makeHand() {
   const tip = add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 12), nailTip), IX, 1.51, 0.095);
   tip.scale.set(0.9, 0.38, 0.28);
 
+  if (fingerOnly) {
+    // 指だけ:根元は画面の外まで伸ばして切れ目を見せない
+    const ext = add(new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 3, 48, 1, true), skin), IX, -1.5, 0.02);
+    ext.scale.z = 0.86;
+    g.userData.tipLocal = new THREE.Vector3(IX, 1.6, 0.02);
+    return g;
+  }
   // 手の甲 + 握ったこぶし(1つのなめらかな塊に)
   const back = add(new THREE.Mesh(new THREE.SphereGeometry(0.6, 48, 32), skin), 0.1, -0.5, -0.02);
   back.scale.set(1.0, 1.0, 0.52);

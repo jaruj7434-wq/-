@@ -97,8 +97,8 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
 // 下 = 腕が寝て指先が画面の中ほど下 / 上 = 腕が起きて指先が上へ(指先が画面をなぞるように弧を描く)
 // 手は別の透明キャンバスに描き、CSS で白いフチ(ステッカー風)を付ける。偶数拍=上、奇数拍=下。
 export function handDemo(camera, B, introBeats, { W, H }) {
-  const hand = M.makeHand();
-  hand.scale.setScalar(0.78);
+  const hand = M.makeHand({ fingerOnly: true }); // 映すのは人差し指だけ
+  hand.scale.setScalar(1.3);
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb08a78, 1.5));
   const key = new THREE.DirectionalLight(0xfff4ea, 2.4);
@@ -126,7 +126,7 @@ export function handDemo(camera, B, introBeats, { W, H }) {
   document.getElementById('ov').style.zIndex = '2';
 
   // 角度と腕の伸び(下→上)
-  const DOWN = { ang: 0.98, ext: 0.95 }, UP = { ang: 0.5, ext: 1.75 };
+  const DOWN = { ang: 0.98, ext: 0.1 }, UP = { ang: 0.5, ext: 0.9 };
   const PRE = 0.06, LEN = 0.15;
   const level = (t) => {
     const k = Math.floor((t + PRE) / B);
@@ -136,7 +136,7 @@ export function handDemo(camera, B, introBeats, { W, H }) {
   };
   const setPose = (lv, out = 0) => {
     swing.rotation.z = lerp(DOWN.ang, UP.ang, lv) - out * 0.5;
-    hand.position.set(0, lerp(DOWN.ext, UP.ext, lv) - out * 3, 0);
+    hand.position.set(0, lerp(DOWN.ext, UP.ext, lv) - out * 4, 0);
     hand.rotation.set(-0.42, -0.35, 0.0); // 画面に指を当てているように奥へ倒す
     scene.updateMatrixWorld(true);
   };
