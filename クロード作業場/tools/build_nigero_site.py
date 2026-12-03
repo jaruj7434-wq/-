@@ -34,7 +34,7 @@ STAGES = [
         "img": "img/stage1.jpg", "best_key": "tousou-hospital-best2",
         "hint": "白い看護師が、追ってくる。", "time": "約1分",
         # 難易度(★1〜5)とクリア率(%)。ステージごとに書く
-        "difficulty": 4, "clear_rate": 27,
+        "difficulty": 4, "clear_rate": 36,
     },
     {
         "slug": "stage2", "night": "第二夜", "title": "大岩", "en": "The Boulder",
@@ -42,7 +42,7 @@ STAGES = [
         "extra_dirs": ["src/stage2/tex", "src/stage2/snd"],
         "img": "img/stage2.jpg", "best_key": "tousou-boulder-best",
         "hint": "巨大な岩が、迫っている。", "time": "約1分",
-        "difficulty": 3, "clear_rate": 41,
+        "difficulty": 3, "clear_rate": 61,
     },
     {"slug": "stage3", "night": "第三夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
     {"slug": "stage4", "night": "第四夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
