@@ -756,3 +756,78 @@ export function makeLamp() {
   return g;
 }
 export { v };
+
+// ---------- 主観(POV)用の腕と手 ----------
+// 手のローカル座標:指先 = -z(前)、手のひら = -y(下)、手の甲 = +y。s=+1 右手 / -1 左手
+// arm.userData.set({ wrist(Vector3, 親の座標), rot([x,y,z]), elbow(Vector3), grip(0..1), point(0..1) })
+export function makeFPArm(s = 1, { skin = 0xf6c9a8 } = {}) {
+  const arm = new THREE.Group();
+  const sk = L.SKIN(skin);
+  const hand = new THREE.Group();
+  arm.add(hand);
+  const palm = meshS(RB(0.1, 0.045, 0.1, 0.02), sk);
+  palm.position.z = -0.045;
+  hand.add(palm);
+  const fingers = [];
+  [-0.034, -0.011, 0.012, 0.034].forEach((x, i) => {
+    const len = [0.038, 0.044, 0.042, 0.034][i];
+    const f1 = new THREE.Group();
+    f1.position.set(x * s, 0, -0.092);
+    const a = meshS(new THREE.CapsuleGeometry(0.0125, len, 4, 10), sk);
+    a.rotation.x = Math.PI / 2; a.position.z = -len / 2;
+    f1.add(a);
+    const f2 = new THREE.Group();
+    f2.position.z = -len - 0.004;
+    const b = meshS(new THREE.CapsuleGeometry(0.0118, len * 0.75, 4, 10), sk);
+    b.rotation.x = Math.PI / 2; b.position.z = -len * 0.375;
+    f2.add(b);
+    const nail = meshS(new THREE.SphereGeometry(0.0085, 10, 6), L.mat(0xffd8cc, { rough: 0.25, coat: 0.8 }));
+    nail.scale.set(1, 0.35, 1.2); nail.position.set(0, 0.009, -len * 0.62);
+    f2.add(nail);
+    f1.add(f2);
+    hand.add(f1);
+    fingers.push([f1, f2]);
+  });
+  const th = new THREE.Group();
+  th.position.set(-0.048 * s, -0.008, -0.03);
+  const tA = meshS(new THREE.CapsuleGeometry(0.015, 0.035, 4, 10), sk);
+  tA.rotation.x = Math.PI / 2; tA.position.z = -0.022;
+  th.add(tA);
+  const th2 = new THREE.Group();
+  th2.position.z = -0.045;
+  const tB = meshS(new THREE.CapsuleGeometry(0.014, 0.026, 4, 10), sk);
+  tB.rotation.x = Math.PI / 2; tB.position.z = -0.016;
+  th2.add(tB);
+  th.add(th2);
+  hand.add(th);
+  // 前腕と袖(しま模様の半袖)
+  const fore = meshS(new THREE.CylinderGeometry(0.036, 0.045, 1, 16), sk);
+  arm.add(fore);
+  const sleeve = meshS(new THREE.CylinderGeometry(0.075, 0.07, 0.2, 20, 1, true), L.mat(0xffffff, { rough: 0.85, sheen: 0.8, map: stripeTex('#ff7a2f', '#fff3e0', 3), side: THREE.DoubleSide }));
+  arm.add(sleeve);
+  const Y = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
+  arm.userData = {
+    hand,
+    set({ wrist, rot = [0, 0, 0], elbow, grip = 0.2, point = 0, thumb = 0.3 }) {
+      hand.position.copy(wrist);
+      hand.rotation.set(rot[0], rot[1], rot[2]);
+      d.subVectors(elbow, wrist);
+      const L0 = d.length();
+      d.normalize();
+      fore.position.copy(wrist).addScaledVector(d, L0 / 2);
+      fore.scale.set(1, L0, 1);
+      fore.quaternion.setFromUnitVectors(Y, d);
+      sleeve.position.copy(elbow).addScaledVector(d, 0.06);
+      sleeve.quaternion.setFromUnitVectors(Y, d);
+      fingers.forEach(([f1, f2], i) => {
+        const g = i === 0 ? grip * (1 - point) : grip;
+        f1.rotation.x = -1.4 * g;
+        f2.rotation.x = -1.5 * g;
+        f1.rotation.y = (i - 1.5) * 0.06 * s * (1 - g);
+      });
+      th.rotation.set(-0.6 * thumb, s * (0.5 - 0.6 * thumb), 0);
+      th2.rotation.x = -0.6 * thumb;
+    },
+  };
+  return arm;
+}
