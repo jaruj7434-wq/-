@@ -1,0 +1,17 @@
+{
+  "name": "finger-rhythm-animation",
+  "version": "1.0.0",
+  "description": "指の上下リズムに合わせて動く快感動画をコードで生成する(three.js + playwright + ffmpeg)",
+  "scripts": {
+    "render": "node scripts/render.mjs",
+    "preview": "node scripts/render.mjs --preview",
+    "stills": "node scripts/render.mjs --stills 0.1,4.1,10.1,16.1,22.5 --w 540 --h 960"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "private": true
+}

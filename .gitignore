@@ -12,3 +12,7 @@ assets/source/
 
 # OS / エディタ
 .DS_Store
+
+# アニメーション生成
+animation/node_modules/
+animation/out/

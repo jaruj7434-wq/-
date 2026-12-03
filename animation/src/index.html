@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Finger Rhythm</title>
+<script type="importmap">{ "imports": { "three": "/node_modules/three/build/three.module.js" } }</script>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+  #stage { position: relative; }
+  #stage canvas { display: block; }
+  #ov { position: absolute; inset: 0; pointer-events: none; font-family: 'Inter', 'DejaVu Sans', sans-serif; font-weight: 900; }
+  .txt { color: #fff; -webkit-text-stroke: calc(var(--u) * 14px) #2b1d3a; paint-order: stroke fill; letter-spacing: calc(var(--u) * 1px); text-align: center; white-space: nowrap; }
+  #title { position: absolute; top: 9%; left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 84px); line-height: 1.08; }
+  #title .l2 { color: #ffe14a; }
+  #arrows { position: absolute; left: 7%; top: 42%; display: flex; flex-direction: column; gap: calc(var(--u) * 40px); font-size: calc(var(--u) * 96px); }
+  #arrows div { color: rgba(255,255,255,0.45); transition: none; }
+  #arrows div.on { color: #ffe14a; transform: scale(1.25); }
+  #ready { position: absolute; top: 50%; left: 50%; font-size: calc(var(--u) * 150px); opacity: 0; color: #ffe14a; }
+  #counter { position: absolute; top: 6%; left: 50%; transform: translateX(-50%); font-size: calc(var(--u) * 90px); opacity: 0; display: flex; align-items: center; gap: calc(var(--u) * 18px); }
+  #cIcon { font-family: 'Noto Color Emoji'; -webkit-text-stroke: 0; font-size: calc(var(--u) * 92px); }
+  #perfect { position: absolute; top: 30%; left: 50%; font-size: calc(var(--u) * 150px); opacity: 0; color: #ff7ab6; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="ov">
+    <div id="title" class="txt"><div>MOVE YOUR FINGER</div><div class="l2">TO THE BEAT!</div></div>
+    <div id="arrows" class="txt"><div id="aUp">▲</div><div id="aDn">▼</div></div>
+    <div id="ready" class="txt"></div>
+    <div id="counter" class="txt"><span id="cIcon"></span><span id="cNum"></span></div>
+    <div id="perfect" class="txt">PERFECT!</div>
+  </div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
