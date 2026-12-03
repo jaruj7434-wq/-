@@ -15,7 +15,7 @@ import { setup, clamp01, lerp, ease, smooth, pop, handDemo, introBlur, eventList
 
 const { W, H, BPM, B, renderer, camera, ov, tb } = setup();
 const look = LK.setupLook(renderer);
-const comp = LK.makeComposer(renderer, W, H);
+const comp = LK.makeComposer(renderer, W, H, { mblur: true, ca: 0.006, aperture: 0.0012, maxblur: 0.008 });
 const JP = K.JP;
 const TEXTS = '指を上下にリズムよく動かして!よーい…スタート!バーン!ドサッポイッポポイッピコーン!シュッバンッ!!…スワイプしてる君もね?いいね万さんすうこくごかんじけいさんドリルしゅくだい0123456789+=';
 await document.fonts.load(`900 40px "M PLUS Rounded 1c"`, TEXTS);
@@ -145,25 +145,28 @@ function sceneHome() {
   const lampO = new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xfff0c0, toneMapped: false }));
   lampO.position.set(0.95, 2.1, ZF + 0.1);
   S.add(lampO);
-  const potO = M.part(new THREE.CylinderGeometry(0.2, 0.16, 0.38, 16), 0xe7835a, { outline: 0 });
-  potO.position.set(-1.1, 0.19, ZF + 0.35);
-  S.add(potO);
-  const leafO = M.part(new THREE.SphereGeometry(0.35, 12, 10), 0x6cc25a, { outline: 0 });
-  leafO.position.set(-1.1, 0.7, ZF + 0.35);
-  S.add(leafO);
+  const plantO = K.makePlant({ h: 1.0, seed: 4 });
+  plantO.position.set(-1.0, 0, ZF + 0.35);
+  S.add(plantO);
+  const eave = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.7), LK.mat(0x6b5a4c, { rough: 0.6 }));
+  eave.position.set(0, 2.75, ZF + 0.3);
+  S.add(eave);
+  S.add(K.makeCeiling({ y: 2.45, z: ZF - 7 }));
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), LK.mat(0xffffff, { rough: 1, map: LK.fabricTex(0x7a5a46, 12, [3, 2]) }));
+  mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.008, ZF + 0.45);
+  S.add(mat);
   const door = K.makeDoor();
   door.position.set(0, 0, ZF);
   S.add(door);
-  const rack = M.part(new THREE.BoxGeometry(1.0, 1.0, 0.45), 0xb88458, { outline: 0 });
-  rack.position.set(1.7, 0.5, -2.7);
+  const rack = K.makeCabinet({ w: 1.0, h: 0.95, d: 0.4 });
+  rack.position.set(1.2, 0, -2.75);
   S.add(rack);
-  const pot = M.part(new THREE.CylinderGeometry(0.22, 0.17, 0.4, 16), 0xe7835a, { outline: 0 });
-  pot.position.set(-1.7, 0.2, -2.6);
-  S.add(pot);
-  const leaf = M.part(new THREE.SphereGeometry(0.45, 10, 8), 0x6cc25a, { outline: 0 });
-  leaf.position.set(-1.7, 0.85, -2.6);
-  leaf.scale.set(1, 1.3, 1);
-  S.add(leaf);
+  const plant = K.makePlant({ h: 1.3, seed: 7 });
+  plant.position.set(-1.3, 0, -2.6);
+  S.add(plant);
+  const umb = K.makeCabinet({ w: 0.28, h: 0.45, d: 0.28, color: 0x8a6a50 });
+  umb.position.set(-0.9, 0, ZF - 0.35);
+  S.add(umb);
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.5), LK.mat(0x8fd0ff, { rough: 0.3, coat: 1 }));
   pic.position.set(0, 1.9, -2.98);
   S.add(pic);
@@ -172,7 +175,7 @@ function sceneHome() {
   const cap = K.makeCap(); cap.scale.setScalar(0.5);
   const shoes = [K.makeShoe(), K.makeShoe()]; shoes.forEach((s) => { s.scale.setScalar(0.7); S.add(s); });
   S.add(rs, cap);
-  const dusts = [0, 1, 2, 3].map((i) => { const d = M.makeBurst([0xffffff, 0xf4e2c8], 14, 300 + i, 0.06); S.add(d); return d; });
+  const dusts = [0, 1, 2, 3].map((i) => { const d = M.makeBurst([0xe8dccb, 0xcbb9a2], 22, 300 + i, 0.022); S.add(d); return d; });
 
   const E = 1.12; // 目の高さ
   const cam = [
@@ -323,6 +326,10 @@ function sceneScreens() {
   const shelf = M.part(new THREE.BoxGeometry(2.4, 0.55, 0.5), 0x2b2350, { outline: 0 });
   shelf.position.set(0, 0.275, -1.95);
   S.add(shelf);
+  S.add(K.makeCeiling({ y: 2.45, color: 0xd9d0ff }));
+  const plant2 = K.makePlant({ h: 1.2, seed: 9 });
+  plant2.position.set(1.5, 0, -1.8);
+  S.add(plant2);
   const snack = M.part(new THREE.BoxGeometry(0.3, 0.4, 0.1), 0xffc23d, { outline: 0 });
   snack.position.set(-0.55, 0.06, 0.2); snack.rotation.set(-Math.PI / 2, 0, 0.6);
   S.add(snack);
@@ -447,12 +454,19 @@ function sceneMom() {
   const win = K.makeWindow('#ff9a5c', '#ffd8a0', 1.6, 1.2);
   win.position.set(-1.5, 2.1, -2.56);
   S.add(win);
+  S.add(K.makeCeiling({ y: 2.45 }));
+  const plant3 = K.makePlant({ h: 1.3, seed: 11 });
+  plant3.position.set(1.4, 0, -2.2);
+  S.add(plant3);
+  const cab3 = K.makeCabinet({ w: 1.2, h: 0.8, d: 0.4, color: 0x9a6a44 });
+  cab3.position.set(-1.3, 0, -2.35);
+  S.add(cab3);
   const table = K.makeTable({ w: 1.4, h: 0.4, color: 0xa86f3f, round: true });
   table.position.set(0, 0, 0.35);
   S.add(table);
   const TOP = table.userData.top;
   const mom = K.makeMom();
-  mom.scale.setScalar(1.15);
+  mom.scale.setScalar(0.88);
   mom.position.set(0.05, 0, -0.75);
   S.add(mom);
   const MU = mom.userData;
@@ -467,7 +481,7 @@ function sceneMom() {
     const thick = 0.05 + 0.025 * i;
     const g = K.makeSheet(i, thick);
     S.add(g);
-    const flakes = M.makeBurst([0xffffff, 0xfff6e0, 0xffd0d0], 16, 500 + i, 0.05);
+    const flakes = M.makeBurst([0xffffff, 0xfff6e0, 0xf0e6d6], 20, 500 + i, 0.02);
     S.add(flakes);
     ev.add(tb(d), 'slam');
     say(tb(d), 'バンッ!!', '#ffffff', () => ({ x: 0.5, y: 0.3 }), 130);
@@ -481,7 +495,7 @@ function sceneMom() {
   const cam = [[0, [0, E, 1.25, 0, -0.5, 0]]];
   for (let b = SC[2]; b < SC[3]; b++) {
     const n = (b - SC[2]) >> 1;
-    cam.push([KB(b), isUp(b) ? [0, E - 0.02 * n, 1.25 + 0.04 * n, 0, 0.5 + 0.04 * n, (n % 2 ? 1 : -1) * 0.04 * (n + 1)] : [0, E - 0.06, 1.25, 0, -0.5, 0]]);
+    cam.push([KB(b), isUp(b) ? [0, E - 0.02 * n, 1.25 + 0.04 * n, 0, 0.3 + 0.04 * n, (n % 2 ? 1 : -1) * 0.04 * (n + 1)] : [0, E - 0.06, 1.25, 0, -0.5, 0]]);
   }
   // 上:両手で顔をかばう / 下:ちゃぶ台に手をつく
   const GUARD = (s, n) => [s * 0.13, -0.2 + 0.008 * n, -0.33, 1.25, 0, -s * 0.35, 0.3, 0, 0.3];
@@ -516,7 +530,7 @@ function sceneMom() {
       }
       const shout = n ? kick(sinceUp, 4) : 0;
       const shake = 0.06 * Math.sin(t * 42) * shout;
-      mom.position.z = -0.75 + 0.1 * n;
+      mom.position.z = -0.45 + 0.1 * n;
       K.posePerson(mom, {
         squash: kick(sinceUp, 8) * 0.06,
         armL: [0.4, 0.75 + 0.05 * Math.sin(t * 5), 1.25],
@@ -530,7 +544,7 @@ function sceneMom() {
       MU.setFace(n === 0 ? 'normal' : 'angry', n === 0 ? 'smile' : sinceUp < 0.35 ? 'shout' : 'frown', n === 0 ? 'normal' : 'angry', n === 0);
       MU.marks.forEach((m, i) => { m.visible = i < n; m.scale.setScalar((1 + 0.25 * Math.sin(t * 20 + i)) * pop(t - tb(ups[i]), 0.25)); });
       MU.steam.forEach((s, i) => {
-        s.visible = n >= 2;
+        s.visible = false; // 湯気は安っぽく見えるので出さない
         const ph = (t * 1.6 + i / 6) % 1;
         s.position.set((i % 2 ? 0.2 : -0.2) + 0.1 * Math.sin(ph * 6 + i), 0.45 + ph * 0.9, -0.05);
         s.scale.setScalar((0.6 + ph * 1.3) * (n >= 3 ? 1.3 : 1));
@@ -578,6 +592,7 @@ function sceneDesk() {
   const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.8), LK.mat(0xff8fc8, { rough: 0.3, coat: 1 }));
   poster.position.set(-0.75, 1.9, -1.18);
   S.add(poster);
+  S.add(K.makeCeiling({ y: 2.4, color: 0x4a5490, lamp: false }));
   const desk = K.makeTable({ w: 1.8, d: 0.9, h: 0.72, color: 0xe2b27c });
   desk.position.set(0, 0, -0.55);
   S.add(desk);
@@ -585,6 +600,11 @@ function sceneDesk() {
   const lamp = K.makeLamp();
   lamp.position.set(-0.6, TOP, -0.8);
   S.add(lamp);
+  [[0xc0392b, 0.05], [0x2e6fbf, 0.045], [0x3a9a5a, 0.055], [0xf0b030, 0.04]].forEach(([c, th], i) => {
+    const bk = K.makeCabinet({ w: 0.24, h: 0.32, d: th, color: c });
+    bk.position.set(0.55 + i * 0.06, TOP, -0.85);
+    S.add(bk);
+  });
   const lampL = new THREE.PointLight(0xffd88a, 3.5, 5, 1.6);
   lampL.position.set(-0.3, TOP + 0.7, -0.7);
   S.add(lampL);
@@ -727,16 +747,26 @@ function updateOverlay(t, endK) {
 
 // ---------------- 描画 ----------------
 let cur = null;
+const prevCam = new THREE.Object3D();
+// 人の目線らしい揺れ:呼吸(ゆっくり上下)+ 手持ちの細かいゆらぎ + 衝撃のブレ
+function placeCam(o, sc, t) {
+  const p = sc.pose(t);
+  const sk = sc.shake ? sc.shake(t) : 0;
+  const br = Math.sin(t * 1.6) * 0.004;
+  o.position.set(p[0] + wob(t, 1.3) * 0.008 + Math.sin(t * 61) * sk, p[1] + br + wob(t, 1.1, 2) * 0.007 + Math.sin(t * 47 + 1) * sk, p[2] + wob(t, 0.9, 7) * 0.006);
+  o.rotation.order = 'YXZ';
+  o.rotation.set(
+    p[4] + wob(t, 0.9, 3) * 0.012 + wob(t, 7.3, 1) * 0.0025 + br * 0.6 + Math.sin(t * 53) * sk * 0.6,
+    p[3] + wob(t, 0.7, 5) * 0.014 + wob(t, 6.1, 4) * 0.0025,
+    p[5] + wob(t, 0.5, 9) * 0.01 + Math.sin(t * 37) * sk * 0.4);
+}
 function render(t) {
   const k = Math.max(0, Math.floor((t + PRE) / B));
   const sc = scenes[sceneOfBeat(k)];
   if (cur !== sc) { cur?.leave?.(); sc.enter?.(); cur = sc; }
   sc.S.add(camera); // 腕と手に持った物はカメラの子
-  const p = sc.pose(t);
-  const sk = sc.shake ? sc.shake(t) : 0;
-  camera.position.set(p[0] + wob(t, 1.3) * 0.006 + Math.sin(t * 61) * sk, p[1] + wob(t, 1.1, 2) * 0.006 + Math.sin(t * 47 + 1) * sk, p[2]);
-  camera.rotation.order = 'YXZ';
-  camera.rotation.set(p[4] + wob(t, 0.9, 3) * 0.008 + Math.sin(t * 53) * sk * 0.6, p[3] + wob(t, 0.7, 5) * 0.008, p[5] + Math.sin(t * 37) * sk * 0.4);
+  placeCam(camera, sc, t);
+  placeCam(prevCam, sc, t - 1 / 60); // シャッターが開いた瞬間(モーションブラー用)
   camera.fov = 64;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
@@ -744,7 +774,7 @@ function render(t) {
   finger.update(t);
   const endK = ease(clamp01((t - tb(END)) / 0.3));
   updateOverlay(t, endK);
-  comp.render(sc.S, camera, t, { focus: sc.focus(t) });
+  comp.render(sc.S, camera, t, { focus: sc.focus(t), prevQuat: prevCam.quaternion });
   finger.renderOver();
   introBlur(renderer, t, B, INTRO, W);
   return true;

@@ -147,15 +147,72 @@ export function tileTex(base = 0xbdb4aa, seed = 4, repeat = [3, 2]) {
   }, repeat);
 }
 
+// 肌(ほんのりムラ・赤み・細かい毛穴)
+export function skinTex(base = 0xf2c4a2, seed = 5, repeat = [1, 1]) {
+  const r = rnd(seed);
+  return tex(256, 256, (g, w, h) => {
+    g.fillStyle = hex(base); g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) {
+      const x = r() * w, y = r() * h, rr = 10 + r() * 40;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      const c = r() < 0.5 ? '225,120,110' : '250,215,190';
+      gr.addColorStop(0, `rgba(${c},${0.08 + r() * 0.08})`); gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
+    const img = g.getImageData(0, 0, w, h);
+    for (let i = 0; i < img.data.length; i += 4) { const n = (r() - 0.5) * 7; img.data[i] += n; img.data[i + 1] += n * 0.9; img.data[i + 2] += n * 0.8; }
+    g.putImageData(img, 0, 0);
+  }, repeat);
+}
+export function skinMat(base = 0xf2c4a2, seed = 5) {
+  return new THREE.MeshPhysicalMaterial({ color: 0xffffff, map: skinTex(base, seed), roughness: 0.58, sheen: 0.35, sheenColor: new THREE.Color(0xffd0c0), sheenRoughness: 0.5, clearcoat: 0.08, clearcoatRoughness: 0.6, emissive: new THREE.Color(0x2a0804), emissiveIntensity: 0.6 });
+}
+// 葉っぱ(切り抜き)
+export function leafTex(base = 0x4f9a3c, seed = 6) {
+  const r = rnd(seed);
+  return tex(128, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const c = new THREE.Color(base);
+    g.fillStyle = hex(c);
+    g.beginPath(); g.moveTo(w / 2, h * 0.02);
+    g.bezierCurveTo(w * 1.05, h * 0.3, w * 0.9, h * 0.75, w / 2, h * 0.99);
+    g.bezierCurveTo(w * 0.1, h * 0.75, -w * 0.05, h * 0.3, w / 2, h * 0.02); g.fill();
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '20,60,10' : '160,220,120'},${0.05 + r() * 0.08})`; g.beginPath(); g.arc(r() * w, r() * h, 8 + r() * 20, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = 'rgba(200,240,170,0.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w / 2, h * 0.05); g.lineTo(w / 2, h * 0.97); g.stroke();
+    g.lineWidth = 1.5;
+    for (let k = 1; k < 8; k++) { const y = h * k / 8; g.beginPath(); g.moveTo(w / 2, y + 10); g.lineTo(w * 0.15, y - 12); g.moveTo(w / 2, y + 10); g.lineTo(w * 0.85, y - 12); g.stroke(); }
+  });
+}
+
 // ---------- 後処理 ----------
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: 0.035 }, uWarm: { value: new THREE.Vector3(1.02, 1.0, 0.97) } },
+// カメラの回転によるモーションブラー(回転だけなので奥行きに関係なく正確に計算できる)
+const CamBlurShader = {
+  uniforms: { tDiffuse: { value: null }, uCurInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uAmt: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain; uniform vec3 uWarm; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform mat4 uCurInv, uPrev; uniform float uAmt; varying vec2 vUv;
+    void main(){
+      vec4 w = uCurInv * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
+      vec3 d = normalize(w.xyz / w.w);
+      vec4 p = uPrev * vec4(d * 100.0, 1.0);
+      vec2 puv = p.xy / p.w * 0.5 + 0.5;
+      vec2 vel = (vUv - puv) * uAmt;
+      float L = length(vel); if (L > 0.06) vel *= 0.06 / L;
+      vec4 acc = vec4(0.0);
+      for (int i = 0; i < 12; i++) { float f = float(i) / 11.0 - 0.5; acc += texture2D(tDiffuse, vUv - vel * f); }
+      gl_FragColor = acc / 12.0;
+    }`,
+};
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: 0.035 }, uWarm: { value: new THREE.Vector3(1.02, 1.0, 0.97) }, uCA: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uCA; uniform vec3 uWarm; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
+      if (uCA > 0.0) { vec2 o = (vUv - 0.5) * uCA; c.r = texture2D(tDiffuse, vUv + o).r; c.b = texture2D(tDiffuse, vUv - o).b; }
       c.rgb *= uWarm;
       vec2 q = vUv - 0.5; q.x *= 0.75;
       float v = smoothstep(0.85, 0.2, length(q));
@@ -165,7 +222,7 @@ const GradeShader = {
     }`,
 };
 
-export function makeComposer(renderer, W, H, { ao = true, bloom = 0.22, dof = true } = {}) {
+export function makeComposer(renderer, W, H, { ao = true, bloom = 0.22, dof = true, mblur = false, ca = 0, aperture = 0.0006, maxblur = 0.005 } = {}) {
   const scene0 = new THREE.Scene(), cam0 = new THREE.PerspectiveCamera();
   const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 });
   const comp = new EffectComposer(renderer, rt);
@@ -186,16 +243,20 @@ export function makeComposer(renderer, W, H, { ao = true, bloom = 0.22, dof = tr
   comp.addPass(bl);
   let bokeh = null;
   if (dof) {
-    bokeh = new BokehPass(scene0, cam0, { focus: 6, aperture: 0.0006, maxblur: 0.005 });
+    bokeh = new BokehPass(scene0, cam0, { focus: 6, aperture, maxblur });
     comp.addPass(bokeh);
   }
+  let mb = null;
+  if (mblur) { mb = new ShaderPass(CamBlurShader); comp.addPass(mb); }
   const out = new OutputPass();
   comp.addPass(out);
   const grade = new ShaderPass(GradeShader);
+  grade.uniforms.uCA.value = ca;
   comp.addPass(grade);
+  const mR = new THREE.Matrix4(), mP = new THREE.Matrix4();
   return {
     comp, bloom: bl, grade,
-    render(scene, camera, t, { focus = null, bloomStrength = bloom } = {}) {
+    render(scene, camera, t, { focus = null, bloomStrength = bloom, prevQuat = null } = {}) {
       rp.scene = scene; rp.camera = camera;
       if (gtao) { gtao.scene = scene; gtao.camera = camera; }
       if (bokeh) {
@@ -206,6 +267,13 @@ export function makeComposer(renderer, W, H, { ao = true, bloom = 0.22, dof = tr
         bokeh.materialBokeh.uniforms.farClip.value = camera.far;
       }
       bl.strength = bloomStrength;
+      if (mb) {
+        // 今と少し前(シャッターが開いた瞬間)のカメラの向きから、画面上の流れを計算
+        mR.makeRotationFromQuaternion(camera.quaternion).invert();
+        mb.uniforms.uCurInv.value.multiplyMatrices(camera.projectionMatrix, mR).invert();
+        mP.makeRotationFromQuaternion(prevQuat ?? camera.quaternion).invert();
+        mb.uniforms.uPrev.value.multiplyMatrices(camera.projectionMatrix, mP);
+      }
       grade.uniforms.uTime.value = Math.floor(t * 30);
       comp.render();
     },

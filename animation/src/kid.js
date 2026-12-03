@@ -155,7 +155,7 @@ const EXPR = {
 const BROW = { normal: [0, 0], up: [0.06, -0.08], angry: [-0.04, 0.5], worried: [0.03, -0.4] };
 
 // 足元が原点。正面は +Z。
-function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMat, bottom = 0x2d3a6b, skirt = false, kidHair = true, bun = false, legLen = 0.42, torsoLen = 0.32, collar = 0xffffff }) {
+function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMat, bottom = 0x2d3a6b, skirt = false, kidHair = true, bun = false, legLen = 0.42, torsoLen = 0.32, collar = 0xffffff, headScale = 1, eyeScale = 1, armScale = 1, bodyW = 1 }) {
   // 骨組み: root → body(全体) → pelvis(腰) → [脚(股関節→ひざ→足首), spine(背骨) → [胴, 腕(肩→ひじ→手), neck → head]]
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -219,7 +219,7 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
   const torsoY = 0.04 + torsoLen / 2;
   const torso = meshS(new THREE.CapsuleGeometry(0.235, torsoLen - 0.1, 10, 28), shirtMat);
   torso.position.y = torsoY;
-  torso.scale.z = 0.85;
+  torso.scale.set(bodyW, 1, 0.85);
   spine.add(torso);
   const shoulderY = torsoY + torsoLen / 2 - 0.02;
   const col = meshS(new THREE.TorusGeometry(0.12, 0.03, 10, 28), L.CLOTH(collar));
@@ -228,21 +228,23 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
   spine.add(col);
   const arms = [-1, 1].map((s) => {
     const sh = new THREE.Group();
-    sh.position.set(s * 0.29, shoulderY, 0);
+    sh.position.set(s * 0.29 * bodyW, shoulderY, 0);
     const sleeve = meshS(new THREE.CylinderGeometry(0.095, 0.09, 0.16, 20), shirtMat);
     sleeve.position.y = -0.06;
     sh.add(sleeve);
     const upper = meshS(new THREE.CapsuleGeometry(0.058, 0.14, 8, 16), skinMat);
-    upper.position.y = -0.12;
+    upper.position.y = -0.12 * armScale;
+    upper.scale.y = armScale;
     sh.add(upper);
     const elbow = new THREE.Group();
-    elbow.position.y = -0.2;
+    elbow.position.y = -0.2 * armScale;
     sh.add(elbow);
     const fore = meshS(new THREE.CapsuleGeometry(0.054, 0.14, 8, 16), skinMat);
-    fore.position.y = -0.09;
+    fore.position.y = -0.09 * armScale;
+    fore.scale.y = armScale;
     elbow.add(fore);
     const hand = new THREE.Group();
-    hand.position.y = -0.21;
+    hand.position.y = -0.21 * armScale;
     const palm = meshS(new THREE.SphereGeometry(0.078, 20, 16), skinMat);
     palm.scale.set(1, 1.1, 0.75);
     hand.add(palm);
@@ -263,7 +265,8 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
   neck.add(nk);
   const R = 0.42;
   const headG = new THREE.Group();
-  headG.position.y = R - 0.02;
+  headG.position.y = (R - 0.02) * headScale + (headScale < 1 ? 0.06 : 0);
+  headG.scale.setScalar(headScale);
   neck.add(headG);
   const head = meshS(new THREE.SphereGeometry(R, 64, 48), skinMat);
   head.scale.set(1.0, 0.96, 0.96);
@@ -291,6 +294,7 @@ function makePerson({ skin = 0xf6c9a8, hair = 0x3b2a22, iris = 0x6b4a2e, shirtMa
     const g = new THREE.Group();
     g.position.set(s * 0.155, 0.03, R * 0.7);
     g.rotation.y = s * 0.16;
+    g.scale.setScalar(eyeScale);
     const ball = meshS(new THREE.SphereGeometry(0.115, 40, 28), new THREE.MeshPhysicalMaterial({ roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }), { cast: false });
     ball.scale.set(0.95, 1.12, 0.9);
     g.add(ball);
@@ -417,7 +421,7 @@ export function makeKid() {
 
 export function makeMom() {
   const shirt = L.CLOTH(0xf3a6b8);
-  const m = makePerson({ shirtMat: shirt, bottom: 0x5a6fd0, skirt: true, kidHair: false, bun: true, hair: 0x5a3626, iris: 0x4a3020, legLen: 0.5, torsoLen: 0.42 });
+  const m = makePerson({ shirtMat: shirt, bottom: 0x5a6fd0, skirt: true, kidHair: false, bun: true, hair: 0x5a3626, iris: 0x4a3020, legLen: 0.75, torsoLen: 0.5, headScale: 0.6, eyeScale: 0.72, armScale: 1.55, bodyW: 1.0, skin: 0xf0c4a4 });
   // エプロン
   const ap = meshS(new THREE.CylinderGeometry(0.245, 0.38, 0.75, 32, 1, true, -0.85, 1.7), L.CLOTH(0xfff3d6));
   ap.material.side = THREE.DoubleSide;
@@ -757,77 +761,201 @@ export function makeLamp() {
 }
 export { v };
 
-// ---------- 主観(POV)用の腕と手 ----------
+// ---------- 主観(POV)用の腕と手(リアル寄り) ----------
 // 手のローカル座標:指先 = -z(前)、手のひら = -y(下)、手の甲 = +y。s=+1 右手 / -1 左手
-// arm.userData.set({ wrist(Vector3, 親の座標), rot([x,y,z]), elbow(Vector3), grip(0..1), point(0..1) })
-export function makeFPArm(s = 1, { skin = 0xf6c9a8 } = {}) {
+// arm.userData.set({ wrist(Vector3, 親の座標), rot([x,y,z]), elbow(Vector3), grip(0..1), point(0..1), thumb(0..1) })
+export function makeFPArm(s = 1, { skin = 0xf0c09c } = {}) {
   const arm = new THREE.Group();
-  const sk = L.SKIN(skin);
+  const sk = L.skinMat(skin, s > 0 ? 5 : 8);
+  const nailM = L.mat(0xf6cfc4, { rough: 0.22, coat: 1, coatRough: 0.1 });
   const hand = new THREE.Group();
   arm.add(hand);
-  const palm = meshS(RB(0.1, 0.045, 0.1, 0.02), sk);
-  palm.position.z = -0.045;
+  // 手のひら(手首側が少し細い)
+  const pg = new RoundedBoxGeometry(0.074, 0.026, 0.082, 4, 0.012);
+  const pp = pg.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const z = pp.getZ(i), k = (z + 0.041) / 0.082; // 0=指側 1=手首側
+    pp.setX(i, pp.getX(i) * (1 - 0.18 * k));
+    if (pp.getY(i) > 0) pp.setY(i, pp.getY(i) + 0.004 * Math.sin(Math.PI * (1 - k))); // 手の甲のふくらみ
+  }
+  pg.computeVertexNormals();
+  const palm = meshS(pg, sk);
+  palm.position.z = -0.041;
   hand.add(palm);
-  const fingers = [];
-  [-0.034, -0.011, 0.012, 0.034].forEach((x, i) => {
-    const len = [0.038, 0.044, 0.042, 0.034][i];
-    const f1 = new THREE.Group();
-    f1.position.set(x * s, 0, -0.092);
-    const a = meshS(new THREE.CapsuleGeometry(0.0125, len, 4, 10), sk);
-    a.rotation.x = Math.PI / 2; a.position.z = -len / 2;
-    f1.add(a);
-    const f2 = new THREE.Group();
-    f2.position.z = -len - 0.004;
-    const b = meshS(new THREE.CapsuleGeometry(0.0118, len * 0.75, 4, 10), sk);
-    b.rotation.x = Math.PI / 2; b.position.z = -len * 0.375;
-    f2.add(b);
-    const nail = meshS(new THREE.SphereGeometry(0.0085, 10, 6), L.mat(0xffd8cc, { rough: 0.25, coat: 0.8 }));
-    nail.scale.set(1, 0.35, 1.2); nail.position.set(0, 0.009, -len * 0.62);
-    f2.add(nail);
-    f1.add(f2);
-    hand.add(f1);
-    fingers.push([f1, f2]);
+  // 親指のつけ根のふくらみ
+  const thenar = meshS(new THREE.SphereGeometry(0.02, 20, 14), sk);
+  thenar.scale.set(1.0, 0.75, 1.6);
+  thenar.position.set(-0.026 * s, -0.008, -0.022);
+  hand.add(thenar);
+  const wrist = meshS(new THREE.SphereGeometry(0.026, 20, 14), sk);
+  wrist.scale.set(1.25, 0.7, 1.0);
+  wrist.position.z = 0.004;
+  hand.add(wrist);
+  const FING = [ // x, z, 半径, [長さ×3]
+    [-0.027, -0.079, 0.0086, [0.027, 0.017, 0.015]],
+    [-0.009, -0.082, 0.0089, [0.03, 0.019, 0.016]],
+    [0.009, -0.08, 0.0084, [0.028, 0.018, 0.015]],
+    [0.026, -0.073, 0.0074, [0.022, 0.014, 0.013]],
+  ];
+  const fingers = FING.map(([x, z, r, Ls], fi) => {
+    const knuckle = meshS(new THREE.SphereGeometry(r * 1.15, 14, 10), sk);
+    knuckle.position.set(x * s, 0.004, z + 0.004);
+    hand.add(knuckle);
+    let parent = hand, pos = new THREE.Vector3(x * s, 0, z);
+    const joints = [];
+    Ls.forEach((Ln, k) => {
+      const rr = r * (1 - 0.07 * k);
+      const j = new THREE.Group();
+      j.position.copy(pos);
+      const seg = meshS(new THREE.CapsuleGeometry(rr, Ln - rr * 0.6, 4, 12), sk);
+      seg.rotation.x = Math.PI / 2;
+      seg.position.z = -Ln / 2;
+      seg.scale.set(1, 1, 0.88); // 少し平たい
+      j.add(seg);
+      if (k === 2) {
+        const nail = meshS(new RoundedBoxGeometry(rr * 1.5, 0.0025, Ln * 0.62, 2, 0.001), nailM);
+        nail.position.set(0, rr * 0.82, -Ln * 0.55);
+        nail.rotation.x = 0.06;
+        j.add(nail);
+      }
+      parent.add(j);
+      joints.push(j);
+      parent = j;
+      pos = new THREE.Vector3(0, 0, -Ln);
+    });
+    return joints;
   });
-  const th = new THREE.Group();
-  th.position.set(-0.048 * s, -0.008, -0.03);
-  const tA = meshS(new THREE.CapsuleGeometry(0.015, 0.035, 4, 10), sk);
-  tA.rotation.x = Math.PI / 2; tA.position.z = -0.022;
-  th.add(tA);
-  const th2 = new THREE.Group();
-  th2.position.z = -0.045;
-  const tB = meshS(new THREE.CapsuleGeometry(0.014, 0.026, 4, 10), sk);
-  tB.rotation.x = Math.PI / 2; tB.position.z = -0.016;
-  th2.add(tB);
-  th.add(th2);
-  hand.add(th);
-  // 前腕と袖(しま模様の半袖)
-  const fore = meshS(new THREE.CylinderGeometry(0.036, 0.045, 1, 16), sk);
+  // 親指(つけ根から内側・前向き)
+  const th0 = new THREE.Group();
+  th0.position.set(-0.03 * s, -0.009, -0.018);
+  hand.add(th0);
+  const thJ = [];
+  let tp = th0;
+  [[0.03, 0.0115], [0.022, 0.0105], [0.019, 0.0098]].forEach(([Ln, rr], k) => {
+    const j = new THREE.Group();
+    if (k > 0) j.position.z = -[0.03, 0.022][k - 1];
+    const seg = meshS(new THREE.CapsuleGeometry(rr, Ln - rr * 0.5, 4, 12), sk);
+    seg.rotation.x = Math.PI / 2; seg.position.z = -Ln / 2; seg.scale.set(1, 1, 0.9);
+    j.add(seg);
+    if (k === 2) {
+      const nail = meshS(new RoundedBoxGeometry(rr * 1.5, 0.0025, Ln * 0.6, 2, 0.001), nailM);
+      nail.position.set(0, rr * 0.85, -Ln * 0.55);
+      j.add(nail);
+    }
+    tp.add(j); thJ.push(j); tp = j;
+  });
+  // 前腕(手首は細く、ひじ側は太く・少し平たい)
+  const fore = meshS(new THREE.CylinderGeometry(0.031, 0.022, 1, 24, 6), sk);
+  fore.scale.z = 0.85;
   arm.add(fore);
-  const sleeve = meshS(new THREE.CylinderGeometry(0.075, 0.07, 0.2, 20, 1, true), L.mat(0xffffff, { rough: 0.85, sheen: 0.8, map: stripeTex('#ff7a2f', '#fff3e0', 3), side: THREE.DoubleSide }));
+  // 半袖(しま模様の布、少ししわ)
+  const sg = new THREE.CylinderGeometry(0.058, 0.064, 0.2, 32, 6, true);
+  const sp = sg.attributes.position;
+  for (let i = 0; i < sp.count; i++) {
+    const x = sp.getX(i), z = sp.getZ(i), y = sp.getY(i), a = Math.atan2(z, x);
+    const f = 1 + 0.06 * Math.sin(a * 5 + y * 30) * (0.5 + y * 3);
+    sp.setX(i, x * f); sp.setZ(i, z * f);
+  }
+  sg.computeVertexNormals();
+  const sleeve = meshS(sg, L.mat(0xffffff, { rough: 0.9, sheen: 0.8, sheenColor: 0xffffff, map: stripeTex('#ff7a2f', '#fff3e0', 3), side: THREE.DoubleSide }));
   arm.add(sleeve);
-  const Y = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
+  const Y = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), q = new THREE.Quaternion(), qx = new THREE.Quaternion();
   arm.userData = {
     hand,
-    set({ wrist, rot = [0, 0, 0], elbow, grip = 0.2, point = 0, thumb = 0.3 }) {
-      hand.position.copy(wrist);
+    set({ wrist: w, rot = [0, 0, 0], elbow, grip = 0.2, point = 0, thumb = 0.3 }) {
+      hand.position.copy(w);
       hand.rotation.set(rot[0], rot[1], rot[2]);
-      d.subVectors(elbow, wrist);
+      d.subVectors(elbow, w);
       const L0 = d.length();
       d.normalize();
-      fore.position.copy(wrist).addScaledVector(d, L0 / 2);
-      fore.scale.set(1, L0, 1);
-      fore.quaternion.setFromUnitVectors(Y, d);
-      sleeve.position.copy(elbow).addScaledVector(d, 0.06);
-      sleeve.quaternion.setFromUnitVectors(Y, d);
-      fingers.forEach(([f1, f2], i) => {
+      q.setFromUnitVectors(Y, d);
+      // 前腕の平たい面を手の向きに合わせる
+      fore.position.copy(w).addScaledVector(d, L0 / 2);
+      fore.scale.set(1, L0, 0.85);
+      fore.quaternion.copy(q);
+      sleeve.position.copy(elbow).addScaledVector(d, 0.05);
+      sleeve.quaternion.copy(q);
+      fingers.forEach((J, i) => {
         const g = i === 0 ? grip * (1 - point) : grip;
-        f1.rotation.x = -1.4 * g;
-        f2.rotation.x = -1.5 * g;
-        f1.rotation.y = (i - 1.5) * 0.06 * s * (1 - g);
+        const spread = (i - 1.2) * 0.07 * s * (1 - g);
+        J[0].rotation.set(-1.25 * g + (i === 0 ? 0.08 * point : 0), spread, 0);
+        J[1].rotation.x = -1.55 * g - 0.08;
+        J[2].rotation.x = -1.1 * g - 0.06;
       });
-      th.rotation.set(-0.6 * thumb, s * (0.5 - 0.6 * thumb), 0);
-      th2.rotation.x = -0.6 * thumb;
+      th0.rotation.set(-0.15 - 0.5 * thumb, s * (0.75 - 0.55 * thumb), s * (0.5 + 0.3 * thumb));
+      thJ[1].rotation.x = -0.25 - 0.5 * thumb;
+      thJ[2].rotation.x = -0.15 - 0.5 * thumb;
     },
   };
   return arm;
+}
+
+// ---------- 部屋の小物(リアル寄り) ----------
+// 観葉植物(切り抜きの葉を何枚も)
+export function makePlant({ h = 1.0, seed = 3 } = {}) {
+  const g = new THREE.Group();
+  const prof = [[0.0, 0], [0.17, 0], [0.19, 0.02], [0.22, 0.3], [0.235, 0.33], [0.22, 0.34]].map(([x, y]) => new THREE.Vector2(x, y));
+  const pot = meshS(new THREE.LatheGeometry(prof, 40), L.mat(0xd9d2c6, { rough: 0.35, coat: 0.6 }));
+  g.add(pot);
+  const soil = meshS(new THREE.CircleGeometry(0.215, 32), L.mat(0x3b2a1e, { rough: 1 }));
+  soil.rotation.x = -Math.PI / 2; soil.position.y = 0.315;
+  g.add(soil);
+  const lm = new THREE.MeshPhysicalMaterial({ map: L.leafTex(0x4f9a3c, seed), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.45, sheen: 0.4, clearcoat: 0.3 });
+  const rr = (i) => ((Math.sin(i * 91.7 + seed * 13.1) * 43758.5453) % 1 + 1) % 1;
+  for (let i = 0; i < 22; i++) {
+    const len = 0.32 + rr(i) * 0.25;
+    const geo = new THREE.PlaneGeometry(0.15, len, 1, 6);
+    const pa = geo.attributes.position;
+    for (let k = 0; k < pa.count; k++) { const y = pa.getY(k) / len + 0.5; pa.setZ(k, -0.18 * y * y + 0.02 * Math.abs(pa.getX(k)) * 10); }
+    geo.translate(0, len / 2, 0);
+    geo.computeVertexNormals();
+    const leaf = meshS(geo, lm);
+    const a = rr(i + 50) * Math.PI * 2, tilt = 0.25 + rr(i + 9) * 0.75;
+    const stemH = 0.33 + rr(i + 3) * (h - 0.55);
+    leaf.position.set(Math.cos(a) * 0.05, stemH, Math.sin(a) * 0.05);
+    leaf.rotation.set(0, -a + Math.PI / 2, 0);
+    leaf.rotateX(tilt);
+    g.add(leaf);
+    const stem = meshS(new THREE.CylinderGeometry(0.006, 0.008, stemH - 0.3, 6), L.mat(0x5e8a3a, { rough: 0.6 }));
+    stem.position.set(Math.cos(a) * 0.025, 0.3 + (stemH - 0.3) / 2, Math.sin(a) * 0.025);
+    g.add(stem);
+  }
+  return g;
+}
+// くつ箱(木目+扉+取っ手)
+export function makeCabinet({ w = 1.0, h = 0.95, d = 0.4, color = 0xb88458 } = {}) {
+  const g = new THREE.Group();
+  const wm = L.mat(0xffffff, { rough: 0.45, coat: 0.4, coatRough: 0.3, map: woodGrain(color) });
+  const body = meshS(RB(w, h, d, 0.015), wm);
+  body.position.y = h / 2;
+  g.add(body);
+  const top = meshS(RB(w + 0.04, 0.035, d + 0.03, 0.01), wm);
+  top.position.y = h + 0.017;
+  g.add(top);
+  for (const s of [-1, 1]) {
+    const dr = meshS(RB(w / 2 - 0.03, h - 0.09, 0.02, 0.006), wm);
+    dr.position.set(s * w / 4, h / 2, d / 2 + 0.006);
+    g.add(dr);
+    const hd = meshS(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 10), L.METAL(0xd8d4cc));
+    hd.position.set(s * 0.03, h * 0.62, d / 2 + 0.03);
+    g.add(hd);
+  }
+  return g;
+}
+// 天井(+ 照明)
+export function makeCeiling({ y = 2.45, color = 0xfaf6ee, lamp = true, z = 0, size = 14 } = {}) {
+  const g = new THREE.Group();
+  const c = new THREE.Mesh(new THREE.PlaneGeometry(size, size), L.mat(color, { rough: 0.95 }));
+  c.rotation.x = Math.PI / 2;
+  c.position.set(0, y, z);
+  g.add(c);
+  if (lamp) {
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.08, 40), new THREE.MeshBasicMaterial({ color: 0xfffbf0, toneMapped: false }));
+    sh.position.set(0, y - 0.05, z);
+    g.add(sh);
+    const rim = meshS(new THREE.CylinderGeometry(0.35, 0.35, 0.025, 40, 1, true), L.mat(0xd8d2c6, { rough: 0.4, side: THREE.DoubleSide }));
+    rim.position.set(0, y - 0.05, z);
+    g.add(rim);
+  }
+  return g;
 }
