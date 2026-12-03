@@ -93,22 +93,49 @@ for i in range(32):
 
 total_beats = int(round(DUR / B))
 intro_beats = 8
+# 区間ごとの曲の雰囲気: intro(メロディなし) / normal / stop(ドラムを止める) / fast(倍速)
+SECTIONS = meta.get("music") or [
+    {"from": 0, "to": intro_beats, "mode": "intro"},
+    {"from": intro_beats, "to": total_beats, "mode": "normal"},
+]
+
+
+def mode_at(b):
+    for sec in SECTIONS:
+        if sec["from"] <= b < sec["to"]:
+            return sec["mode"]
+    return "normal"
+
+
+mel_i = 0
 for b in range(total_beats):
     t = b * B
+    mode = mode_at(b)
+    root, chord = CHORDS[(b // 4) % 4]
+    if mode == "stop":
+        if b % 4 == 0 or mode_at(b - 1) != "stop":
+            add(music, pad([hz(n) for n in chord], 4 * B), t, 0.07)
+        continue
     add(music, kick(), t, 0.9)
     if b % 2 == 1:
         add(music, clap(), t, 0.35)
-    add(music, hat(), t + B / 2, 0.25)
-    add(music, hat(), t, 0.12)
-    root, chord = CHORDS[(b // 4) % 4]
+    if mode == "fast":
+        add(music, kick(), t + B / 2, 0.6)
+        for q4 in range(4):
+            add(music, hat(), t + q4 * B / 4, 0.22)
+    else:
+        add(music, hat(), t + B / 2, 0.25)
+        add(music, hat(), t, 0.12)
     if b % 4 == 0:
         add(music, pad([hz(n) for n in chord], 4 * B), t, 0.05)
     add(music, bass(hz(root), B * 0.9), t, 0.35)
-    if b >= intro_beats:
-        for half in range(2):
-            n = MELODY[((b - intro_beats) * 2 + half) % 32]
+    if mode != "intro":
+        subdiv = 4 if mode == "fast" else 2
+        for k in range(subdiv):
+            n = MELODY[mel_i % 32]
+            mel_i += 1
             if n > 0:
-                add(music, marimba(hz(n)), t + half * B / 2, 0.22)
+                add(music, marimba(hz(n + (12 if mode == "fast" and k % 2 else 0))), t + k * B / subdiv, 0.2)
 
 # ---------- 効果音 ----------
 def whoosh(up):
@@ -161,7 +188,48 @@ def arpeggio(notes, step, tail=0.5):
     return sig
 
 
+def stack(n):
+    # 積むたびに半音ずつ上がる「ぽよん」
+    t = tt(0.22)
+    f0 = hz(60 + n)
+    f = f0 * (1 + 0.5 * np.exp(-t * 30))
+    thump = np.sin(2 * np.pi * (90 + 60 * np.exp(-t * 30)) * t) * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 12) + thump * 0.8
+
+
+def wobble():
+    t = tt(1.8)
+    f = 140 + 40 * np.sin(2 * np.pi * 2.3 * t)
+    s = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.3 + np.sin(2 * np.pi * np.cumsum(f * 2) / SR) * 0.4
+    return bandpass(s, 100, 2500) * np.sin(np.pi * t / 1.8) * 0.8
+
+
+def record_stop():
+    t = tt(0.45)
+    f = 900 * np.exp(-t * 7) + 60
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 3) * 0.8 + bandpass(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 12) * 0.3
+
+
+def riser(d):
+    t = tt(d)
+    f = 200 * 2 ** (t / d * 2.5)
+    return (np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.5 + bandpass(rng.standard_normal(len(t)), 2000, 9000) * 0.3) * (t / d) ** 2
+
+
+def jump():
+    t = tt(0.35)
+    f = 300 * 2 ** (t / 0.35 * 2)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 5)
+
+
 SFX = {
+    "stack": lambda e: (stack(e.get("n", 0)), 0.65),
+    "wobble": lambda e: (wobble(), 0.45),
+    "stop": lambda e: (record_stop(), 0.6),
+    "faster": lambda e: (riser(B * 2), 0.5),
+    "riser": lambda e: (riser(0.8), 0.25),
+    "jump": lambda e: (jump(), 0.5),
+    "flag": lambda e: (arpeggio([72, 76, 79, 84, 88, 91], 0.08, 1.2), 0.6),
     "whoosh": lambda e: (whoosh(e.get("up")), 0.45),
     "tick": lambda e: (tick(e.get("up")), 0.35),
     "rustle": lambda e: (bandpass(rng.standard_normal(int(0.25 * SR)), 2000, 9000) * np.exp(-tt(0.25) * 12), 0.25),

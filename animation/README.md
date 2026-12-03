@@ -13,15 +13,31 @@
 ```bash
 cd animation
 npm install             # three.js を入れる(Playwright はプリインストール版を使用)
-npm run stills          # 確認用の静止画を out/ に書き出し
-npm run preview         # 540x960 のプレビュー動画 → out/preview.mp4(30秒弱で完成)
-npm run render          # 本番 1080x1920 / 30fps → out/finger_rhythm.mp4
-node scripts/render.mjs --bpm 100   # テンポを変えて書き出し
+npm run stills  -- --ep ep02_tower   # 確認用の静止画 → out/<ep>/still_*.png
+npm run preview -- --ep ep02_tower   # 540x960 のプレビュー → out/<ep>/<ep>_preview.mp4(30秒弱)
+npm run render  -- --ep ep02_tower   # 本番 1080x1920 / 30fps → out/<ep>/<ep>.mp4(1分強)
+node scripts/render.mjs --ep ep02_tower --bpm 100   # テンポを変えて書き出し
 ```
 
-`out/` は git 管理対象外です。
+`--ep` を省略すると `ep02_tower` になります。`out/` は git 管理対象外です。
 
-## 動画の構成(BPM 120 の場合 = 1拍 0.5秒、全48拍 = 24秒)
+## エピソード一覧
+
+| ep | 内容 | 台本 |
+|---|---|---|
+| `ep01_animal_beat` | りんご・風船・トランポリンの3シーン(上で何か起きて下で着地) | `prompts/finger_rhythm/ep01_animal_beat.md` |
+| `ep02_tower` | どうぶつタワー。上下しながら宇宙まで積み上げ、STOP!・FASTER! を経て月へ | `prompts/finger_rhythm/ep02_tower.md` |
+
+## 新しいエピソードの作り方
+
+1. `src/episodes/epXX_name.js` を作る(`ep02_tower.js` をひな形にするのが早い)
+2. `src/core.js` の `setup()` で描画の準備、`cameraAt(steps, t)` でカメラの段取り、
+   `pawDemo()` で冒頭の手の見本、`publish()` で書き出し用の関数を登録する
+3. 音は `events`(効果音の時刻)と `music`(区間ごとの曲の雰囲気: intro / normal / stop / fast)を渡せば
+   `scripts/audio.py` が自動で合成する
+4. `npm run stills -- --ep epXX_name` で確認 → preview → render
+
+## EP01 の構成(BPM 120 の場合 = 1拍 0.5秒、全48拍 = 24秒)
 
 | 拍 | 秒 | 内容 |
 |---|---|---|
@@ -36,8 +52,10 @@ node scripts/render.mjs --bpm 100   # テンポを変えて書き出し
 
 ## ファイル
 
-- `src/models.js` — 動物(ねこ・うさぎ・パンダ・ひよこ・ぶた・いぬ)、木、風船、トランポリン、ねこの手などのモデル
-- `src/main.js` — タイムライン、カメラの上下、各シーンの動き、文字表示。`window.renderAt(t)` で任意の時刻を描画
+- `src/models.js` — 動物(ねこ・うさぎ・パンダ・ひよこ・ぶた・いぬ)、木、風船、トランポリン、月、UFO などのモデル
+- `src/core.js` — エピソード共通のしくみ(描画準備、イージング、カメラの段取り、手の見本)
+- `src/main.js` — `?ep=` で指定されたエピソードを読み込む
+- `src/episodes/*.js` — 各エピソードの中身。`window.renderAt(t)` で任意の時刻を描画
 - `src/index.html` — キャンバスと文字(DOM)のレイヤー
 - `scripts/render.mjs` — 静止画/動画の書き出し(4並列)
 - `scripts/audio.py` — BGM・効果音の合成
@@ -45,6 +63,5 @@ node scripts/render.mjs --bpm 100   # テンポを変えて書き出し
 ## 調整のポイント
 
 - テンポ: `--bpm`(拍の長さが変わるだけで、構成は自動で追従する)
-- シーンの長さ・順番: `src/main.js` 冒頭の `INTRO` / `SC` / `S1〜S3`
+- 構成(拍数): 各エピソードファイル冒頭の定数
 - カメラの上と下の位置: 各シーンの `poses.up` / `poses.down`
-- 新しいシーン: `buildSceneN()` を追加し、`scenes` 配列と `sceneIndex()` を更新

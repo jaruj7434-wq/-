@@ -1,4 +1,5 @@
 // 使い方:
+//   node scripts/render.mjs --ep ep02_tower      # エピソードを指定(省略時 ep02_tower)
 //   node scripts/render.mjs                      # 1080x1920 / 30fps で動画を書き出し
 //   node scripts/render.mjs --preview            # 540x960 の軽いプレビュー
 //   node scripts/render.mjs --stills 1,4.3,9.8   # 指定秒の静止画だけ書き出し
@@ -25,8 +26,9 @@ const H = +(args.h || (preview ? 960 : 1920));
 const FPS = +(args.fps || 30);
 const BPM = +(args.bpm || 120);
 const WORKERS = +(args.workers || 4);
-const OUT_DIR = path.join(ROOT, 'out');
-const OUT = args.out || path.join(OUT_DIR, preview ? 'preview.mp4' : 'finger_rhythm.mp4');
+const EP = args.ep || 'ep02_tower';
+const OUT_DIR = path.join(ROOT, 'out', EP);
+const OUT = args.out || path.join(OUT_DIR, preview ? `${EP}_preview.mp4` : `${EP}.mp4`);
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 const server = http.createServer((req, res) => {
@@ -36,7 +38,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(p).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/src/index.html?w=${W}&h=${H}&bpm=${BPM}`;
+const url = `http://127.0.0.1:${server.address().port}/src/index.html?ep=${EP}&w=${W}&h=${H}&bpm=${BPM}`;
 
 async function openPage() {
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

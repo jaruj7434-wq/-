@@ -520,3 +520,143 @@ export function makePaw() {
   });
   return pivot;
 }
+
+// ---------- EP02 どうぶつタワー用 ----------
+export function makeStump() {
+  const g = new THREE.Group();
+  const s = part(new THREE.CylinderGeometry(1.05, 1.25, 0.6, 20), 0x8a5a3b, { outline: 0.03 });
+  s.position.y = 0.3;
+  g.add(s);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.02, 20), toon(0xd8a46a));
+  top.position.y = 0.61;
+  g.add(top);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.03, 6, 24), toon(0xb07a45));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.625;
+  g.add(ring);
+  return g;
+}
+
+export function makeMoon(r = 3.2) {
+  const g = new THREE.Group();
+  const m = part(new THREE.SphereGeometry(r, 40, 28), 0xfff0b8, { outline: 0.015, shadow: false });
+  g.add(m);
+  const rr = rng(42);
+  for (let i = 0; i < 11; i++) {
+    const th = rr() * Math.PI * 2, ph = 0.25 + rr() * 1.2;
+    const n = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+    if (n.z < -0.2) n.z *= -1;
+    const c = new THREE.Mesh(new THREE.SphereGeometry(r * (0.08 + rr() * 0.1), 16, 10), toon(0xe9d38c));
+    c.position.copy(n).multiplyScalar(r * 0.985);
+    c.lookAt(n.clone().multiplyScalar(2 * r));
+    c.scale.z = 0.25;
+    g.add(c);
+  }
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 32, 20), new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.12, depthWrite: false }));
+  g.add(glow);
+  return g;
+}
+
+export function makeFlag(color = 0xff4d6d) {
+  const g = new THREE.Group();
+  const pole = part(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 8), 0xdddddd, { outline: 0.15 });
+  pole.position.y = 0.8;
+  g.add(pole);
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.lineTo(0.85, -0.25); shape.lineTo(0, -0.5); shape.closePath();
+  const flag = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshToonMaterial({ color, side: THREE.DoubleSide }));
+  flag.position.set(0.04, 1.58, 0);
+  g.add(flag);
+  const paw = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), basic(0xffffff));
+  paw.position.set(0.3, 1.33, 0.01);
+  g.add(paw);
+  g.userData.flag = flag;
+  return g;
+}
+
+export function makeBird(color = 0xffffff) {
+  const g = new THREE.Group();
+  const body = part(new THREE.SphereGeometry(0.22, 14, 10), color, { outline: 0.08 });
+  body.scale.set(1.4, 0.9, 0.9);
+  g.add(body);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 8), toon(0xffa62e));
+  beak.rotation.z = -Math.PI / 2;
+  beak.position.x = 0.33;
+  g.add(beak);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), basic(0x1b1414));
+  eye.position.set(0.2, 0.06, 0.15);
+  g.add(eye);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wp = new THREE.Group();
+    const w = part(new THREE.SphereGeometry(0.2, 10, 8), color, { outline: 0.1 });
+    w.scale.set(0.7, 0.15, 1.3);
+    w.position.z = s * 0.22;
+    wp.add(w);
+    g.add(wp);
+    wings.push({ wp, s });
+  }
+  g.userData.flap = (t) => wings.forEach(({ wp, s }) => { wp.rotation.x = s * Math.sin(t * 18) * 0.7; });
+  return g;
+}
+
+export function makeHotAirBalloon(colors = [0xff5a5a, 0xffe14a]) {
+  const g = new THREE.Group();
+  const env = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    const seg = part(new THREE.SphereGeometry(1.3, 24, 16, (i / 8) * Math.PI * 2, Math.PI / 4), colors[i % 2], { outline: 0.02 });
+    seg.scale.y = 1.15;
+    env.add(seg);
+  }
+  env.position.y = 2.2;
+  g.add(env);
+  const basket = part(new THREE.CylinderGeometry(0.45, 0.38, 0.45, 12), 0xb5773c, { outline: 0.05 });
+  basket.position.y = 0.0;
+  g.add(basket);
+  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.1, 4), basic(0x6b4a2a));
+    r.position.set(x, 0.75, z);
+    g.add(r);
+  }
+  return g;
+}
+
+export function makeUFO() {
+  const g = new THREE.Group();
+  const disc = part(new THREE.SphereGeometry(1.4, 32, 16), 0xb8c4d6, { outline: 0.03 });
+  disc.scale.y = 0.28;
+  g.add(disc);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xaee9ff, transparent: true, opacity: 0.45, depthWrite: false }));
+  dome.position.y = 0.25;
+  g.add(dome);
+  const lights = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), basic(0xffe14a));
+    l.position.set(Math.cos(a) * 1.2, -0.08, Math.sin(a) * 1.2);
+    g.add(l);
+    lights.push(l);
+  }
+  const beam = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6a0, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = -1.7;
+  g.add(beam);
+  g.userData.update = (t) => {
+    lights.forEach((l, i) => { l.material = basic((Math.floor(t * 8) + i) % 2 ? 0xffe14a : 0xff7ab6); });
+    beam.material.opacity = 0.15 + 0.12 * Math.sin(t * 6);
+  };
+  return g;
+}
+
+export function makeStarfield(n = 500, radius = 350, seed = 9) {
+  const r = rng(seed);
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const th = r() * Math.PI * 2, u = r() * 1.6 - 0.6;
+    const c = Math.sqrt(1 - u * u);
+    pos.set([Math.cos(th) * c * radius, u * radius, Math.sin(th) * c * radius], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+  return new THREE.Points(geo, mat);
+}
