@@ -44,6 +44,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 .btn.alt { background: rgba(0, 0, 0, 0.55); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(241, 239, 233, 0.6); }
 .btn:focus-visible, .mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .mini { position: absolute; top: 8px; right: 8px; font: 600 12px var(--font); color: var(--ink); background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(241, 239, 233, 0.3); border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.mini.yt { right: auto; left: 8px; text-decoration: none; display: inline-flex; align-items: center; }
 #toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20%; background: rgba(0, 0, 0, 0.8); color: var(--ink); padding: 8px 14px; border-radius: 6px; font-size: 13px; }
 </style>
 
@@ -54,6 +55,7 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
       <video id="cut" muted playsinline preload="none" hidden></video>
       <canvas id="cv" aria-label="逃げろ 大岩 ゲーム画面"></canvas>
       <button id="soundBtn" class="mini" type="button" aria-pressed="true">音 ON</button>
+      <a id="ytBtn" class="mini yt" href="#" target="_blank" rel="noopener" hidden>▶ 動画で見る</a>
       <div id="resultUi" class="ui" hidden>
         <button id="againBtn" class="btn" type="button">もう一度 逃げる</button>
         <button id="reviveBtn" class="btn" type="button" hidden>▶ 広告を見て、ここから再開</button>
@@ -81,6 +83,8 @@ import * as THREE from 'three';
   const SHARE_TAG = '#逃げろ';
   // 配信先。CrazyGames 用のビルドで 'crazygames' に置きかわる
   const PLATFORM = 'web';
+  // YouTube チャンネル(サイトのビルドで入る)。空なら出さない
+  const YT_URL = '';
 
   // ---------- ことば(日本語 / 英語)。日本語の文をそのまま鍵にして英語を引く ----------
   let LANG = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
@@ -112,18 +116,19 @@ import * as THREE from 'three';
     'ボタンを押せなかった。': 'You missed the button.', '門が、閉まらなかった。': 'The gate did not close.', '左は、罠だった。': 'The left path was a trap.', 'もし、右に行っていたら……': 'If only you had gone right...',
     '吊り橋へ': 'To the rope bridge', '竹林へ': 'To the bamboo grove', '← 吊り橋': '← Bridge', '竹林 →': 'Bamboo →', '……止まった': '...it stopped', 'ギリギリで、生き延びた。': 'You survived. Barely.',
     '大岩から、逃げ切った。': 'You outran the boulder.', '次は、どっちに逃げる？': 'Which way next time?',
-    'もう一度 逃げる': 'Run again', '▶ 広告を見て、ここから再開': '▶ Watch an ad to continue', '広告を読み込めませんでした。あとでもう一度': 'No ad available right now. Try again later.', 'ここから再開': 'CONTINUE', 'X でシェア': 'Share on X', 'コピー': 'Copy', 'コピーしました': 'Copied', 'コピーできませんでした': 'Could not copy',
+    'もう一度 逃げる': 'Run again', '▶ 広告を見て、ここから再開': '▶ Watch an ad to continue', '広告を読み込めませんでした。あとでもう一度': 'No ad available right now. Try again later.', 'ここから再開': 'CONTINUE', 'X でシェア': 'Share on X', 'コピー': 'Copy', '▶ 動画で見る': '▶ Watch on YouTube', 'コピーしました': 'Copied', 'コピーできませんでした': 'Could not copy',
   };
   const L = s => (LANG === 'ja' || s == null ? s : (EN[s] != null ? EN[s] : s));
   function setLang(loc) {
     LANG = /^ja/i.test(loc || '') ? 'ja' : 'en';
     document.title = LANG === 'ja' ? '逃げろ 大岩' : 'NIGERO: The Boulder';
-    for (const [id, s] of [['againBtn', 'もう一度 逃げる'], ['reviveBtn', '▶ 広告を見て、ここから再開'], ['shareBtn', 'X でシェア'], ['copyBtn', 'コピー']]) { const el = document.getElementById(id); if (el) el.textContent = L(s); }
+    for (const [id, s] of [['againBtn', 'もう一度 逃げる'], ['reviveBtn', '▶ 広告を見て、ここから再開'], ['shareBtn', 'X でシェア'], ['copyBtn', 'コピー'], ['ytBtn', '▶ 動画で見る']]) { const el = document.getElementById(id); if (el) el.textContent = L(s); }
   }
 
   const $ = id => document.getElementById(id);
   const cv = $('cv'), ctx = cv.getContext('2d'), gl = $('gl'), stage = $('stage'), fit = $('fit');
   const reviveBtn = $('reviveBtn');
+  const ytBtn = $('ytBtn');
   const resultUi = $('resultUi'), againBtn = $('againBtn'), shareBtn = $('shareBtn'), copyBtn = $('copyBtn'), soundBtn = $('soundBtn'), toastEl = $('toast');
   const css = getComputedStyle(document.documentElement);
   const tok = n => css.getPropertyValue(n).trim();
@@ -842,6 +847,7 @@ import * as THREE from 'three';
     state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over';
     if (st === 'intro' || st === 'run') cg.start(); else if (st === 'dead' || st === 'over' || st === 'result' || st === 'title') cg.stop();
     reviveBtn.hidden = !(st === 'over' && canRevive());
+    ytBtn.hidden = !(YT_URL && PLATFORM === 'web' && (st === 'over' || st === 'result'));
     placeUi();
   }
 
@@ -1747,6 +1753,7 @@ import * as THREE from 'three';
     };
   }
   setLang(LANG); setMute(muted);
+  if (YT_URL) ytBtn.href = YT_URL;
   if (PLATFORM === 'crazygames') { shareBtn.hidden = true; copyBtn.hidden = true; bloodMat.opacity = 0.55; scrawlMat.opacity = 0.6; }
   cgInit();
   resetRun();

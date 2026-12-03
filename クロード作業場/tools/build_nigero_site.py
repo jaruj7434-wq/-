@@ -21,7 +21,7 @@ SITE_EN = "NIGERO"
 # 公開したアドレスが決まったら書く(SNS 用の画像の URL に使う)。空なら相対パス
 SITE_URL = "https://nigero.pages.dev"
 # YouTube チャンネルの URL。空のあいだは「動画で見る」を出さない
-YOUTUBE_URL = ""
+YOUTUBE_URL = "https://www.youtube.com/channel/UCt-MLE888o9tnzhGQcC3zIw"
 STUDIO = "ゆびさき工房"
 STUDIO_URL = "https://yubisaki-kobo-games.pages.dev/"
 
@@ -83,7 +83,7 @@ def footer(depth):
     return f"""
 <footer class="foot">
   <p class="foot-logo">逃げろ</p>
-  <p class="foot-links"><a href="{base}index.html#stages">ステージ</a><a href="{base}privacy/index.html">プライバシー</a><a href="{esc(STUDIO_URL)}" target="_blank" rel="noopener">{STUDIO}</a></p>
+  <p class="foot-links"><a href="{base}index.html#stages">ステージ</a><a href="{base}privacy/index.html">プライバシー</a>{('<a href="' + esc(YOUTUBE_URL) + '" target="_blank" rel="noopener">YouTube</a>') if YOUTUBE_URL else ''}<a href="{esc(STUDIO_URL)}" target="_blank" rel="noopener">{STUDIO}</a></p>
   <p class="small">実況・配信・動画投稿は自由です(収益化も可)。ホラー表現と大きな音があります。</p>
   <p class="small">© {STUDIO}</p>
 </footer>
@@ -142,18 +142,19 @@ def build_index():
     yt = ""
     if YOUTUBE_URL:
         yt = f"""
-<section class="sec yt rise">
+<section class="sec yt rise" id="movie">
   <div class="wrap">
     <p class="eyebrow">MOVIE</p>
     <h2>動画で見る</h2>
     <p>YouTube の「逃走POV」シリーズ。動画で見た恐怖を、今度は自分の指で。</p>
     <a class="btn-ghost" href="{esc(YOUTUBE_URL)}" target="_blank" rel="noopener">YouTube チャンネルへ</a>
+    <p class="small"><a href="{esc(YOUTUBE_URL)}?sub_confirmation=1" target="_blank" rel="noopener">チャンネル登録する</a></p>
   </div>
 </section>"""
     body = f"""
 <header class="top">
   <a class="logo" href="index.html">逃げろ</a>
-  <nav><a href="#stages">ステージ</a><a href="#how">遊び方</a></nav>
+  <nav><a href="#stages">ステージ</a><a href="#how">遊び方</a>{'<a href="#movie">動画</a>' if YOUTUBE_URL else ''}</nav>
 </header>
 
 <main>
@@ -230,6 +231,8 @@ def build_play(s):
     end = rest.index("</style>") + len("</style>\n")
     gh, gb = rest[:end], rest[end:]
     gb = gb.replace("const GAME_URL = '';", "const GAME_URL = location.origin + location.pathname;")
+    if YOUTUBE_URL:
+        gb = gb.replace("const YT_URL = '';", "const YT_URL = " + repr(YOUTUBE_URL) + ";")
     og = (SITE_URL.rstrip("/") + "/img/og.jpg") if SITE_URL else "../../img/og.jpg"
     doc = (
         '<!doctype html>\n<html lang="ja">\n<head>\n<meta charset="utf-8">\n'
@@ -264,10 +267,11 @@ def build_static():
   <h3>端末に保存する情報</h3>
   <p>自己ベストや音のオン・オフなどの設定を、ブラウザの保存領域(localStorage)に保存します。これらは利用者の端末の中だけにあり、運営者に送られることはありません。</p>
   <h3>アクセス解析・広告</h3>
-  <p>今後、アクセス解析や第三者配信の広告を利用する場合があります。その場合は、サービス名と Cookie の扱いをこのページに記載します。</p>
+  <p>遊んでくれた人の数を知るため、Cloudflare Web Analytics を使っています。Cookie を使わず、個人を特定しない形で、ページの表示回数や閲覧した国・端末の種類などを集計します。</p>
+  <p>今後、第三者配信の広告を利用する場合は、サービス名と Cookie の扱いをこのページに記載します。</p>
   <h3>クレジット</h3>
   <p>3D 表示:three.js(MIT License)/ フォント:しっぽり明朝 B1(SIL Open Font License 1.1)/ 画像・効果音・映像の一部は生成サービス Higgsfield で作成 / プログラムは AI(Claude)の補助を受けて制作。</p>
-  <p class="small">制定:2026年12月1日</p>
+  <p class="small">制定:2026年12月1日 / 改定:2026年12月3日</p>
 </div></main>"""
     d = OUT / "privacy"
     d.mkdir(parents=True, exist_ok=True)
