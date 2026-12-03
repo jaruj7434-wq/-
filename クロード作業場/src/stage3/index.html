@@ -1850,6 +1850,22 @@ import * as THREE from 'three';
     text(L(label) + ' ' + Math.round(prog * 100) + '%', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.85 });
   }
 
+  // 自転車の間:右半分に、どっちへ指を動かすかの大きな矢印
+  function bikeArrow(dir, t, a, hot) {
+    const cx = W * 0.75, cy = 475, ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[dir];
+    const p = (t * 1.6) % 1, pulse = 1 + Math.sin(t * 12) * 0.06;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.scale(pulse, pulse);
+    ctx.globalAlpha = a; ctx.shadowColor = hot ? 'rgba(242,193,78,0.95)' : 'rgba(0,0,0,0.8)'; ctx.shadowBlur = hot ? 22 : 10;
+    ctx.fillStyle = hot ? C.gold : 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.moveTo(-44, -11); ctx.lineTo(8, -11); ctx.lineTo(8, -28); ctx.lineTo(46, 0); ctx.lineTo(8, 28); ctx.lineTo(8, 11); ctx.lineTo(-44, 11); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+    // 指先の光が矢印に沿って流れる
+    const fx = -40 + p * 84, g = ctx.createRadialGradient(fx, 0, 1, fx, 0, 14);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = a * (p < 0.85 ? 1 : (1 - p) / 0.15); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, 0, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    text(HINT[dir], cx, dir === 'up' ? cy + 66 : cy - 62, 13, C.gold, { a, w: 700 });
+  }
   function drawEvent(t) {
     const e = cur;
     if (!e) return;
@@ -1865,7 +1881,7 @@ import * as THREE from 'three';
       ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), by + 1.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
       if (inZone) text('今', W / 2, by + 26, 12, C.gold, { w: 800 });
       if (!riding) slideIcon(need(e), t, a);
-      else text(HINT[need(e)], W * 0.75, 470, 13, C.gold, { a, w: 600 });
+      else bikeArrow(need(e), t, a, inZone);
     }
     if (e.type === 'bike') { heading(e.title, a, 92, 30, C.gold); text('画面の左を、長押しでこげ', W / 2, 440, 14, C.ink, { a, w: 600, ls: 2 }); }
     if (e.type === 'cat' && e.t > 0.2 && e.t < 0.9) text('！', W / 2, 300, 80, C.red, { glow: 'rgba(216,49,44,0.8)', a: Math.min(1, (0.9 - e.t) * 4) });
