@@ -3,9 +3,11 @@
 // 指が上 = 顔を上げる/手を上げる、指が下 = 下を見る/投げ下ろす。テンポは最後まで一定(BPM120)。
 //  0〜3.9秒  見本:玄関の前まで歩いてくる(指の見本)
 //  ① 玄関:ドアノブ → ドアをバーン → ランドセルを持ち上げ → 床にポイ → 帽子 → ポイ → ジャンプ → くつが飛ぶ
-//  ② リビング:上=テレビでゲーム / 下=手元のスマホ(交互に止まらない)
-//  ③ お母さん:上=見上げると激怒(だんだん近づく・赤くなる)/ 下=宿題がちゃぶ台にバンッ
-//  ④ 夜の机:上=えんぴつを掲げて「やるぞ」/ 下=宿題をスマホみたいにスワイプして飛ばしてしまう
+//  ② スマホ:ソファに寝ころんで 上=親指でスワイプ(次の動画)/ 下=ダブルタップでいいね
+//  ③ ゲーム:上=ジャンプボタン(コントローラーも持ち上がる)/ 下=敵をふみつけてコンボ
+//  ④ パソコン:上=マウスのホイールでスクロール / 下=クリックでウィンドウがポン(机のスマホも通知)
+//  ⑤ お母さん:上=見上げると激怒(だんだん近づく・赤くなる)/ 下=宿題がちゃぶ台にバンッ
+//  ⑥ 夜の机:上=えんぴつを掲げて「やるぞ」/ 下=宿題をスマホみたいにスワイプして飛ばしてしまう
 //  オチ:画面がスマホの中に縮み、見ている指が出てくる「君もね?」
 import * as THREE from 'three';
 import * as M from '../models.js';
@@ -17,19 +19,19 @@ const { W, H, BPM, B, renderer, camera, ov, tb } = setup();
 const look = LK.setupLook(renderer);
 const comp = LK.makeComposer(renderer, W, H, { mblur: true, ca: 0.006, aperture: 0.0012, maxblur: 0.008 });
 const JP = K.JP;
-const TEXTS = '指を上下にリズムよく動かして!よーい…スタート!バーン!ドサッポイッポポイッピコーン!シュッバンッ!!…スワイプしてる君もね?いいね万さんすうこくごかんじけいさんドリルしゅくだい0123456789+=';
+const TEXTS = '指を上下にリズムよく動かして!よーい…スタート!バーン!ドサッポイッポポイッピコーン!シュッバンッ!!ドカッドカーン!ポチッ…スワイプしてる君もね?いいね万さんすうこくごかんじけいさんドリルしゅくだい0123456789+=';
 await document.fonts.load(`900 40px "M PLUS Rounded 1c"`, TEXTS);
 await document.fonts.load(`800 40px "M PLUS Rounded 1c"`, TEXTS);
 
 // ---------------- 構成(拍) ----------------
 const INTRO = 8;
-const SC = [8, 16, 24, 32];
-const END = 40;
-const TOTAL = 44;
+const SC = [8, 16, 24, 32, 40, 48]; // 帰宅 → スマホ → ゲーム → パソコン → お母さん → 宿題
+const END = 56;
+const TOTAL = 60;
 const DURATION = TOTAL * B;
 const PRE = 0.06;
 const isUp = (b) => b % 2 === 0;
-const sceneOfBeat = (b) => (b < SC[1] ? 0 : b < SC[2] ? 1 : b < SC[3] ? 2 : 3);
+const sceneOfBeat = (b) => SC.reduce((i, s, k) => (b >= s ? k : i), 0);
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const KB = (b) => tb(b) - PRE; // 拍の動き出し
 
@@ -305,142 +307,351 @@ function sceneHome() {
   };
 }
 
-// ============ 場面2: ゲーム⇔スマホ(リビング) ============
-function sceneScreens() {
+// 拍ごとのキー(上の拍=up、下の拍=down)
+function beatKeys(from, to, init, up, down) {
+  const k = [[0, init]];
+  for (let b = from; b < to; b++) k.push([KB(b), isUp(b) ? (typeof up === 'function' ? up(b) : up) : (typeof down === 'function' ? down(b) : down)]);
+  return k;
+}
+const CARDS = [
+  { e: '🐱', bg: ['#ffb3c7', '#ff7aa8'] }, { e: '🍔', bg: ['#ffd27a', '#ff9a3c'] }, { e: '💥', bg: ['#ff9a9a', '#ff4d6d'] },
+  { e: '🤣', bg: ['#b8f28f', '#4ad6a0'] }, { e: '🐶', bg: ['#a8d8ff', '#5a8cff'] }, { e: '🍩', bg: ['#ffc6f0', '#c77dff'] },
+  { e: '🚀', bg: ['#9ad0ff', '#3f6dff'] }, { e: '🦖', bg: ['#c7f59a', '#3fbf6f'] }, { e: '🎮', bg: ['#d6b8ff', '#7a4dff'] },
+];
+function drawCard(g, w, h, c, y0, likes = null) {
+  g.save(); g.translate(0, y0);
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c.bg[0]); gr.addColorStop(1, c.bg[1]);
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.font = `${Math.round(w * 0.58)}px "Noto Color Emoji"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(c.e, w / 2, h * 0.42);
+  if (likes != null) {
+    g.font = `${Math.round(w * 0.15)}px "Noto Color Emoji"`; g.fillText('❤️', w * 0.86, h * 0.6);
+    g.font = `900 ${Math.round(w * 0.07)}px ${JP}`; g.fillStyle = '#fff'; g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.strokeText(likes, w * 0.86, h * 0.6 + w * 0.14); g.fillText(likes, w * 0.86, h * 0.6 + w * 0.14);
+  }
+  g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(0, h - 10, w, 6);
+  g.restore();
+}
+
+// ============ 場面2: スマホ(ソファに寝ころんで見上げる) ============
+// 上 = 親指で上にスワイプ → 次の動画 / 下 = ダブルタップで いいね(ハートがはじける)
+function scenePhone() {
+  const S0 = SC[1], S1 = SC[2];
   const S = new THREE.Scene();
-  S.background = new THREE.Color(0x241d45);
-  lights(S, { sky: 0xb9a8ff, ground: 0x4a3a7a, hemi: 1.35, sun: 1.2, sunColor: 0xd9ccff, sunPos: [3, 6, 5] });
-  S.add(K.makeRoom({ floor: 0x6d5aa8, wall: 0x3b2f6b, side: 0x33295e, base: 0xff5ad1, depth: 2.2, floorKind: 'carpet', wallKind: 'dots', seed: 21 }));
-  [[0xff5ad1, 2.5], [0x4de1ff, 2.62]].forEach(([c, y]) => {
-    const n = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
-    n.position.set(0, y, -2.17);
-    S.add(n);
-  });
-  const tvTex = K.dynTex(512, 288);
-  const tv = K.makeScreenBox(2.0, 1.13, 0.1, 0.05, 0x14141c, tvTex);
-  tv.position.set(0, 1.25, -2.1);
-  S.add(tv);
-  const glow = new THREE.PointLight(0x7fe0ff, 0, 7, 1.5);
-  glow.position.set(0, 1.3, -1.2);
-  S.add(glow);
-  const shelf = M.part(new THREE.BoxGeometry(2.4, 0.55, 0.5), 0x2b2350, { outline: 0 });
-  shelf.position.set(0, 0.275, -1.95);
+  S.background = new THREE.Color(0xf3e3d3);
+  lights(S, { sky: 0xffe6d0, ground: 0x8a6a5a, hemi: 1.3, sun: 1.2, sunColor: 0xffd8b0, sunPos: [2, 6, 3] });
+  S.add(K.makeRoom({ floor: 0xb08a68, wall: 0xf3e3d3, side: 0xead6c2, depth: 2.6, floorKind: 'wood', wallKind: 'stripe', seed: 51 }));
+  S.add(K.makeCeiling({ y: 2.45, z: 0 }));
+  const shelf = K.makeCabinet({ w: 0.9, h: 1.8, d: 0.35, color: 0xa87a52 });
+  shelf.position.set(-1.0, 0, -2.4);
   S.add(shelf);
-  S.add(K.makeCeiling({ y: 2.45, color: 0xd9d0ff }));
-  const plant2 = K.makePlant({ h: 1.2, seed: 9 });
-  plant2.position.set(1.5, 0, -1.8);
-  S.add(plant2);
-  const snack = M.part(new THREE.BoxGeometry(0.3, 0.4, 0.1), 0xffc23d, { outline: 0 });
-  snack.position.set(-0.55, 0.06, 0.2); snack.rotation.set(-Math.PI / 2, 0, 0.6);
-  S.add(snack);
-  const can = M.part(new THREE.CylinderGeometry(0.06, 0.06, 0.18, 14), 0x4ad66d, { outline: 0 });
-  can.position.set(0.5, 0.09, 0.3);
-  S.add(can);
-  const phoneTex = K.dynTex(256, 480);
-  const phone = K.makeScreenBox(0.42, 0.78, 0.04, 0.02, 0x1d1d26, phoneTex);
+  const plant = K.makePlant({ h: 1.3, seed: 13 });
+  plant.position.set(1.1, 0, -2.2);
+  S.add(plant);
+  const tex = K.dynTex(256, 480);
+  const phone = K.makeScreenBox(0.42, 0.78, 0.04, 0.02, 0x1d1d26, tex);
   phone.scale.setScalar(0.3);
-  const ctrl = K.makeController();
-  ctrl.scale.setScalar(0.6);
 
-  const COMBOS = [12, 48, 156, 999];
-  const CARDS = [
-    { e: '🐱', bg: ['#ffb3c7', '#ff7aa8'], like: '12.3万' },
-    { e: '🍔', bg: ['#ffd27a', '#ff9a3c'], like: '48万' },
-    { e: '💥', bg: ['#ff9a9a', '#ff4d6d'], like: '99万' },
-    { e: '🤣', bg: ['#b8f28f', '#4ad6a0'], like: '156万' },
-    { e: '🐶', bg: ['#a8d8ff', '#5a8cff'], like: '1万' },
-  ];
-  const ups = [0, 1, 2, 3].map((i) => SC[1] + 2 * i), downs = ups.map((u) => u + 1);
-  ups.forEach((u) => { ev.add(tb(u), 'bleep'); say(tb(u), 'ピコーン!', '#7fe0ff', () => ({ x: 0.5, y: 0.22 }), 100); });
-  downs.forEach((d) => { ev.add(tb(d) - 0.04, 'swipe'); say(tb(d), 'シュッ', '#ff9ad5', () => ({ x: 0.74, y: 0.3 }), 100); });
+  const ups = [], downs = [];
+  for (let b = S0; b < S1; b++) (isUp(b) ? ups : downs).push(b);
+  ups.forEach((u) => { ev.add(tb(u) - 0.04, 'swipe'); say(tb(u), 'シュッ', '#ffffff', () => ({ x: 0.72, y: 0.24 }), 96); });
+  downs.forEach((d) => { ev.add(tb(d) - 0.08, 'pop'); ev.add(tb(d), 'pop'); });
+  const LIKES = ['12万', '48万', '99万', '156万', '310万'];
 
-  function drawTV(t) {
-    const n = ups.filter((u) => t >= tb(u) - PRE).length;
-    const since = n ? t - (tb(ups[n - 1]) - PRE) : 9;
-    tvTex.userData.draw(Math.floor(t * 30), (g, w, h) => {
-      const hues = [270, 200, 320, 40, 160];
-      const hu = hues[n % hues.length];
-      const gr = g.createLinearGradient(0, 0, 0, h);
-      gr.addColorStop(0, `hsl(${hu},80%,30%)`); gr.addColorStop(1, `hsl(${hu + 40},80%,18%)`);
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 18; i++) {
-        const x = (i * 97) % w, y = ((i * 53 + t * 260 * (1 + (i % 3))) % (h + 40)) - 40;
-        g.fillStyle = `hsl(${(i * 47 + hu) % 360},90%,62%)`;
-        g.fillRect(x, y, 26, 26);
-        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 3; g.strokeRect(x, y, 26, 26);
-      }
-      const jy = h * 0.72 - Math.abs(Math.sin(t * Math.PI / B)) * 50;
-      g.fillStyle = '#ffe14a'; g.beginPath(); g.arc(w * 0.22, jy, 30, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#2b1d1d'; g.beginPath(); g.arc(w * 0.22 + 10, jy - 6, 5, 0, Math.PI * 2); g.fill();
-      if (n > 0) {
-        const s = 1 + 0.5 * Math.exp(-since * 9);
-        g.save(); g.translate(w * 0.62, h * 0.45); g.scale(s, s);
-        g.font = `900 92px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.lineWidth = 14; g.strokeStyle = '#2b1d3a'; g.strokeText(String(COMBOS[n - 1]), 0, 0);
-        g.fillStyle = '#ffe14a'; g.fillText(String(COMBOS[n - 1]), 0, 0);
-        g.restore();
-      }
-      if (since < 0.15) { g.fillStyle = `rgba(255,255,255,${0.6 * (1 - since / 0.15)})`; g.fillRect(0, 0, w, h); }
-    });
-  }
-  function card(g, w, h, c, y0) {
-    g.save(); g.translate(0, y0);
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c.bg[0]); gr.addColorStop(1, c.bg[1]);
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.font = `150px "Noto Color Emoji"`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(c.e, w / 2, h * 0.42);
-    g.font = `40px "Noto Color Emoji"`; g.fillText('❤️', w - 34, h * 0.6);
-    g.font = `900 18px ${JP}`; g.fillStyle = '#fff'; g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.5)';
-    g.strokeText(c.like, w - 34, h * 0.6 + 38); g.fillText(c.like, w - 34, h * 0.6 + 38);
-    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(0, h - 10, w, 6);
-    g.restore();
-  }
-  function drawPhone(t) {
-    const n = downs.filter((d) => t >= tb(d) - 0.12).length;
-    const since = n ? t - (tb(downs[n - 1]) - 0.12) : 9;
+  function draw(t) {
+    const n = ups.filter((u) => t >= tb(u) - 0.12).length;
+    const since = n ? t - (tb(ups[n - 1]) - 0.12) : 9;
     const p = ease(clamp01(since / 0.16));
-    phoneTex.userData.draw(`${n}-${p.toFixed(3)}`, (g, w, h) => {
-      if (n > 0 && p < 1) { card(g, w, h, CARDS[n - 1], -p * h); card(g, w, h, CARDS[n], (1 - p) * h); }
-      else card(g, w, h, CARDS[n], 0);
+    const ld = downs.filter((d) => t >= tb(d) - 0.04).pop();
+    const hs = ld != null ? t - (tb(ld) - 0.04) : 9;
+    tex.userData.draw(`${n}-${p.toFixed(3)}-${Math.min(9, Math.floor(hs * 30))}`, (g, w, h) => {
+      const liked = ld != null && ld > (ups[n - 1] ?? -1);
+      if (n > 0 && p < 1) { drawCard(g, w, h, CARDS[n - 1], -p * h, LIKES[n - 1]); drawCard(g, w, h, CARDS[n], (1 - p) * h, LIKES[n]); }
+      else drawCard(g, w, h, CARDS[n], 0, LIKES[n]);
+      if (liked && hs < 0.33) { // ダブルタップのハート
+        const s = pop(hs, 0.18) * (1 - clamp01((hs - 0.22) / 0.11) * 0.3);
+        g.globalAlpha = 1 - clamp01((hs - 0.22) / 0.11);
+        g.font = `${Math.round(w * 0.5 * s)}px "Noto Color Emoji"`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('❤️', w / 2, h * 0.45);
+        g.globalAlpha = 1;
+      }
     });
   }
 
-  const E = 0.95;
-  const DNP = [0, E - 0.05, 0.92, 0.04, -0.95, 0];
-  const cam = [[0, DNP]];
-  for (let b = SC[1]; b < SC[2]; b++) { const s = b % 4 ? 1 : -1; cam.push([KB(b), isUp(b) ? [0.02 * s, E, 0.9, 0.02 * s, 0.1, 0.03 * s] : DNP]); }
-  // 右手=コントローラー(上で持ち上げる)/ 左手=スマホ(下で持ち上げる)
-  const R_ON = [0.075, -0.115, -0.36, 0.45, 0, -0.5, 0.8, 0, 0.8], R_OFF = [0.12, -0.36, -0.28, 0.2, 0, -0.4, 0.8, 0, 0.8];
-  const L_ON = [-0.04, -0.105, -0.29, 1.05, 0, 0.35, 0.65, 0, 0.6], L_OFF = [-0.1, -0.4, -0.25, 1.0, 0, 0.35, 0.65, 0, 0.6];
-  const hr = [[0, R_OFF]], hl = [[0, L_ON]];
-  for (let b = SC[1]; b < SC[2]; b++) { hr.push([KB(b), isUp(b) ? R_ON : R_OFF]); hl.push([KB(b), isUp(b) ? L_OFF : L_ON]); }
-
+  // 寝ころんで見上げる
+  const E = 0.62;
+  const cam = beatKeys(S0, S1, [0, E, 0.3, 0, 1.22, 0.12], (b) => [0, E + 0.01, 0.3, 0, 1.3, 0.12 + 0.02 * ((b >> 1) % 2)], [0, E - 0.01, 0.3, 0, 1.18, 0.12]);
+  // スマホ(カメラ座標):上の拍で少し持ち上がる
+  const ph = beatKeys(S0, S1, [0, -0.03, -0.3, 0, 0, -0.04], [0, -0.012, -0.3, 0.05, 0, -0.02], [0, -0.04, -0.29, -0.05, 0, -0.06]);
   LK.realify(S);
   return {
     S,
     pose: (t) => track(cam, t, 0.2, 1.3),
-    focus: (t) => (isUp(Math.floor((t + PRE) / B)) ? 3 : 0.35),
-    shake: (t) => { let s = 0; for (const u of ups) s += kick(t - tb(u), 9) * 0.012; return s; },
-    enter() { camera.add(phone, ctrl); },
-    leave() { camera.remove(phone, ctrl); },
+    focus: () => 0.3,
+    shake: (t) => { let s = 0; for (const d of downs) s += kick(t - tb(d), 12) * 0.004; return s; },
+    enter() { camera.add(phone); },
+    leave() { camera.remove(phone); },
     update(t) {
-      const mash = Math.sin(t * 46);
-      const r = track(hr, t, 0.2, 1.3), l = track(hl, t, 0.2, 1.3);
-      r[1] += 0.006 * mash; r[6] += 0.08 * mash;
-      setArm(armR, 1, r);
+      const P = track(ph, t, 0.2, 1.3);
+      phone.position.set(P[0], P[1], P[2]);
+      phone.rotation.set(P[3], P[4], P[5]);
+      // 左手でスマホを持つ
+      setArm(armL, -1, [P[0] - 0.045, P[1] - 0.1, P[2] + 0.035, 1.05, 0, 0.35, 0.65, 0, 0.6]);
+      // 右手の人さし指:上の拍で下から上へスワイプ、下の拍でトントン(ダブルタップ)
       const lb = Math.floor((t + PRE) / B);
-      const sw = !isUp(lb) ? Math.sin(Math.PI * clamp01((t - (tb(lb) - 0.16)) / 0.2)) : 0; // 親指でシュッ
-      l[8] = 0.6 - 0.5 * sw;
-      setArm(armL, -1, l);
-      ctrl.position.set(r[0] - 0.075, r[1] + 0.045, r[2] - 0.05);
-      ctrl.rotation.set(0.9 + 0.05 * mash, 0, 0.05 * Math.sin(t * 23));
-      phone.position.set(l[0] + 0.045, l[1] + 0.1, l[2] - 0.035);
-      phone.rotation.set(-0.05, 0, -0.08 + 0.03 * Math.sin(t * 2));
-      drawTV(t);
-      drawPhone(t);
-      const fl = Math.exp(-Math.max(0, t - KB(lb)) * 5);
-      glow.intensity = isUp(lb) ? 4 + 8 * fl : 2;
-      glow.color.setHSL(((lb * 0.17) % 1), 0.8, 0.6);
+      let r = [0.06, -0.3, -0.22, 1.1, 0, -0.3, 0.9, 1, 0.5];
+      if (lb >= S0 && lb < S1) {
+        const d = t - (tb(lb) - 0.2);
+        if (isUp(lb)) {
+          const s = clamp01(d / 0.22);
+          r = mixA([0.035, P[1] - 0.2, P[2] + 0.05, 1.1, 0, -0.3, 0.9, 1, 0.5], [0.03, P[1] - 0.08, P[2] + 0.05, 1.25, 0, -0.3, 0.9, 1, 0.5], smooth(s));
+        } else {
+          const tap = Math.max(0, Math.sin(clamp01(d / 0.24) * Math.PI * 2)) * 0.012;
+          r = [0.03, P[1] - 0.13, P[2] + 0.055 - tap, 1.2, 0, -0.3, 0.9, 1, 0.5];
+        }
+      }
+      setArm(armR, 1, r);
+      draw(t);
+    },
+  };
+}
+
+// ============ 場面3: ゲーム(テレビの前) ============
+// 上 = ジャンプボタン!(画面のキャラが跳ぶ、コントローラーも持ち上がる)/ 下 = 敵をふみつけ(コンボ・コイン)
+function sceneGame() {
+  const S0 = SC[2], S1 = SC[3];
+  const S = new THREE.Scene();
+  S.background = new THREE.Color(0x241d45);
+  lights(S, { sky: 0xb9a8ff, ground: 0x4a3a7a, hemi: 1.1, sun: 0.9, sunColor: 0xd9ccff, sunPos: [3, 6, 5] });
+  S.add(K.makeRoom({ floor: 0x6d5aa8, wall: 0x3b2f6b, side: 0x33295e, base: 0xff5ad1, depth: 2.2, floorKind: 'carpet', wallKind: 'dots', seed: 21 }));
+  S.add(K.makeCeiling({ y: 2.45, color: 0xd9d0ff, lamp: false }));
+  [[0xff5ad1, 2.3], [0x4de1ff, 2.42]].forEach(([c, y]) => {
+    const n = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 0.04), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
+    n.position.set(0, y, -2.17);
+    S.add(n);
+  });
+  const tvTex = K.dynTex(640, 360);
+  const tv = K.makeScreenBox(2.3, 1.3, 0.1, 0.05, 0x14141c, tvTex);
+  tv.position.set(0, 1.22, -2.05);
+  S.add(tv);
+  const glow = new THREE.PointLight(0x7fe0ff, 0, 7, 1.5);
+  glow.position.set(0, 1.2, -1.2);
+  S.add(glow);
+  const shelf = K.makeCabinet({ w: 2.4, h: 0.5, d: 0.45, color: 0x3a3060 });
+  shelf.position.set(0, 0, -1.95);
+  S.add(shelf);
+  const can = M.part(new THREE.CylinderGeometry(0.05, 0.05, 0.15, 14), 0x4ad66d, { outline: 0 });
+  can.position.set(0.45, 0.075, 0.25);
+  S.add(can);
+  const ctrl = K.makeController();
+  ctrl.scale.setScalar(0.45);
+
+  const ups = [], downs = [];
+  for (let b = S0; b < S1; b++) (isUp(b) ? ups : downs).push(b);
+  ups.forEach((u) => ev.add(tb(u), 'jump'));
+  downs.forEach((d, i) => { ev.add(tb(d), 'land'); ev.add(tb(d) + 0.03, 'ding'); say(tb(d), ['ドカッ', 'ドカッ', 'ドカッ', 'ドカーン!'][i], '#ffe14a', () => ({ x: 0.5, y: 0.22 }), 110); });
+  const COMBOS = [10, 50, 200, 999];
+
+  function drawTV(t) {
+    const nDn = downs.filter((d) => t >= tb(d)).length;
+    const lb = Math.floor((t + PRE) / B);
+    // キャラの高さ:上の拍で跳ぶ、下の拍で着地(ふみつけ)
+    let lv = 0;
+    if (lb >= S0) lv = isUp(lb) ? Math.sin(Math.PI / 2 * clamp01((t - KB(lb)) / 0.22)) : 1 - clamp01((t - KB(lb)) / 0.12) ** 2;
+    const sinceD = nDn ? t - tb(downs[nDn - 1]) : 9;
+    tvTex.userData.draw(Math.floor(t * 30), (g, w, h) => {
+      const hu = [210, 280, 330, 20, 50][nDn % 5];
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, `hsl(${hu},85%,62%)`); gr.addColorStop(1, `hsl(${hu + 30},85%,82%)`);
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      // 流れる雲と山
+      const sc = t * 160;
+      for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,0.8)'; const x = ((i * 190 - sc * 0.4) % (w + 200) + w + 200) % (w + 200) - 100; g.beginPath(); g.ellipse(x, 50 + (i % 3) * 30, 50, 18, 0, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = `hsl(${hu + 140},45%,45%)`;
+      for (let i = 0; i < 7; i++) { const x = ((i * 140 - sc * 0.7) % (w + 280) + w + 280) % (w + 280) - 140; g.beginPath(); g.moveTo(x - 110, h * 0.8); g.lineTo(x, h * 0.45); g.lineTo(x + 110, h * 0.8); g.fill(); }
+      // 地面のブロック
+      for (let i = 0; i < 16; i++) { const x = ((i * 48 - sc) % (w + 48) + w + 48) % (w + 48) - 48; g.fillStyle = i % 2 ? '#c8662a' : '#e07a36'; g.fillRect(x, h * 0.8, 48, h * 0.2); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 3; g.strokeRect(x, h * 0.8, 48, h * 0.2); }
+      // ふまれた敵(つぶれる)
+      const ex = w * 0.36, ey = h * 0.8;
+      const sq = sinceD < 0.4 ? 1 - Math.min(1, sinceD * 6) * 0.75 : 1;
+      if (sinceD < 0.4 || lb % 2 === 0) {
+        const ap = sinceD < 0.4 ? 1 : clamp01((t - KB(lb)) / 0.3);
+        g.fillStyle = '#7a3dbf'; g.beginPath(); g.ellipse(ex, ey - 26 * sq * ap, 34, 26 * sq * ap, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(ex - 10, ey - 32 * sq * ap, 7 * ap, 0, 7); g.arc(ex + 10, ey - 32 * sq * ap, 7 * ap, 0, 7); g.fill();
+      }
+      // 主人公
+      const py = h * 0.8 - 34 - lv * h * 0.5;
+      g.fillStyle = '#ffe14a'; g.beginPath(); g.ellipse(ex, py, 30, 34 * (1 + 0.15 * lv), 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#2b1d1d'; g.beginPath(); g.arc(ex + 10, py - 8, 5, 0, 7); g.fill();
+      g.fillStyle = '#ff4d6d'; g.fillRect(ex - 30, py - 30, 60, 10);
+      // コインとコンボ
+      if (sinceD < 0.6) {
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = sinceD * 420; g.fillStyle = '#ffd21f'; g.beginPath(); g.ellipse(ex + Math.cos(a) * r, ey - 40 + Math.sin(a) * r * 0.6 - sinceD * 120, 10, 14, 0, 0, 7); g.fill(); }
+      }
+      if (nDn > 0) {
+        const s = 1 + 0.6 * Math.exp(-sinceD * 8);
+        g.save(); g.translate(w * 0.72, h * 0.3); g.scale(s, s); g.rotate(-0.08);
+        g.font = `900 96px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 16; g.strokeStyle = '#2b1d3a'; g.strokeText(`×${COMBOS[nDn - 1]}`, 0, 0);
+        g.fillStyle = '#ffe14a'; g.fillText(`×${COMBOS[nDn - 1]}`, 0, 0);
+        g.restore();
+      }
+      if (sinceD < 0.12) { g.fillStyle = `rgba(255,255,255,${0.7 * (1 - sinceD / 0.12)})`; g.fillRect(0, 0, w, h); }
+    });
+    return sinceD;
+  }
+
+  const E = 0.92;
+  const cam = beatKeys(S0, S1, [0, E, 0.75, 0, 0.12, 0], (b) => [0, E + 0.04, 0.72, 0, 0.17, 0.03 * ((b >> 1) % 2 ? 1 : -1)], [0, E - 0.03, 0.66, 0, 0.06, 0]);
+  // コントローラー(カメラ座標):上の拍で持ち上がる、下の拍でぐっと下げる
+  const cK = beatKeys(S0, S1, [0, -0.17, -0.34, 0.95, 0, 0], (b) => [0, -0.13, -0.35, 1.15, 0, 0.12 * ((b >> 1) % 2 ? 1 : -1)], [0, -0.185, -0.34, 0.8, 0, 0]);
+  LK.realify(S);
+  return {
+    S,
+    pose: (t) => track(cam, t, 0.2, 1.3),
+    focus: (t) => 2.5,
+    shake: (t) => { let s = 0; for (const d of downs) s += kick(t - tb(d), 9) * 0.02; return s; },
+    enter() { camera.add(ctrl); },
+    leave() { camera.remove(ctrl); },
+    update(t) {
+      const C = track(cK, t, 0.18, 1.5);
+      const mash = Math.sin(t * 50);
+      ctrl.position.set(C[0], C[1] + 0.002 * mash, C[2]);
+      ctrl.rotation.set(C[3], C[4], C[5]);
+      ctrl.updateMatrix();
+      // 両手でグリップを握る(コントローラーにくっつける)
+      for (const [arm, s] of [[armR, 1], [armL, -1]]) {
+        const w = v(s * 0.1, -0.045, 0.065).applyMatrix4(ctrl.matrix);
+        const press = s > 0 ? 0.25 + 0.35 * Math.max(0, mash) : 0.3;
+        setArm(arm, s, [w.x, w.y, w.z, C[3] - 0.45, -s * 0.25, -s * 0.55 + C[5], 0.75, 0, press]);
+      }
+      const sinceD = drawTV(t);
+      const lb = Math.floor((t + PRE) / B);
+      glow.intensity = 3 + 9 * Math.exp(-Math.max(0, sinceD) * 6);
+      glow.color.setHSL(((lb * 0.13) % 1), 0.8, 0.6);
+    },
+  };
+}
+
+// ============ 場面4: パソコン(夜・机) ============
+// 上 = マウスのホイールでスクロール(画面が上へ流れる)/ 下 = クリック → 新しいウィンドウがポン!(上から落ちてくる)
+function scenePC() {
+  const S0 = SC[3], S1 = SC[4];
+  const S = new THREE.Scene();
+  S.background = new THREE.Color(0x10142e);
+  lights(S, { sky: 0x6a78c8, ground: 0x20183a, hemi: 0.8, sun: 0.5, sunColor: 0x8a9ae0, sunPos: [-3, 6, 4] });
+  S.add(K.makeRoom({ floor: 0x3a3450, wall: 0x232a52, side: 0x1e2446, base: 0x5a6ab0, depth: 1.3, floorKind: 'carpet', wallKind: 'dots', seed: 61 }));
+  S.add(K.makeCeiling({ y: 2.4, color: 0x2a3060, lamp: false }));
+  const desk = K.makeTable({ w: 1.6, d: 0.8, h: 0.72, color: 0x3a3a44 });
+  desk.position.set(0, 0, -0.55);
+  S.add(desk);
+  const TOP = desk.userData.top;
+  const scrTex = K.dynTex(640, 400);
+  const mon = K.makeScreenBox(0.92, 0.58, 0.04, 0.02, 0x111116, scrTex);
+  mon.position.set(0, TOP + 0.42, -0.8);
+  mon.rotation.x = -0.05;
+  S.add(mon);
+  const stand = M.part(new THREE.BoxGeometry(0.06, 0.14, 0.05), 0x222228, { outline: 0 });
+  stand.position.set(0, TOP + 0.07, -0.82);
+  S.add(stand);
+  const foot = M.part(new THREE.BoxGeometry(0.28, 0.015, 0.18), 0x222228, { outline: 0 });
+  foot.position.set(0, TOP + 0.008, -0.8);
+  S.add(foot);
+  const keyTex = K.canvasTex(512, 160, (g, w, h) => {
+    g.fillStyle = '#1b1b22'; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 15; c++) { g.fillStyle = `hsl(${(c * 24 + r * 30) % 360},80%,${r === 4 && c > 3 && c < 11 ? 30 : 55}%)`; g.fillRect(6 + c * 33.6, 6 + r * 30.5, 28, 25); }
+  });
+  const kb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.022, 0.15), [0, 0, 1, 0, 0, 0].map((i) => i ? new THREE.MeshStandardMaterial({ map: keyTex, emissive: 0xffffff, emissiveMap: keyTex, emissiveIntensity: 0.35, roughness: 0.5 }) : LK.mat(0x1b1b22, { rough: 0.4 })));
+  kb.scale.set(0.75, 1, 0.8);
+  kb.position.set(-0.07, TOP + 0.011, -0.4);
+  S.add(kb);
+  const mouse = new THREE.Mesh(new THREE.SphereGeometry(0.035, 24, 16), LK.mat(0x202026, { rough: 0.3, coat: 0.8 }));
+  mouse.scale.set(0.95, 0.5, 1.45);
+  S.add(mouse);
+  const mled = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3df0, toneMapped: false }));
+  mouse.add(mled); mled.position.set(0, 0.035, -0.015);
+  const MOUSE = v(0.15, TOP + 0.017, -0.3);
+  mouse.position.copy(MOUSE);
+  // 机の上のスマホ(通知で光る)
+  const ptex = K.dynTex(128, 240);
+  const dphone = K.makeScreenBox(0.42, 0.78, 0.04, 0.02, 0x1d1d26, ptex);
+  dphone.scale.setScalar(0.3);
+  dphone.rotation.set(-Math.PI / 2, 0, 0.3);
+  dphone.position.set(-0.45, TOP + 0.007, -0.3);
+  S.add(dphone);
+  const monL = new THREE.PointLight(0x9ad0ff, 3, 4, 1.6);
+  monL.position.set(0, TOP + 0.45, -0.5);
+  S.add(monL);
+
+  const ups = [], downs = [];
+  for (let b = S0; b < S1; b++) (isUp(b) ? ups : downs).push(b);
+  ups.forEach((u) => ev.add(tb(u) - 0.05, 'rustle'));
+  downs.forEach((d) => { ev.add(tb(d) - 0.02, 'clack'); ev.add(tb(d) + 0.04, 'pop'); say(tb(d), 'ポチッ', '#ff8df0', () => ({ x: 0.7, y: 0.6 }), 96); });
+  const WIN = ['🎮', '🛒', '🎁', '📺'];
+  function drawScreen(t) {
+    const nU = ups.filter((u) => t >= KB(u)).length;
+    const su = nU ? t - KB(ups[nU - 1]) : 9;
+    const scroll = (nU - 1 + ease(clamp01(su / 0.22))) * 1 + 1; // 行
+    const nD = downs.filter((d) => t >= tb(d) - 0.02).length;
+    const sd = nD ? t - (tb(downs[nD - 1]) - 0.02) : 9;
+    scrTex.userData.draw(`${nU}-${Math.floor(Math.min(su, 0.3) * 60)}-${nD}-${Math.floor(Math.min(sd, 0.4) * 60)}`, (g, w, h) => {
+      g.fillStyle = '#16161e'; g.fillRect(0, 0, w, h);
+      // サムネイルの一覧(上へスクロール)
+      const rh = 150, off = (scroll % 1) * rh, base = Math.floor(scroll);
+      for (let r = -1; r < 4; r++) for (let c = 0; c < 3; c++) {
+        const idx = (base + r) * 3 + c;
+        const C = CARDS[((idx % CARDS.length) + CARDS.length) % CARDS.length];
+        const x = 16 + c * 205, y = 52 + r * rh - off;
+        const gr = g.createLinearGradient(0, y, 0, y + 110); gr.addColorStop(0, C.bg[0]); gr.addColorStop(1, C.bg[1]);
+        g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, 196, 112, 10); g.fill();
+        g.font = '64px "Noto Color Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.e, x + 98, y + 58);
+        g.fillStyle = '#555a6a'; g.fillRect(x, y + 120, 150, 10); g.fillRect(x, y + 136, 90, 8);
+      }
+      g.fillStyle = '#23232e'; g.fillRect(0, 0, w, 40);
+      g.fillStyle = '#ff3b3b'; g.beginPath(); g.roundRect(14, 10, 46, 20, 5); g.fill();
+      g.fillStyle = '#3a3a48'; g.beginPath(); g.roundRect(150, 9, 340, 22, 11); g.fill();
+      // ポップアップ(下の拍ごとに増える・上から落ちてくる)
+      for (let i = 0; i < nD; i++) {
+        const age = i === nD - 1 ? sd : 9;
+        const p = backOut(clamp01(age / 0.2), 2);
+        const ww = 300, hh = 190, x = 60 + i * 70, y = -hh + (70 + i * 30 + hh) * p;
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.roundRect(x + 8, y + 10, ww, hh, 12); g.fill();
+        g.fillStyle = ['#ffd21f', '#ff6fb5', '#4de1ff', '#8dff6a'][i % 4]; g.beginPath(); g.roundRect(x, y, ww, hh, 12); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(x, y, ww, 28);
+        g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(x + ww - 16, y + 14, 8, 0, 7); g.fill();
+        g.font = '96px "Noto Color Emoji"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(WIN[i % 4], x + ww / 2, y + 110);
+      }
+    });
+    ptex.userData.draw(`${nD}-${sd < 0.3}`, (g, w, h) => {
+      g.fillStyle = sd < 0.3 ? '#ffffff' : '#0c0c14'; g.fillRect(0, 0, w, h);
+      if (nD) { g.fillStyle = '#3d8bff'; g.beginPath(); g.roundRect(8, 20, w - 16, 44, 10); g.fill(); g.fillStyle = '#ff3b3b'; g.beginPath(); g.arc(w - 18, 24, 12, 0, 7); g.fill(); }
+    });
+    return { su, sd };
+  }
+
+  const E = 1.12;
+  const cam = beatKeys(S0, S1, [0, E, 0.12, 0, -0.22, 0], (b) => [0, E + 0.015, 0.1, 0.02 * ((b >> 1) % 2 ? 1 : -1), -0.12, 0.02 * ((b >> 1) % 2 ? 1 : -1)], [0, E - 0.02, 0.14, 0, -0.42, 0]);
+  const wl = new THREE.Vector3();
+  LK.realify(S);
+  return {
+    S,
+    pose: (t) => track(cam, t, 0.2, 1.3),
+    focus: () => 0.75,
+    shake: (t) => { let s = 0; for (const d of downs) s += kick(t - tb(d), 14) * 0.006; return s; },
+    update(t) {
+      const { su, sd } = drawScreen(t);
+      // 右手:マウスの上(机に固定)。上の拍は人さし指でホイールを回す、下の拍でクリック
+      const roll = su < 0.25 ? Math.sin(Math.PI * su / 0.25) : 0;
+      const click = sd < 0.12 ? Math.sin(Math.PI * sd / 0.12) : 0;
+      mouse.position.copy(MOUSE).add(v(0.01 * Math.sin(t * 3), 0, 0.01 * Math.cos(t * 2.3)));
+      wl.copy(mouse.position).add(v(0.005, 0.03 - 0.004 * click, 0.06));
+      camera.worldToLocal(wl);
+      setArm(armR, 1, [wl.x, wl.y, wl.z, -0.3 - 0.2 * camera.rotation.x, 0, -0.08, 0.35 + 0.15 * click, 0.85 - 0.5 * roll, 0.3]);
+      // 左手:キーボード(ときどき連打)
+      wl.set(-0.12, TOP + 0.045 + 0.006 * Math.max(0, Math.sin(t * 31)), -0.36);
+      camera.worldToLocal(wl);
+      setArm(armL, -1, [wl.x, wl.y, wl.z, -0.35 - 0.2 * camera.rotation.x, 0, 0.1, 0.45, 0, 0.3]);
+      monL.intensity = 3 + 2.5 * Math.exp(-sd * 8);
     },
   };
 }
@@ -475,7 +686,7 @@ function sceneMom() {
   ctrl.rotation.set(Math.PI / 2, 0, 0);
   ctrl.position.set(0, -0.05, 0.08);
 
-  const ups = [0, 1, 2, 3].map((i) => SC[2] + 2 * i), downs = ups.map((u) => u + 1);
+  const ups = [0, 1, 2, 3].map((i) => SC[4] + 2 * i), downs = ups.map((u) => u + 1);
   ups.forEach((u) => ev.add(tb(u), 'angry'));
   const bundles = downs.map((d, i) => {
     const thick = 0.05 + 0.025 * i;
@@ -493,15 +704,15 @@ function sceneMom() {
 
   const E = 0.78;
   const cam = [[0, [0, E, 1.25, 0, -0.5, 0]]];
-  for (let b = SC[2]; b < SC[3]; b++) {
-    const n = (b - SC[2]) >> 1;
+  for (let b = SC[4]; b < SC[5]; b++) {
+    const n = (b - SC[4]) >> 1;
     cam.push([KB(b), isUp(b) ? [0, E - 0.02 * n, 1.25 + 0.04 * n, 0, 0.3 + 0.04 * n, (n % 2 ? 1 : -1) * 0.04 * (n + 1)] : [0, E - 0.06, 1.25, 0, -0.5, 0]]);
   }
   // 上:両手で顔をかばう / 下:ちゃぶ台に手をつく
   const GUARD = (s, n) => [s * 0.13, -0.2 + 0.008 * n, -0.33, 1.25, 0, -s * 0.35, 0.3, 0, 0.3];
   const TABLE = (s) => [s * 0.15, -0.17, -0.38, -0.15, 0, 0, 0.15, 0, 0.3];
   const hr = [[0, TABLE(1)]], hl = [[0, TABLE(-1)]];
-  for (let b = SC[2]; b < SC[3]; b++) { const n = (b - SC[2]) >> 1; hr.push([KB(b), isUp(b) ? GUARD(1, n) : TABLE(1)]); hl.push([KB(b), isUp(b) ? GUARD(-1, n) : TABLE(-1)]); }
+  for (let b = SC[4]; b < SC[5]; b++) { const n = (b - SC[4]) >> 1; hr.push([KB(b), isUp(b) ? GUARD(1, n) : TABLE(1)]); hl.push([KB(b), isUp(b) ? GUARD(-1, n) : TABLE(-1)]); }
 
   LK.realify(S);
   return {
@@ -624,7 +835,7 @@ function sceneDesk() {
     return { s, base: s.position.clone(), ry: s.rotation.y };
   });
   const ups = [], downs = [];
-  for (let b = SC[3]; b < TOTAL; b++) (isUp(b) ? ups : downs).push(b);
+  for (let b = SC[5]; b < TOTAL; b++) (isUp(b) ? ups : downs).push(b);
   ups.forEach((u) => { if (u < END) ev.add(tb(u), 'sparkle'); });
   const flies = downs.map((d, i) => ({ td: tb(d), sh: sheets[NS - 1 - i], dir: i % 2 ? 1 : -1 }));
   flies.forEach((f) => { ev.add(f.td - 0.05, 'swipe'); if (f.td < tb(END)) say(f.td, 'シュッ', '#7fe0ff', () => ({ x: 0.5, y: 0.28 }), 110); });
@@ -632,11 +843,11 @@ function sceneDesk() {
   const E = 1.15;
   const UPP = (n) => [0, E + 0.03, 0.15, 0, 0.32, (n % 2 ? 1 : -1) * 0.03], DNP = [0, E - 0.04, 0.12, 0, -0.68, 0];
   const cam = [[0, DNP]];
-  for (let b = SC[3]; b < TOTAL; b++) cam.push([KB(b), isUp(b) ? UPP(b >> 1) : DNP]);
+  for (let b = SC[5]; b < TOTAL; b++) cam.push([KB(b), isUp(b) ? UPP(b >> 1) : DNP]);
   // 右手:えんぴつを高く掲げる / 下ではプリントの横に置く
   const R_UP_P = [0.05, 0.03, -0.45, 1.35, 0, -0.25, 1, 0, 0.9], R_DN = [0.16, -0.17, -0.4, -0.3, 0, -0.2, 0.85, 0, 0.9];
   const hr = [[0, R_DN]];
-  for (let b = SC[3]; b < TOTAL; b++) hr.push([KB(b), isUp(b) ? R_UP_P : R_DN]);
+  for (let b = SC[5]; b < TOTAL; b++) hr.push([KB(b), isUp(b) ? R_UP_P : R_DN]);
   // 左手:人さし指でプリントを上へスワイプ(スマホと同じ動き)
   const SW_A = [-0.06, -0.26, -0.3, 0.1, 0, 0.25, 0.9, 1, 0.6];
   const SW_B = [-0.03, -0.12, -0.36, 0.1, 0, 0.25, 0.9, 1, 0.6];
@@ -656,7 +867,7 @@ function sceneDesk() {
       pencil.position.set(0, -0.035, -0.075);
       pencil.rotation.set(Math.PI / 2, 0, 0);
       let l = HIDE(-1);
-      if (!isUp(lb) && lb >= SC[3]) {
+      if (!isUp(lb) && lb >= SC[5]) {
         const s = clamp01((t - (tb(lb) - 0.24)) / 0.34);
         l = s < 0.35 ? mixA(HIDE(-1), SW_A, ease(s / 0.35)) : s < 0.75 ? mixA(SW_A, SW_B, smooth((s - 0.35) / 0.4)) : mixA(SW_B, SW_C, smooth((s - 0.75) / 0.25));
         if (t > tb(lb) + 0.12) l = mixA(SW_C, HIDE(-1), smooth(clamp01((t - tb(lb) - 0.12) / 0.2)));
@@ -678,7 +889,7 @@ function sceneDesk() {
   };
 }
 
-const scenes = [sceneHome(), sceneScreens(), sceneMom(), sceneDesk()];
+const scenes = [sceneHome(), scenePhone(), sceneGame(), scenePC(), sceneMom(), sceneDesk()];
 const finger = handDemo(camera, B, INTRO, { W, H, returnAt: tb(END) + 0.3 });
 
 // ---------------- 文字(読まなくていい短い擬音だけ) ----------------
