@@ -50,7 +50,11 @@ R0 = float(os.environ.get("R0", 58.0))           # はじめの歯車の半径
 DR = float(os.environ.get("DR", 0.9))           # 1個つぶすごとに大きくなる半径
 GROW_V = float(os.environ.get("GROW_V", 9.0))    # 歯車が大きくなる速さの上限(px/秒)
 ORBIT = float(os.environ.get("ORBIT", 1.2))      # 歯車がリングの中を回る速さ(ラジアン/秒)
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 65.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 63.3))
+SAFE = float(os.environ.get("SAFE", 0.25))       # 生まれる場所は、はさまれる幅よりボールこれ個ぶん広い所だけ
+SNAP_GAP = BR + 7.0                              # 歯車とリングのすきま(半径の差)がこれ以下 = ボールが入らない
+SNAP_V = float(os.environ.get("SNAP_V", 60.0))  # そこからは、この速さで一気にはまる
+FREE_TRY = int(os.environ.get("FREE_TRY", 80))  # あいている場所をさがす回数
 MAXB = int(os.environ.get("MAXB", 1500))         # 画面に出せるボールの上限(重すぎないように)
 BALL_E = float(os.environ.get("BALL_E", 0.3))   # ボールの反発(小さいので、下に着いたら少しはね返るだけで下にたまる)
 BIRTH_V = float(os.environ.get("BIRTH_V", 120.0))  # 新しく生まれたボールの、はじめの速さ(そっと出てきて重力で落ちる)
@@ -113,15 +117,35 @@ class Game:
         return (CX + d * math.cos(phi), CY + d * math.sin(phi))
 
     def _free_spot(self):
-        """あいている場所(歯車の外・リングの中・ほかのボールと重ならない)をさがす。なければ None。"""
+        """あいている場所(歯車の外・リングの中・ほかのボールと重ならない)をさがす。なければ None。
+        歯車が大きくなると、あいているのは歯車とリングのあいだの三日月形のすきまだけになるので、
+        そのすきまの中だけを何度もさがす(最後までボールがぎゅうぎゅうにつまるように)。"""
         gx, gy = self.gear.position
-        for _ in range(14):
+        rg = self.r + GEAR_TIP + BR + 2
+        ro = RING_TIP - BR - 2
+        for _ in range(FREE_TRY):
             a = self.rng.uniform(0, 2 * math.pi)
-            rr = (RING_TIP - BR - 4) * math.sqrt(self.rng.uniform(0, 1))
-            x, y = CX + rr * math.cos(a), CY + rr * math.sin(a)
-            if math.hypot(x - gx, y - gy) < self.r + GEAR_TIP + BR + 6:
+            # リングの中心から見た向き a で、歯車の外になる距離の範囲をもとめてから、その中で選ぶ
+            ca, sa = math.cos(a), math.sin(a)
+            ox, oy = gx - CX, gy - CY
+            b_ = ox * ca + oy * sa
+            disc = b_ * b_ - (ox * ox + oy * oy - rg * rg)
+            lo = 0.0
+            if disc > 0:
+                lo = max(0.0, b_ + math.sqrt(disc))
+                if b_ - math.sqrt(disc) > 0:      # 歯車の手前(中心がわ)もあいている
+                    lo = 0.0 if self.rng.uniform() < 0.5 * (b_ - math.sqrt(disc)) / ro else lo
+            if lo >= ro:
                 continue
-            if self.space.point_query((x, y), BR + 2, pymunk.ShapeFilter()):
+            rr = math.sqrt(self.rng.uniform(lo * lo, ro * ro))
+            x, y = CX + rr * ca, CY + rr * sa
+            dg = math.hypot(x - gx, y - gy)
+            if dg < rg:
+                continue
+            # 歯車とリングがせまっている所(すぐはさまれる所)には生まれない
+            if (RING_TIP - rr) + (dg - (self.r + GEAR_TIP)) < 2 * BR * (CATCH + SAFE):
+                continue
+            if self.space.point_query((x, y), BR + 1, pymunk.ShapeFilter()):
                 continue
             return x, y
         return None
@@ -160,7 +184,9 @@ class Game:
         else:
             self.gear.velocity = (0, 0)
         if self.result is None and self.grow > 0:   # ためた分だけ、ゆっくり大きくなる(一気には大きくならない)
-            g_ = min(self.grow, GROW_V * dt)
+            # ボールが1個も入らないほどすきまがせまくなったら、残りは一気にガチャン!とはまる
+            gv = GROW_V if RR - self.r > SNAP_GAP else SNAP_V
+            g_ = min(self.grow, gv * dt)
             self.grow -= g_
             self.r = min(RR, self.r + g_)
             self.gear_shape.unsafe_set_radius(self.r + GEAR_TIP)
