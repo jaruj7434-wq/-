@@ -50,10 +50,10 @@ R0 = float(os.environ.get("R0", 58.0))           # はじめの歯車の半径
 DR = float(os.environ.get("DR", 0.9))           # 1個つぶすごとに大きくなる半径
 GROW_V = float(os.environ.get("GROW_V", 9.0))    # 歯車が大きくなる速さの上限(px/秒)
 ORBIT = float(os.environ.get("ORBIT", 1.2))      # 歯車がリングの中を回る速さ(ラジアン/秒)
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 63.3))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 61.8))
 SAFE = float(os.environ.get("SAFE", 0.25))       # 生まれる場所は、はさまれる幅よりボールこれ個ぶん広い所だけ
-SNAP_GAP = BR + 7.0                              # 歯車とリングのすきま(半径の差)がこれ以下 = ボールが入らない
-SNAP_V = float(os.environ.get("SNAP_V", 60.0))  # そこからは、この速さで一気にはまる
+SNAP_GAP = float(os.environ.get("SNAP_GAP", 30.0))  # 歯車とリングのすきま(半径の差)がこれ以下になったら(ボールが1列ぶんほどしか入らない)
+SNAP_V = float(os.environ.get("SNAP_V", 90.0))  # そこからは、残ったボールを一気につぶしながら、この速さでガチャン!とはまる
 FREE_TRY = int(os.environ.get("FREE_TRY", 80))  # あいている場所をさがす回数
 MAXB = int(os.environ.get("MAXB", 1500))         # 画面に出せるボールの上限(重すぎないように)
 BALL_E = float(os.environ.get("BALL_E", 0.3))   # ボールの反発(小さいので、下に着いたら少しはね返るだけで下にたまる)
