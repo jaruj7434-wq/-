@@ -72,3 +72,45 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 | slam.mp3 | 6661e2d6-af82-45f4-851e-3929791b0136 | 門が閉まる音 |
 | crash.mp3 | 00fe725e-93d5-44f2-b10e-a67a7d80af0a | 大岩が激突する音 |
 - doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う
+
+---
+
+# 第三夜「深夜コンビニ」(src/stage3/)
+
+## 画像(元画像は assets/source/stage3/、ゲーム用に縮小して src/stage3/tex/)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| clerk.png | 819257ae-e973-43ce-94d5-97e8c5cb25e8 | 笑う店員(全身・立ち姿、切り抜き) |
+| face.jpg | 3a0338c0-a9c9-4ba9-a9d7-9758cecc91a4 | 店員の顔のアップ(驚かし用) |
+| floor.jpg | d2838902-6aca-406c-86e7-8fc68dac9bbb | 店内の床タイル |
+| ceil.jpg | f141b084-2989-4ae2-a08c-612903cafbbc | 店内の天井 |
+| shelf.jpg | c4270c1f-7041-47e1-a9d4-67bc07e50adb | 商品棚 |
+| fridge.jpg | 101882bc-aafc-4fa2-a0a5-1a92c9020b50 | 冷蔵ケース |
+| front.jpg | a9ab8ff7-6161-4893-9ce5-31e6319ffe07 | 店の外観(実在チェーンに似ないよう赤・白・金に色変換) |
+| asphalt.jpg | 3407bd3f-a250-4ec1-b687-56fcc6cda06f | 夜道のアスファルト |
+| house.jpg | 0cc47160-db73-4e6f-bb32-feff0568b38c | 住宅の壁 |
+| block.jpg | 5765c554-dea1-4560-bd7a-f88c04dc2abf | ブロック塀 |
+| garbage.png | 586692fe-43ff-44cc-805c-2c7ea71a3a2c | ゴミ袋の山(透過) |
+| backroom.jpg | 3d41c916-6eed-4b73-acad-e41e7cf2d2a0 | バックヤードの棚 |
+| tdoor.jpg | b0c510fa-02ca-47e4-a182-8dac541142dd | トイレの扉 |
+| bike.png | c2f71dc3-80d2-4a8b-b2cb-83e0f5dc59be | 乗り捨てられた自転車(透過) |
+
+## 動画
+| ファイル | job_id | 内容 |
+|---|---|---|
+| clerk_run.png | d350ac73-bdaf-4e7c-be0f-0abf6865eae5 | 店員が不気味に走る動画(グリーンバック)→ 30コマを抜き出し、緑を抜いて 6x6 のスプライトに |
+
+## 効果音(src/stage3/snd/)
+| ファイル | job_id | 内容 |
+|---|---|---|
+| chime.mp3 | 69d8147f-88d9-4c0f-964a-b53c051153bb | 入店チャイム |
+| steps.mp3 | cb3fe82c-cc32-4947-9fc7-5a9b5d23a432 | 追ってくる足音(ループ) |
+| pedal.mp3 | b0e460ed-2145-48fc-8b13-999d7075208a | 自転車をこぐ音(ループ) |
+| cat.mp3 | f32693e5-e86a-4e6a-9cad-73422966bb55 | 猫の叫び声 |
+| knock.mp3 | 60e8d04c-a151-4203-a6fa-9365f55eede8 | トイレの扉のノック |
+| lock.mp3 | aa83bcfd-70e5-4f49-9a6c-102ecb341b02 | 鍵をかける音 |
+| laugh.mp3 | b3b64515-caaa-4f45-a4da-5b644d72f4a1 | 店員の笑い声 |
+| street.mp3 | 43814875-4028-4c97-9233-9b0b5ce830cf | 深夜の住宅街(ループ) |
+| vent.mp3 | 41484068-eb89-4185-bc19-c71204d5ad36 | 通気口の金網が外れる音 |
+| store.mp3 | 819a5fb0-4265-46a6-8fa1-220525d1bec3 | 店内の蛍光灯のうなり(ループ) |
+- doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う
