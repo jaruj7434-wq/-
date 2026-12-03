@@ -92,14 +92,23 @@ export function publish({ duration, bpm, beat, width, height, events, music, ren
   window.READY = true;
 }
 
-// ---- 冒頭の「人間の指」の見本:ショート動画をスワイプするときの人差し指 ----
-// 参考動画と同じく、腕は画面の右下(画面外)を支点にして振れる。
-// 下 = 腕が寝て指先が画面の中ほど下 / 上 = 腕が起きて指先が上へ(指先が画面をなぞるように弧を描く)
-// 手は別の透明キャンバスに描き、CSS で白いフチ(ステッカー風)を付ける。偶数拍=上、奇数拍=下。
+// ---- 冒頭の「人間の指」の見本(参考動画の冒頭をコマ送りで計測した位置・動き) ----
+// ・指は画面の右端から入り、指先は左を向く(右端の外へ根元が続く)。太さは画面幅の約2割
+// ・下: 指先 (36%, 80%)、指はほぼ水平 / 上: 指先 (45%, 35%)、指は左上へ約38度
+// ・各拍の位置でピタッと止まり、拍の頭で約0.18秒かけて移動(少しだけ行き過ぎて戻る)
+// 手は透明キャンバスに画面座標の正投影で描き、CSS で白いフチを付ける。偶数拍=上、奇数拍=下。
 export function handDemo(camera, B, introBeats, { W, H }) {
-  const hand = M.makeHand({ fingerOnly: true }); // 映すのは人差し指だけ
-  hand.scale.setScalar(1.3);
+  const A = H / W; // 画面の縦横比(横=1 の座標系)
+  const hand = M.makeHand({ fingerOnly: true });
+  const S = 0.62; // 指の太さ ≒ 0.165*2*S = 画面幅の約2割
+  hand.scale.setScalar(S);
+  const tilt = new THREE.Group(); // 爪が見えるように少しだけ寝かせる
+  tilt.rotation.y = -0.25;
+  tilt.add(hand);
+  const holder = new THREE.Group();
+  holder.add(tilt);
   const scene = new THREE.Scene();
+  scene.add(holder);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb08a78, 1.5));
   const key = new THREE.DirectionalLight(0xfff4ea, 2.4);
   key.position.set(-2, 3, 4);
@@ -107,11 +116,8 @@ export function handDemo(camera, B, introBeats, { W, H }) {
   const rim = new THREE.DirectionalLight(0xffe2f0, 1.0);
   rim.position.set(3, 2, -2);
   scene.add(rim);
-  const cam = new THREE.PerspectiveCamera(50, W / H, 0.1, 100); // 画面に固定したカメラ
-  const swing = new THREE.Group(); // 支点(画面の右下の外)
-  swing.position.set(1.75, -2.75, -5);
-  swing.add(hand);
-  scene.add(swing);
+  const cam = new THREE.OrthographicCamera(0, 1, A, 0, 0.1, 50);
+  cam.position.z = 10;
 
   const r2 = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   r2.setPixelRatio(1);
@@ -125,40 +131,38 @@ export function handDemo(camera, B, introBeats, { W, H }) {
   document.getElementById('stage').appendChild(r2.domElement);
   document.getElementById('ov').style.zIndex = '2';
 
-  // 角度と腕の伸び(下→上)
-  const DOWN = { ang: 0.98, ext: 0.1 }, UP = { ang: 0.5, ext: 0.9 };
-  const PRE = 0.06, LEN = 0.15;
+  // 指先の画面位置(左上原点 0..1)と指の向き(+Y を左回りに回す角度)
+  const DOWN = { x: 0.36, y: 0.8, rot: Math.PI / 2 + 0.08 };
+  const UP = { x: 0.45, y: 0.35, rot: Math.PI / 2 - 0.66 };
+  const PRE = 0.06, LEN = 0.18;
+  const back = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
   const level = (t) => {
     const k = Math.floor((t + PRE) / B);
     const cur = k % 2 === 0 ? 1 : 0;
     const prev = k - 1 < 0 ? 0 : (k - 1) % 2 === 0 ? 1 : 0;
-    return prev + (cur - prev) * ease(clamp01((t - (k * B - PRE)) / LEN));
+    return prev + (cur - prev) * back(clamp01((t - (k * B - PRE)) / LEN));
   };
+  const tip = new THREE.Vector3();
   const setPose = (lv, out = 0) => {
-    swing.rotation.z = lerp(DOWN.ang, UP.ang, lv) - out * 0.5;
-    hand.position.set(0, lerp(DOWN.ext, UP.ext, lv) - out * 4, 0);
-    hand.rotation.set(-0.42, -0.35, 0.0); // 画面に指を当てているように奥へ倒す
-    scene.updateMatrixWorld(true);
-  };
-  const v = new THREE.Vector3();
-  const toScreen = () => {
-    v.copy(hand.userData.tipLocal);
-    hand.localToWorld(v);
-    v.project(cam);
-    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+    const x = lerp(DOWN.x, UP.x, lv) + out * 0.9, y = lerp(DOWN.y, UP.y, lv);
+    holder.rotation.z = lerp(DOWN.rot, UP.rot, lv);
+    holder.position.set(0, 0, 0);
+    holder.updateMatrixWorld(true);
+    tip.copy(hand.userData.tipLocal);
+    hand.localToWorld(tip); // 原点に置いたときの指先
+    holder.position.set(x - tip.x, (1 - y) * A - tip.y, 0);
+    holder.updateMatrixWorld(true);
+    return { x, y };
   };
   let lv = 0, out = 0;
   return {
     level,
     update(t) {
-      out = ease(clamp01((t - introBeats * B) / 0.35));
+      out = ease(clamp01((t - introBeats * B) / 0.3));
       lv = level(t);
     },
     screen() {
-      setPose(0); const down = toScreen();
-      setPose(1); const up = toScreen();
-      setPose(lv, out); const tip = toScreen();
-      return { up, down, tip };
+      return { up: { x: UP.x, y: UP.y }, down: { x: DOWN.x, y: DOWN.y }, tip: setPose(lv, out) };
     },
     renderOver() {
       setPose(lv, out);

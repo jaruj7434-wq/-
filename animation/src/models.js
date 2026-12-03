@@ -1009,7 +1009,7 @@ export function makeHand({ fingerOnly = false } = {}) {
 
   if (fingerOnly) {
     // 指だけ:根元は画面の外まで伸ばして切れ目を見せない
-    const ext = add(new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 3, 48, 1, true), skin), IX, -1.5, 0.02);
+    const ext = add(new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 4, 48, 1, true), skin), IX, -2, 0.02);
     ext.scale.z = 0.86;
     g.userData.tipLocal = new THREE.Vector3(IX, 1.6, 0.02);
     return g;

@@ -438,12 +438,12 @@ function updateOverlay(t) {
   const x0 = sp.down.x * W - off, y0 = sp.down.y * H, x1 = sp.up.x * W - off, y1 = sp.up.y * H;
   const cx = (x0 + x1) / 2 - 90 * (W / 1080), cy = (y0 + y1) / 2;
   el.gPath.setAttribute('d', `M${x0},${y0 + 30 * (W / 1080)} Q${cx},${cy} ${x1},${y1 - 30 * (W / 1080)}`);
-  el.guide.style.opacity = vis;
+  el.guide.style.opacity = '0'; // 参考動画と同じく、ガイドの線は出さない
   const kb = Math.floor((t + 0.06) / B);
   const upNow = kb % 2 === 0;
   el.ud.textContent = upNow ? 'UP!' : 'DOWN!';
   el.ud.style.color = upNow ? '#ffe14a' : '#7fe0ff';
-  Object.assign(el.ud.style, { left: `${sp.tip.x * W}px`, top: `${sp.tip.y * H - 40 * (W / 1080)}px`, opacity: t < tb(INTRO - 2) ? vis : '0',
+  Object.assign(el.ud.style, { left: `${sp.tip.x * W}px`, top: `${sp.tip.y * H - 40 * (W / 1080)}px`, opacity: '0',
     transform: `translate(-50%,-100%) scale(${pop(t - (tb(kb) - 0.06), 0.2)})` });
   let txt = null, from = 0, to = 0;
   if (t >= tb(INTRO - 2) && t < tb(INTRO)) { txt = 'READY?'; from = tb(INTRO - 2); to = tb(INTRO); }
