@@ -16,7 +16,7 @@
   "衣装バグ"
  ],
  "hook_big": "過激グリッチ",
- "hook_big_y": 590,
+ "hook_big_y": 1380,
  "outro": [
   "この状態は保存できないので注意!",
   "詳しい手順は概要欄の元動画で!"
@@ -154,5 +154,13 @@
    "narr": "../03_edit/narr19/line9.mp3",
    "game_audio": false
   }
- ]
+ ],
+ "hook_big_size": 200,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70
 }

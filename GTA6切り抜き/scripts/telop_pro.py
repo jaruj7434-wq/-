@@ -109,11 +109,13 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
             hp = stack(head, 14)
             items.append((save(hp, tmp, "v_head"), (Wc - hp.width) // 2, 545 - hp.height - 40, 0, total, False))
             # フック
-            hook = stack([big(cfg["hook"][0], 84, maxw, bottom=(255, 255, 255)),
-                          big(cfg["hook"][1], 112, maxw)], 10)
-            items.append((save(hook, tmp, "v_hook"), (Wc - hook.width) // 2, 1410, 0.05, hook_end, True))
+            # hook_scale / hook_y: 特大文字を下段に置くとき、フックを小さく下にずらす
+            k = cfg.get("hook_scale", 1.0)
+            hook = stack([big(cfg["hook"][0], round(84 * k), maxw, bottom=(255, 255, 255)),
+                          big(cfg["hook"][1], round(112 * k), maxw)], round(10 * k))
+            items.append((save(hook, tmp, "v_hook"), (Wc - hook.width) // 2, cfg.get("hook_y", 1410), 0.05, hook_end, True))
             if cfg.get("hook_big"):
-                hb = big(cfg["hook_big"], 260, 1040, bottom=YELLOW, glow=PINK)
+                hb = big(cfg["hook_big"], cfg.get("hook_big_size", 260), 1040, bottom=YELLOW, glow=PINK)
                 y = cfg.get("hook_big_y", 960 - hb.height // 2)
                 items.append((save(hb, tmp, "v_hookbig"), (Wc - hb.width) // 2, y, 0.05, hook_end, True))
             for i, s in enumerate(segs):
@@ -148,9 +150,11 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
             head.append(big(cfg["title"][1], 50, 700, bottom=CYAN))
             hp = stack(head, 6)
             items.append((save(hp, tmp, "h_head"), 40, 30, 0, total, False))
-            hook = stack([big(cfg["hook"][0], 70, maxw, bottom=(255, 255, 255)),
-                          big(cfg["hook"][1], 96, maxw)], 8)
-            items.append((save(hook, tmp, "h_hook"), (Wc - hook.width) // 2, 1080 - hook.height - 60, 0.05, hook_end, True))
+            k = cfg.get("hook_scale_h", 1.0)
+            hook = stack([big(cfg["hook"][0], round(70 * k), maxw, bottom=(255, 255, 255)),
+                          big(cfg["hook"][1], round(96 * k), maxw)], round(8 * k))
+            hx = Wc - hook.width - 50 if cfg.get("hook_x_h") == "right" else (Wc - hook.width) // 2
+            items.append((save(hook, tmp, "h_hook"), hx, cfg.get("hook_y_h", 1080 - hook.height - 60), 0.05, hook_end, True))
             if cfg.get("hook_big"):
                 hb = big(cfg["hook_big"], cfg.get("hook_big_size_h", 300), 1300, bottom=YELLOW, glow=PINK)
                 x = Wc - hb.width - 50 if cfg.get("hook_big_x_h") else (Wc - hb.width) // 2
