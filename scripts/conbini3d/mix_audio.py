@@ -130,12 +130,15 @@ for r in seg('frontkick')['reps_t']: wh(r + 0.4, -10); place(resample(onset('pun
 wh(100.6, -12)
 
 # 自転車
-bed('bike', [(101.6, OFF), (102.6, -12), (129.3, -12), (130.2, OFF)])
-bed('bike', [(144.5, OFF), (145.5, -13), (169, -12), (170, -13), (189.8, -11), (190.3, OFF)], start=6)
+bed('bike', [(101.6, OFF), (102.6, -12), (144.2, -12), (145.4, OFF)])
+bed('bike', [(168.6, OFF), (169.6, -12), (189.8, -11), (190.3, OFF)], start=6)
+# 上り坂：自転車を降りて押して歩く（足音＋車輪の空転）
+for r in seg('crunch')['reps_t']: place(resample(onset('steps', length=0.3, nth=int(r) % 4), 0.75), r + 0.55, -15)
+bed('bike', [(145, OFF), (146, -24), (168.5, -24), (169.2, OFF)], start=12)
+place(onset('brake', length=1.2), 144.6, -12)
 for i, r in enumerate(seg('lunge')['reps_t']):
-    place(onset('brake', length=1.4), r - 0.15, -12)
+    wh(r + 0.25, -11, -0.5 if i % 2 == 0 else 0.5)               # ハンドルを切る
     if i in (0, 3): place(cut('cat', 0, 3), r - 0.1, -10, 0.3 if i == 0 else -0.3)
-    if r + 1.9 < 145: place(cut('bike', 3, 4.6), r + 1.0, -16)
 place(onset('brake', length=1.2), 189.8, -10)
 place(cut('crash', 0, 1.0), 190.35, -2)
 place(onset('punch', length=0.5, nth=1), 190.4, -6)
@@ -148,11 +151,13 @@ def mash(g0, g1, step, gain, pitch=1.0, alt=0.25):
         place(x, t + rng.uniform(-0.03, 0.03), gain + rng.uniform(-2.5, 1.0), alt if k % 2 else -alt)
 mash(192.5, 207.5, 0.31, -9)
 place(cut('failhit', 0, 3), 207.4, -10)
-mash(287.5, 302.5, 0.36, -9, 0.9)
+for k, t in enumerate(np.arange(287.5, 302.5, 1.25)): place(PU[k % 4], t + 0.2, -14); wh(t + 0.8, -9, rng.uniform(-0.3, 0.3)); place(cut('box', 0, 0.8), t + 1.05, -5, rng.uniform(-0.4, 0.4))  # 持ち上げて投げつける
 for k, t in enumerate(np.arange(289, 302.5, 1.7)): place(cut('box', 0, 0.8), t + rng.uniform(0, 0.5), -6 + rng.uniform(-3, 1), rng.uniform(-0.5, 0.5))  # 段ボールが崩れる
 mash(307.5, 322.5, 0.42, -11, 0.8, 0.1)
 bed('knock', [(306.3, OFF), (306.8, -12), (322.2, -12), (322.6, OFF)])      # 外から押される
 place(cut('lock', 0, 1.0), 322.5, -4)                                        # カチッ
+for r in seg('stretch')['reps_t']: place(resample(onset('steps', length=0.3, nth=1), 0.8), r + 1.6, -12); place(resample(cut('lock', 0, 0.5), 0.7), r + 1.2, -14)  # 跳んで蓋を叩く
+place(cut('crash', 0, 1.0), 340.2, -8)                                       # 蓋が外れる
 place(cut('knock', 0, 3.2), 325.6, -9)                                       # コン、コン、コン
 bed('knock', [(426.5, OFF), (427.2, -10), (447.2, -10), (447.6, OFF)], start=8)
 mash(428, 447.5, 0.5, -9, 0.75, 0.15)

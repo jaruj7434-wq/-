@@ -1,4 +1,4 @@
-# Epidemic Sound (via Higgsfield download_sound_effect) - conbini_escape_v1 用に新規ダウンロード
+# Epidemic Sound (via Higgsfield download_sound_effect) - conbini_escape_v1・v2 それぞれ新規ダウンロード（同じID）
 drone   epidemic_sound:ec981264-7bae-448a-8df4-db0a4d273f8b
 tension epidemic_sound:9aa5c7ef-f4c1-4a01-951a-0c95b180af8c
 store   epidemic_sound:0ee89b3b-640d-4bce-84d4-c7d2e5fca115

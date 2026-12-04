@@ -105,7 +105,10 @@ function firstPerson(t, cam) {
     for (const [i, a] of [[0, L], [1, R]]) {
       const s = i ? 1 : -1;
       if (cam.fists === 'punch') { const p = Math.max(0, Math.sin(t * PI * 3.2 + i * PI)); a.position.set(s * 0.2 * (1 - p * 0.6), -0.28 + 0.06 * p, -0.35 - 0.32 * p); a.rotation.set(0, 0, 0); }
-      else if (cam.fists === 'upper') { const p = Math.max(0, Math.sin(t * PI * 2.4 + i * PI)); a.position.set(s * 0.2, -0.45 + 0.35 * p, -0.4 - 0.1 * p); a.rotation.set(0.9 * p, 0, 0); }
+      else if (cam.fists === 'upper') { // 段ボールを持ち上げて、頭の上から投げつける
+        const p = ((t - 287.5) * 0.8) % 1, up = Math.min(1, Math.max(0, (p - 0.2) / 0.35)), out = Math.min(1, Math.max(0, (p - 0.62) / 0.15)), back = Math.min(1, Math.max(0, (p - 0.8) / 0.2));
+        const y = -0.5 + 0.26 * up - 0.06 * out, z = -0.4 - 0.04 * up - 0.34 * out + 0.38 * back;
+        a.position.set(s * (0.2 - 0.04 * out), y * (1 - back) - 0.5 * back, z); a.rotation.set(-0.5 * up + 0.4 * out, 0, s * 0.3); }
       else { const p = Math.abs(Math.sin(t * PI * 2.2)); a.position.set(s * 0.36, -0.3, -0.42 - 0.06 * p); a.rotation.set(-0.5, 0, s * 0.3); }
     }
   }

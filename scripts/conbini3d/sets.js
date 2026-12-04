@@ -322,7 +322,7 @@ export function buildWorld(scene) {
         for (const [lx, lz] of [[-0.06, 0.12], [0.06, 0.12], [-0.06, -0.12], [0.06, -0.12]]) { const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.15, 3, 6), catM); l.position.set(lx, 0.09, lz); c.add(l); }
         c.rotation.y = PI / 2; B.add(c); cats.push({ c, r, z });
       } else { // 道に転がってきたゴミ箱とコーン
-        bin(i % 2 ? 0.2 : 0.7, z); cone(-0.6, z - 0.6); cone(1.4, z + 0.4);
+        bin(i % 2 ? 0.0 : 0.8, z); cone(-2.6, z - 0.6); cone(2.8, z + 0.4);
       }
     });
     upd.push((t) => { for (const k of cats) { const u = clamp((t - (k.r + 0.1)) / 1.4); k.c.position.set(lerp(-3.4, 3.4, u), gB(k.z), k.z); k.c.visible = t > k.r - 3 && t < k.r + 3; } });
@@ -498,10 +498,9 @@ export function buildWorld(scene) {
     // ハッチ（ダクトの出口）
     add(G, box(1.4, 0.5, 1.4, darkMetal, [0, 0.25, 0.4]));
     // 跳び越える配管・室外機
-    const pipeM = STD({ color: 0xb0b4b8, metalness: 0.7, roughness: 0.35 }), acM = STD({ color: 0xd8d8d2, roughness: 0.6 });
+    const pipeM = STD({ color: 0xd8b030, metalness: 0.3, roughness: 0.45, emissive: 0x6a5010, emissiveIntensity: 0.35 }), acM = STD({ color: 0xd8d8d2, roughness: 0.6 });
     seg1('star').ev.forEach((e, i) => { const z = zAtG(e + 0.05);
-      if (i % 3 === 2) { add(G, box(3.2, 0.42, 0.6, acM, [0, 0.21, z])); for (const x of [-0.8, 0.8]) add(G, cyl(0.18, 0.18, 0.02, darkMetal, [x, 0.43, z])); }
-      else { add(G, cyl(0.12, 0.12, 30, pipeM, [0, 0.38, z]).rotateZ(PI / 2)); for (const x of [-6, -2, 2, 6]) add(G, box(0.3, 0.3, 0.3, darkMetal, [x, 0.15, z])); }
+      { add(G, cyl(0.12, 0.12, 30, pipeM, [0, 0.38, z]).rotateZ(PI / 2)); for (const x of [-6, -2, 2, 6]) add(G, box(0.3, 0.3, 0.3, darkMetal, [x, 0.15, z])); }
     });
     // 両側に室外機の列・給水タンク・アンテナ
     const R = rng(808);
@@ -558,7 +557,7 @@ export function buildWorld(scene) {
     const td = toiletDoor(t); toilet.door.rotation.y = td;
     toilet.lamp.material.emissive.setHex(t > 322.5 ? 0xff2020 : 0x2a6aff);
     toilet.shadow.visible = t > 325 && t < 345; toilet.shadow.position.x = 0.1 * Math.sin(t * 0.5);
-    toilet.grill.rotation.z = -1.5 * ss((t - 352) / 1.2);
+    toilet.grill.rotation.z = -1.5 * ss((t - 340.2) / 0.5);
     toilet.ceilLamp.material.emissiveIntensity = t > 336 && t < 337.2 ? 0.2 : 1.6;  // ちらつき
     // 屋上
     roof.door.rotation.y = -0.9 * doorKick(t) * (t < 425 ? 0 : 1) + (t > 447.5 ? 0 : 0.05 * Math.sin(t * 7) * (t > 428 ? 1 : 0));

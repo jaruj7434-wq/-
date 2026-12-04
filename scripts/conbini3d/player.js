@@ -21,8 +21,8 @@ function speedB(t, s) {
     case 'boxstep': return 3.0;
     case 'mount': return t < 101.2 ? 1.6 * (1 - ss((t - 100) / 1.2)) : 0;
     case 'buttkick': return 1.5 + 6.5 * ss((t - 102.5) / 2.5);
-    case 'lunge': { const k = (t - s.t0) / s.period; const p = frac(k); return k >= s.reps ? 5 : p < 0.25 ? 6.5 : p < 0.6 ? lerp(6.5, 0.8, ss((p - 0.25) / 0.2)) : lerp(0.8, 6, ss((p - 0.6) / 0.4)); }
-    case 'crunch': return 2.6;
+    case 'lunge': return 5.5;
+    case 'crunch': return 1.6 + 0.4 * ss((t - 168.5) / 1.5);
     case 'frontkick': return 3.4;
     case 'punch': return t < 190.4 ? 3 : 0;
   }
@@ -82,7 +82,9 @@ function storeCam(t, s, c) {
     // 棚の商品を見ながら歩く
     if (t < 4.5) c.yaw += 0.35 * ss(t / 2) * (1 - ss((t - 3) / 1.5));
     c.fov = 72 - 12 * ss((t - 9) / 2.5);
-    if (s.type === 'armcircle') { const ph = (t - s.t0r) / s.period; c.y += 0.02 * Math.sin(ph * 2 * PI); c.roll = 0.01 * Math.sin(ph * 2 * PI); }
+    if (s.type === 'armcircle' && t >= s.t0r && t < s.t0r + s.reps * s.period) { // しゃがんで下段 → 背伸びで上段
+      const p = frac((t - s.t0r) / s.period), lo = ss((p - 0.08) / 0.22) * (1 - ss((p - 0.45) / 0.2)), hi = ss((p - 0.5) / 0.2) * (1 - ss((p - 0.85) / 0.15));
+      c.y += -0.38 * lo + 0.08 * hi; c.pitch += -0.06 * lo + 0.08 * hi; }
     if (t > 26) { c.yaw = yLook + 0.02 * Math.sin(t * 14) * ss(t - 26); c.pitch += 0.02 * ss(t - 26.5); c.fov = 60 - 8 * ss((t - 26) / 2.5); }
     if (s.type === 'escape') { // くるっと出口へ向いて走り出す
       const u = ss((t - 29.0) / 0.7); c.yaw = lerp(yLook, PI / 2, u); c.fov = 72;
@@ -98,7 +100,7 @@ function storeCam(t, s, c) {
     const tt = s.type === 'rewind' ? BRANCH.t0 + 10 : t;
     c.x = 0.25; c.z = lerp(1, -8, ss((tt - 210) / 2.2)); c.y = 1.6 + 0.06 * Math.sin(tt * 15) * (1 - ss((tt - 211.8) / 0.4));
     c.yaw = 0; c.pitch = -0.02;
-    if (s.type === 'twist' && t >= s.t0r) { const ph = (t - s.t0r) / s.period; c.yaw = 0.07 * Math.sin(ph * 2 * PI) * (t < BRANCH.pick ? 1 : 0); }
+    if (s.type === 'twist' && t >= 212) { c.y += 0.05 * Math.abs(Math.sin(t * PI * 2.8)); c.roll = 0.01 * Math.sin(t * PI * 1.4); }
     let side = 0, tp = 0;
     if (s.type === 'twist' && t > BRANCH.pick) { side = -1; tp = t - BRANCH.pick; }
     if (s.type === 'rewind' && t > REWIND.b + 0.2) { side = 1; tp = t - REWIND.b - 0.2; }
@@ -127,13 +129,18 @@ function streetCam(t, s, c) {
     case 'tuck': { const e = s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]), d = t - e; c.y += 0.95 * bell((d + 0.35) / 0.75) - 0.18 * bell((d + 0.6) / 0.3) - 0.15 * bell((d - 0.4) / 0.3) + run(2.6, 0.04); c.pitch += -0.12 * bell((d + 0.35) / 0.75); break; }
     case 'weave': { const e = s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]), d = t - e, i = s.ev.indexOf(e), dir = i % 2 ? 1 : -1;
       const u = (d + 0.55) / 1.1; c.y += -0.55 * bell(u) + run(2.5, 0.035); c.x = dir * 0.35 * Math.sin(PI * clamp(u) * 2) * (u > 0 && u < 1 ? 1 : 0); c.roll = -dir * 0.12 * Math.sin(PI * clamp(u) * 2) * (u > 0 && u < 1 ? 1 : 0); c.pitch += 0.08 * bell(u); break; }
-    case 'boxstep': c.y += 0.06 * Math.abs(Math.sin(t * PI * 3.2)); c.x = 0.06 * Math.sin(t * PI * 1.6); c.roll = 0.012 * Math.sin(t * PI * 1.6);
+    case 'boxstep': { const st = Math.max(0, t - 81) * 1.4, k = Math.floor(st), p = frac(st), dir = Math.floor(k / 2) % 2 ? -1 : 1; // 横へ2歩ずつ
+      c.x = 0.25 * (Math.floor(k / 2) % 2 ? 2 - (k % 2) - ss(p) : (k % 2) + ss(p)) - 0.25; c.y += 0.03 * bell(p); c.roll = -0.015 * dir * bell(p); c.yaw = 0.25 * ss((t - 80.5) / 1.5) * (1 - ss((t - 99) / 1)); }
       if (t > 91 && t < 94) c.yaw = PI * 0.92 * bell((t - 91) / 3); break;
     case 'mount': { const u = ss((t - 100.8) / 1.2); c.y = gy + lerp(1.6, 1.55, u); c.x = lerp(0, 0.75, ss((t - 100) / 1)) ; c.pitch = lerp(-0.15, -0.05, u) - 0.25 * bell((t - 100) / 1.6); c.bike = u; c.x = lerp(c.x, 0.4, u); break; }
     case 'buttkick': c.bike = 1; c.x = 0.4 + 0.15 * Math.sin(t * 0.4); c.y = gy + 1.55 + 0.03 * Math.sin(t * PI * 3); c.roll = 0.035 * Math.sin(t * PI * 1.5); c.fov = 72 + 6 * ss((t - 104) / 3);
       if (t > 115 && t < 118) c.yaw = PI * 0.85 * bell((t - 115) / 3); break;
-    case 'lunge': { c.bike = 1; c.x = 0.4; const k = (t - s.t0) / s.period, p = frac(k); c.y = gy + 1.55 - (k < s.reps ? 0.25 * bell((p - 0.22) / 0.55) : 0); c.pitch += k < s.reps ? -0.13 * bell((p - 0.22) / 0.45) : 0; c.shake = k < s.reps ? 0.6 * bell((p - 0.25) / 0.3) : 0; break; }
-    case 'crunch': { c.bike = 1; c.x = 0.4; const ph = (t - s.t0r) / s.period; c.y = gy + 1.62 + 0.05 * Math.sin(ph * 2 * PI * 2); c.roll = 0.07 * Math.sin(ph * 2 * PI); c.pitch -= 0.05; break; }
+    case 'lunge': { c.bike = 1; c.y = gy + 1.55 + 0.03 * Math.sin(t * PI * 2.6); let x = 0.4, r = 0, yw = 0; // 障害物をハンドルでよける
+      s.reps_t = s.reps_t || [...Array(s.reps).keys()].map((k) => s.t0 + k * s.period);
+      s.reps_t.forEach((rt, i) => { const d = i % 2 === 0 ? -1 : 1, b = bell((t - rt - 0.05) / 1.4); x += d * 1.2 * b; r += -d * 0.1 * b; yw += -d * 0.18 * bell((t - rt - 0.05) / 0.9); });
+      c.x = x; c.roll = r; c.yaw = yw; break; }
+    case 'crunch': { c.bike = 1; c.x = 0.6; const ph = Math.max(0, (t - s.t0r) / s.period), p = frac(ph), dn = t < s.t0r || ph >= s.reps ? 0 : bell((p - 0.1) / 0.85); // 降りて押して歩く
+      c.y = gy + 1.62 - 0.16 * dn - 0.07 * (1 - ss((t - 145) / 1.2)); c.roll = 0.03 * Math.sin(ph * PI); c.pitch -= 0.22 + 0.05 * dn; if (t > 168.6) c.y = lerp(c.y, gy + 1.55, ss((t - 168.6) / 1.2)); break; }
     case 'frontkick': { c.bike = 1; c.x = 0.6; const k = (t - s.t0r) / s.period, p = frac(k), on = t > s.t0r && k < s.reps;
       c.y = gy + 1.55 + 0.03 * Math.sin(t * 9); c.yaw = on ? 0.8 * bell((p - 0.15) / 0.75) : 0; c.shake = on ? 0.7 * bell((p - 0.45) / 0.2) : 0;
       if (t < 172.5) { c.fov = 72 - 10 * bell((t - 170) / 2.5); } break; }
@@ -175,7 +182,7 @@ function freezerCam(t, s, c) {
   // 扉が開く → 振り返って奥の段ボールの山を崩す
   c.x = 0; c.z = lerp(-2.6, -3.2, ss((t - 286) / 1.5)); c.y = 1.6;
   c.yaw = lerp(PI, 2 * PI, ss((t - 285.6) / 0.9)); c.shake = 1.2 * bell((t - 285) / 0.8);
-  if (t > 287.5 && t < 302.5) { c.fists = 'upper'; const ph = (t - 287.5) * 2.4; c.pitch = 0.05 + 0.05 * Math.abs(Math.sin(ph * PI)); c.shake = 0.35; }
+  if (t > 287.5 && t < 302.5) { c.fists = 'upper'; const p = frac((t - 287.5) * 0.8); c.pitch = -0.28 * bell(p / 0.4) + 0.1 * bell((p - 0.4) / 0.4); c.y = 1.6 - 0.35 * bell(p / 0.4); c.shake = 0.5 * bell((p - 0.62) / 0.2); }
   if (t > 302.6) { const u = ss((t - 302.8) / 2); c.z = lerp(-3.2, -6.6, u); c.y = 1.6 + 0.05 * Math.sin(t * 15) * u; c.pitch = 0; }
 }
 
@@ -185,7 +192,9 @@ function toiletCam(t, s, c) {
   c.x = 0; c.z = -1.2; c.yaw = PI; c.y = 1.6; c.pitch = -0.06;
   if (t < 306.4) { const u = ss((t - 305) / 1.2); c.z = lerp(1.5, -1.2, u); c.yaw = lerp(0, PI, ss((t - 305.6) / 0.8)); c.y = 1.6 + 0.05 * Math.sin(t * 15) * (1 - u); }
   if (s.type === 'knee' && t > 307.5 && t < 322.5) { const ph = (t - 307.5) * 2.2; c.z = -1.0 + 0.12 * Math.abs(Math.sin(ph * PI)); c.y = 1.55 + 0.05 * Math.abs(Math.sin(ph * PI)); c.shake = 0.3; c.fists = 'door'; c.pitch = -0.1; }
-  if (s.type === 'stretch') { const ph = (t - s.t0r) / s.period; c.roll = t > s.t0r ? 0.13 * Math.sin(ph * 2 * PI) : 0; c.y = 1.6 - 0.02 * Math.abs(Math.sin(ph * 2 * PI)); c.pitch = -0.14 + 0.08 * ss((t - 332) / 2) - 0.08 * ss((t - 337) / 2);
+  if (s.type === 'stretch') { // 換気口の蓋を、跳んで叩き外す
+    const k = (t - s.t0r) / s.period, p = frac(k), on = t > s.t0r && k < s.reps; c.pitch = -0.1 + 0.55 * ss((t - 327) / 1.6); c.z = lerp(-1.2, -1.0, ss((t - 327) / 1.6));
+    if (on) { c.y = 1.6 - 0.18 * bell((p - 0.2) / 0.25) + 0.45 * bell((p - 0.38) / 0.32) - 0.12 * bell((p - 0.68) / 0.2); c.shake = 0.5 * bell((p - 0.5) / 0.12); }
     if (t > 342.5) { c.pitch = lerp(c.pitch, 0.95, ss((t - 342.5) / 1.8)); c.yaw = PI + 0.2 * ss((t - 342.5) / 1.8); } }
   if (s.type === 'ladder') {
     // 便座に乗る → 換気口に手をかけて よじ登る
@@ -200,7 +209,7 @@ function toiletCam(t, s, c) {
 function ductCam(t, s, c) {
   c.z = -lerp(0, 56, (t - 370) / 25); c.y = 0.42; c.pitch = -0.03; c.x = 0;
   c.blackout = 1 - ss((t - 370) / 1.2);
-  if (t >= s.t0r) { const ph = (t - s.t0r) / s.period, k = Math.floor(ph); if (k < s.reps) { c.x = 0.16 * Math.sin(ph * 2 * PI); c.roll = -0.09 * Math.sin(ph * 2 * PI); c.y = 0.42 - 0.06 * Math.abs(Math.sin(ph * 2 * PI)); } }
+  if (t >= s.t0r) { const ph = (t - s.t0r) / s.period, k = Math.floor(ph); if (k < s.reps) { c.x = 0.05 * Math.sin(ph * 2 * PI); c.roll = -0.035 * Math.sin(ph * 2 * PI); c.y = 0.42 - 0.05 * Math.abs(Math.sin(ph * 2 * PI)); c.pitch += 0.03 * Math.sin(ph * 4 * PI); } }
   c.y += 0.015 * Math.sin(t * 6);
   if (t > 388.5 && t < 392.5) c.yaw = PI * 0.95 * bell((t - 388.5) / 4); // 後ろを振り返る
   if (t > 393) { c.pitch = lerp(c.pitch, 1.1, ss((t - 393) / 1)); c.y += 1.2 * ss((t - 393.6) / 1.2); c.blackout = Math.max(c.blackout, 0.3 * bell((t - 393.5) / 1.5)); }
@@ -212,7 +221,7 @@ function roofCam(t, s, c) {
   if (t < 396.5) { c.y = lerp(0.2, 1.6, ss((t - 395) / 1.3)); c.pitch = lerp(0.4, 0, ss((t - 395.2) / 1.3)); }
   if (s.type === 'star') {
     const e = s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]), d = t - e;
-    c.y += 0.8 * bell((d + 0.35) / 0.75) + 0.04 * Math.abs(Math.sin(t * PI * 2.6)) - 0.12 * bell((d - 0.4) / 0.3); c.fov = 72 + 5 * bell((d + 0.35) / 0.75);
+    c.y += 0.22 * bell((d + 0.45) / 0.85) + 0.04 * Math.abs(Math.sin(t * PI * 2.6)); c.pitch += -0.14 * bell((d + 0.6) / 0.8); c.roll = 0.05 * (s.ev.indexOf(e) % 2 ? 1 : -1) * bell((d + 0.45) / 0.85);
     c.x = 0.8 * Math.sin((t - 395) * 0.25);
     if (t > 410 && t < 413) c.yaw = PI * 0.9 * bell((t - 410) / 3);
   }
