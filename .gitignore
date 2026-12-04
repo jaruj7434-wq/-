@@ -12,3 +12,10 @@ assets/source/
 
 # OS / エディタ
 .DS_Store
+
+# 3D再現プロジェクト: 抽出フレーム・レンダリング結果
+projects/*/analysis/frames/
+projects/*/render/
+*.gif
+*.webm
+*.mkv
