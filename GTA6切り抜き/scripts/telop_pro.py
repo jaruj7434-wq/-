@@ -163,7 +163,7 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
                 if s.get("l1"):
                     parts.append(ribbon(s["l1"], 46, maxw))
                 if s.get("l2"):
-                    parts.append(big(s["l2"], 76, maxw))
+                    parts.append(big(s["l2"].replace("/", " "), 76, maxw))
                 lab = stack(parts, 4)
                 items.append((save(lab, tmp, f"h_l{i}"), (Wc - lab.width) // 2, 1080 - lab.height - 50,
                               times[i][0] + 0.03, times[i][1], True))

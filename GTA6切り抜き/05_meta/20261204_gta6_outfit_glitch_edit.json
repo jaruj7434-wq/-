@@ -1,0 +1,158 @@
+{
+ "name": "20261204_gta6_outfit_glitch",
+ "source": "https://www.youtube.com/watch?v=EeGeOU1Hy0g",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.12,
+ "x": 0.5,
+ "title": [
+  "GTA6",
+  "ルシア下着グリッチ"
+ ],
+ "hook": [
+  "GTA6の",
+  "衣装バグ"
+ ],
+ "hook_big": "過激グリッチ",
+ "hook_big_y": 590,
+ "outro": [
+  "この状態は保存できないので注意!",
+  "詳しい手順は概要欄の元動画で!"
+ ],
+ "outro_sec": 6.7,
+ "credit": "素材: Enjoy Chほーく (YouTube / CC BY)",
+ "segments": [
+  {
+   "clips": [
+    [
+     476,
+     478.6
+    ],
+    [
+     490.5,
+     493
+    ]
+   ],
+   "narr": "../03_edit/narr19/line1.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     21,
+     29
+    ]
+   ],
+   "l1": "用意するもの",
+   "l2": "デニムジャケット/アーマー・手榴弾・車",
+   "narr": "../03_edit/narr19/line2.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     56,
+     60
+    ],
+    [
+     89,
+     95
+    ]
+   ],
+   "l1": "STEP 1",
+   "l2": "デニムジャケットを買って/更衣室で保存",
+   "narr": "../03_edit/narr19/line3.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     118,
+     122
+    ],
+    [
+     148,
+     154
+    ]
+   ],
+   "l1": "STEP 2",
+   "l2": "着こなし変更→三角で/インナーを外して保存",
+   "narr": "../03_edit/narr19/line4.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     233,
+     237
+    ],
+    [
+     252,
+     256
+    ]
+   ],
+   "l1": "STEP 3",
+   "l2": "武器屋でアーマーと/手榴弾を購入",
+   "narr": "../03_edit/narr19/line5.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     272,
+     276
+    ],
+    [
+     306,
+     312
+    ]
+   ],
+   "l1": "STEP 4",
+   "l2": "トランクから衣装に着替え/アーマーを装着",
+   "narr": "../03_edit/narr19/line6.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     355,
+     372
+    ]
+   ],
+   "narr_start": 0.58,
+   "l1": "STEP 5",
+   "l2": "コスチューム画面で/十字キー下+四角を同時押し",
+   "narr": "../03_edit/narr19/line7.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     425,
+     427.6
+    ],
+    [
+     452,
+     455
+    ]
+   ],
+   "l1": "STEP 6",
+   "l2": "手榴弾の爆発で/アーマーを外すと…",
+   "narr": "../03_edit/narr19/line8.mp3",
+   "game_audio": false
+  },
+  {
+   "clips": [
+    [
+     481,
+     489
+    ]
+   ],
+   "hold": 0.6,
+   "narr": "../03_edit/narr19/line9.mp3",
+   "game_audio": false
+  }
+ ]
+}
