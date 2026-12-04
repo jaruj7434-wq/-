@@ -1,4 +1,4 @@
-"""66本目「トゲの部屋から1個逃げれば、うずまきをこわして300個?」の描画と音。物理は spike_escape.py。"""
+"""66本目「トゲのフラスコから逃げて、うずまきの虹色ガラスを全部われる?」の描画と音。物理は spike_escape.py。"""
 
 import math
 import os
@@ -23,7 +23,6 @@ BURST = 1.1
 WIN_DUR = P.WIN_DUR
 OUTRO = P.OUTRO
 NEON = (0.55, 0.95, 1.0)
-BAR_COLS = [(0.1, 0.78, 0.62), (0.93, 0.25, 0.6), (0.98, 0.62, 0.12), (0.95, 0.82, 0.2), (0.55, 0.35, 0.95)]
 
 
 def neon_path(ctx, poly, close=False):
@@ -114,7 +113,7 @@ def bar_poly(k):
 
 
 BAR_POLYS = [bar_poly(k) for k in range(E.N_BARS)]
-BAR_COL = [BAR_COLS[int((k * 7919) % 97) % len(BAR_COLS)] for k in range(E.N_BARS)]
+BAR_COL = [hsv(0.92 * k / E.N_BARS, 0.75, 1.0) for k in range(E.N_BARS)]   # 入り口から中心へ、虹のグラデーション
 
 
 def grey_sprite():
@@ -188,7 +187,7 @@ def render(seed):
         frames_r = frames
     ghost = GhostScare(W, H, seed) if fail else None
     ending = None if fail else JP.Jackpot(W, H, seed, W / 2, 1050, P.reel_ball, n_kinds=7, win=6, shake=22,
-                                          texts=("Congratulations!!", "300", ""), font="Playfair Display", slim=True)
+                                          texts=("Congratulations!!", "ALL CLEAR", ""), font="Playfair Display", slim=True)
     fever = RainbowFever(W, H, seed)
     grng = np.random.default_rng(seed + 5)
     glints = [(grng.uniform(0, W), grng.uniform(0, H), grng.uniform(0, 1), grng.uniform(1.5, 3.5), grng.uniform(30, 90))
@@ -201,6 +200,7 @@ def render(seed):
     shards = []     # こわれた棒のかけら
     flashes = []    # こわれた瞬間の光・灰色になった瞬間の光・新しいボールが出る「ぽん」
     trail = []      # 光るボールの通ったあと
+    streaks = []    # われたガラス → 新しいボールへの光のすじ
     alive = set(range(E.N_BARS))
     shake = 0.0
     frozen = None
@@ -240,8 +240,9 @@ def render(seed):
             for x, y in fr["newdead"]:
                 flashes.append((x, y, t, (1, 0.5, 0.7), 0.3, 40))
                 shake = min(14.0, shake + 7)
-            for x, y in fr["new"]:
-                flashes.append((x, y, t, (1, 1, 1), 0.15, 18))
+            for x, y, sx_, sy_ in fr["new"]:   # われたガラスから、上のフラスコへ光がとんで「ぽん」と生まれる
+                flashes.append((x, y, t, (1, 1, 1), 0.2, 22))
+                streaks.append((sx_, sy_, x, y, t))
             if fr["broke"]:
                 shake = min(8.0, shake + 0.4 * len(fr["broke"]))
         ctx.set_source_surface(bg, 0, 0)
@@ -251,10 +252,13 @@ def render(seed):
         ctx.save()
         ctx.translate(dx, dy)
         # うずまきの棒
-        for k in alive:
+        for k in alive:   # 虹色のガラス(すけた色+明るいふち)
             neon_path(ctx, BAR_POLYS[k], close=True)
-            ctx.set_source_rgb(*BAR_COL[k])
-            ctx.fill()
+            ctx.set_source_rgba(*BAR_COL[k], 0.78)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(*(min(1, c_ * 0.5 + 0.55) for c_ in BAR_COL[k]), 0.95)
+            ctx.set_line_width(1.2)
+            ctx.stroke()
         # かけら
         keep = []
         for s_ in shards:
@@ -318,11 +322,30 @@ def render(seed):
             ctx.fill()
         ctx.restore()
         flashes = keep[-1500:]
+        keep = []
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for st_ in streaks:
+            x0, y0, x1, y1, t0 = st_
+            age = t - t0
+            if age > 0.25:
+                continue
+            keep.append(st_)
+            k = 1 - age / 0.25
+            ctx.move_to(x0 + (x1 - x0) * 0.5 * (1 - k), y0 + (y1 - y0) * 0.5 * (1 - k))
+            ctx.line_to(x1, y1)
+            ctx.set_source_rgba(1, 0.95, 0.8, 0.18 * k)
+            ctx.set_line_width(3)
+            ctx.stroke()
+        ctx.restore()
+        streaks = keep[-800:]
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()
         ctx.restore()
-        chic(ctx, "300個までいける？", W / 2, 150, 66, rgb=(1, 0.88, 0.6))
-        chic(ctx, f"{fr['n']}", W / 2, 262, 104, rgb=(1, 1, 1), weight="Medium")
+        chic(ctx, "ガラス全部われる？", W / 2, 150, 66, rgb=(1, 0.88, 0.6))
+        n = fr["n"]
+        chic(ctx, f"のこり {n}", W / 2, 262, 92, rgb=(1, 1, 1) if n > 10 else (1, 0.5, 0.6), weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1790, 74, t)
         if over and fail:
@@ -340,7 +363,7 @@ def render(seed):
             k = min(1.0, max(0.0, (after - 0.2) / 1.4))
             k = k * k * (3 - 2 * k)
             P.failed_text(ctx, "Failed...", W / 2, 1010 + 40 * (1 - k), 160, k)
-        if win_b >= 0:   # 成功:300個 → 白く光る → 虹イルミがどんどん派手に
+        if win_b >= 0:   # 成功:ガラスが全部われた → 白く光る → 虹イルミがどんどん派手に
             k = win_b / PRE
             if win_b < 0.25:
                 ctx.set_source_rgba(1, 1, 1, 0.6 * (1 - win_b / 0.25))
@@ -372,7 +395,7 @@ def render(seed):
     os.remove(silent)
     os.remove(wav)
     esc = res["escaped_t"]
-    print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} {res['n']}個 / 灰色 {res['dead']}個 / "
+    print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} のこり{res['n']}枚 / 灰色 {res['dead']}個 / "
           f"逃げた {esc and round(esc, 2)}秒 / {end_t:.2f}秒 / 長さ {duration:.1f}秒)")
 
 
@@ -389,13 +412,24 @@ def stab_sound(seed):
 
 
 def crack_sound(seed):
-    """棒がこわれる「パキッ」(短く明るい音)。"""
+    """ガラスがわれる「パリン」(高い割れる音+キラキラ)。"""
     rng = np.random.default_rng(seed)
-    t = P._t(0.18)
+    t = P._t(0.35)
     n = rng.normal(0, 1, len(t))
     n = n - np.concatenate([[0], n[:-1]])
-    y = n * np.exp(-t * 70) + 0.6 * np.sin(2 * np.pi * rng.uniform(2500, 4200) * t) * np.exp(-t * 40)
+    crack = n * np.exp(-t * 50)
+    tinkle = sum(rng.uniform(0.2, 0.45) * np.sin(2 * np.pi * rng.uniform(2800, 6500) * t) * np.exp(-t * rng.uniform(18, 35))
+                 for _ in range(4))
+    y = 0.8 * crack + tinkle
     return y / (np.abs(y).max() + 1e-9)
+
+
+def pop_sound(seed):
+    """フラスコに新しいボールが生まれる、小さな「ぽこっ」。"""
+    rng = np.random.default_rng(seed)
+    t = P._t(0.1)
+    f0 = rng.uniform(650, 950)
+    return np.sin(2 * np.pi * np.cumsum(f0 * (1 + 0.6 * np.exp(-t * 60))) / SR) * np.exp(-t * 40)
 
 
 def bounce_sound(seed):
@@ -410,17 +444,16 @@ def bounce_sound(seed):
 def synth(res, duration, path):
     end_t = res["result_t"]
     frames = res["frames"]
-    # 1コマごとに:灰色になった(+1)/新しいボール(+n)を「増えた」音として鳴らす
+    # 1コマごとに:トゲで止まった「プスッ」/ガラスがわれた「パリン」+われた数だけの「ぽこっ」と鈴(われるほど高く)
     snaps, kinds = [], []
     for f in frames:
         if f["t"] > end_t + 1e-6:
             break
-        nd, nn = len(f["newdead"]), len(f["new"])
-        if nd:
-            snaps.append(("snap", f["t"], (0, nd, f["n"], [])))
+        if f["newdead"]:
+            snaps.append(("snap", f["t"], (0, 0, 2, [])))
             kinds.append("dead")
-        if nn or f["broke"]:
-            snaps.append(("snap", f["t"], (0, nn, f["n"], [])))
+        if f["broke"]:
+            snaps.append(("snap", f["t"], (0, len(f["broke"]), 2 + E.N_BARS - f["n"], [])))
             kinds.append("crack")
     P.slam_sound = lambda k, hit: stab_sound(k) if kinds[k] == "dead" else crack_sound(k)
     P.synth_audio({"events": snaps, "result_t": end_t, "result": res["result"]}, duration, path)
@@ -439,6 +472,16 @@ def synth(res, duration, path):
             i0 = int(f["t"] * SR)
             m = min(len(s), len(bb) - i0)
             bb[i0:i0 + m] += s[:m]
+            k += 1
+    k = 0
+    for f in frames:   # フラスコで生まれる「ぽこっ」(小さく)
+        if f["t"] > end_t:
+            break
+        if f["new"]:
+            s = pop_sound(k % 11)
+            i0 = int(f["t"] * SR)
+            m = min(len(s), len(bb) - i0)
+            bb[i0:i0 + m] += 0.6 * s[:m]
             k += 1
     i_end = int(end_t * SR)
     pk = np.abs(bb[:i_end]).max() if i_end > 0 else 0

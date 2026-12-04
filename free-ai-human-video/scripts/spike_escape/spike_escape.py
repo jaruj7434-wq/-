@@ -1,13 +1,14 @@
-"""66本目「トゲの部屋から1個逃げれば、うずまきをこわして300個?」(参考動画あり・しくみだけ参考)
+"""66本目「トゲのフラスコから逃げて、うずまきの虹色ガラスを全部われる?」(参考動画あり・しくみだけ参考)
 
-- 上の丸い部屋:ボール1個が重力なしでまっすぐ飛び、かべで物理どおりにはね返る(速さは一定)。
-  部屋の左下にはトゲが並んでいて、ふれたボールはその場で灰色になって止まる → 上から次のボールが出てくる。
+- 上の丸いフラスコ(部屋):ボール1個が重力なしでまっすぐ飛び、かべで物理どおりにはね返る(速さは一定)。
+  左下にはトゲが並んでいて、ふれたボールはその場で灰色になって止まる → 上から次のボールが出てくる(まだ誰も逃げていないあいだ)。
   止まった灰色のボールはそのまま残り、トゲの上をおおう(あとのボールはその上ではね返る)。
-- 部屋の右下にすき間があり、通路がうずまきの入り口へつながっている。
-- うずまきの道には、色のついた細い棒(ブロック)がびっしり並んでいる。ボールがふれた棒はこわれて、
-  その場所から新しいボールが1個生まれる(新しいボールもまた棒をこわす)。
-- 全部のボール(灰色もふくむ)が TIME_LIMIT 秒以内に300個になれば成功、ならなければ失敗。
-- ねらい・補正なし。シードで変わるのは、ボールが出てくるときの向きだけ。
+- フラスコの右下にすき間があり、通路がうずまきの入り口へつながっている。
+- うずまきの道には、虹色のガラスの板がびっしり並んでいる。ボールがふれたガラスはわれて、
+  その1枚ぶん、上のフラスコに新しいボールが1個生まれる(繁殖)。新しいボールも、トゲをよけてすき間から通路を通らないと
+  うずまきのガラスはわれない。
+- TIME_LIMIT 秒以内にガラスを全部われば成功、残れば失敗。
+- ねらい・補正なし。シードで変わるのは、ボールが出てくるときの向き・新しいボールが生まれる場所だけ。
 
 使い方:
     python spike_escape.py search [-n 40]
@@ -38,9 +39,9 @@ def env(k, d):
 
 
 BR = P.BR
-SPEED = env("SPEED", 620.0)
-GOAL = 300
-TIME_LIMIT = env("TIME_LIMIT", 37.0)
+SPEED = env("SPEED", 760.0)
+MAXB = 600                           # 動いているボールの上限(重くなりすぎないように)
+TIME_LIMIT = env("TIME_LIMIT", 59.6)
 POP = env("POP", 0.3)               # 棒がこわれてから、そこに新しいボールが「ぽん」と出るまで(秒)
 RESPAWN = 0.45                       # 灰色になってから次のボールが出るまで(秒)
 
@@ -238,30 +239,26 @@ class Game:
             rr = (r_in + r_out) / 2
             x, y = SX + rr * math.cos(ph), SY + rr * math.sin(ph)
             self.frame_bars.append(k)
-            # 道にそって、こわしたボールと反対の向きへ出る。すぐには場所があいていなければ、あくまで待って出る
-            o = self.balls.get(bs)
-            v = o["b"].velocity if o else pymunk.Vec2d(1, 0)
-            tx, ty = -math.sin(ph), math.cos(ph)
-            sgn = -1.0 if v.x * tx + v.y * ty > 0 else 1.0
-            self.pending.append((x, y, tx * sgn, ty * sgn, self.t + POP))
-            self.events.append(("bar", self.t, (k, self.total())))
+            # こわれたガラス1枚ぶん、上のフラスコ(部屋)に新しいボールが1個生まれる(0.3秒後に「ぽん」)
+            self.pending.append((x, y, self.t + POP))
+            self.events.append(("bar", self.t, (k, len(self.alive_bars))))
         keep = []
-        for (x, y, tx, ty, t0) in self.pending:
-            if self.total() >= GOAL:
-                break
-            if self.t < t0:
-                keep.append((x, y, tx, ty, t0))
+        for (sx_, sy_, t0) in self.pending:
+            if self.t < t0 or len(self.balls) >= MAXB:
+                keep.append((sx_, sy_, t0))
                 continue
-            for off in (0.0, 1.2, -1.2, 2.3, -2.3):
-                px, py = x + tx * BR * off, y + ty * BR * off
-                if not self.space.point_query((px, py), BR * 1.02, SOLID_Q):
-                    a = math.atan2(ty, tx) + self.rng.uniform(-0.5, 0.5)
-                    self.add(px, py, SPEED * math.cos(a), SPEED * math.sin(a))
-                    self.frame_new.append((px, py))
-                    self.events.append(("born", self.t, self.total()))
+            for _ in range(12):
+                a = self.rng.uniform(0, 2 * math.pi)
+                rr = (RR - SPIKE_H - BR - 8) * math.sqrt(self.rng.uniform(0, 1))
+                px, py = RX + rr * math.cos(a), RY + rr * math.sin(a)
+                if not self.space.point_query((px, py), BR * 1.05, SOLID_Q):
+                    b_ = self.rng.uniform(0, 2 * math.pi)
+                    self.add(px, py, SPEED * math.cos(b_), SPEED * math.sin(b_))
+                    self.frame_new.append((px, py, sx_, sy_))
+                    self.events.append(("born", self.t, len(self.balls)))
                     break
             else:
-                keep.append((x, y, tx, ty, t0))
+                keep.append((sx_, sy_, t0))
         self.pending = keep
 
     def frame_fix(self):
@@ -275,7 +272,7 @@ class Game:
     def check(self):
         if self.result is not None:
             return
-        if self.total() >= GOAL:
+        if not self.alive_bars:
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
         elif self.t >= TIME_LIMIT:
@@ -296,7 +293,7 @@ def simulate(seed, record=False, extra_fail=0.0, extra_win=0.0):
         g.frame_fix()
         g.check()
         if record:
-            frames.append({"t": g.t, "n": g.total(),
+            frames.append({"t": g.t, "n": len(g.alive_bars), "nb": g.total(),
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["h"], 1 if o["first"] else 0,
                                            o["b"].velocity.x, o["b"].velocity.y) for o in g.balls.values()], np.float32),
                            "dead": list(g.dead), "bars": set(g.alive_bars) if g.frame_bars or not frames else None,
@@ -308,7 +305,7 @@ def simulate(seed, record=False, extra_fail=0.0, extra_win=0.0):
         if not record and g.t > 400:
             break
     return {"events": g.events, "frames": frames, "result": g.result, "result_t": g.result_t,
-            "n": g.total(), "dead": len(g.dead), "escaped_t": g.escaped_t}
+            "n": len(g.alive_bars), "nb": g.total(), "dead": len(g.dead), "escaped_t": g.escaped_t}
 
 
 def score(seed):
