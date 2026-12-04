@@ -154,3 +154,12 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 | bury.mp3 | 867edf88-12d2-46f3-a89f-7d5362371289 | 入口が雪で埋まる音 |
 | lift.mp3 | e3071527-33a4-41f6-9c3a-84f7d818e005 | リフトのきしみ |
 - doom / bigalarm / alarm / impact / breath / breath2 は第一夜の音をそのまま使う
+
+# サイトのステージカード画像(nigero-site/img/)
+4枚とも「追ってくる化け物のアップ」でそろえた(540x720)。
+| ファイル | 元 | 内容 |
+|---|---|---|
+| stage1.jpg | src/tousou/tex/face.jpg | 看護師の顔(ゲーム内の素材を切り抜き) |
+| stage2.jpg | 7193a8c6-85c3-4a32-990c-af86da5c3193(gpt_image_2_6) | 霧の杉並木で目の前に迫る大岩 |
+| stage3.jpg | src/stage3/tex/face.jpg 系 | 店員の顔 |
+| stage4.jpg | src/stage4/tex/face.jpg | 雪男の顔 |
