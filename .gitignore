@@ -19,3 +19,6 @@ projects/*/render/
 *.gif
 *.webm
 *.mkv
+
+# Node
+node_modules/

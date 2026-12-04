@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/tools/render3d/node_modules/three/build/three.module.js",
+  "three/addons/": "/tools/render3d/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+import { createEngine } from '/tools/render3d/engine.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1280), H = +(q.get('h') || 720), FPS = +(q.get('fps') || 30);
+const canvas = document.getElementById('c');
+canvas.width = W; canvas.height = H;
+const eng = createEngine(canvas, { width: W, height: H });
+const mod = await import('/' + q.get('part') + '?v=' + Date.now());
+const part = mod.default;
+eng.setPart(part);
+window.partInfo = { duration: part.duration, fps: FPS, frames: Math.round(part.duration * FPS) };
+window.renderFrame = (i) => {
+  const c = eng.renderAt(i / FPS);
+  return c.toDataURL('image/jpeg', 0.93);
+};
+window.ready = true;
+</script>
+</body>
+</html>
