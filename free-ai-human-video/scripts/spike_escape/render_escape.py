@@ -433,11 +433,12 @@ def pop_sound(seed):
 
 
 def bounce_sound(seed):
-    """部屋のかべにはね返る、やわらかい「コン」。"""
+    """部屋のかべにはね返る、ガラスのフラスコらしい「コーン」(少し響く)。"""
     rng = np.random.default_rng(seed)
-    t = P._t(0.2)
+    t = P._t(0.6)
     f = rng.uniform(520, 640)
-    y = np.sin(2 * np.pi * f * t) * np.exp(-t * 28) + 0.3 * np.sin(2 * np.pi * f * 2.7 * t) * np.exp(-t * 45)
+    y = (np.sin(2 * np.pi * f * t) * np.exp(-t * 9) + 0.3 * np.sin(2 * np.pi * f * 2.7 * t) * np.exp(-t * 16)
+         + 0.15 * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 25))
     return y * np.minimum(1, t / 0.002)
 
 
@@ -487,6 +488,19 @@ def synth(res, duration, path):
     pk = np.abs(bb[:i_end]).max() if i_end > 0 else 0
     if pk > 0:
         a += bb * (0.22 / pk)
+    # プレイ中が静かすぎるとき(なかなか逃げられない回)は、プレイ中だけ約 -14dB まで持ち上げる(やわらかく頭を抑える)
+    body = a[:i_end]
+    rms = np.sqrt(np.mean(body ** 2)) if i_end > 0 else 0.0
+    want = 10 ** (-14.0 / 20)
+    if 0 < rms < want:
+        g = min(20.0, want / rms)
+        for _ in range(3):
+            y = np.tanh(g * body / 0.9) * 0.9
+            r2 = np.sqrt(np.mean(y ** 2))
+            if r2 >= want * 0.97:
+                break
+            g = min(40.0, g * want / max(r2, 1e-9))
+        a[:i_end] = np.tanh(g * body / 0.9) * 0.9
     a = np.clip(a, -0.98, 0.98)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)
