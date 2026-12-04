@@ -118,7 +118,8 @@ export function makeClerk() {
 export function poseClerk(g, st, t) {
   const { hips, spine, head, arms, legs } = g.userData;
   g.visible = st.visible; if (!st.visible) return;
-  g.position.set(st.x, st.y, st.z); g.rotation.set(0, st.yaw, 0);
+  g.rotation.order = 'YXZ';
+  g.position.set(st.x, st.y + (st.fall ? 0.12 * Math.sin(PI * Math.min(1, st.fall)) : 0), st.z); g.rotation.set(-(st.fall || 0) * 1.45, st.yaw, 0);
   const run = st.mode === 'run', walk = st.mode === 'walk', crawl = st.mode === 'crawl';
   const ph = st.ph * 2 * PI;
   const amp = run ? 0.85 : walk ? 0.32 : 0;
@@ -132,13 +133,14 @@ export function poseClerk(g, st, t) {
   arms.forEach((A, i) => { const s = A.s, a = Math.sin(ph + (i ? 0 : PI));
     let ux = amp * 0.9 * a, uz = s * 0.08, fx = -(run ? 1.4 : walk ? 0.25 : 0.1);
     if (st.reach > 0) { const r = st.reach, wob = 0.12 * Math.sin(t * 3 + i * 1.7); ux = ux * (1 - r) - r * (1.45 + wob); uz = s * (0.08 + 0.12 * r); fx = fx * (1 - r) - r * 0.15; }
-    if (st.mode === 'grab') { ux = -1.2 - 0.25 * Math.sin(t * 4 + i); uz = s * 0.35; fx = -0.6 - 0.3 * Math.sin(t * 5 + i * 2); }
+    if (st.mode === 'grab') { ux = -1.35 - 0.12 * Math.sin(t * 4 + i); uz = s * 0.12; fx = -0.35 - 0.15 * Math.sin(t * 5 + i * 2); }
     A.up.piv.rotation.set(ux, 0, uz); A.fo.piv.rotation.set(fx, 0, 0);
     A.fingers.forEach((f, k) => { f.rotation.set(-0.25 - 0.35 * (st.reach > 0 || st.mode === 'grab' ? 0.5 + 0.5 * Math.sin(t * 6 + k + i) : 0.4), 0, (k - 1.5) * 0.12); });
   });
-  if (st.mode === 'grab') { // 覆いかぶさる：ひざをつく
-    hips.position.y = 0.6; legs.forEach((L, i) => { L.th.piv.rotation.x = -1.35 + 0.1 * i; L.sh.piv.rotation.x = 1.55; });
+  if (st.mode === 'grab') { // 正面から肩をつかむ：前かがみ、両腕を前へ
+    legs.forEach((L, i) => { L.th.piv.rotation.x = (i ? -0.35 : 0.15); L.sh.piv.rotation.x = 0.25; }); hips.position.y = 0.93;
   }
+  if (st.fall) { arms.forEach((A, i) => { A.up.piv.rotation.set(-0.6 * st.fall - 1.2 * (1 - st.fall), 0, A.s * (0.3 + 0.8 * st.fall)); }); legs.forEach((L, i) => { L.th.piv.rotation.x = -0.4 * st.fall * (i ? 1 : 0.3); }); }
   if (crawl) { // ダクトを這う：低く前のめり
     hips.position.y = 0.32; spine.rotation.x = 1.45; head.rotation.x = -1.2;
     legs.forEach((L, i) => { L.th.piv.rotation.x = -1.4 + 0.3 * Math.sin(ph + i * PI); L.sh.piv.rotation.x = 1.6; });

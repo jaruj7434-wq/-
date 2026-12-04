@@ -1,4 +1,4 @@
-// 本体：レンダラー・光・ポストエフェクト・巻き戻し・HUD
+// 本体：レンダラー・光・反射（環境マップ）・モーションブラー・レンズ・色調・巻き戻し・HUD
 import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -6,10 +6,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DUR, REWIND, segAt } from './timeline.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { DUR, REWIND, segAt, seg1, repTimes, COMBO_HITS } from './timeline.js';
 import { PI, ss, lerp, frac, clamp } from './lib.js';
-import { cameraState, ORIGIN } from './player.js';
-import { buildWorld, makeLightPool, makeHandlebar, makeFists } from './sets.js';
+import { cameraState, toWorld, GROUP, zAtB, Z_MAIN, STAIR } from './player.js';
+import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos } from './sets.js';
 import { nightSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
 
@@ -29,31 +30,70 @@ scene.add(moon); scene.add(moon.target);
 scene.fog = new THREE.Fog(0x000000, 10, 100);
 const pool = makeLightPool(scene);
 
-// 一人称の手（カメラに付ける）
-const handle = makeHandlebar(); handle.position.set(0.0, -0.5, -0.58); handle.rotation.x = 0.35; camera.add(handle);
-const fists = makeFists(); camera.add(fists);
+// 一人称の手足は別のシーンに置き、ブラーの後に重ねる（体についているのでブレない）
+const fpScene = new THREE.Scene(), fpRoot = new THREE.Group(); fpScene.add(fpRoot);
+const fpHemi = new THREE.HemisphereLight(0xffffff, 0x303030, 1); fpScene.add(fpHemi);
+const fpKey = new THREE.DirectionalLight(0xffffff, 1); fpKey.position.set(0.3, 1, 0.4); fpRoot.add(fpKey); fpRoot.add(fpKey.target); fpKey.target.position.set(0, 0, -1);
+let fists, leg;
 
 // ---------- ポストエフェクト ----------
-const composer = new EffectComposer(renderer); composer.setSize(W, H);
+const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(W, H) });
+const composer = new EffectComposer(renderer, rt); composer.setSize(W, H);
 composer.addPass(new RenderPass(scene, camera));
+// カメラの動きによるモーションブラー（深度から 1 フレーム前の位置を求めてにじませる）
+class MotionBlurPass extends Pass {
+  constructor() {
+    super();
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uAmt: { value: 0.5 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: `uniform sampler2D tColor, tDepth; uniform mat4 uInvVP, uPrevVP; uniform float uAmt; varying vec2 vUv;
+        void main(){
+          float d = texture2D(tDepth, vUv).x;
+          vec4 ndc = vec4(vUv * 2. - 1., d * 2. - 1., 1.);
+          vec4 wp = uInvVP * ndc; wp /= wp.w;
+          vec4 pp = uPrevVP * wp; vec2 puv = pp.xy / pp.w * .5 + .5;
+          vec2 v = (vUv - puv) * uAmt; float L = length(v); if (L > 0.045) v *= 0.045 / L;
+          vec3 c = vec3(0.); float n = 0.;
+          for (int i = 0; i < 12; i++) { float k = float(i) / 11. - .5; c += texture2D(tColor, vUv + v * k).rgb; n += 1.; }
+          gl_FragColor = vec4(c / n, 1.);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.quad = new FullScreenQuad(this.mat);
+  }
+  // 深度を読みながら同じ深度付きバッファに書くとフィードバックになるので、いったん別のバッファへ描いて戻す
+  render(renderer, writeBuffer, readBuffer) {
+    if (!this.tmp) { this.tmp = new THREE.WebGLRenderTarget(readBuffer.width, readBuffer.height, { type: THREE.HalfFloatType, depthBuffer: false }); this.cp = new FullScreenQuad(new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false })); }
+    this.mat.uniforms.tColor.value = readBuffer.texture; this.mat.uniforms.tDepth.value = readBuffer.depthTexture;
+    renderer.setRenderTarget(this.tmp); this.quad.render(renderer);
+    this.cp.material.map = this.tmp.texture; renderer.setRenderTarget(readBuffer); this.quad2 ||= this.cp; this.cp.render(renderer);
+  }
+}
+const mblur = new MotionBlurPass(); mblur.needsSwap = false; composer.addPass(mblur);
+class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
+composer.addPass(new ClearDepthPass());
+const fpPass = new RenderPass(fpScene, camera); fpPass.clear = false; composer.addPass(fpPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.6, 0.5, 0.85); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.45 }, uSat: { value: 0.92 }, uCon: { value: 1.08 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.5 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed; uniform vec3 uTint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed,uCA; uniform vec3 uTint; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
-      vec2 uv=vUv;
+      vec2 cc = vUv - .5; float r2 = dot(cc, cc);
+      vec2 uv = .5 + cc * (1. - 0.045 * r2 - 0.02);                       // レンズのたる型ゆがみ
       if(uRew>0.){ float band=step(0.97,fract(uv.y*3.0+uTime*1.7)); uv.x+=uRew*(0.003*sin(uv.y*80.+uTime*40.)+0.03*band*(h(vec2(uTime,uv.y))-.5)); }
-      vec3 c;
-      if(uRew>0.){ c.r=texture2D(tDiffuse,uv+vec2(0.004*uRew,0.)).r; c.g=texture2D(tDiffuse,uv).g; c.b=texture2D(tDiffuse,uv-vec2(0.004*uRew,0.)).b; }
-      else c=texture2D(tDiffuse,uv).rgb;
+      float ca = (0.0018 + 0.004 * uRew) * uCA * (0.3 + 3. * r2);           // 色ずれ（周辺ほど強い）
+      vec2 dir = normalize(cc + 1e-5);
+      vec3 c = vec3(texture2D(tDiffuse, uv + dir * ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir * ca).b);
       float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat*(1.-0.35*uRew)); c=(c-.5)*uCon+.5; c*=uTint;
       c=mix(c,c*vec3(.85,.95,1.15)+vec3(.02,.03,.05),uCold);
-      float d=distance(vUv,vec2(.5)); c*=1.-uVig*smoothstep(.3,.85,d);
-      c=mix(c,c*vec3(1.2,.55,.55),uRed*smoothstep(.25,.8,d));
-      c+=(h(vUv*vec2(1920.,1080.)+fract(uTime*7.))-.5)*(.045+.05*uRew);
+      c*=1.-uVig*smoothstep(.25,.9,length(cc*vec2(1.25,1.)));
+      c=mix(c,c*vec3(1.2,.55,.55),uRed*smoothstep(.25,.8,length(cc)));
+      float lum = dot(c, vec3(.33));
+      c+=(h(vUv*vec2(1920.,1080.)+fract(uTime*7.))-.5)*(.05*(1.-lum*.6)+.05*uRew);   // 粒子（暗部ほど強い）
       c=mix(c,vec3(0.),uBlack);
       gl_FragColor=vec4(c,1.);
     }`,
@@ -66,69 +106,135 @@ const ctx = out.getContext('2d');
 // ---------- 舞台ごとの空気 ----------
 const sky = nightSky();
 const ENVS = {
-  A: { bg: 0x05070c, fog: [0xd8dde4, 40, 160], hemi: [0xffffff, 0x8a8a84, 1.1], env: 0.3, exp: 0.95, bloom: [0.28, 0.9], moon: 0, tint: [0.98, 1.0, 1.03], sat: 0.95 },
-  B: { bg: 'sky', fog: [0x0a0e18, 12, 140], hemi: [0x2a2e36, 0x101010, 0.3], env: 0.08, exp: 1.05, bloom: [0.7, 0.75], moon: 0.22, tint: [0.95, 0.98, 1.04], sat: 0.8 },
-  C: { bg: 0x02040a, fog: [0x061230, 4, 20], hemi: [0x3a6aff, 0x0a0a20, 0.35], env: 0.05, exp: 1.05, bloom: [0.8, 0.7], moon: 0, tint: [0.8, 0.95, 1.25], sat: 1.1 },
-  D: { bg: 0x000000, fog: [0xc8dcec, 6, 22], hemi: [0xe0f0ff, 0x6a7a88, 0.9], env: 0.2, exp: 1.0, bloom: [0.55, 0.8], moon: 0, tint: [0.9, 0.98, 1.1], sat: 0.85 },
-  E: { bg: 0x000000, fog: [0x101010, 4, 20], hemi: [0xfff0e0, 0x302820, 0.4], env: 0.08, exp: 0.9, bloom: [0.35, 0.9], moon: 0, tint: [1.02, 0.98, 0.92], sat: 0.85 },
-  F: { bg: 0x000000, fog: [0x050402, 2, 22], hemi: [0x806040, 0x101010, 0.12], env: 0.03, exp: 1.15, bloom: [0.8, 0.7], moon: 0, tint: [1.05, 0.98, 0.9], sat: 0.85 },
-  G: { bg: 'sky', fog: [0x0c1220, 40, 600], hemi: [0x343c50, 0x101010, 0.35], env: 0.08, exp: 1.05, bloom: [0.85, 0.7], moon: 0.45, tint: [0.92, 0.98, 1.1], sat: 0.9 },
+  A: { bg: 0x05070c, fog: [0xd8dde4, 40, 160], hemi: [0xffffff, 0x8a8a84, 0.3], env: 0.7, exp: 0.72, bloom: [0.25, 0.95], moon: 0, tint: [0.98, 1.0, 1.03], sat: 0.95 },
+  B: { bg: 'sky', fog: [0x0b1019, 10, 130], hemi: [0x2a2e36, 0x101010, 0.18], env: 0.5, exp: 1.08, bloom: [0.45, 0.82], moon: 0.18, tint: [0.95, 0.98, 1.04], sat: 0.82 },
+  C: { bg: 0x02040a, fog: [0x061230, 4, 20], hemi: [0x3a6aff, 0x0a0a20, 0.2], env: 0.5, exp: 1.05, bloom: [0.8, 0.7], moon: 0, tint: [0.8, 0.95, 1.25], sat: 1.1 },
+  D: { bg: 0x000000, fog: [0xc8dcec, 6, 22], hemi: [0xe0f0ff, 0x6a7a88, 0.35], env: 0.7, exp: 0.9, bloom: [0.3, 0.92], moon: 0, tint: [0.9, 0.98, 1.1], sat: 0.85 },
+  G: { bg: 'sky', fog: [0x0c1220, 40, 600], hemi: [0x4a5470, 0x181818, 0.5], env: 0.6, exp: 1.15, bloom: [0.6, 0.8], moon: 0.9, tint: [0.92, 0.98, 1.1], sat: 0.9 },
   Z: { bg: 0x000000, fog: [0x000000, 1, 2], hemi: [0, 0, 0], env: 0, exp: 1, bloom: [0, 1], moon: 0, tint: [1, 1, 1], sat: 1 },
 };
-let ENV = null;
-async function loadEnv() { const pm = new THREE.PMREMGenerator(renderer); const t = await new RGBELoader().loadAsync('./assets/moonless_golf_1k.hdr'); ENV = pm.fromEquirectangular(t).texture; t.dispose(); }
+ENVS.A2 = ENVS.A;
+const cA = new THREE.Color(), cB = new THREE.Color();
+const mixHex = (a, b, u) => cA.setHex(a).lerp(cB.setHex(b), u).getHex();
+function envParams(cam) {
+  const key = cam.set;
+  if (GROUP[key] !== 'AB') return ENVS[key];
+  const A = ENVS.A, B = ENVS.B, u = cam.inside;
+  return { bg: u > 0.5 ? A.bg : 'sky', fog: [mixHex(B.fog[0], A.fog[0], u), lerp(B.fog[1], A.fog[1], u), lerp(B.fog[2], A.fog[2], u)], hemi: [mixHex(B.hemi[0], A.hemi[0], u), mixHex(B.hemi[1], A.hemi[1], u), lerp(B.hemi[2], A.hemi[2], u)],
+    env: lerp(B.env, A.env, u), exp: lerp(B.exp, A.exp, u), bloom: [lerp(B.bloom[0], A.bloom[0], u), lerp(B.bloom[1], A.bloom[1], u)], moon: lerp(B.moon, A.moon, u), tint: B.tint.map((v, i) => lerp(v, A.tint[i], u)), sat: lerp(B.sat, A.sat, u), inside: u };
+}
+let HDR = null;
+async function loadEnv() { const pm = new THREE.PMREMGenerator(renderer); const t = await new RGBELoader().loadAsync('./assets/moonless_golf_1k.hdr'); HDR = pm.fromEquirectangular(t).texture; t.dispose(); }
 const tmpV = new THREE.Vector3();
-function atmosphere(t, cam, lights) {
-  const e = ENVS[cam.set];
+let GLIGHTS = {};
+function applyAtmo(e, cam) {
   scene.background = e.bg === 'sky' ? sky : new THREE.Color(e.bg);
   scene.fog.color.setHex(e.fog[0]); scene.fog.near = e.fog[1]; scene.fog.far = e.fog[2];
   hemi.color.setHex(e.hemi[0]); hemi.groundColor.setHex(e.hemi[1]); hemi.intensity = e.hemi[2];
-  scene.environment = ENV; scene.environmentIntensity = e.env;
   renderer.toneMappingExposure = e.exp; bloom.strength = e.bloom[0]; bloom.threshold = e.bloom[1];
   grade.uniforms.uTint.value.set(...e.tint); grade.uniforms.uSat.value = e.sat;
   moon.intensity = e.moon; renderer.shadowMap.autoUpdate = e.moon > 0;
   moon.position.set(cam.wx - 60, cam.wy + 120, cam.wz + 40); moon.target.position.set(cam.wx, cam.wy, cam.wz - 8);
-  // 光源プール：近い順に
-  const L = (lights[cam.set] || []).map((l) => [l, l.p.distanceToSquared(tmpV.set(cam.wx, cam.wy, cam.wz))]).sort((a, b) => a[1] - b[1]);
+  fpHemi.color.setHex(e.hemi[0]); fpHemi.groundColor.setHex(e.hemi[1]); fpHemi.intensity = 0.5 + e.hemi[2];
+}
+function placeLights(group, wx, wy, wz) {
+  const L = (GLIGHTS[group] || []).map((l) => [l, l.p.distanceToSquared(tmpV.set(wx, wy, wz))]).sort((a, b) => a[1] - b[1]);
   pool.forEach((p, i) => { const l = L[i]; if (l) { p.position.copy(l[0].p); p.color.copy(l[0].col); p.intensity = l[0].I; p.distance = l[0].dist; } else p.intensity = 0; });
-  // トイレ・店内の明かりのちらつき
-  if (cam.set === 'E' && t > 336 && t < 337.2) pool.forEach((p) => (p.intensity *= 0.15));
+  return L;
+}
+// 反射用の環境マップ：舞台ごとに、その場所から 360° を撮っておく
+const ENVMAP = {};
+function captureEnvs(world) {
+  const crt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 800, crt), pm = new THREE.PMREMGenerator(renderer);
+  scene.add(cc);
+  const shots = { store: ['A', 0, 1.6, -6], street: ['B', 0, 2.0, zAtB(45)], main: ['B', 0, 2.2, (Z_MAIN[0] + Z_MAIN[1]) / 2], C: ['C', 0, 1.6, -4], D: ['D', 0, 1.4, -3], roof: ['G', 0, 1.8, -40], stairs: ['G', 1, STAIR.y0 + 6, 6.4] };
+  for (const [name, [set, x, y, z]] of Object.entries(shots)) {
+    const [wx, wy, wz] = toWorld(set, x, y, z);
+    for (const k of Object.keys(world.roots)) world.roots[k].visible = GROUP[k] === GROUP[set];
+    const e = name === 'store' ? ENVS.A : ENVS[set];
+    applyAtmo(e, { wx, wy, wz }); placeLights(GROUP[set], wx, wy, wz); scene.environment = HDR; scene.environmentIntensity = 0.3;
+    fpRoot.visible = false; cc.position.set(wx, wy, wz); cc.update(renderer, scene);
+    ENVMAP[name] = pm.fromCubemap(crt.texture).texture;
+  }
+  scene.remove(cc); fpRoot.visible = true;
+}
+function envFor(cam) {
+  if (GROUP[cam.set] === 'AB') { if (cam.inside > 0.5) return ENVMAP.store; return cam.wz < Z_MAIN[0] + 10 && cam.wz > Z_MAIN[1] - 10 ? ENVMAP.main : ENVMAP.street; }
+  if (cam.set === 'G') return cam.seg.type === 'stairs' && cam.wy < 0 ? ENVMAP.stairs : ENVMAP.roof;
+  return ENVMAP[cam.set] || HDR;
+}
+function atmosphere(t, cam) {
+  const e = envParams(cam);
+  applyAtmo(e, cam);
+  scene.environment = envFor(cam); scene.environmentIntensity = e.env; fpScene.environment = scene.environment; fpScene.environmentIntensity = e.env;
+  const L = placeLights(GROUP[cam.set], cam.wx, cam.wy, cam.wz);
+  // 一人称の手足を照らす：いちばん近い明かりの色
+  if (L[0]) { fpKey.color.copy(L[0][0].col); fpKey.intensity = clamp(L[0][0].I / (1 + L[0][1] * 0.5), 0.2, 2.2); }
 }
 
-// ---------- 1フレーム ----------
-let world;
+// ---------- 一人称の手足 ----------
+const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
 function firstPerson(t, cam) {
-  handle.visible = cam.bike > 0.01; handle.position.y = -0.5 - 0.4 * (1 - cam.bike); handle.rotation.z = -cam.roll * 0.5;
+  fpRoot.position.copy(camera.position); fpRoot.quaternion.copy(camera.quaternion);
   fists.visible = !!cam.fists;
   if (cam.fists) {
     const [L, R] = fists.userData.arms;
     for (const [i, a] of [[0, L], [1, R]]) {
       const s = i ? 1 : -1;
-      if (cam.fists === 'punch') { const p = Math.max(0, Math.sin(t * PI * 3.2 + i * PI)); a.position.set(s * 0.2 * (1 - p * 0.6), -0.28 + 0.06 * p, -0.35 - 0.32 * p); a.rotation.set(0, 0, 0); }
-      else if (cam.fists === 'upper') { // 段ボールを持ち上げて、頭の上から投げつける
-        const p = ((t - 287.5) * 0.8) % 1, up = Math.min(1, Math.max(0, (p - 0.2) / 0.35)), out = Math.min(1, Math.max(0, (p - 0.62) / 0.15)), back = Math.min(1, Math.max(0, (p - 0.8) / 0.2));
-        const y = -0.5 + 0.26 * up - 0.06 * out, z = -0.4 - 0.04 * up - 0.34 * out + 0.38 * back;
-        a.position.set(s * (0.2 - 0.04 * out), y * (1 - back) - 0.5 * back, z); a.rotation.set(-0.5 * up + 0.4 * out, 0, s * 0.3); }
-      else { const p = Math.abs(Math.sin(t * PI * 2.2)); a.position.set(s * 0.36, -0.3, -0.42 - 0.06 * p); a.rotation.set(-0.5, 0, s * 0.3); }
+      if (cam.fists === 'punch') { const p = Math.max(0, Math.sin(t * PI * 3.2 + i * PI)); a.position.set(s * 0.19 * (1 - p * 0.55), -0.27 + 0.05 * p, -0.33 - 0.33 * p); a.rotation.set(0.1 * p, -s * 0.15 * p, s * 0.25 * (1 - p)); }
+      else if (cam.fists === 'combo') { // ワンツー（左ジャブ・右ストレート）→ ハイキックの間はガード
+        const p = cam.comboP, jab = i === 0 ? bell((p - 0.08) / 0.38) : 0, str = i === 1 ? bell((p - 0.5) / 0.42) : 0, ext = Math.max(jab, str);
+        const kick = bell((p - 1.05) / 0.7);
+        a.position.set(s * (0.17 - 0.12 * ext) + s * 0.04 * kick, -0.25 + 0.04 * ext + 0.05 * kick, -0.3 - 0.38 * ext + 0.06 * kick);
+        a.rotation.set(0.08 * ext, -s * 0.2 * ext, s * 0.3 * (1 - ext)); }
+    }
+  }
+  leg.visible = !!cam.leg;
+  if (cam.leg) {
+    const { knee, foot } = leg.userData, L = cam.leg;
+    if (L.kind === 'front') { // 前へ蹴り出す：膝を上げる → 伸ばす → 戻す
+      const up = bell((L.p - 0.25) / 0.5), ext = bell((L.p - 0.38) / 0.22);
+      leg.position.set(0.12, -1.0 + 0.45 * up, -0.05); leg.rotation.set(1.2 * up + 0.2 * ext, 0, 0.05); knee.rotation.x = -1.6 * up * (1 - ext) - 0.1; foot.rotation.x = -0.4 * ext;
+      leg.visible = up > 0.02;
+    } else if (L.kind === 'high') { // 回し蹴り（ハイキック）：横から顔の高さへ
+      const u = clamp(L.p), arc = bell(u), sd = L.side;
+      leg.position.set(sd * lerp(0.5, -0.05, ss(u)), -1.05 + 1.15 * arc, -0.25 - 0.25 * arc); leg.rotation.set(1.5 * arc, sd * (0.9 - 1.6 * u), sd * -1.3 * arc);
+      knee.rotation.x = -1.4 * (1 - arc) * (u < 0.5 ? 1 : 0.4) - 0.1; foot.rotation.x = -0.3;
+      leg.visible = arc > 0.05;
+    } else if (L.kind === 'side') { // 右へ、かかとで蹴り出す
+      const ext = bell(L.p / 0.6);
+      leg.position.set(0.35 + 0.15 * ext, -0.95 + 0.35 * ext, -0.15); leg.rotation.set(0.3 * ext, -1.4, 1.3 * ext); knee.rotation.x = -1.2 * (1 - ext) - 0.1; foot.rotation.x = 0.3;
+      leg.visible = ext > 0.05;
     }
   }
 }
+
+// ---------- 1フレーム ----------
+let world;
+const prevCam = new THREE.PerspectiveCamera(72, W / H, 0.03, 3000); prevCam.rotation.order = 'YXZ';
+function setCam(c, cm) { cm.position.set(c.wx, c.wy, c.wz); cm.rotation.set(c.pitch, c.wyaw, c.roll); cm.fov = c.fov; cm.updateProjectionMatrix(); cm.updateMatrixWorld(true); }
+const vp = new THREE.Matrix4();
 function renderAt(t, withHud = true) {
-  // 巻き戻し：画面は 247.6 → 213 へ逆再生
   let tv = t;
-  if (t >= REWIND.a && t < REWIND.b) tv = lerp(REWIND.from, REWIND.to, ss((t - REWIND.a) / (REWIND.b - REWIND.a)));
+  const rewinding = t >= REWIND.a && t < REWIND.b;
+  if (rewinding) tv = lerp(REWIND.from, REWIND.to, ss((t - REWIND.a) / (REWIND.b - REWIND.a)));
   const cam = cameraState(tv);
-  atmosphere(tv, cam, world.lights);
+  atmosphere(tv, cam);
   for (const f of world.upd) f(tv, cam);
-  camera.position.set(cam.wx, cam.wy, cam.wz); camera.rotation.set(cam.pitch, cam.yaw, cam.roll); camera.fov = cam.fov; camera.updateProjectionMatrix();
+  setCam(cam, camera);
+  // 1/30 秒前のカメラ（シャッター 180°）
+  const tp = rewinding ? lerp(REWIND.from, REWIND.to, ss((t - 1 / 30 - REWIND.a) / (REWIND.b - REWIND.a))) : tv - 1 / 30, pc = cameraState(tp);
+  setCam(pc, prevCam);
+  const jump = Math.hypot(pc.wx - cam.wx, pc.wy - cam.wy, pc.wz - cam.wz) > 1.2 || GROUP[pc.set] !== GROUP[cam.set];
+  mblur.mat.uniforms.uAmt.value = jump ? 0 : rewinding ? 0.8 : 0.5;
+  mblur.mat.uniforms.uInvVP.value.copy(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert());
+  mblur.mat.uniforms.uPrevVP.value.multiplyMatrices(prevCam.projectionMatrix, prevCam.matrixWorldInverse);
   firstPerson(tv, cam);
-  const rew = t >= REWIND.a && t < REWIND.b ? 1 : 0;
-  grade.uniforms.uTime.value = t; grade.uniforms.uRew.value = rew; grade.uniforms.uCold.value = cam.cold;
-  // 暗転：最初・カットの前後・最後
+  grade.uniforms.uTime.value = t; grade.uniforms.uRew.value = rewinding ? 1 : 0; grade.uniforms.uCold.value = cam.cold;
   const s = segAt(t);
-  const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 459.1) / 0.15) * (t < 461 ? 1 : 0));
-  grade.uniforms.uBlack.value = fade;
-  grade.uniforms.uRed.value = cam.seg.type === 'punch' && t > 190.3 && t < 207.5 ? 0.6 : 0;
+  const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 459.1) / 0.15) * (t < 461 ? 1 : 0), t >= 466 ? 1 - ss((t - 466) / 1.2) : 0);
+  grade.uniforms.uBlack.value = clamp(fade); 
+  grade.uniforms.uRed.value = s.type === 'punch' && t > 190.3 && t < 207.5 ? 0.55 : 0;
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
   if (withHud) drawUI(ctx, t, cam, W, H);
@@ -138,6 +244,10 @@ window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDa
 
 await loadUI();
 await loadEnv();
-world = buildWorld(scene);
+const photos = await loadPhotos();
+world = buildWorld(scene, photos);
+fists = makeFists(); fpRoot.add(fists); leg = makeLeg(); fpRoot.add(leg); fists.visible = leg.visible = false;
+for (const [k, list] of Object.entries(world.lights)) (GLIGHTS[GROUP[k]] ||= []).push(...list);
+captureEnvs(world);
 renderAt(0.01);
 window.READY = true;

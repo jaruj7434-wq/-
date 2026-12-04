@@ -67,19 +67,19 @@ function lineFigure(ctx, pose, gx, gy, sc, col, lw) {
 
 // ---------- ことば ----------
 export const LABEL = {
-  armcircle: ['商品取り', 'しゃがんで下段、背伸びで上段'], skater: ['スケータージャンプ', '合図の方へ、片足で跳び移る'], tuck: ['タックジャンプ', '膝を胸まで、引き寄せて跳ぶ'],
-  weave: ['くぐり抜け', '膝を曲げて、頭を下げてかわす'], boxstep: ['カニ歩き', '画面を見たまま、横へ2歩ずつ'], buttkick: ['ペダルこぎ', 'その場で、膝を交互に高く'],
-  lunge: ['ハンドル切り', '矢印の方へ、上体をひねる'], crunch: ['押し歩きランジ', 'その場で、大きく踏み込んで交互に'], frontkick: ['フロントキック', '膝を上げて、前へ蹴り出す'],
-  punch: ['パンチ連打', '左右交互に、まっすぐ速く'], twist: ['その場ジョギング', '腕を振って、その場で走る'], calf: ['カーフレイズ', 'つま先立ちで、キープ'],
-  jjack: ['ジャンピングジャック', '手足を開いて、閉じる'], upper: ['段ボール投げ', 'しゃがんで持ち上げ、頭の上から投げる'], knee: ['ドア押し返し', '両手で、前へ強く押し続ける'],
-  stretch: ['ジャンプタッチ', '軽く跳んで、片手を真上へ'], ladder: ['ハシゴ登り', '手と反対の膝を、交互に上げる'], sidelunge: ['四つん這いハイハイ', '顔は画面へ、手と膝を交互に前へ'],
-  star: ['またぎ越え', '膝を高く上げて、横から回す'], sidekick: ['サイドキック', '横へ、かかとで蹴り出す'], cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
+  march: ['その場足踏み', '腕を振って、膝を軽く上げる'], skater: ['スケータージャンプ', '合図の方へ、片足で跳び移る'], tuck: ['タックジャンプ', '膝を胸まで、引き寄せて跳ぶ'],
+  weave: ['スクワット', 'お尻を引いて、頭を下げる'], dash: ['全力ダッシュ', 'その場で、腕を大きく速く振る'], buttkick: ['バットキック', 'かかとで、お尻を蹴るように走る'],
+  hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'], frontkick: ['フロントキック', '膝を上げて、前へ蹴り出す'],
+  punch: ['パンチ連打', '左右交互に、まっすぐ速く'], jog: ['その場ランニング', '腕を振って、その場で走る'], calf: ['カーフレイズ', 'つま先立ちで、キープ'],
+  airchair: ['空気椅子', '膝を90度に曲げて、動かない'], combo: ['ワンツー＋ハイキック', 'ジャブ、ストレート、ハイキック'], stairs: ['もも上げ', '階段を、膝を高く駆け上がる'],
+  star: ['またぎ越え', '膝を高く上げて、横から回す'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['スケータージャンプ', '合図の方へ、片足で跳び移る'],
+  sidekick: ['サイドキック', '横へ、かかとで蹴り出す'], cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
 };
-const SIG = { armcircle: 'pickLow', skater: 'skate', tuck: 'tuck', weave: 'weave', boxstep: 'crabOpen', buttkick: 'pedalA', lunge: 'steer', crunch: 'hillA', frontkick: 'kick', punch: 'punchA',
-  twist: 'jogA', calf: 'calf', jjack: 'jjOpen', upper: 'thUp', knee: 'pushOut', stretch: 'jrUp', ladder: 'ladderA', sidelunge: 'crawlA', star: 'overUp', sidekick: 'skick', cooldown: 'fold' };
+const SIG = { march: 'marchA', skater: 'skate', tuck: 'tuck', weave: 'sjDown', dash: 'runB', buttkick: 'bkA', hurdle: 'hop', highknee: 'knee', frontkick: 'kick', punch: 'punchA',
+  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'skate', sidekick: 'skick', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
-const ACC = { skater: MINT, weave: MINT, tuck: GOLD, star: GOLD, punch: ORANGE, upper: ORANGE, knee: ORANGE, sidekick: ORANGE, calf: MINT };
-const CHAPTER = { A: '深夜2時、コンビニ', B: '夜の住宅街', C: 'STAFF ONLY', D: '業務用冷蔵庫', E: 'トイレ', F: 'ダクト', G: '屋上', Z: '' };
+const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, frontkick: ORANGE, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
+const CHAPTER = { A: '深夜2時、コンビニ', A2: 'NIGHT MART', B: '夜の街', C: 'STAFF ONLY', D: '冷蔵室', G: '非常階段 ― 屋上', Z: '' };
 export const sideDir = (i) => (i % 2 === 0 ? -1 : 1);
 
 // タイトルなどのカード
@@ -95,84 +95,71 @@ const say = (t0, t1, s) => cue(t0, t1, '', '', 'say', { line: s });         // �
 const danger = (t0, t1, big, sub = '') => cue(t0, t1, big, sub, 'danger');
 // --- 店内 ---
 say(8.6, 12.8, '『……いらっしゃいませ』');
-cue(14, 19.5, '体を動かして、回避しろ！', '跳ぶ・しゃがむ・左右・連打・キープ', 'tut');
-cue(19.5, 26.6, '商品を、カゴへ', 'しゃがんで下段、背伸びで上段 ……店員が、ずっとこっちを見ている', 'seg', { remain: 29 });
-cue(26.6, 29, '……動いた', '', 'rv');
-danger(29, 31.5, '逃げろ');
+cue(14, 18.5, '体を動かして、逃げろ', '走る・跳ぶ・しゃがむ・左右・キック', 'tut');
+cue(18.5, 26.4, '足踏みで、ウォームアップ', '……店員に、ずっと見られている', 'seg', { remain: 29 });
+cue(26.4, 29, '……動いた', '', 'rv');
+danger(29, 31.3, '逃げろ');
 // --- 住宅街 ---
-cue(31.5, 33.3, '走れ', '障害物を、左右に跳んでよけろ', 'rv');
+cue(31.3, 33, '走れ', '障害物を、左右に跳んでよけろ', 'rv');
 cue(50.6, 53.4, '……まだ、追ってくる', '', 'rv');
 seg1('skater').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
-cue(60, 61.1, '工事中だ', 'バーを、跳び越えろ', 'rv');
+cue(60, 61.1, '工事中だ', 'バリケードを、跳び越えろ', 'rv');
 seg1('tuck').ev.forEach((e) => cue(e - 0.9, e + 0.3, '跳べ', '膝を、胸まで', 'ev'));
-cue(70, 71.2, '頭上に、パイプ', 'くぐって、かわせ', 'rv');
-seg1('weave').ev.forEach((e, i) => cue(e - 0.9, e + 0.4, i % 2 ? 'くぐれ →' : '← くぐれ', '', 'ev'));
-cue(80, 83, '狭い路地だ', '体を横にして、カニ歩き', 'rv');
-cue(83, 91, 'カニ歩き', '画面を見たまま、横へ2歩ずつ', 'seg', { remain: 100 });
-cue(91, 94, '……まだ、来る', '', 'rv');
-cue(94, 100, 'カニ歩き', '', 'seg', { remain: 100 });
-cue(100, 102.5, '自転車だ', '', 'rv');
-cue(102.5, 106, '全力で、漕げ', 'その場で、膝を交互に高く', 'seg', { remain: 130 });
-cue(106, 115, '漕げ', '', 'seg', { remain: 130 });
+cue(70, 71.2, '頭上に、パイプ', 'しゃがんで、くぐれ', 'rv');
+seg1('weave').ev.forEach((e) => cue(e - 0.9, e + 0.4, 'しゃがめ', '', 'ev'));
+cue(80, 82.6, '路地だ', '全力で、走り抜けろ', 'rv');
+cue(82.6, 91, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 100 });
+cue(91, 93.6, '……足音が、近い', '', 'rv');
+cue(93.6, 100, 'もっと速く', '', 'seg', { remain: 100 });
+cue(100, 102.6, '大通りに出た', 'かかとで、お尻を蹴れ', 'rv');
+cue(102.6, 115, 'バットキック', 'テンポを落とすな', 'seg', { remain: 130 });
 cue(115, 118, '……引き離した？', '', 'rv');
-cue(118, 130, '漕げ', '止まるな', 'seg', { remain: 130 });
-repTimes(seg1('lunge')).forEach((r, i) => { const L = sideDir(i) < 0; if (i === 0 || i === 3) danger(r - 0.5, r + 0.3, '猫！？'); else cue(r - 0.5, r + 0.3, 'ゴミ箱だ', '', 'ev'); cue(r + 0.3, r + 1.6, L ? '← 切れ' : '切れ →', 'ハンドルを切って、上体をひねる', 'ev'); });
-cue(145, 148.5, '急な、上り坂', '降りて押せ　その場で、交互にランジ', 'rv');
-cue(148.5, 170, '押して、上れ', '大きく踏み込んで、交互に', 'seg', { remain: 170 });
+cue(118, 130, 'バットキック', '止まるな', 'seg', { remain: 130 });
+cue(130, 131.4, '道をふさがれている', '跳び越えろ', 'rv');
+seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e + 0.3, '猫！？', '跳べ'); else cue(e - 0.9, e + 0.3, '跳べ', '', 'ev'); });
+cue(145, 148, '急な、上り坂', '膝を高く、駆け上がれ', 'rv');
+cue(148, 170, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 170 });
 danger(170, 172.4, '……先回りされた');
 repTimes(seg1('frontkick')).forEach((r) => cue(r + 0.55, r + 1.6, '蹴れ', '', 'ev'));
 danger(190.3, 192.5, 'つかまれた！');
 cue(207.5, 210, '今だ、逃げろ', '', 'rv');
 // --- 店内（分かれ道） ---
-cue(210, 212.2, '店の中へ', '', 'rv');
+cue(210, 212.2, '……戻ってきてしまった', '', 'rv');
 cue(223.5, 225, 'STAFF ONLY へ', '', 'rv');
 // --- 倉庫 ---
 cue(225, 228, '棚の裏に、隠れろ', '', 'rv');
 say(235.5, 238.5, '……コツ、コツ、コツ');
 say(244.6, 247.4, '『いらっしゃいませ』');
-// --- 冷蔵庫 ---
-cue(253.2, 255, 'トイレ へ', '', 'rv');
-cue(255, 259, '冷蔵庫に、隠れろ', '', 'rv');
-cue(259, 283, '凍える……', '体を温めろ　ジャンピングジャック', 'seg', { remain: 283 });
-say(283, 285, '……ガチャ、ガチャ');
-danger(285, 287.5, '開けられた！');
-cue(302.5, 305, '裏口だ、走れ', '', 'rv');
-// --- トイレ ---
-danger(305, 307.5, '押し返される！');
-cue(322.5, 325, '……カチッ', '鍵が、かかった', 'rv');
-say(325, 327, '……コン、コン、コン');
-cue(327, 329, '……上だ', '天井に、換気口がある', 'rv');
-cue(329, 333.2, '跳んで、蓋を外せ', '軽く跳んで、片手を真上へ', 'seg', { remain: 341 });
-say(333.2, 336, '『お客様……？』');
-cue(336, 341, '跳んで、蓋を外せ', '', 'seg', { remain: 341 });
-cue(341, 345, '外れた', '', 'rv');
-cue(345, 349, '換気口へ、よじ登れ', 'ハシゴ登り', 'rv');
-// --- ダクト ---
-cue(370.5, 374, 'ダクトの中を、這って進め', '四つん這いで、顔は画面へ', 'rv');
-danger(388.6, 392.4, '……後ろ', '何かが、這ってくる');
-cue(392.4, 395, '上だ、急げ', '', 'rv');
+// --- 冷蔵室 ---
+cue(253.2, 255, '冷蔵室 へ', '', 'rv');
+cue(255, 258.5, '空気椅子で、隠れろ', '箱の陰で、動くな', 'rv');
+say(268, 271, '……ガチャ、ガチャ');
+danger(282.6, 285, '見つかった！');
+cue(285, 287, '箱を、蹴り飛ばせ', 'ワンツー、ハイキック', 'rv');
+repTimes(seg1('combo')).forEach((r) => { cue(r + 0.1, r + 0.85, 'ワンツー！', '', 'rep'); cue(r + 0.95, r + 1.75, 'ハイキック！', '', 'rep'); });
+cue(303, 305, '裏口だ、走れ', '', 'rv');
+// --- 非常階段 ---
+cue(305.3, 308.5, '非常階段', '膝を高く、駆け上がれ', 'rv');
+cue(308.5, 320, 'もも上げ', '一段とばしで', 'seg', { remain: 335 });
+say(320, 323, '……カン、カン、カン');
+cue(323, 335, '上だ、急げ', '', 'seg', { remain: 335 });
 // --- 屋上 ---
-cue(395.5, 397.5, '屋上だ', '配管を、またいで進め', 'rv');
+cue(335.2, 337.5, '屋上だ', '配管を、またいで進め', 'rv');
 seg1('star').ev.forEach((e, i) => cue(e - 0.9, e + 0.3, 'またげ', i % 2 ? '左足で' : '右足で', 'ev'));
+cue(365, 367.5, 'ビルの隙間だ', '深くしゃがんで、跳べ', 'rv');
+seg1('gap').ev.forEach((e) => { cue(e - 1.4, e - 0.4, 'しゃがんで…', '', 'ev'); cue(e - 0.4, e + 0.4, '跳べ！', '', 'ev'); });
+cue(395, 396.8, '室外機だ', '左右に、よけろ', 'rv');
+seg1('dodge').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 cue(410.3, 412.8, '……まだ、来る', '', 'rv');
 cue(425, 428, '階段から、来る', '扉を、蹴り閉めろ', 'rv');
 cue(447.5, 450, '閉まった', '', 'rv');
 cue(451, 456, '……逃げ切った？', '', 'rv');
 say(457.4, 459.2, '『いらっしゃいませ』');
 cue(466.5, 476, '前屈で、クールダウン', '息を吐きながら、ゆっくり', 'seg', { remain: 476 });
-// 種目ごとのリズム
+// 種目ごとのほめ言葉
 const PRAISE = ['いいぞ', 'その調子', 'よし', '完璧だ'];
 let pi = 0;
-for (const s of SEGS) {
-  if (s.type === 'armcircle' || s.type === 'calf' || s.type === 'cooldown') continue;
-  if (s.type === 'crunch') repTimes(s).forEach((r, i) => cue(r, r + s.period * 0.6, i % 2 ? '左足、前へ' : '右足、前へ', '', 'rep'));
-  if (s.type === 'stretch') repTimes(s).forEach((r, i) => cue(r + 0.4, r + 1.6, '跳べ', i % 2 ? '左手を上へ' : '右手を上へ', 'ev'));
-  if (s.type === 'jjack') repTimes(s).forEach((r) => { cue(r, r + s.period * 0.45, '開いて', '', 'rep'); cue(r + s.period * 0.45, r + s.period, '閉じて', '', 'rep'); });
-  if (s.type === 'twist') {} // 分かれ道の画面で表示
-  if (s.type === 'ladder') repTimes(s).forEach((r, i) => cue(r, r + s.period, i % 2 ? '左手と、右膝' : '右手と、左膝', '', 'rep'));
-  if (s.type === 'sidelunge') repTimes(s).forEach((r) => { cue(r, r + s.period / 2, '右手と、左膝', '', 'rep'); cue(r + s.period / 2, r + s.period, '左手と、右膝', '', 'rep'); });
-}
-for (const s of SEGS) if (EXC.has(s.type) && !['calf', 'cooldown', 'twist', 'punch', 'upper', 'knee', 'sidekick', 'frontkick', 'buttkick'].includes(s.type)) cue(s.t1, s.t1 + 1.2, PRAISE[pi++ % PRAISE.length], '', 'praise');
+for (const s of SEGS) if (['skater', 'tuck', 'weave', 'hurdle', 'star', 'gap', 'dodge'].includes(s.type)) cue(s.t1, s.t1 + 1.2, PRAISE[pi++ % PRAISE.length], '', 'praise');
 const PRI = { danger: 7, say: 6, rv: 5, tut: 5, praise: 4, ev: 3, side: 3, rep: 2, seg: 1 };
 function cueAt(t) {
   let best = null;
@@ -249,7 +236,7 @@ function choiceUI(ctx, t, W, H, u, picked, age0) {
   txt(ctx, 'コメントで答えて', W / 2, H * 0.28, 30 * u, { sp: 0.3, alpha: 0.9 });
   const la = picked > 0 ? 0.25 : 1, ra = picked < 0 ? 0.25 : 1;
   txt(ctx, '←　STAFF ONLY', W * 0.24, H * 0.52, 46 * u, { w: 800, sp: 0.08, alpha: la, fill: picked < 0 ? GOLD : WHITE });
-  txt(ctx, 'トイレ　→', W * 0.77, H * 0.52, 50 * u, { w: 800, sp: 0.1, alpha: ra, fill: picked > 0 ? GOLD : WHITE });
+  txt(ctx, '冷蔵室　→', W * 0.77, H * 0.52, 50 * u, { w: 800, sp: 0.1, alpha: ra, fill: picked > 0 ? GOLD : WHITE });
   if (!picked) {
     const left = Math.max(0, BRANCH.pick - t), n = Math.ceil(left), x = W / 2, y = H * 0.66, r = 70 * u;
     ctx.strokeStyle = 'rgba(243,241,234,0.75)'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, r, 0, PI * 2); ctx.stroke();
@@ -264,8 +251,9 @@ function holdUI(ctx, t, s, W, H, u) {
   const [h0, h1] = s.hold, a = Math.min(ss((t - h0) / 0.4), ss((h1 - t) / 0.4)); if (a <= 0) return;
   const prog = clamp((t - h0) / (h1 - h0));
   ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(243,241,234,0.25)'; ctx.fillRect(W * 0.62, 0, 2 * u, H); ctx.restore();
-  head(ctx, 'つま先立ちで、キープ！', W / 2, H * 0.17, 70 * u, t - h0, { fill: '#9fe1ff' });
-  ring(ctx, W * 0.62, H * 0.6, 60 * u, 'キープ', u, { prog, col: '#7fd4ff', a, sub: '息を止めろ' });
+  const ac = s.type === 'airchair';
+  head(ctx, ac ? '空気椅子で、キープ！' : 'つま先立ちで、キープ！', W / 2, H * 0.17, 70 * u, t - h0, { fill: '#9fe1ff' });
+  ring(ctx, W * 0.62, H * 0.6, 60 * u, 'キープ', u, { prog, col: '#7fd4ff', a, sub: ac ? '動くな、音を立てるな' : '息を止めろ' });
   txt(ctx, `残り　${Math.ceil(h1 - t)}秒`, W * 0.62, H * 0.6 + 160 * u, 44 * u, { w: 800, alpha: a, sp: 0.1 });
 }
 // REWIND
@@ -319,7 +307,7 @@ function headline(ctx, t, s, u, W, H) {
 }
 // 左右の矢印（スケータージャンプ）
 function sideGuide(ctx, t, s, u, W, H) {
-  if (s.type !== 'skater') return;
+  if (s.type !== 'skater' && s.type !== 'dodge') return;
   const i = s.ev.findIndex((e) => t > e - 1.0 && t < e + 0.5); if (i < 0) return;
   const e = s.ev[i], dir = sideDir(i), k = clamp((t - (e - 1.0)) / 1.0);
   const a = Math.min(ss((t - e + 1.0) / 0.2), 1 - ss((t - e - 0.3) / 0.2)); if (a <= 0) return;
@@ -393,7 +381,7 @@ export function drawUI(ctx, t, cam, W, H) {
     if (inChoice) choiceUI(ctx, t, W, H, u, s.type === 'rewind' ? 1 : t >= BRANCH.pick ? -1 : 0);
     else {
       sideGuide(ctx, t, s, u, W, H);
-      if (s.gauge) gaugeUI(ctx, t, s, W, H, u, { punch: 'パンチ連打で、振りほどけ！', upper: '段ボールを、投げつけろ！', knee: '両手で、ドアを押し返せ！', sidekick: 'サイドキックで、扉を蹴り閉めろ！' }[s.type], { punch: 'パンチ', upper: '投げろ', knee: '押せ', sidekick: 'キック' }[s.type]);
+      if (s.gauge) gaugeUI(ctx, t, s, W, H, u, { punch: 'パンチ連打で、振りほどけ！', sidekick: 'サイドキックで、扉を蹴り閉めろ！' }[s.type], { punch: 'パンチ', sidekick: 'キック' }[s.type]);
       if (s.hold && t > s.hold[0] - 0.3 && t < s.hold[1] + 0.3 && !(c && (c.kind === 'say'))) holdUI(ctx, t, s, W, H, u);
       const inG = s.gauge && t > s.gauge[0] - 0.3 && t < s.gauge[1] + 0.3, inH = s.hold && t > s.hold[0] - 0.3 && t < s.hold[1];
       if (!inG && !(inH && !(c && c.kind === 'say'))) headline(ctx, t, s, u, W, H);

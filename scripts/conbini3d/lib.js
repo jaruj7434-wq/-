@@ -147,7 +147,7 @@ export const STD = (o) => new THREE.MeshStandardMaterial(o);
 
 // ---- トライプラナー（ワールド座標で3方向から貼る）：崖の縦面でもテクスチャが伸びない ----
 // top: 上向きの面だけ別の素材（苔など）に。wetY: その高さより下を濡れた暗い岩に。strata: 地層の縞。
-export function triplanar(mat, { scale = 0.12, top = null, topScale = scale, wetY = -1e9, strata = 0 } = {}) {
+export function triplanar(mat, { scale = 0.12, top = null, topScale = scale, wetY = -1e4, strata = 0 } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTS = { value: scale }; sh.uniforms.uTopS = { value: topScale }; sh.uniforms.uWetY = { value: wetY }; sh.uniforms.uStrata = { value: strata };
     sh.uniforms.uTopMap = { value: top?.map || mat.map }; sh.uniforms.uTopN = { value: top?.normalMap || mat.normalMap };
