@@ -1,4 +1,4 @@
-# 効果音ミックス（コンビニ逃走 v3）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（コンビニ逃走 v4）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、効果音フォルダの SOURCES.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import json, subprocess, sys
@@ -16,10 +16,10 @@ def load(name):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang']
+         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success']
 S = {n: load(n) for n in NAMES}
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
-for n in ['drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk']:
+for n in ['drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -67,28 +67,29 @@ OFF = -95
 bed('store', [(0, -40), (0.8, -21), (28, -21), (30.2, -26), (31.5, OFF)])
 bed('store', [(209.6, OFF), (210.6, -19), (224.6, -20), (225.1, OFF)], start=10)
 bed('store', [(253, OFF), (253.4, -23), (254.6, -25), (255.1, OFF)], start=20)
-bed('store', [(466, OFF), (467, -25), (493, -25), (495, OFF)], start=5)
 # 夜の街（ドアを抜けたら外の音へ。店に戻るまで）
 bed('street', [(29.6, OFF), (31, -20), (209.5, -21), (210.6, OFF)])
 # 倉庫（低いうなり）・冷蔵室（コンプレッサー）
 bed('freezer', [(225, OFF), (225.5, -30), (248.6, -30), (249, OFF)], start=10)
 bed('freezer', [(255, OFF), (255.4, -15), (282.5, -15), (285, -19), (304.6, -20), (305.1, OFF)])
 # 非常階段（ビル風・遠い街）〜屋上
-bed('roof', [(305, OFF), (305.6, -24), (334, -20), (336, -15), (450, -16), (456, -20), (460.9, -20), (461.05, OFF)])
+bed('roof', [(305, OFF), (305.6, -24), (334, -20), (336, -15), (450, -16), (456, -21), (470, -27), (493, -28), (495, OFF)])
+# 夜明け：鳥の声
+bed('dawn', [(452, OFF), (456, -30), (462, -21), (493, -21), (495, OFF)])
 
 # ===================== 音楽 =====================
 bed('drone', [(0, OFF), (3, -30), (14, -28), (26.4, -20), (29, -24), (31, -28), (209, -28), (210, -24), (225, -22), (247, -18), (248.9, -18), (249.05, OFF)])
-bed('drone', [(253.2, OFF), (254, -26), (282, -22), (305, -26), (335, -26), (450, -26), (456, -18), (460.9, -16), (461.05, OFF)], start=20)
+bed('drone', [(253.2, OFF), (254, -26), (282, -22), (305, -26), (335, -26), (450, -26), (452, -30), (455, OFF)], start=20)
 # 追われている間の脈打つ緊張
 bed('tension', [(29, OFF), (29.3, -17), (33, -21), (169, -21), (170, -15), (209, -15), (210.5, OFF)])
-bed('tension', [(282.6, OFF), (283, -15), (304.5, -15), (305, -17), (334, -17), (335, -20), (365, -18), (424, -18), (425, -14), (450, -14), (451.5, OFF)], start=4)
+bed('tension', [(282.6, OFF), (283, -15), (304.5, -15), (305, -17), (334, -17), (335, -20), (365, -18), (424, -18), (425, -14), (447.5, -14), (450, OFF)], start=4)
 # 心臓の音（見られている・隠れている間）
 bed('heart', [(18.5, OFF), (20, -26), (26.4, -18), (29.2, OFF)])
 bed('heart', [(228, OFF), (229, -18), (243, -12), (247.4, -8), (248.9, OFF)], start=5)
 bed('heart', [(258.5, OFF), (259.5, -20), (275, -14), (282.4, -9), (282.7, OFF)], start=15)
-bed('heart', [(451, OFF), (452, -20), (457.4, -12), (459.2, OFF)], start=25)
+bed('heart', [(448, -14), (450, -16), (454, -26), (457, OFF)], start=25)   # 落ち着いていく
 # エンディング
-x = loop('ending', int(29 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR, [0, 2, 26, 29], [0, db(-14), db(-14), 0]).astype(np.float32); place(x * env[:, None], 466)
+x = loop('ending', int(40 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR, [0, 4, 37, 40], [0, db(-14), db(-14), 0]).astype(np.float32); place(x * env[:, None], 455)
 
 # ===================== ドア・チャイム =====================
 def door_in(t, g=-12): place(cut('door', 0, 2.2), t - 0.3, g - 4); place(cut('chime', 0, 3.2), t, g)
@@ -109,7 +110,11 @@ run_steps('steps', 14.2, 28.8, -24, 0.8)      # 店内の足踏み（小さく�
 run_steps('steps', 29.4, 31.2, -12, 1.1)
 run_steps('steps', 31.2, 80, -14)
 run_steps('steps', 80, 100, -11, 1.18)        # 全力ダッシュ
-run_steps('steps', 100, 190.3, -14)
+run_steps('steps', 100, 170, -14)
+for a, b in seg('interval')['bursts']: run_steps('steps', a, b + 0.6, -14, 1.25); wh(a - 0.1, -11)   # 加速
+run_steps('steps', 170, 188.6, -10, 1.25)     # 全力ダッシュ
+run_steps('steps', 188.6, 190.3, -14)
+run_steps('steps', 170.3, 181, -19, 1.4, start=3.0)   # すぐ後ろの足音
 run_steps('steps', 207.6, 212, -14)
 run_steps('steps', 212, 223.5, -22, 0.85)     # 分かれ道：その場ランニング
 run_steps('steps', 302.8, 305, -13)
@@ -125,7 +130,7 @@ WH = [onset('whoosh', length=0.45, nth=k) for k in range(4)]
 wh = lambda t, g=-12, pan=0.0: place(WH[int(rng.integers(0, 4))], t, g, pan)
 land = lambda t, g=-10: place(resample(onset('steps', length=0.3), 0.8), t, g)
 for name in ('skater', 'dodge'):
-    for i, e in enumerate(seg(name)['ev']): wh(e - 0.2, -13, -0.5 if i % 2 == 0 else 0.5); land(e + 0.15, -13)
+    for i, e in enumerate(seg(name)['ev']): wh(e - 0.2, -15, -0.5 if i % 2 == 0 else 0.5); land(e + 0.1, -15)   # サイドステップ
 for e in seg('tuck')['ev']: wh(e - 0.25, -11); land(e + 0.35, -8)
 for e in seg('weave')['ev']: wh(e - 0.2, -12, rng.uniform(-0.3, 0.3))
 for i, e in enumerate(seg('hurdle')['ev']):
@@ -134,7 +139,7 @@ for i, e in enumerate(seg('hurdle')['ev']):
 for e in seg('star')['ev']: wh(e - 0.25, -13); land(e + 0.35, -11)
 for e in seg('gap')['ev']: wh(e - 0.3, -9); land(e + 0.55, -6)
 PU = [onset('punch', length=0.4, nth=k) for k in range(4)]
-for r in seg('frontkick')['reps_t']: wh(r + 0.4, -10); place(resample(PU[int(r) % 4], 0.8), r + 0.6, -8, -0.2)
+wh(188.35, -8, -0.5)   # 横から飛び出してくる
 # つかまれる → パンチ連打で振りほどく
 place(PU[1], 190.4, -5)
 def mash(g0, g1, step, gain, pitch=1.0, alt=0.25):
@@ -165,6 +170,8 @@ for k, t in enumerate(np.arange(428, 447.5, 1.25)):
     wh(t + 0.2, -12); place(resample(PU[k % 4], 0.75), t + 0.45, -8, 0.3 if k % 2 else -0.3)
     if k % 3 == 0: place(resample(cut('clang', 0, 0.8), 0.8), t + 0.47, -16)
 place(cut('slam', 0, 2.0), 447.5, -4)
+# 閉まった扉を叩く音 → 止む
+for k, t in enumerate([448.3, 449.0, 449.9, 450.9]): place(resample(cut('slam', 0, 1.0), 0.9), t, -12 - 3 * k, 0.4)
 
 # ===================== 怖い瞬間（スティンガー） =====================
 STING_SKIP = {'猫！？'}
@@ -172,9 +179,7 @@ for cc in CUES:
     if cc['kind'] == 'danger' and cc['big'] not in STING_SKIP: place(cut('sting', 0, 6), cc['t0'] - 0.05, -9)
 place(cut('bell', 0, 6), 244.6, -12)        # 倉庫『いらっしゃいませ』
 place(cut('sting', 0, 5), 246.6, -8)        # つかまれる
-place(cut('bell', 0, 6), 457.4, -10)        # 最後の『いらっしゃいませ』
-place(cut('failhit', 0, 6), 459.3, -3)      # 振り向くと…
-place(cut('failhit', 0, 5), 461.0, -9)      # 逃走失敗。
+place(cut('success', 0, 6), 461.1, -8)     # 逃走成功！
 
 # ===================== 仕上げ =====================
 out = np.tanh(out * 1.1) / 1.1

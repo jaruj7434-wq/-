@@ -1,6 +1,7 @@
 // 舞台すべて（v3）：店（A／A2）＋外の道（B）はひと続き / C 倉庫 / D 冷蔵室 / G 非常階段〜屋上
 // 壁・床・道の質感は写真テクスチャ（Poly Haven / CC0）。文字・商品・看板はコードで描く（ライセンス問題なし）。
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar } from './lib.js';
 import { facade2, shopfront, vending } from './textures.js';
 import { ORIGIN, ROT, GROUP, toWorld, STORE, zAtB, groundB, Z_ALLEY, Z_MAIN, Z_HILL, HILL_H, Z_D2, OBST, STAIR, BLDGS, G_DOOR, G_EDGE, zAtG, doorKick, clerkState, cameraState, FREEZER } from './player.js';
@@ -690,25 +691,32 @@ function bicycle() {
 // ---------------- 一人称の手足（カメラに付く） ----------------
 const skinM = () => STD({ color: 0xc89a80, roughness: 0.55 });
 const sleeveM = () => STD({ color: 0x23262c, roughness: 0.85, normalMap: P ? P.plaster_nor : null, normalScale: new THREE.Vector2(0.6, 0.6) });
+// Higgsfield で生成した 3D モデル（拳と前腕／脚とスニーカー）
+let LIMBS = null; const FIST_ROLL = 0;
+export async function loadLimbModels() {
+  const L = new GLTFLoader(), [f, l] = await Promise.all([L.loadAsync('./assets/models/fist.glb'), L.loadAsync('./assets/models/leg.glb')]);
+  LIMBS = { fist: f.scene, leg: l.scene };
+}
+const prepLimb = (o) => { o.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.side = THREE.DoubleSide; n.frustumCulled = false; } }); return o; };
 export function makeFists() {
-  const g = new THREE.Group(), skin = skinM(), sleeve = sleeveM();
+  const g = new THREE.Group();
+  // モデル：前腕が斜めに入っているので、袖口→拳の向きを測って -z（前）にそろえる。拳の中心を原点に。
+  const src = LIMBS.fist; let pos = null; src.traverse((n) => { if (n.isMesh) pos = n.geometry.attributes.position; });
+  const A = new THREE.Vector3(), B = new THREE.Vector3(); let na = 0, nb = 0;
+  for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i); if (z > 0.6) { A.x += pos.getX(i); A.y += pos.getY(i); A.z += z; na++; } if (z < -0.6) { B.x += pos.getX(i); B.y += pos.getY(i); B.z += z; nb++; } }
+  A.multiplyScalar(1 / na); B.multiplyScalar(1 / nb);
+  const len = A.distanceTo(B), k = 0.4 / len, q = new THREE.Quaternion().setFromUnitVectors(A.clone().sub(B).normalize(), new THREE.Vector3(0, 0, -1));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), FIST_ROLL));
   const arms = [-1, 1].map((s) => { const a = new THREE.Group(); g.add(a);
-    const fist = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), skin); fist.scale.set(1.15, 0.92, 1.2); a.add(fist);
-    for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.019, 10, 8), skin); k.position.set(-0.033 + i * 0.022, 0.02, -0.048); a.add(k); }
-    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.04, 4, 8), skin); th.position.set(-s * 0.035, -0.02, -0.03); th.rotation.set(0, 0, s * 1.2); a.add(th);
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.12, 12), skin); wrist.rotation.x = -PI / 2; wrist.position.set(0, -0.005, 0.08); a.add(wrist);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.6, 14), sleeve); arm.rotation.x = -PI / 2; arm.position.set(0, -0.01, 0.42); a.add(arm);
+    const inner = new THREE.Group(); inner.quaternion.copy(q); inner.scale.setScalar(k); const m = prepLimb(src.clone(true)); m.position.copy(A).multiplyScalar(-1); inner.add(m);
+    const mir = new THREE.Group(); mir.scale.x = s > 0 ? 1 : -1; mir.add(inner); a.add(mir);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.065, 0.5, 18), sleeveM()); arm.rotation.x = -PI / 2; arm.position.set(0, 0, 0.6); a.add(arm);
     return a; });
   g.userData.arms = arms; return g;
 }
-// 脚（フロントキック・ハイキック・サイドキックで画面に入る）
+// 脚（ハイキック・サイドキックで画面に入る）。モデル：つま先が -x、縦 1.9 → 0.95m
 export function makeLeg() {
-  const g = new THREE.Group(), pants = STD({ color: 0x1c1e24, roughness: 0.85 }), shoe = STD({ color: 0xe8e8e4, roughness: 0.5 }), sole = STD({ color: 0x2a2a2a, roughness: 0.7 });
-  const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.48, 14), pants); thigh.position.y = -0.24; g.add(thigh);
-  const knee = new THREE.Group(); knee.position.y = -0.48; g.add(knee);
-  const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.05, 0.46, 14), pants); shin.position.y = -0.23; knee.add(shin);
-  const foot = new THREE.Group(); foot.position.y = -0.47; knee.add(foot);
-  const sh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 0.27, 2, 2, 2), shoe); sh.position.set(0, -0.02, -0.07); foot.add(sh);
-  const so = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.025, 0.28), sole); so.position.set(0, -0.07, -0.07); foot.add(so);
-  g.userData = { knee, foot }; return g;
+  const g = new THREE.Group(), m = prepLimb(LIMBS.leg.clone(true)), k = 0.5;
+  m.scale.setScalar(k); m.rotation.y = -PI / 2; m.position.y = -0.95 * k; g.add(m);
+  g.userData = { knee: new THREE.Group(), foot: new THREE.Group() }; return g;
 }

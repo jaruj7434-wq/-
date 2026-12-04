@@ -1,4 +1,4 @@
-// カメラ＝視聴者の体の動き と 店員の動き（v3：走るのが基本）
+// カメラ＝視聴者の体の動き と 店員の動き（v4：走るのが基本）
 // 店（A：最初の店／A2：戻ってきた店）は外の道（B）と同じ空間に置き、ドアをそのまま抜ける。
 import { DUR, SEGS, segAt, seg1, repTimes, BRANCH, REWIND, COMBO_HITS } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
@@ -40,6 +40,8 @@ export const STORE = { counter: { x: 6.6, z: -3.2 }, staff: { x: -5.5, z: -14 },
 const INTRO_PATH = [[0.25, 2.8], [0.25, -2.0], [3.6, -4.4]];
 const INTRO_T0 = 0.8, INTRO_V = 1.3;
 
+// インターバル走：加速の区間（0〜1）
+export const burstAt = (s, t) => (s.bursts || []).reduce((m, [a, b]) => Math.max(m, ss((t - a) / 0.6) * (1 - ss((t - b) / 0.8))), 0);
 // ================= 外の道（B）：速さを積分して z を出す =================
 function speedB(t, s) {
   switch (s.type) {
@@ -47,10 +49,10 @@ function speedB(t, s) {
     case 'tuck': return 4.3;
     case 'weave': return 3.8;
     case 'dash': return 4.2 + 2.3 * ss((t - 80) / 1.5);
-    case 'buttkick': return 6.5 - 2.9 * ss((t - 100) / 2);
+    case 'interval': return lerp(6.5, 3.4 + 2.7 * burstAt(s, t), ss((t - 100) / 2));
     case 'hurdle': return 4.0;
     case 'highknee': return 2.6;
-    case 'frontkick': return 3.2;
+    case 'sprint': return lerp(2.6, 6.4, ss((t - 170) / 1.6)) - 3.2 * ss((t - 188.4) / 1.6);
     case 'punch': return t < 190.4 ? 3.2 * (1 - ss((t - 190) / 0.4)) : t < 207.6 ? 0 : 4.2 * ss((t - 207.6) / 1.0);
   }
   return 0;
@@ -210,8 +212,8 @@ function streetCam(t, s, c) {
     case 'skater': {
       let x = 0; s.ev.forEach((e, i) => { const target = i % 2 === 0 ? -1.3 : 1.3; if (t > e - 0.3) x = lerp(x, target, ss((t - e + 0.3) / 0.5)); });
       c.x = t > s.t1 - 1.5 ? lerp(x, 0, ss((t - s.t1 + 1.5) / 1.2)) : x;
-      const d = t - nearest(s.ev, t);
-      runG(); c.y += 0.32 * bell((d + 0.3) / 0.6); c.roll += -0.06 * Math.sign(c.x || 1) * bell((d + 0.3) / 0.7);
+      const d = t - nearest(s.ev, t);   // 走りながら、横へ一歩（サイドステップ）
+      runG(); c.y += 0.1 * bell((d + 0.3) / 0.45); c.roll += -0.045 * Math.sign(c.x || 1) * bell((d + 0.3) / 0.6);
       if (t > 31.4 && t < 34.4) c.yaw += PI * 0.9 * bell((t - 31.4) / 3.0);   // 振り返ると、店員が店から飛び出してくる
       if (t > 50.5 && t < 53.5) c.yaw += PI * 0.88 * bell((t - 50.5) / 3);
       break;
@@ -220,15 +222,17 @@ function streetCam(t, s, c) {
     case 'weave': { const d = t - nearest(s.ev, t), u = (d + 0.55) / 1.1; runG(2.7, 0.045 * (1 - bell(u))); c.y += -0.62 * bell(u); c.pitch += 0.1 * bell(u) - 0.05 * bell((d + 1.2) / 0.7); break; }
     case 'dash': runG(3.4, 0.06); c.fov = 74 + 6 * ss((t - 80) / 1.5); c.roll += 0.01 * Math.sin(t * 2.1);
       if (t > 91 && t < 94) c.yaw += PI * 0.88 * bell((t - 91) / 3); break;
-    case 'buttkick': runG(3.0, 0.05); c.fov = lerp(80, 74, ss((t - 100) / 2));
-      if (t > 115 && t < 118) c.yaw += PI * 0.85 * bell((t - 115) / 3); break;
+    case 'interval': { const b = burstAt(s, t); runG(2.6 + 0.8 * b, 0.045 + 0.02 * b); c.fov = lerp(80, 72, ss((t - 100) / 2)) + 8 * b; c.act = 1 + 0.4 * b;
+      if (t > 115 && t < 118) c.yaw += PI * 0.85 * bell((t - 115) / 3); break; }
     case 'hurdle': { const d = t - nearest(s.ev, t); runG(); c.y += 0.72 * bell((d + 0.32) / 0.7) - 0.14 * bell((d + 0.55) / 0.25) - 0.12 * bell((d - 0.38) / 0.28); c.pitch += -0.16 * bell((d + 0.95) / 0.85); break; }
     case 'highknee': runG(3.2, 0.075); c.fov = 72; c.act = 1.3; break;
-    case 'frontkick': {
-      runG(2.8, 0.05);
-      const k = (t - s.t0r) / s.period, p = frac(k), on = t > s.t0r && k < s.reps;
-      if (on) { c.yaw += -0.32 * bell((p - 0.1) / 0.8); c.pitch += -0.1 * bell((p - 0.3) / 0.4); c.shake = 0.8 * bell((p - 0.48) / 0.16); c.leg = { kind: 'front', p }; }
-      if (t < 172.5) c.fov = 74 - 10 * bell((t - 170) / 2.5);
+    case 'sprint': {
+      // 全力ダッシュ：振り返ると、すぐ後ろに → もう一度振り返ると、いない → 前の路地から飛び出してくる
+      const b = ss((t - 170) / 1.6) * (1 - ss((t - 188.4) / 1.2));
+      runG(2.8 + 0.8 * b, 0.05 + 0.02 * b); c.fov = 72 + 9 * b; c.act = 1 + 0.5 * b; c.roll += 0.012 * b * Math.sin(t * PI * 3.6);
+      if (t > 175 && t < 178) c.yaw += PI * 0.88 * bell((t - 175) / 3);
+      if (t > 182 && t < 185.5) c.yaw += PI * 0.9 * bell((t - 182) / 3.5);
+      if (t > 188.3) { c.yaw += 0.32 * bell((t - 188.3) / 2.2); c.shake = 0.7 * bell((t - 188.4) / 0.5); c.fov -= 8 * ss((t - 188.4) / 0.6); }
       break;
     }
     case 'punch': {
@@ -331,7 +335,7 @@ function roofCam(t, s, c) {
   if (s.type === 'dodge') {
     let x = 0; s.ev.forEach((e, i) => { const target = i % 2 === 0 ? -1.3 : 1.3; if (t > e - 0.3) x = lerp(x, target, ss((t - e + 0.3) / 0.5)); });
     c.x = t > s.t1 - 1.5 ? lerp(x, 0, ss((t - s.t1 + 1.5) / 1.2)) : x;
-    const d = t - nearest(s.ev, t); runG(); c.y += 0.32 * bell((d + 0.3) / 0.6); c.roll += -0.06 * Math.sign(c.x || 1) * bell((d + 0.3) / 0.7);
+    const d = t - nearest(s.ev, t); runG(); c.y += 0.1 * bell((d + 0.3) / 0.45); c.roll += -0.045 * Math.sign(c.x || 1) * bell((d + 0.3) / 0.6);
     if (t > 410 && t < 413) c.yaw += PI * 0.88 * bell((t - 410) / 3);
   }
   if (s.type === 'sidekick') {
@@ -341,12 +345,16 @@ function roofCam(t, s, c) {
     if (t > 428 && t < 447.5) { const ph = (t - 428) * 1.6; c.x += 0.16 * Math.abs(Math.sin(ph * PI)); c.shake = 0.3 + 0.4 * Math.abs(Math.sin(ph * PI)); c.roll += 0.05 * Math.sin(ph * PI); c.leg = { kind: 'side', p: frac(ph / 2 + 0.25) }; }
     if (t > 447.5) c.shake = 1.2 * bell((t - 447.5) / 0.6);
   }
-  if (s.type === 'twistend') {
-    const u = ss((t - 450) / 4.5), D = G_DOOR, x0 = D.x - 1.35;
-    c.x = lerp(x0, 0, u); c.z = lerp(D.z, G_EDGE + 1.1, u); c.y = HGT[4] + 1.62; c.yaw = angLerp(yawTo(1, 0), 0, ss((t - 450.2) / 1.5));
-    gait(c, t, 1.8, 0.035 * (1 - ss((t - 454) / 1))); c.act = 0.4;
-    c.pitch = 0.02 - 0.06 * bell((t - 454.5) / 3);
-    if (t > 457.6) { c.yaw = lerp(0, PI, ss((t - 457.6) / 1.1)); c.fov = 72 - 8 * ss((t - 458.2) / 0.6); c.shake = 1.0 * ss((t - 458.6) / 0.2); }
+  if (s.type === 'safe' || s.type === 'success' || s.type === 'cooldown') {
+    // 扉は閉じたまま。屋上の端まで歩き、夜明けを見る → そのままクールダウン
+    const u = ss((t - 450) / 5.5), D = G_DOOR, x0 = D.x - 1.35;
+    c.x = lerp(x0, 0, u); c.z = lerp(D.z, G_EDGE + 1.3, u); c.y = HGT[4] + 1.62; c.yaw = angLerp(yawTo(1, 0), 0, ss((t - 450.2) / 1.8));
+    gait(c, t, 1.7, 0.035 * (1 - ss((t - 455) / 1))); c.act = 0.4;
+    c.pitch = 0.02 + 0.05 * ss((t - 456) / 3) - 0.04 * ss((t - 463) / 3);
+    c.y += 0.012 * Math.sin(t * 1.4) * ss((t - 456) / 2);            // 大きく息をつく
+    c.fov = 72 - 4 * ss((t - 458) / 4);
+    if (s.type === 'cooldown') { const p = frac((t - s.t0r) / s.period), on = t > s.t0r && t < s.t0r + s.reps * s.period;
+      const fold = on ? ss(p / 0.35) * (1 - ss((p - 0.75) / 0.25)) : 0; c.pitch -= 1.05 * fold; c.y -= 0.55 * fold; c.z += 0.12 * fold; }
   }
 }
 
@@ -385,14 +393,16 @@ export function clerkState(t) {
     }
     if (t < 170) return o;
     if (t < 190.3) {
-      o.y = groundB(cam.z);
-      if (t < 172.5) { o.mode = 'stand'; o.z = zAtB(175); o.x = 0.2; o.yaw = face(cam.x - o.x, cam.z - o.z); o.y = groundB(o.z); o.headTilt = 0.4; o.visible = t > 170; return o; }
-      // 斜め前に回り込んで、つかもうとしてくる → キックで突き飛ばされる
-      const sk = seg1('frontkick'), k = (t - sk.t0r) / sk.period, p = frac(k);
-      const knock = k < sk.reps ? ss((p - 0.48) / 0.12) * (1 - ss((p - 0.62) / 0.35)) : 0;
-      o.visible = true; o.mode = 'run'; o.ph = t * 2.6; o.x = cam.x - 0.75 - knock * 0.9; o.z = cam.z - 1.35 - knock * 1.2; o.yaw = PI + 0.75; o.reach = 0.7 + 0.3 * Math.sin(t * 3); o.lean = 0.2 - 0.5 * knock;
-      if (t < 174) { const u = ss((t - 172.5) / 1.5); o.z = lerp(zAtB(175), o.z, u); o.x = lerp(0.2, o.x, u); }
-      o.y = groundB(o.z); return o;
+      // 全力ダッシュ：すぐ後ろまで迫る → 横の路地へ消える → 前の路地から飛び出してつかみにくる
+      if (t < 182) {
+        const gap = lin([[170, 18], [175, 7], [178, 5], [182, 4.5]], t);
+        o.visible = t > 170.4 && t < 181.2; o.mode = 'run'; o.ph = t * 2.6; o.z = cam.z + gap; o.x = 0.3 * Math.sin(t * 0.4) - 4.5 * ss((t - 179.4) / 1.6); o.yaw = PI - 0.9 * ss((t - 179.4) / 1); o.y = groundB(o.z); o.lean = 0.1; return o;
+      }
+      if (t < 188.3) return o;
+      const u = ss((t - 188.3) / 1.3);
+      o.visible = true; o.mode = 'run'; o.ph = t * 2.6; o.z = Z_GRAB - 1.2; o.x = lerp(-4.2, 0.1, u); o.y = groundB(o.z);
+      o.yaw = Math.atan2(cam.x - o.x, cam.z - o.z); o.reach = 0.4 + 0.5 * u; o.lean = 0.25; o.headTilt = 0.3;
+      return o;
     }
     if (t < 212) {
       // 正面からつかむ → パンチで押し戻される → 倒れる
@@ -409,7 +419,6 @@ export function clerkState(t) {
     const tt = s.type === 'rewind' ? t - REWIND.b + 222 : t; o.visible = tt > 214;
     o.mode = 'walk'; o.ph = tt * 1.2; o.x = 0.5; o.z = lerp(9, 2.2, ss((tt - 214) / 9)); o.yaw = PI; o.headTilt = 0.25; return o;
   }
-  if (s.type === 'cooldown') { o.visible = true; const k = STORE.counter; o.x = k.x + 0.5; o.z = k.z; o.yaw = face(cam.x - o.x, cam.z - o.z); o.headTilt = 0.3; return o; }
   if (s.set === 'C') {
     o.visible = t > 234.5; o.mode = 'walk'; o.ph = t * 1.1; o.z = -4.7; o.x = lerp(-4.5, 0.0, ss((t - 234.5) / 8)); o.yaw = PI / 2; o.headTilt = 0.15;
     if (t > 242.5) { o.mode = 'stand'; o.yaw = lerp(PI / 2, 0, ss((t - 242.6) / 1.4)); o.headTilt = 0.15 + 0.5 * ss((t - 243.6) / 1); }
@@ -442,7 +451,6 @@ export function clerkState(t) {
       return o;
     }
     if (s.type === 'sidekick') { o.visible = t > 426.5 && t < 447.6; o.mode = 'reach'; o.x = G_DOOR.x + 0.1; o.z = G_DOOR.z + 0.1; o.y = HGT[4]; o.yaw = -PI / 2; o.reach = 1; o.lean = 0.25; o.headTilt = 0.3; return o; }
-    if (s.type === 'twistend') { o.visible = t > 457.6; o.mode = 'stand'; o.x = cam.x; o.z = cam.z + 0.62; o.y = HGT[4]; o.yaw = PI; o.headTilt = 0.45; o.lean = 0.3; o.reach = 0.3; return o; }
   }
   return o;
 }

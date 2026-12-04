@@ -218,6 +218,30 @@ export function nightSky() {
   const t = tex(c, { wrap: false }); t.mapping = THREE.EquirectangularReflectionMapping; return t;
 }
 
+// 夜明けの空：u = 0（夜）→ 1（日の出）。正距円筒図法、-z（屋上の先）の地平線に太陽。
+let DAWN = null;
+export function dawnSky(u) {
+  if (!DAWN) { const c = canvas(2048, 1024); const t = tex(c, { wrap: false }); t.mapping = THREE.EquirectangularReflectionMapping; const R = rng(5), st = [];
+    for (let i = 0; i < 1800; i++) st.push([R.r(0, 2048), R.r(0, 480), R.r(0.2, 0.9)]); DAWN = { c, g: c.getContext('2d'), t, st }; }
+  const { c, g, t, st } = DAWN, W = 2048, H = 1024, hz = H / 2, sx = W * 0.25;
+  const mixc = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',')})`;
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, mixc([2, 3, 10], [40, 70, 130], u)); gr.addColorStop(0.3, mixc([10, 18, 48], [110, 130, 175], u));
+  gr.addColorStop(0.46, mixc([22, 30, 64], [235, 170, 140], u)); gr.addColorStop(0.5, mixc([26, 34, 68], [255, 196, 140], u));
+  gr.addColorStop(0.56, mixc([12, 14, 26], [120, 96, 104], u)); gr.addColorStop(1, mixc([10, 12, 24], [50, 48, 60], u));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  for (const [x, y, a] of st) { g.fillStyle = `rgba(255,255,255,${a * (1 - y / 500) * (1 - ss(u / 0.6))})`; g.fillRect(x, y, 1.4, 1.4); }
+  // 朝焼けの光（太陽の方向に広がる）
+  for (const [r, a] of [[900, 0.55], [420, 0.7], [160, 0.9]]) { const rg = g.createRadialGradient(sx, hz, 0, sx, hz, r); rg.addColorStop(0, `rgba(255,${180 + (r < 200 ? 60 : 0)},${110 + (r < 200 ? 90 : 0)},${a * u})`); rg.addColorStop(1, 'rgba(255,150,90,0)'); g.save(); g.translate(sx, hz); g.scale(1, 0.42); g.translate(-sx, -hz); g.fillStyle = rg; g.fillRect(sx - r, hz - r, 2 * r, 2 * r); g.restore(); }
+  // 横にたなびく雲
+  const R = rng(9); for (let i = 0; i < 40; i++) { const x = R.r(0, W), y = R.r(hz - 150, hz - 20), w = R.r(120, 520), h = R.r(6, 22), near = 1 - Math.min(1, Math.abs(x - sx) / 700);
+    g.fillStyle = `rgba(${Math.round(70 + 185 * u * (0.5 + 0.5 * near))},${Math.round(60 + 110 * u * (0.4 + 0.6 * near))},${Math.round(80 + 60 * u)},${0.25 + 0.35 * u})`; g.beginPath(); g.ellipse(x, y, w / 2, h / 2, 0, 0, PI * 2); g.fill(); }
+  // 太陽（地平線から少しだけ顔を出す）
+  const sy = hz + 26 - 60 * ss((u - 0.55) / 0.45);
+  if (u > 0.5) { g.save(); g.beginPath(); g.rect(0, 0, W, hz + 4); g.clip(); g.fillStyle = `rgba(255,240,210,${ss((u - 0.5) / 0.3)})`; g.beginPath(); g.arc(sx, sy, 22, 0, PI * 2); g.fill(); g.restore(); }
+  t.needsUpdate = true; return t;
+}
+
 // 廃電車の側面（汚れ・錆・窓・ドア）
 export function trainSide() {
   const R = rng(77), W = 1024, H = 256, c = canvas(W, H), g = c.getContext('2d');

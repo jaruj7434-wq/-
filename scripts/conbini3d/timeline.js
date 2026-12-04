@@ -1,4 +1,4 @@
-// 深夜2時のコンビニから逃げろ v3：全体タイムライン（8:15・横型）
+// 深夜2時のコンビニから逃げろ v4：全体タイムライン（8:15・横型）
 // 走るのが基本。店→外→店は映像を切らずにドアを抜ける。
 // set = 舞台（A 店内（最初の店）/ A2 店内（戻ってきた店）/ B 外の道 / C 倉庫 / D 冷蔵室 / G 非常階段〜屋上 / Z 黒）
 // A・A2・B は同じ空間につながっている（店のガラスごしに外が見え、ドアをそのまま抜けられる）。
@@ -10,14 +10,14 @@ export const SEGS = [
   { t0: 0,     t1: 14,    type: 'intro',     set: 'A' },                                     // 深夜2時、店に入る
   { t0: 14,    t1: 29,    type: 'march',     set: 'A', label: 'その場足踏み' },               // 店員に見られながら、ウォームアップ
   { t0: 29,    t1: 31,    type: 'escape',    set: 'A' },                                     // 自動ドアを抜けて、そのまま外へ
-  { t0: 31,    t1: 60,    type: 'skater',    set: 'B', label: 'スケータージャンプ', ev: ev(33.5, 58.5, 2.5) },
+  { t0: 31,    t1: 60,    type: 'skater',    set: 'B', label: 'サイドステップ', ev: ev(33.5, 58.5, 2.5) }   // 走りながら、近づいた障害物を横によける,
   { t0: 60,    t1: 70,    type: 'tuck',      set: 'B', label: 'タックジャンプ', ev: [62, 64.5, 67, 69.4] },
   { t0: 70,    t1: 80,    type: 'weave',     set: 'B', label: 'スクワット', ev: [72, 74.5, 77, 79.2] },
   { t0: 80,    t1: 100,   type: 'dash',      set: 'B', label: '全力ダッシュ' },
-  { t0: 100,   t1: 130,   type: 'buttkick',  set: 'B', label: 'バットキック' },
+  { t0: 100,   t1: 130,   type: 'interval',  set: 'B', label: 'インターバル走', bursts: [[103, 106.5], [109.5, 113], [119, 122.5], [125.5, 129]] },
   { t0: 130,   t1: 145,   type: 'hurdle',    set: 'B', label: 'ジャンプ', ev: [132.2, 134.7, 137.2, 139.7, 142.2, 144.4] },
   { t0: 145,   t1: 170,   type: 'highknee',  set: 'B', label: 'もも上げ' },
-  { t0: 170,   t1: 190,   type: 'frontkick', set: 'B', label: 'フロントキック', reps: 7, period: 2.5, t0r: 172 },
+  { t0: 170,   t1: 190,   type: 'sprint',    set: 'B', label: '全力ダッシュ' },                 // 後ろから迫る → 消える → 前から現れる
   { t0: 190,   t1: 210,   type: 'punch',     set: 'B', label: 'パンチ連打', gauge: [192.5, 207.5] },
   { t0: 210,   t1: 225,   type: 'jog',       set: 'A2', label: 'その場ランニング' },
   { t0: 225,   t1: 249,   type: 'calf',      set: 'C', label: 'カーフレイズ', hold: [228, 247] },
@@ -27,11 +27,11 @@ export const SEGS = [
   { t0: 305,   t1: 335,   type: 'stairs',    set: 'G', label: 'もも上げ（階段）' },
   { t0: 335,   t1: 365,   type: 'star',      set: 'G', label: 'またぎ越え', ev: ev(338, 363, 2.5) },
   { t0: 365,   t1: 395,   type: 'gap',       set: 'G', label: 'スクワットジャンプ', ev: [369.5, 376.5, 383.5, 390.5] },
-  { t0: 395,   t1: 425,   type: 'dodge',     set: 'G', label: 'スケータージャンプ', ev: ev(397.5, 422.5, 2.5) },
+  { t0: 395,   t1: 425,   type: 'dodge',     set: 'G', label: 'サイドステップ', ev: ev(397.5, 422.5, 2.5) },
   { t0: 425,   t1: 450,   type: 'sidekick',  set: 'G', label: 'サイドキック', gauge: [428, 447.5] },
-  { t0: 450,   t1: 461,   type: 'twistend',  set: 'G' },                                     // 逃げ切った…？ → 後ろに
-  { t0: 461,   t1: 466,   type: 'fail',      set: 'Z' },                                     // 逃走失敗。
-  { t0: 466,   t1: 495,   type: 'cooldown',  set: 'A2', label: '前屈ストレッチ', reps: 5, period: 5, t0r: 467 },
+  { t0: 450,   t1: 461,   type: 'safe',      set: 'G' },                                     // 扉は閉じたまま。夜が明けていく
+  { t0: 461,   t1: 466,   type: 'success',   set: 'G' },                                     // 逃走成功！
+  { t0: 466,   t1: 495,   type: 'cooldown',  set: 'G', label: '前屈ストレッチ', reps: 5, period: 5, t0r: 467 },
 ];
 
 // 回数を数える種目の各回の開始時刻

@@ -40,25 +40,33 @@ function head(ctx, s, x, y, size, age, { fill = WHITE, sp = 0.06 } = {}) {
 const accent = (ctx, x, y, u, a = 1) => { ctx.save(); ctx.globalAlpha *= a; ctx.fillStyle = RED; ctx.fillRect(x - 30 * u, y, 60 * u, 3 * u); ctx.restore(); };
 
 // ---------- 線画の人形 ----------
-function lineFigure(ctx, pose, gx, gy, sc, col, lw) {
+function lineFigure(ctx, pose, gx, gy, sc, col, lw, ghost = 0) {
+  // 太さのある体（手前は明るく、奥は暗く）＋関節の点。ghost > 0 は残像（輪郭なし・半透明）
   const J = joints(pose), pts = [J.pl, J.sc, J.head, ...J.ln, ...J.lf, ...J.an, ...J.af];
   const minY = Math.min(...pts.map((q) => q.y));
   const cx = pose.front ? 0 : (J.pl.x + J.sc.x + J.ln[2].x + J.lf[2].x) / 4;
   const lift = Math.max(0, pose.lift || 0), sh = pose.shift || 0;
   const X = (q) => gx + (q.x - cx + sh) * sc, Y = (q) => gy - (q.y - minY + lift) * sc;
-  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = lw * 3;
-  const poly = (a, al = 1) => { ctx.globalAlpha = al; ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[0])); a.slice(1).forEach((q) => ctx.lineTo(X(q), Y(q))); ctx.stroke(); };
-  const far = J.front ? 1 : 0.45;
-  poly(J.lf, far); poly(J.af, far);
-  if (J.front) { poly([J.an[0], J.af[0]]); poly([J.ln[0], J.lf[0]]); }
-  poly([J.pl, J.sc]);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const dark = (c, k) => { const n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`; };
+  const seg = (a, w, c) => { ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[0])); a.slice(1).forEach((q) => ctx.lineTo(X(q), Y(q))); if (!ghost) { ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = w + lw * 1.4; ctx.stroke(); } ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
+  if (ghost) ctx.globalAlpha *= ghost;
+  // 床の影
+  if (!ghost) { ctx.save(); ctx.globalAlpha *= 0.45 * (1 - Math.min(1, lift * 1.5)); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(gx + sh * sc, gy + 0.03 * sc, 0.38 * sc, 0.06 * sc, 0, 0, PI * 2); ctx.fill(); ctx.restore(); }
+  const farC = J.front ? col : dark(col, 0.55), limbW = lw * 2.6;
+  seg(J.lf, limbW, farC); seg(J.af, limbW * 0.85, farC);
+  if (J.front) { seg([J.an[0], J.af[0]], limbW * 1.3, col); seg([J.ln[0], J.lf[0]], limbW * 1.2, col); }
+  seg([J.pl, J.sc], lw * 4.2, col);
   const dx = J.head.x - J.sc.x, dy = J.head.y - J.sc.y, n = Math.hypot(dx, dy) || 1;
-  poly([J.sc, { x: J.head.x - dx / n * 0.11, y: J.head.y - dy / n * 0.11 }]);
-  ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), 0.11 * sc, 0, PI * 2); ctx.stroke();
-  poly(J.ln); poly(J.an);
+  seg([J.sc, { x: J.head.x - dx / n * 0.11, y: J.head.y - dy / n * 0.11 }], lw * 1.8, col);
+  ctx.beginPath(); ctx.arc(X(J.head), Y(J.head), 0.105 * sc, 0, PI * 2); if (!ghost) { ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = lw * 1.4; ctx.stroke(); } ctx.fillStyle = col; ctx.fill();
+  seg(J.ln, limbW, col); seg(J.an, limbW * 0.85, col);
+  // 関節（膝・肘・足先・手先）
+  if (!ghost) { ctx.fillStyle = 'rgba(20,20,20,0.85)'; for (const q of [J.ln[1], J.an[1], J.lf[1], J.af[1]]) { ctx.beginPath(); ctx.arc(X(q), Y(q), lw * 0.75, 0, PI * 2); ctx.fill(); } }
   // 床の線
-  ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.moveTo(gx - 0.5 * sc, gy + 0.03 * sc); ctx.lineTo(gx + 0.5 * sc, gy + 0.03 * sc); ctx.stroke();
+  if (!ghost) { ctx.globalAlpha *= 0.35; ctx.strokeStyle = col; ctx.lineWidth = lw * 0.6; ctx.beginPath(); ctx.moveTo(gx - 0.55 * sc, gy + 0.03 * sc); ctx.lineTo(gx + 0.55 * sc, gy + 0.03 * sc); ctx.stroke(); }
   ctx.restore();
+  if (ghost) return;
   const arrow = (ax, ay, dx2, dy2) => { ctx.save(); ctx.translate(ax, ay); ctx.rotate(Math.atan2(dy2, dx2)); ctx.strokeStyle = GOLD; ctx.lineWidth = lw; ctx.globalAlpha = 0.9;
     ctx.beginPath(); ctx.moveTo(-0.25 * sc, 0); ctx.lineTo(0.25 * sc, 0); ctx.moveTo(0.12 * sc, -0.1 * sc); ctx.lineTo(0.25 * sc, 0); ctx.lineTo(0.12 * sc, 0.1 * sc); ctx.stroke(); ctx.restore(); };
   if (pose.arrow) arrow(gx + pose.arrow * 0.85 * sc, gy - 0.9 * sc, pose.arrow, 0);
@@ -67,18 +75,18 @@ function lineFigure(ctx, pose, gx, gy, sc, col, lw) {
 
 // ---------- ことば ----------
 export const LABEL = {
-  march: ['その場足踏み', '腕を振って、膝を軽く上げる'], skater: ['スケータージャンプ', '合図の方へ、片足で跳び移る'], tuck: ['タックジャンプ', '膝を胸まで、引き寄せて跳ぶ'],
-  weave: ['スクワット', 'お尻を引いて、頭を下げる'], dash: ['全力ダッシュ', 'その場で、腕を大きく速く振る'], buttkick: ['バットキック', 'かかとで、お尻を蹴るように走る'],
-  hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'], frontkick: ['フロントキック', '膝を上げて、前へ蹴り出す'],
+  march: ['その場足踏み', '腕を振って、膝を軽く上げる'], skater: ['サイドステップ', '走りながら、合図の方へ横に一歩'], tuck: ['タックジャンプ', '膝を胸まで、引き寄せて跳ぶ'],
+  weave: ['スクワット', 'お尻を引いて、頭を下げる'], dash: ['全力ダッシュ', 'その場で、腕を大きく速く振る'], interval: ['インターバル走', '合図で加速、あとは軽く走る'],
+  hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'], sprint: ['全力ダッシュ', '腕を大きく、最速で振る'],
   punch: ['パンチ連打', '左右交互に、まっすぐ速く'], jog: ['その場ランニング', '腕を振って、その場で走る'], calf: ['カーフレイズ', 'つま先立ちで、キープ'],
   airchair: ['空気椅子', '膝を90度に曲げて、動かない'], combo: ['ワンツー＋ハイキック', 'ジャブ、ストレート、ハイキック'], stairs: ['もも上げ', '階段を、膝を高く駆け上がる'],
-  star: ['またぎ越え', '膝を高く上げて、横から回す'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['スケータージャンプ', '合図の方へ、片足で跳び移る'],
+  star: ['またぎ越え', '膝を高く上げて、横から回す'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['サイドステップ', '走りながら、合図の方へ横に一歩'],
   sidekick: ['サイドキック', '横へ、かかとで蹴り出す'], cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
 };
-const SIG = { march: 'marchA', skater: 'skate', tuck: 'tuck', weave: 'sjDown', dash: 'runB', buttkick: 'bkA', hurdle: 'hop', highknee: 'knee', frontkick: 'kick', punch: 'punchA',
-  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'skate', sidekick: 'skick', cooldown: 'fold' };
+const SIG = { march: 'marchA', skater: 'fRun', tuck: 'tuck', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', sprint: 'sprint', punch: 'punchA',
+  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'fRun', sidekick: 'skick', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
-const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, frontkick: ORANGE, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
+const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, sprint: RED, interval: GOLD, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
 const CHAPTER = { A: '深夜2時、コンビニ', A2: 'NIGHT MART', B: '夜の街', C: 'STAFF ONLY', D: '冷蔵室', G: '非常階段 ― 屋上', Z: '' };
 export const sideDir = (i) => (i % 2 === 0 ? -1 : 1);
 
@@ -100,7 +108,7 @@ cue(18.5, 26.4, '足踏みで、ウォームアップ', '……店員に、ず�
 cue(26.4, 29, '……動いた', '', 'rv');
 danger(29, 31.3, '逃げろ');
 // --- 住宅街 ---
-cue(31.3, 33, '走れ', '障害物を、左右に跳んでよけろ', 'rv');
+cue(31.3, 33, '走れ', '障害物が来たら、横にステップでよけろ', 'rv');
 cue(50.6, 53.4, '……まだ、追ってくる', '', 'rv');
 seg1('skater').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 cue(60, 61.1, '工事中だ', 'バリケードを、跳び越えろ', 'rv');
@@ -111,16 +119,21 @@ cue(80, 82.6, '路地だ', '全力で、走り抜けろ', 'rv');
 cue(82.6, 91, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 100 });
 cue(91, 93.6, '……足音が、近い', '', 'rv');
 cue(93.6, 100, 'もっと速く', '', 'seg', { remain: 100 });
-cue(100, 102.6, '大通りに出た', 'かかとで、お尻を蹴れ', 'rv');
-cue(102.6, 115, 'バットキック', 'テンポを落とすな', 'seg', { remain: 130 });
+cue(100, 102.6, '大通りに出た', '足音が近づいたら、加速', 'rv');
+seg1('interval').bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '足音が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.6, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
 cue(115, 118, '……引き離した？', '', 'rv');
-cue(118, 130, 'バットキック', '止まるな', 'seg', { remain: 130 });
+cue(102.6, 130, 'インターバル走', '軽く走って、合図で加速', 'seg', { remain: 130 });
 cue(130, 131.4, '道をふさがれている', '跳び越えろ', 'rv');
 seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e + 0.3, '猫！？', '跳べ'); else cue(e - 0.9, e + 0.3, '跳べ', '', 'ev'); });
 cue(145, 148, '急な、上り坂', '膝を高く、駆け上がれ', 'rv');
 cue(148, 170, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 170 });
-danger(170, 172.4, '……先回りされた');
-repTimes(seg1('frontkick')).forEach((r) => cue(r + 0.55, r + 1.6, '蹴れ', '', 'ev'));
+danger(170, 172.6, '真後ろに、いる', '全力で、走れ！');
+cue(172.6, 175, '全力ダッシュ', '腕を大きく、最速で振れ', 'seg', { remain: 190 });
+cue(175, 178, '……すぐ後ろだ', '', 'rv');
+cue(178, 182, '全力ダッシュ', '止まるな', 'seg', { remain: 190 });
+cue(182.8, 185.6, '……いない？', '', 'rv');
+cue(185.6, 188.3, '全力ダッシュ', 'このまま、走り抜けろ', 'seg', { remain: 190 });
+danger(188.3, 190.3, '先回りされた！');
 danger(190.3, 192.5, 'つかまれた！');
 cue(207.5, 210, '今だ、逃げろ', '', 'rv');
 // --- 店内（分かれ道） ---
@@ -148,14 +161,15 @@ cue(335.2, 337.5, '屋上だ', '配管を、またいで進め', 'rv');
 seg1('star').ev.forEach((e, i) => cue(e - 0.9, e + 0.3, 'またげ', i % 2 ? '左足で' : '右足で', 'ev'));
 cue(365, 367.5, 'ビルの隙間だ', '深くしゃがんで、跳べ', 'rv');
 seg1('gap').ev.forEach((e) => { cue(e - 1.4, e - 0.4, 'しゃがんで…', '', 'ev'); cue(e - 0.4, e + 0.4, '跳べ！', '', 'ev'); });
-cue(395, 396.8, '室外機だ', '左右に、よけろ', 'rv');
+cue(395, 396.8, '室外機だ', '走りながら、横にステップ', 'rv');
 seg1('dodge').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 cue(410.3, 412.8, '……まだ、来る', '', 'rv');
 cue(425, 428, '階段から、来る', '扉を、蹴り閉めろ', 'rv');
 cue(447.5, 450, '閉まった', '', 'rv');
-cue(451, 456, '……逃げ切った？', '', 'rv');
-say(457.4, 459.2, '『いらっしゃいませ』');
-cue(466.5, 476, '前屈で、クールダウン', '息を吐きながら、ゆっくり', 'seg', { remain: 476 });
+say(448.2, 450.6, '……ドン、ドン');
+cue(451, 455, '……静かになった', '', 'rv');
+cue(456, 460.5, '夜が、明ける', '', 'rv');
+cue(466.5, 476, '朝日を見ながら、クールダウン', '前屈で、息を吐きながらゆっくり', 'seg', { remain: 476 });
 // 種目ごとのほめ言葉
 const PRAISE = ['いいぞ', 'その調子', 'よし', '完璧だ'];
 let pi = 0;
@@ -195,7 +209,9 @@ function coach(ctx, t, s, u, H) {
   ctx.strokeStyle = 'rgba(243,241,234,0.4)'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.moveTo(x0, H - 360 * u); ctx.lineTo(x0, H - 56 * u); ctx.stroke();
   if (mode === 'next') txt(ctx, '次は', x0 + 32 * u, H - 336 * u, 22 * u, { align: 'left', sp: 0.2, alpha: 0.85 });
   const pose = mode === 'next' ? { ...POSE[SIG[ty]] } : poseFor(ty, seg, t, sideDir);
-  lineFigure(ctx, pose, x0 + 140 * u, H - 150 * u, (ty === 'cooldown' ? 120 : 140) * u, col, 4 * u);
+  const fsc = (ty === 'cooldown' ? 135 : 165) * u;
+  if (mode === 'now') for (const [dt, al] of [[0.16, 0.16], [0.08, 0.28]]) lineFigure(ctx, poseFor(ty, seg, t - dt, sideDir), x0 + 150 * u, H - 150 * u, fsc, col, 4 * u, al);
+  lineFigure(ctx, pose, x0 + 150 * u, H - 150 * u, fsc, col, 4 * u);
   txt(ctx, LABEL[ty][0], x0 + 34 * u, H - 104 * u, 38 * u, { w: 800, align: 'left', fill: col, sp: 0.1 });
   if (mode === 'now') txt(ctx, LABEL[ty][1], x0 + 36 * u, H - 64 * u, 23 * u, { align: 'left', sp: 0.08, alpha: 0.85 });
   ctx.restore();
@@ -319,7 +335,7 @@ function sideGuide(ctx, t, s, u, W, H) {
   ctx.fillStyle = 'rgba(250,248,240,0.95)'; ctx.beginPath(); ctx.arc(cx, y, 20 * u, 0, PI * 2); ctx.fill();
   ctx.strokeStyle = MINT; ctx.lineWidth = 3 * u; ctx.beginPath(); ctx.arc(cx, y, 28 * u, 0, PI * 2); ctx.stroke();
   ctx.restore();
-  txt(ctx, '片足で、跳び移れ', x1, y + 50 * u, 26 * u, { sp: 0.12, alpha: a * 0.9 });
+  txt(ctx, '走りながら、横にステップ', x1, y + 50 * u, 26 * u, { sp: 0.12, alpha: a * 0.9 });
 }
 // カード
 function card(ctx, t, c, a, W, H, u) {
@@ -331,12 +347,15 @@ function card(ctx, t, c, a, W, H, u) {
   txt(ctx, c.sub, W / 2, H * 0.56, 32 * u, { sp: 0.14, alpha: ss((age - 0.4) / 0.6), maxW: W * 0.86 });
   ctx.restore();
 }
-// 逃走失敗
-function failUI(ctx, t, W, H, u) {
-  const a = ss((t - 461.4) / 0.8);
-  ctx.save(); ctx.globalAlpha = a; ctx.save(); ctx.shadowColor = 'rgba(255,0,0,0.6)'; ctx.shadowBlur = 30 * u; head(ctx, '逃走失敗。', W / 2, H * 0.44, 120 * u, t - 461.4, { fill: '#ff2a2a', sp: 0.1 }); ctx.restore();
-  txt(ctx, 'またのご来店を、お待ちしております。', W / 2, H * 0.56, 34 * u, { sp: 0.16, alpha: ss((t - 462.2) / 0.8) });
-  txt(ctx, 'チャンネル登録して、次回に備えよ。', W / 2, H * 0.63, 34 * u, { sp: 0.16, alpha: ss((t - 463.2) / 0.8) });
+// 逃走成功！
+function successUI(ctx, t, W, H, u) {
+  const a = Math.min(ss((t - 461.2) / 0.8), 1 - ss((t - 465.4) / 0.6));
+  ctx.save(); ctx.globalAlpha = a;
+  const vg = ctx.createLinearGradient(0, H * 0.3, 0, H * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.5, 'rgba(0,0,0,0.38)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  txt(ctx, 'ESCAPED', W / 2, H * 0.33, 28 * u, { sp: 0.5, alpha: 0.85 }); accent(ctx, W / 2, H * 0.37, u, ss((t - 461.5) / 0.5));
+  ctx.save(); ctx.shadowColor = 'rgba(255,190,90,0.7)'; ctx.shadowBlur = 40 * u; head(ctx, '逃走成功！', W / 2, H * 0.45, 132 * u, t - 461.2, { fill: GOLD, sp: 0.1 }); ctx.restore();
+  txt(ctx, '夜明けまで、逃げ切った。', W / 2, H * 0.57, 36 * u, { sp: 0.16, alpha: ss((t - 462.2) / 0.8) });
+  txt(ctx, `消費 ${KCAL_TOTAL.toFixed(0)} kcal ／ このあと、クールダウン`, W / 2, H * 0.63, 28 * u, { sp: 0.14, alpha: 0.85 * ss((t - 463.0) / 0.8) });
   ctx.restore();
 }
 // リザルト＋クールダウン
@@ -360,15 +379,15 @@ function result(ctx, t, s, t0, W, H, u) {
     ctx.restore();
   });
   ctx.globalAlpha = a * ss((t - t0 - 6) / 0.8);
-  txt(ctx, '次こそ、逃げ切れ。', W / 2, H * 0.88, 44 * u, { w: 800, sp: 0.2 });
-  txt(ctx, 'チャンネル登録して、次回に備えよ。', W / 2, H * 0.94, 26 * u, { sp: 0.2, alpha: 0.85 });
+  txt(ctx, '夜明けまで、逃げ切った。おつかれさま。', W / 2, H * 0.88, 44 * u, { w: 800, sp: 0.2 });
+  txt(ctx, 'チャンネル登録して、次の夜に備えよ。', W / 2, H * 0.94, 26 * u, { sp: 0.2, alpha: 0.85 });
   ctx.restore();
 }
 
 // ---------- まとめて描く ----------
 export function drawUI(ctx, t, cam, W, H) {
   const u = H / 1080, s = segAt(t);
-  if (s.type === 'fail') { failUI(ctx, t, W, H, u); return; }
+  if (s.type === 'success') { successUI(ctx, t, W, H, u); return; }
   if (s.type === 'rewind' && t < REWIND.b) { rewindUI(ctx, t, W, H, u); return; }
   const ck = inCard(t), ca = ck ? Math.min(ss((t - ck.t0) / 0.3), ss((ck.t1 - t) / 0.5)) : 0;
   if (s.type === 'cooldown' && t > 476) { result(ctx, t, s, 476, W, H, u); coach(ctx, t, s, u, H); return; }

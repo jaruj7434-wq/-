@@ -27,7 +27,7 @@ async function openPage(browser, port, w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
   page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/${process.env.PAGE || 'index.html'}?w=${w}&h=${h}`);
+  await page.goto(`http://127.0.0.1:${port}/${process.env.PAGE || 'index.html'}${(process.env.PAGE || '').includes('?') ? '&' : '?'}w=${w}&h=${h}`);
   await page.waitForFunction(() => window.READY === true, null, { timeout: 900000 });
   return page;
 }

@@ -1,12 +1,13 @@
 // お手本の人形（線画）のポーズ ＋ 消費カロリー（METs法）＋ リザルトの集計
 import { SEGS, DUR, repTimes } from './timeline.js';
-import { ss, frac, clamp } from './lib.js';
+import { burstAt, zAtB, zAtG, STAIR } from './player.js';
+import { ss, frac, clamp, lerp } from './lib.js';
 
 export const BODY_KG = 60;
 const METS = {
-  intro: 2.0, march: 3.5, escape: 7, skater: 7.0, tuck: 8.0, weave: 5.0, dash: 9.0, buttkick: 7.5, hurdle: 8.0, highknee: 8.0,
-  frontkick: 6.5, punch: 7.0, jog: 7.0, calf: 2.8, rewind: 0, airchair: 4.0, combo: 7.5, stairs: 8.5, star: 6.0, gap: 8.0, dodge: 7.0,
-  sidekick: 6.5, twistend: 2.0, fail: 0, cooldown: 2.3,
+  intro: 2.0, march: 3.5, escape: 7, skater: 7.0, tuck: 8.0, weave: 5.0, dash: 9.0, interval: 8.0, hurdle: 8.0, highknee: 8.0,
+  sprint: 10.0, punch: 7.0, jog: 7.0, calf: 2.8, rewind: 0, airchair: 4.0, combo: 7.5, stairs: 8.5, star: 6.0, gap: 8.0, dodge: 7.0,
+  sidekick: 6.5, safe: 2.5, success: 1.8, cooldown: 2.3,
 };
 const rate = (type) => (METS[type] ?? 2) * BODY_KG * 1.05 / 3600;
 export function kcalAt(t) { let k = 0; for (const s of SEGS) { if (t <= s.t0) break; k += rate(s.type) * (Math.min(t, s.t1) - s.t0); } return k; }
@@ -14,11 +15,13 @@ export const KCAL_TOTAL = kcalAt(DUR);
 
 const cnt = (type) => SEGS.filter((s) => s.type === type).reduce((a, s) => a + (s.ev ? s.ev.length : s.reps || 0), 0);
 const sec = (type) => Math.round(SEGS.filter((s) => s.type === type).reduce((a, s) => a + (s.hold ? s.hold[1] - s.hold[0] : s.gauge ? s.gauge[1] - s.gauge[0] : s.t1 - s.t0), 0));
+// 走った距離（道＋階段＋屋上）
+const DIST = Math.round((zAtB(0) - zAtB(DUR)) + STAIR.n * Math.hypot(STAIR.run, STAIR.rise) * 1.2 + (zAtG(335) - zAtG(DUR)) + 40);
 export function stats() {
   return [
-    ['その場足踏み', `${sec('march')} 秒`], ['スケータージャンプ', `${cnt('skater') + cnt('dodge')} 回`], ['タックジャンプ', `${cnt('tuck')} 回`],
-    ['スクワット', `${cnt('weave')} 回`], ['全力ダッシュ', `${sec('dash')} 秒`], ['バットキック', `${sec('buttkick')} 秒`],
-    ['ジャンプ', `${cnt('hurdle')} 回`], ['もも上げ', `${sec('highknee') + sec('stairs')} 秒`], ['フロントキック', `${cnt('frontkick')} 回`],
+    ['その場足踏み', `${sec('march')} 秒`], ['サイドステップ', `${cnt('skater') + cnt('dodge')} 回`], ['タックジャンプ', `${cnt('tuck')} 回`],
+    ['スクワット', `${cnt('weave')} 回`], ['全力ダッシュ', `${sec('dash') + sec('sprint')} 秒`], ['インターバル走', `${sec('interval')} 秒`],
+    ['ジャンプ', `${cnt('hurdle')} 回`], ['もも上げ', `${sec('highknee') + sec('stairs')} 秒`], ['逃げ切った距離', `${DIST} m`],
     ['パンチ連打', `${sec('punch')} 秒`], ['その場ランニング', `${sec('jog')} 秒`], ['カーフレイズ', `${sec('calf')} 秒`],
     ['空気椅子', `${sec('airchair')} 秒`], ['ワンツー＋ハイキック', `${cnt('combo')} セット`], ['またぎ越え', `${cnt('star')} 回`],
     ['スクワットジャンプ', `${cnt('gap')} 回`], ['サイドキック', `${sec('sidekick')} 秒`], ['前屈ストレッチ', `${cnt('cooldown')} 回`],
@@ -95,6 +98,10 @@ export const POSE = {
   hkick: P(-30, [118, -4], [6, -4], [40, 120], [20, 115]),
   sjump: P(-2, [-2, 4], [-2, 4], [170, 0], [165, 0], 0.42),
   sjDown: P(38, [75, -115], [75, -115], [40, 20], [35, 20]),
+  // 4版：正面向きの走り（サイドステップ）・全力ダッシュ
+  fRun: F(0, [22, -75], [3, -4], [25, 85], [10, 60], 0.03),
+  fStep: F(0, [26, -10], [10, -40], [30, 70], [20, 70], 0.08),
+  sprint: P(20, [95, -110], [-35, -75], [-70, 105], [75, 95], 0.06),
 };
 const lerpArr = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
 export const blend = (A, B, w) => ({ tor: A.tor + (B.tor - A.tor) * w, ln: lerpArr(A.ln, B.ln, w), lf: lerpArr(A.lf, B.lf, w), an: lerpArr(A.an, B.an, w), af: lerpArr(A.af, B.af, w),
@@ -114,16 +121,19 @@ export function poseFor(type, s, t, sideDir = () => 1) {
   switch (type) {
     case 'march': return cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA));
     case 'skater': case 'dodge': {
-      const i = s.ev.indexOf(nearEv(s, t)), d = t - s.ev[i], dir = sideDir(i), p = dir > 0 ? POSE.skate : mirror(POSE.skate);
-      return { ...keys(d, [[-0.6, POSE.fStand], [-0.25, { ...POSE.fStand, lift: 0 }], [-0.05, { ...p, lift: 0.18, shift: dir * 0.2 }], [0.25, { ...p, shift: dir * 0.4 }], [0.8, { ...POSE.fStand, shift: dir * 0.4 }]]), arrow: Math.abs(d) < 0.5 ? dir : 0 };
+      // 走り続けながら、合図の方へ横に一歩（正面向き）
+      const i = s.ev.indexOf(nearEv(s, t)), d = t - s.ev[i], dir = sideDir(i), run = cyc(t, 1.4, POSE.fRun, mirror(POSE.fRun));
+      const st = dir > 0 ? POSE.fStep : mirror(POSE.fStep), w = clamp(1 - Math.abs(d + 0.1) / 0.45);
+      const prev = i > 0 ? sideDir(i - 1) * 0.35 : 0, sh = d < -0.3 ? prev : lerp(prev, dir * 0.35, ss((d + 0.3) / 0.4));
+      return { ...blend(run, st, ss(w)), shift: sh, arrow: d > -0.8 && d < 0.3 ? dir : 0 };
     }
     case 'tuck': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.7, POSE.stand], [-0.3, POSE.crouch], [-0.05, POSE.tuck], [0.2, POSE.tuck], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.4 && d < 0.1 ? 1 : 0 }; }
     case 'weave': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.8, POSE.stand], [-0.3, POSE.sjDown], [0.2, POSE.sjDown], [0.7, POSE.stand]]), vArrow: d > -0.7 && d < -0.1 ? -1 : 0 }; }
     case 'dash': return cyc(t, 1.7, POSE.runB, mirror(POSE.runB));
-    case 'buttkick': return cyc(t, 1.5, POSE.bkA, POSE.bkB);
+    case 'interval': { const b = burstAt(s, t); return cyc(t, 1.25 + 0.7 * b, blend(POSE.runB, POSE.sprint, b), mirror(blend(POSE.runB, POSE.sprint, b))); }
     case 'hurdle': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.7, POSE.stand], [-0.35, POSE.crouch], [-0.05, POSE.hop], [0.25, POSE.hop], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.4 && d < 0.1 ? 1 : 0 }; }
     case 'highknee': case 'stairs': return cyc(t, 1.6, POSE.knee, mirror(POSE.knee));
-    case 'frontkick': { const p = repPh(s, t); return keys(p, [[0.1, POSE.guard], [0.35, POSE.kickPrep], [0.5, POSE.kick], [0.65, POSE.kickPrep], [0.85, POSE.guard]]); }
+    case 'sprint': return cyc(t, 2.0, POSE.sprint, mirror(POSE.sprint));
     case 'punch': return cyc(t, 2.4, POSE.punchA, POSE.punchB);
     case 'jog': return cyc(t, 1.4, POSE.jogA, mirror(POSE.jogA));
     case 'calf': return { ...POSE.calf, lift: 0.07 + 0.005 * Math.sin(t * 9), vArrow: 1 };

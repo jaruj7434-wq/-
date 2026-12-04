@@ -16,3 +16,4 @@ node_modules
 
 # 生成した3Dモデル・UI画像
 *.glb
+scripts/conbini3d/assets/models

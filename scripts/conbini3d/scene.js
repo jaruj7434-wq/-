@@ -7,11 +7,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { DUR, REWIND, segAt, seg1, repTimes, COMBO_HITS } from './timeline.js';
 import { PI, ss, lerp, frac, clamp } from './lib.js';
 import { cameraState, toWorld, GROUP, zAtB, Z_MAIN, STAIR } from './player.js';
-import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos } from './sets.js';
-import { nightSky } from './textures.js';
+import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbModels } from './sets.js';
+import { loadClerkModel } from './clerk.js';
+import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
 
 const W = window.RW || 960, H = window.RH || 540;
@@ -71,6 +73,10 @@ class MotionBlurPass extends Pass {
   }
 }
 const mblur = new MotionBlurPass(); mblur.needsSwap = false; composer.addPass(mblur);
+// 接地・隅の陰影（アンビエントオクルージョン）：半分の解像度で計算して重ねる
+const AO = new URLSearchParams(location.search).get('ao') !== '0';
+const gtao = new GTAOPass(scene, camera, W, H); gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 }); gtao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 }); gtao.blendIntensity = 0.85;
+if (AO) composer.addPass(gtao);
 class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
 composer.addPass(new ClearDepthPass());
 const fpPass = new RenderPass(fpScene, camera); fpPass.clear = false; composer.addPass(fpPass);
@@ -114,10 +120,16 @@ const ENVS = {
   Z: { bg: 0x000000, fog: [0x000000, 1, 2], hemi: [0, 0, 0], env: 0, exp: 1, bloom: [0, 1], moon: 0, tint: [1, 1, 1], sat: 1 },
 };
 ENVS.A2 = ENVS.A;
+// 夜明け（屋上・逃走成功のあと）
+const DAWN = { fog: [0x8a7e88, 60, 900], hemi: [0xffd2b4, 0x3a3c48, 0.75], env: 0.9, exp: 1.0, bloom: [0.55, 0.82], moon: 2.6, tint: [1.06, 1.0, 0.94], sat: 1.0 };
+const dawnU = (t, cam) => (cam.set === 'G' ? ss((t - 451) / 15) : 0);
 const cA = new THREE.Color(), cB = new THREE.Color();
 const mixHex = (a, b, u) => cA.setHex(a).lerp(cB.setHex(b), u).getHex();
-function envParams(cam) {
+function envParams(cam, t) {
   const key = cam.set;
+  if (key === 'G') { const u = dawnU(t, cam), G = ENVS.G; if (u <= 0) return G;
+    return { bg: 'dawn', dawn: u, fog: [mixHex(G.fog[0], DAWN.fog[0], u), lerp(G.fog[1], DAWN.fog[1], u), lerp(G.fog[2], DAWN.fog[2], u)], hemi: [mixHex(G.hemi[0], DAWN.hemi[0], u), mixHex(G.hemi[1], DAWN.hemi[1], u), lerp(G.hemi[2], DAWN.hemi[2], u)],
+      env: lerp(G.env, DAWN.env, u), exp: lerp(G.exp, DAWN.exp, u), bloom: [lerp(G.bloom[0], DAWN.bloom[0], u), lerp(G.bloom[1], DAWN.bloom[1], u)], moon: lerp(G.moon, DAWN.moon, u), tint: G.tint.map((v, i) => lerp(v, DAWN.tint[i], u)), sat: lerp(G.sat, DAWN.sat, u) }; }
   if (GROUP[key] !== 'AB') return ENVS[key];
   const A = ENVS.A, B = ENVS.B, u = cam.inside;
   return { bg: u > 0.5 ? A.bg : 'sky', fog: [mixHex(B.fog[0], A.fog[0], u), lerp(B.fog[1], A.fog[1], u), lerp(B.fog[2], A.fog[2], u)], hemi: [mixHex(B.hemi[0], A.hemi[0], u), mixHex(B.hemi[1], A.hemi[1], u), lerp(B.hemi[2], A.hemi[2], u)],
@@ -128,13 +140,14 @@ async function loadEnv() { const pm = new THREE.PMREMGenerator(renderer); const 
 const tmpV = new THREE.Vector3();
 let GLIGHTS = {};
 function applyAtmo(e, cam) {
-  scene.background = e.bg === 'sky' ? sky : new THREE.Color(e.bg);
+  scene.background = e.bg === 'dawn' ? dawnSky(e.dawn) : e.bg === 'sky' ? sky : new THREE.Color(e.bg);
   scene.fog.color.setHex(e.fog[0]); scene.fog.near = e.fog[1]; scene.fog.far = e.fog[2];
   hemi.color.setHex(e.hemi[0]); hemi.groundColor.setHex(e.hemi[1]); hemi.intensity = e.hemi[2];
   renderer.toneMappingExposure = e.exp; bloom.strength = e.bloom[0]; bloom.threshold = e.bloom[1];
   grade.uniforms.uTint.value.set(...e.tint); grade.uniforms.uSat.value = e.sat;
   moon.intensity = e.moon; renderer.shadowMap.autoUpdate = e.moon > 0;
-  moon.position.set(cam.wx - 60, cam.wy + 120, cam.wz + 40); moon.target.position.set(cam.wx, cam.wy, cam.wz - 8);
+  moon.position.set(cam.wx - 60, cam.wy + 120, cam.wz + 40); moon.target.position.set(cam.wx, cam.wy, cam.wz - 8); moon.color.setHex(0xc8d0e0);
+  if (e.dawn) { const d = e.dawn; moon.position.set(cam.wx + lerp(-60, 10, d), cam.wy + lerp(120, 14, d), cam.wz + lerp(40, -120, d)); moon.color.setHex(mixHex(0xc8d0e0, 0xffb27a, d)); }
   fpHemi.color.setHex(e.hemi[0]); fpHemi.groundColor.setHex(e.hemi[1]); fpHemi.intensity = 0.5 + e.hemi[2];
 }
 function placeLights(group, wx, wy, wz) {
@@ -164,7 +177,7 @@ function envFor(cam) {
   return ENVMAP[cam.set] || HDR;
 }
 function atmosphere(t, cam) {
-  const e = envParams(cam);
+  const e = envParams(cam, t);
   applyAtmo(e, cam);
   scene.environment = envFor(cam); scene.environmentIntensity = e.env; fpScene.environment = scene.environment; fpScene.environmentIntensity = e.env;
   const L = placeLights(GROUP[cam.set], cam.wx, cam.wy, cam.wz);
@@ -181,11 +194,11 @@ function firstPerson(t, cam) {
     const [L, R] = fists.userData.arms;
     for (const [i, a] of [[0, L], [1, R]]) {
       const s = i ? 1 : -1;
-      if (cam.fists === 'punch') { const p = Math.max(0, Math.sin(t * PI * 3.2 + i * PI)); a.position.set(s * 0.19 * (1 - p * 0.55), -0.27 + 0.05 * p, -0.33 - 0.33 * p); a.rotation.set(0.1 * p, -s * 0.15 * p, s * 0.25 * (1 - p)); }
+      if (cam.fists === 'punch') { const p = Math.max(0, Math.sin(t * PI * 3.2 + i * PI)); a.position.set(s * 0.19 * (1 - p * 0.55), -0.235 + 0.05 * p, -0.33 - 0.33 * p); a.rotation.set(0.1 * p, -s * 0.15 * p, s * 0.25 * (1 - p)); }
       else if (cam.fists === 'combo') { // ワンツー（左ジャブ・右ストレート）→ ハイキックの間はガード
         const p = cam.comboP, jab = i === 0 ? bell((p - 0.08) / 0.38) : 0, str = i === 1 ? bell((p - 0.5) / 0.42) : 0, ext = Math.max(jab, str);
         const kick = bell((p - 1.05) / 0.7);
-        a.position.set(s * (0.17 - 0.12 * ext) + s * 0.04 * kick, -0.25 + 0.04 * ext + 0.05 * kick, -0.3 - 0.38 * ext + 0.06 * kick);
+        a.position.set(s * (0.17 - 0.12 * ext) + s * 0.04 * kick, -0.22 + 0.04 * ext + 0.05 * kick, -0.3 - 0.38 * ext + 0.06 * kick);
         a.rotation.set(0.08 * ext, -s * 0.2 * ext, s * 0.3 * (1 - ext)); }
     }
   }
@@ -232,7 +245,7 @@ function renderAt(t, withHud = true) {
   firstPerson(tv, cam);
   grade.uniforms.uTime.value = t; grade.uniforms.uRew.value = rewinding ? 1 : 0; grade.uniforms.uCold.value = cam.cold;
   const s = segAt(t);
-  const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 459.1) / 0.15) * (t < 461 ? 1 : 0), t >= 466 ? 1 - ss((t - 466) / 1.2) : 0);
+  const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 493.6) / 1.4));
   grade.uniforms.uBlack.value = clamp(fade); 
   grade.uniforms.uRed.value = s.type === 'punch' && t > 190.3 && t < 207.5 ? 0.55 : 0;
   composer.render();
@@ -245,6 +258,7 @@ window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDa
 await loadUI();
 await loadEnv();
 const photos = await loadPhotos();
+await Promise.all([loadClerkModel(), loadLimbModels()]);
 world = buildWorld(scene, photos);
 fists = makeFists(); fpRoot.add(fists); leg = makeLeg(); fpRoot.add(leg); fists.visible = leg.visible = false;
 for (const [k, list] of Object.entries(world.lights)) (GLIGHTS[GROUP[k]] ||= []).push(...list);
