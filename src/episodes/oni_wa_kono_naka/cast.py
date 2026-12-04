@@ -13,6 +13,10 @@ CAST = {
     "シオン": CharacterDesign("シオン", coat=WHITE, hair=(30, 30, 34), label_color=(150, 200, 255)),
     "声": CharacterDesign("声", coat=WHITE, hair=(30, 30, 34), label_color=(200, 200, 205)),
 }
+# ルール説明の絵に出る、名前のない参加者(灰色の服)
+for _i, (_hc, _hs) in enumerate([((40, 40, 44), "short"), ((120, 80, 50), "long"), ((70, 70, 74), "spiky"),
+                                  ((30, 28, 30), "tied"), ((150, 110, 70), "short"), ((90, 90, 94), "long")], 1):
+    CAST[f"参加者{_i}"] = CharacterDesign(f"参加者{_i}", coat=(190, 192, 200), hair=_hc, hair_style=_hs)
 HEIGHT = {"ゴトウ": 1.08, "タクミ": 0.96, "ミドリ": 0.92, "マコ": 0.97, "ユズ": 0.95}
 
 

@@ -85,4 +85,17 @@ def control():
     return _painterly(img, 54)
 
 
-B.PLACEHOLDERS.update({"BG_WHITE_ROOM": white_room, "BG_BOOTH": booth, "BG_WHITE_CORRIDOR": corridor, "BG_CONTROL": control})
+def rule_bg():
+    """ルール説明の絵の背景(暗い紺の方眼)。"""
+    img = Image.new("RGB", (W, H))
+    d = ImageDraw.Draw(img)
+    _vgrad(d, (0, 0, W, H), (20, 26, 40), (12, 16, 26))
+    for x in range(0, W, 80):
+        d.line([(x, 0), (x, H)], fill=(28, 36, 54), width=2)
+    for y in range(0, H, 80):
+        d.line([(0, y), (W, y)], fill=(28, 36, 54), width=2)
+    d.line([(0, 940), (W, 940)], fill=(60, 74, 100), width=4)
+    return img
+
+
+B.PLACEHOLDERS.update({"BG_RULE": rule_bg,"BG_WHITE_ROOM": white_room, "BG_BOOTH": booth, "BG_WHITE_CORRIDOR": corridor, "BG_CONTROL": control})

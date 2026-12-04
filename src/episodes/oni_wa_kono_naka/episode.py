@@ -169,14 +169,36 @@ def build():
     # ---- S01 ルール ------------------------------------------------------------------------
     room("s01_a", [V("目が覚めましたか。", pause=0.4), V("ようこそ。ルールを説明します。", pause=0.5)], ALL,
          monitor=["◆ GAME START ◆"], cam=((1.0, 960, 300), (1.5, 960, 200)), sfx=[(0.2, "tick", 0.7)])
-    mon("s01_b", "RULES", RULES, ins={"reveal": 1.4},
-        lines=[V("この中に、鬼が1人だけいます。", pause=0.3), V("腕輪の裏に、「鬼」か「人」と書いてあります。", pause=0.2),
-               V("腕輪を外した人は、その場で失格です。", pause=0.4),
-               V("1時間ごとに、1人ずつ「のぞき部屋」に入り", pause=0.1), V("自分以外の1人の、腕輪の裏を見られます。", pause=0.3),
-               V("誰が誰を見たかは、ここに表示します。", pause=0.2), V("見た結果は、本人が話すだけです。", pause=0.4),
-               V("そのあと全員で投票し、1人を部屋から出していただきます。", pause=0.3),
-               V("鬼を出せば、残った全員を解放します。", pause=0.2), V("賞金10億円を、残った人数で山分けしてください。", pause=0.4),
-               V("鬼でない人を出すたびに、天井が1段下ります。", pause=0.3), V("5段で、天井は床につきます。", pause=0.8)])
+    # ルール説明: 1ルール=1場面。上の帯にルールの文、下で内容を絵で見せる(2026-12-04 ユーザー指示)
+    RB = "BG_RULE"
+    six = {f"参加者{k}": P(f"参加者{k}", 360 + (k - 1) * 240, 900, 0.75, 0, "relaxed") for k in range(1, 7)}
+    sus = K(P("参加者4", 360 + 3 * 240, 900, 0.75, 0, "relaxed"), 1.2, tint=0.9)
+    six["参加者4"] = sus
+    C("s01_r1", RB, ambience=None, actors=six, post_fx=[fx.rule_header("この中に、鬼が1人だけいる。", 1), fx.fx_rule_oni(1.4)],
+      lead=0.4, sfx=[(1.2, "boom", 0.5)], cam=((1.0, 960, 540), (1.03, 960, 560)),
+      lines=[V("この中に、鬼が1人だけいます。", pause=0.8)])
+    C("s01_r2", RB, ambience=None, post_fx=[fx.rule_header("腕輪の裏に「鬼」か「人」と書いてある。", 2), fx.fx_rule_bracelet],
+      lead=0.4, lines=[V("腕輪の裏に、「鬼」か「人」と書いてあります。", pause=0.4),
+                       V("自分の腕輪の裏は、自分では見えません。", pause=0.6)])
+    C("s01_r3", RB, ambience=None, post_fx=[fx.rule_header("腕輪を外したら、その場で失格。", 2), fx.fx_rule_remove],
+      lead=0.4, sfx=[(1.4, "thud", 0.8)], lines=[V("腕輪を外した人は、その場で失格です。", pause=0.8)])
+    C("s01_r4", RB, ambience=None, post_fx=[fx.rule_header("1時間ごとに、のぞき部屋で1人の裏を見られる。", 3), fx.fx_rule_booth],
+      lead=0.4, sfx=[(0.3, "door", 0.6), (1.2, "tick", 0.6), (2.6, "tick", 0.6)],
+      lines=[V("1時間ごとに、1人ずつ「のぞき部屋」に入り", pause=0.1), V("自分以外の1人の、腕輪の裏を見られます。", pause=0.3),
+             V("誰が誰を見たかは、ここに表示します。", pause=0.2), V("見た結果は、本人が話すだけです。", pause=1.2)])
+    vote = {f"参加者{k}": P(f"参加者{k}", 260 + (k - 1) * 260, 1000, 0.6, 0, "point" if k != 2 else "relaxed") for k in range(1, 7)}
+    out = K(P("参加者2", 520, 1000, 0.6, 1, "relaxed"), 3.0, walk=True)
+    K(out, 4.6, x=2200, walk=True)
+    vote["参加者2"] = out
+    C("s01_r5", RB, ambience=None, actors=vote, post_fx=[fx.rule_header("全員で投票し、いちばん多い1人を追い出す。", 4), fx.fx_rule_vote],
+      lead=0.4, sfx=[(2.4, "door", 0.6)], cam=((1.0, 960, 540), (1.0, 960, 540)),
+      lines=[V("そのあと全員で投票し", pause=0.1), V("1人を部屋から出していただきます。", pause=1.4)])
+    C("s01_r6", RB, ambience=None, post_fx=[fx.rule_header("鬼を追い出せば全員解放。賞金10億を山分け。", 5), fx.fx_rule_prize],
+      lead=0.4, sfx=[(1.6, "tick", 0.5), (3.0, "tick", 0.5), (4.4, "tick", 0.5)],
+      lines=[V("鬼を出せば、残った全員を解放します。", pause=0.3), V("賞金10億円を、残った人数で山分けしてください。", pause=1.6)])
+    C("s01_r7", RB, ambience=None, post_fx=[fx.rule_header("鬼でない人を追い出すと、天井が1段下りる。", 6), fx.fx_rule_ceiling],
+      lead=0.4, sfx=[(1.1 * k, "thud", 0.6) for k in range(1, 6)], drone=True,
+      lines=[V("鬼でない人を出すたびに、天井が1段下ります。", pause=0.3), V("5段で、天井は床につきます。", pause=1.2)])
     room("s01_c", [V("……私も、最初はそうでした。", emotion="whisper", pause=0.8)], ALL, monitor=["……"],
          cam=((1.3, 960, 300), (1.4, 960, 280)), drone=True)
     room("s01_d", [M("……私も?", pause=0.4), M("部屋を見回す。", pause=0.2), M("鏡は、どこにもない。", pause=0.6)], ALL,
@@ -313,7 +335,7 @@ def build():
     close("s06_f", "ゴトウ", [L("ゴトウ", "はは……気づいたか。", pause=0.3), L("ゴトウ", "そうだよ。鬼は君だ。", pause=0.3),
                              L("ゴトウ", "天井は、まだ2段ある。", pause=0.2), L("ゴトウ", "タクミとユズさんを先に出してから", pause=0.1),
                              L("ゴトウ", "最後に君を出せば……", pause=0.2), L("ゴトウ", "10億は、俺1人のものだ。", pause=0.5)], pose="shrug", x=900)
-    replay_line("s01_b", 9, label="ルール5: 残った人数で山分け")
+    replay("s01_r6", 0.0, 99, label="ルール5: 残った人数で山分け")
 
     # ---- S07 最後の投票 ------------------------------------------------------------------------
     room("s07_a", [L("シオン", "その必要はない。", pause=0.4), L("シオン", "鬼を追い出せば、全員が解放される。", pause=0.2),
