@@ -121,11 +121,12 @@ export function poseFor(type, s, t, sideDir = () => 1) {
   switch (type) {
     case 'march': return cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA));
     case 'skater': case 'dodge': {
-      // 走り続けながら、合図の方へ横に一歩（正面向き）
-      const i = s.ev.indexOf(nearEv(s, t)), d = t - s.ev[i], dir = sideDir(i), run = cyc(t, 1.4, POSE.fRun, mirror(POSE.fRun));
-      const st = dir > 0 ? POSE.fStep : mirror(POSE.fStep), w = clamp(1 - Math.abs(d + 0.1) / 0.45);
-      const prev = i > 0 ? sideDir(i - 1) * 0.35 : 0, sh = d < -0.3 ? prev : lerp(prev, dir * 0.35, ss((d + 0.3) / 0.4));
-      return { ...blend(run, st, ss(w)), shift: sh, arrow: d > -0.8 && d < 0.3 ? dir : 0 };
+      // 正面向きで、合図の方へ横に一歩 → 足をそろえる（シンプルなサイドステップ）
+      const i = s.ev.indexOf(nearEv(s, t)), d = t - s.ev[i], dir = sideDir(i);
+      const st = F(0, [5, 0], [5, 0], [25, 30], [25, 30]), wide = F(0, [28, 0], [6, 0], [35, 25], [20, 30], 0.02);
+      const W = dir > 0 ? wide : mirror(wide), prev = i > 0 ? sideDir(i - 1) * 0.3 : 0;
+      const sh = lerp(prev, dir * 0.3, ss((d + 0.3) / 0.4));
+      return { ...keys(d, [[-0.5, st], [-0.2, W], [0.05, W], [0.3, st]]), shift: sh, arrow: d > -0.8 && d < 0.3 ? dir : 0 };
     }
     case 'tuck': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.7, POSE.stand], [-0.3, POSE.crouch], [-0.05, POSE.tuck], [0.2, POSE.tuck], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.4 && d < 0.1 ? 1 : 0 }; }
     case 'weave': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.8, POSE.stand], [-0.3, POSE.sjDown], [0.2, POSE.sjDown], [0.7, POSE.stand]]), vArrow: d > -0.7 && d < -0.1 ? -1 : 0 }; }

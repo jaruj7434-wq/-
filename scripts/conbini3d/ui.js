@@ -83,8 +83,8 @@ export const LABEL = {
   star: ['またぎ越え', '膝を高く上げて、横から回す'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['サイドステップ', '走りながら、合図の方へ横に一歩'],
   sidekick: ['サイドキック', '横へ、かかとで蹴り出す'], cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
 };
-const SIG = { march: 'marchA', skater: 'fRun', tuck: 'tuck', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', sprint: 'sprint', punch: 'punchA',
-  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'fRun', sidekick: 'skick', cooldown: 'fold' };
+const SIG = { march: 'marchA', skater: 'fStand', tuck: 'tuck', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', sprint: 'sprint', punch: 'punchA',
+  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'fStand', sidekick: 'skick', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
 const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, sprint: RED, interval: GOLD, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
 const CHAPTER = { A: '深夜2時、コンビニ', A2: 'NIGHT MART', B: '夜の街', C: 'STAFF ONLY', D: '冷蔵室', G: '非常階段 ― 屋上', Z: '' };
@@ -210,7 +210,7 @@ function coach(ctx, t, s, u, H) {
   if (mode === 'next') txt(ctx, '次は', x0 + 32 * u, H - 336 * u, 22 * u, { align: 'left', sp: 0.2, alpha: 0.85 });
   const pose = mode === 'next' ? { ...POSE[SIG[ty]] } : poseFor(ty, seg, t, sideDir);
   const fsc = (ty === 'cooldown' ? 135 : 165) * u;
-  if (mode === 'now') for (const [dt, al] of [[0.16, 0.16], [0.08, 0.28]]) lineFigure(ctx, poseFor(ty, seg, t - dt, sideDir), x0 + 150 * u, H - 150 * u, fsc, col, 4 * u, al);
+  if (mode === 'now' && ty !== 'skater' && ty !== 'dodge') for (const [dt, al] of [[0.16, 0.16], [0.08, 0.28]]) lineFigure(ctx, poseFor(ty, seg, t - dt, sideDir), x0 + 150 * u, H - 150 * u, fsc, col, 4 * u, al);
   lineFigure(ctx, pose, x0 + 150 * u, H - 150 * u, fsc, col, 4 * u);
   txt(ctx, LABEL[ty][0], x0 + 34 * u, H - 104 * u, 38 * u, { w: 800, align: 'left', fill: col, sp: 0.1 });
   if (mode === 'now') txt(ctx, LABEL[ty][1], x0 + 36 * u, H - 64 * u, 23 * u, { align: 'left', sp: 0.08, alpha: 0.85 });
