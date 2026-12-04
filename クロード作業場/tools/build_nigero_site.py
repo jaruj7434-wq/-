@@ -61,7 +61,14 @@ STAGES = [
         "hint": "店員の目が、笑っていない。", "time": "約1分",
         "difficulty": 5, "clear_rate": 18,
     },
-    {"slug": "stage4", "night": "第四夜", "title": "雪山", "playable": False, "hint": "雪崩の向こうから、白い影。"},
+    {
+        "slug": "stage4", "night": "第四夜", "title": "雪山", "en": "Snow Mountain",
+        "playable": True, "src": "src/stage4/index.html",
+        "extra_dirs": ["src/stage4/tex", "src/stage4/snd"],
+        "img": "img/stage4.jpg", "best_key": "tousou-snow-best",
+        "hint": "雪崩の向こうから、白い影。", "time": "約1分",
+        "difficulty": 4, "clear_rate": 25,
+    },
     {"slug": "stage5", "night": "第五夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
 ]
 

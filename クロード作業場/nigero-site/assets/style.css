@@ -146,6 +146,7 @@ a.stage:hover .stage-img img { transform: scale(1.05); filter: brightness(1); }
   .stages { grid-template-columns: repeat(6, 1fr); }
   .stage { grid-column: span 2; }
   .stages > .locked { grid-column: span 3; display: grid; grid-template-columns: 1fr 1.4fr; }
+  .stages > .stage:not(.locked) + .locked:last-child { grid-column: span 4; }
   .locked .stage-img { aspect-ratio: auto; min-height: 220px; }
 }
 

@@ -1,0 +1,1797 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>逃げろ 雪山</title>
+<meta name="description" content="第四夜「雪山」。雪崩の向こうから、白い影。一度でもミスしたら、終わり。">
+<meta property="og:title" content="逃げろ 第四夜「雪山」">
+<meta property="og:description" content="雪崩の向こうから、白い影。一度でもミスしたら、終わり。">
+<meta property="og:image" content="https://nigero.pages.dev/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<style>
+/* 吹雪の雪山を、雪崩と雪男から一人称で滑って逃げる。3D(下の canvas)の上に、文字や操作の合図(上の canvas)を重ねる縦長 9:16 の1画面構成 */
+:root {
+  --bg: #050607;
+  --ink: #f1efe9;
+  --red: #d8312c;
+  --gold: #f2c14e;
+  --green: #74e0a8;
+  --font: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; -webkit-user-select: none; user-select: none; }
+#wrap { position: fixed; inset: 0; display: flex; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#fit { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#stage { position: relative; background: #000; overflow: hidden; }
+#gl { position: absolute; left: 0; top: 0; display: block; }
+#cut { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+#cut[hidden] { display: none; }
+#cv { position: relative; display: block; touch-action: none; cursor: pointer; }
+.ui { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ui[hidden], .btn[hidden] { display: none !important; }
+.ui.col { flex-direction: column; align-items: center; }
+.ui.col .btn { width: 250px; justify-content: center; }
+.btn {
+  font: 800 15px var(--font);
+  color: #111;
+  background: var(--ink);
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 18px;
+  min-height: 46px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0.08em;
+}
+.btn.alt { background: rgba(0, 0, 0, 0.55); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(241, 239, 233, 0.6); }
+.btn:focus-visible, .mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mini { position: absolute; top: 8px; right: 8px; font: 600 12px var(--font); color: var(--ink); background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(241, 239, 233, 0.3); border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.mini.yt { right: auto; left: 8px; text-decoration: none; display: inline-flex; align-items: center; }
+#toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20%; background: rgba(0, 0, 0, 0.8); color: var(--ink); padding: 8px 14px; border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<a class="nb-home" href="../../index.html" aria-label="逃げろ トップへ">逃</a>
+<style>.nb-home{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:50;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.5);color:#d8312c;border:1px solid rgba(216,49,44,.45);font:800 17px "Shippori Mincho B1",serif;text-decoration:none}</style>
+
+<div id="wrap">
+  <div id="fit">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+            <canvas id="cv" aria-label="逃げろ 雪山 ゲーム画面"></canvas>
+      <button id="soundBtn" class="mini" type="button" aria-pressed="true">音 ON</button>
+      <a id="ytBtn" class="mini yt" href="#" target="_blank" rel="noopener" hidden>▶ 動画で見る</a>
+      <div id="resultUi" class="ui" hidden>
+        <button id="againBtn" class="btn" type="button">もう一度 逃げる</button>
+        <button id="reviveBtn" class="btn" type="button" hidden>▶ 広告を見て、ここから再開</button>
+        <a id="shareBtn" class="btn alt" href="#" target="_blank" rel="noopener">X でシェア</a>
+        <button id="copyBtn" class="btn alt" type="button">コピー</button>
+      </div>
+      <div id="toast" hidden></div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+(() => {
+  const W = 360, H = 640;
+  // サイトで公開するときは、ビルドでこのページの URL が入る(シェア文に載る)
+  const GAME_URL = location.origin + location.pathname;
+  const SHARE_TAG = '#逃げろ';
+  // 配信先。CrazyGames 用のビルドで 'crazygames' に置きかわる
+  const PLATFORM = 'web';
+  // YouTube チャンネル(サイトのビルドで入る)。空なら出さない
+  const YT_URL = 'https://www.youtube.com/channel/UCt-MLE888o9tnzhGQcC3zIw';
+
+
+  // ---------- ことば(日本語 / 英語)。日本語の文をそのまま鍵にして英語を引く ----------
+  let LANG = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  if (/[?&]lang=en\b/.test(location.search)) LANG = 'en';
+  if (/[?&]lang=ja\b/.test(location.search)) LANG = 'ja';
+  const EN = {
+    '逃げろ': 'RUN', '滑れ': 'SKI', '跳べ': 'JUMP', 'よけろ': 'DODGE', 'しゃがめ': 'DUCK', '回れ': 'SPIN', '走れ': 'SPRINT', 'どっちに逃げる': 'WHICH WAY?',
+    '飛びかかってくる！': 'IT IS POUNCING!', '引き返せ': 'TURN BACK', 'トンネルへ、飛び込め': 'INTO THE TUNNEL', '光へ、走れ': 'RUN FOR THE LIGHT',
+    '指を上へ': 'Swipe up', '指を下へ': 'Swipe down', '指を左へ': 'Swipe left', '指を右へ': 'Swipe right', '指で円を描け': 'Draw a circle',
+    '追いつかれた。': 'It caught you.', 'つまずいた。': 'You tripped.', '丸太に頭を打った。': 'You hit your head on the log.', 'ぶつかった。': 'You crashed.', '早すぎた。': 'Too early.', '逆に動いた。': 'Wrong way.',
+    '回りきれなかった。': 'You did not spin in time.', '飛びかかられた。': 'It pounced on you.', '挟まれた。': 'Trapped between them.', '雪崩に、のまれた。': 'The avalanche swallowed you.', '雪の壁が、破られた。': 'It broke through the snow.',
+    '林のコースへ': 'Into the forest', 'リフトのコースへ': 'Along the lift',
+    'ペースが上がる': 'PICK UP THE PACE', 'もっと速く': 'FASTER', '全力で連打': 'TAP FOR YOUR LIFE',
+    '雪山': 'Snow Mountain', '― 第四夜 ―': '— Night Four —', '一度でもミスしたら、終わり。': 'One mistake, and it is over.',
+    'タップでスタート': 'Tap to start', '音が出ます。イヤホン推奨': 'Sound on. Headphones recommended.', '吹雪の山頂': 'A blizzard. The summit.',
+    '……何か、いる': '...something is there', '雪崩と雪男が、迫ってくる': 'An avalanche. And something white.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '長押し・跳ぶ・しゃがむ・よける・円を描く': 'Hold · Jump · Duck · Dodge · Circle', '長押しで、加速': 'Hold to speed up', '加速中': 'SPEEDING', '加速': 'GO', '長押し': 'HOLD', 'スピード': 'Speed', '絶対に、離すな': 'DO NOT LET GO',
+    'タップして、早く': 'Tap, fast', '距離': 'Distance', 'ペース': 'Pace', '今': 'NOW',
+    '……横に、いる': '...it is right beside me', '……熊！？': '...a bear!?', '……雪崩だ': '...avalanche', '……来る': '...here it comes', '……埋まった': '...buried', '……光だ': '...light',
+    'タップ！': 'TAP!', '2回タップでかわせ': 'Tap twice to dodge', '限界まで、連打': 'Tap like your life depends on it', '出口': 'Exit',
+    '行きたい方のボタンを押せ': 'Pick a way', '← 林のコース': '← Forest', 'リフトのコース →': 'Lift course →',
+    'あと少しで、逃げ切れた……': 'You were so close...', '左は、罠だった。': 'The left was a trap.', '到達': 'Reached', '最高到達を更新': 'New best distance',
+    'ミスは1回まで。もう一度、最初から。': 'One mistake ends it. Start over.', '画面をタップで、すぐにもう一度': 'Tap the screen to try again',
+    '……抜けた': '...out', '雪崩を、くぐり抜けた。': 'You made it through the avalanche.', '雪山から、逃げ切った。': 'You escaped the Snow Mountain.', 'クリアタイム': 'Clear time', 'ベストタイム更新': 'New best time', '次は、もっと速く。': 'Next time, faster.',
+    'もう一度 逃げる': 'Run again', '▶ 広告を見て、ここから再開': '▶ Watch an ad to continue', '広告を読み込めませんでした。あとでもう一度': 'No ad available right now. Try again later.', 'ここから再開': 'CONTINUE', 'X でシェア': 'Share on X', 'コピー': 'Copy', '▶ 動画で見る': '▶ Watch on YouTube', 'コピーしました': 'Copied', 'コピーできませんでした': 'Could not copy',
+  };
+
+  const L = s => (LANG === 'ja' || s == null ? s : (EN[s] != null ? EN[s] : s));
+  function setLang(loc) {
+    LANG = /^ja/i.test(loc || '') ? 'ja' : 'en';
+    document.title = LANG === 'ja' ? '逃げろ 雪山' : 'NIGERO: Snow Mountain';
+    for (const [id, s] of [['againBtn', 'もう一度 逃げる'], ['reviveBtn', '▶ 広告を見て、ここから再開'], ['shareBtn', 'X でシェア'], ['copyBtn', 'コピー'], ['ytBtn', '▶ 動画で見る']]) { const el = document.getElementById(id); if (el) el.textContent = L(s); }
+  }
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), gl = $('gl'), stage = $('stage'), fit = $('fit');
+  const reviveBtn = $('reviveBtn');
+  const ytBtn = $('ytBtn');
+  const resultUi = $('resultUi'), againBtn = $('againBtn'), shareBtn = $('shareBtn'), copyBtn = $('copyBtn'), soundBtn = $('soundBtn'), toastEl = $('toast');
+  const css = getComputedStyle(document.documentElement);
+  const tok = n => css.getPropertyValue(n).trim();
+  const C = { ink: tok('--ink'), red: tok('--red'), gold: tok('--gold'), green: tok('--green') };
+  const FS = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif';
+  try {
+    document.fonts.load('800 20px "Shippori Mincho B1"', '、。々「」『』〜あいうえかがきぎくぐけげこごさざしじすずせそぞただちっつづてでとどなにねのはばぱびぶへべほまみむめもゃやゆよらりるれろわをんアィイェカキクゲコシジスタッテトドネバピフプベペホボマミムメャヤラリルロワン・ー一上下並中丸乱予井今付代件位体何作倍側備像兆先光入全内円再写出分切初到前力功加動十半南反収口台右合同向吹告品員四回図固地坂埋報場塔境壁声変外夜大天太失奨好始子字定実害対小少屋山岩崩工左巨巻帯幅幕広床店度引影後心息感成戻房手打抜押指挟振推描揺撃撮操敗数文新方早明時普暗曲更書最木本材条来板林枚枠横次止段毎求決流減渡満準滅滑灯点熊物環用男画界白目真瞬知破秒移積空立第筒箱粒素終組絶続縮罠置聞背自色苦落蛍行衝表複見視角触記読誰警象貼赤走越足距跳転輪込近返迫迷追送逃逆透途速連進遊道達遠避部重量金鉄録長開間降限隔障離雪静面音頂順頭顔飛高鳴！？SURVIVEDDEADWARNINGDANGERPERFECTNICE0123456789%');
+    document.fonts.load('600 14px "Shippori Mincho B1"', 'タップでスタート音が出ますイヤホン推奨ハイスコアリトライクリアタイム秒判定');
+  } catch (e) {}
+
+  // ---------- 画面サイズ ----------
+  let scale = 1, renderer;
+  function resize() {
+    const r = fit.getBoundingClientRect();
+    scale = Math.max(0.1, Math.min(r.width / W, r.height / H));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = W * scale, ch = H * scale;
+    stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    placeUi();
+    if (renderer) { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.setSize(cw, ch); }
+  }
+  // 結果画面のボタンの位置(ゲームオーバーで「広告で再開」があるときは上に寄せて縦に並べる)
+  function placeUi() {
+    const twoRows = !reviveBtn.hidden;
+    resultUi.classList.toggle('col', twoRows);
+    resultUi.style.top = ((twoRows ? 472 : 552) * scale) + 'px';
+  }
+  addEventListener('resize', resize);
+
+  // ---------- 保存 ----------
+  const store = {
+    get(k, fb) { try { const v = localStorage.getItem(k); return v == null ? fb : JSON.parse(v); } catch (e) { return fb; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let best = store.get('tousou-snow-best', null);
+
+  // ---------- 音(すべてその場で合成) ----------
+  let actx = null, master = null, muted = !!store.get('tousou-mute', false), noiseBuf = null;
+  let amb = null;
+  function audio() {
+    if (!actx) {
+      try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      master = actx.createGain(); master.gain.value = muted || sdkMuted || adMuted ? 0 : 0.9;
+      const comp = actx.createDynamicsCompressor();   // 爆音でも音が割れないように
+      comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.2;
+      master.connect(comp).connect(actx.destination);
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+      const a = noiseBuf.getChannelData(0);
+      let b = 0;
+      for (let i = 0; i < a.length; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; a[i] = i % 2 ? w : b * 3.5; }
+      // 環境音:低いうなり + 蛍光灯のジー音
+      const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.frequency.value = 170; g.gain.value = 0.22;
+      n.connect(f).connect(g).connect(master); n.start();
+      const hum = actx.createOscillator(), hg = actx.createGain(), bp = actx.createBiquadFilter();
+      hum.type = 'sawtooth'; hum.frequency.value = 100; bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 6; hg.gain.value = 0;   // 森には蛍光灯の音はない
+      hum.connect(bp).connect(hg).connect(master); hum.start();
+      const drone = actx.createOscillator(), dg = actx.createGain();
+      drone.type = 'sine'; drone.frequency.value = 43; dg.gain.value = 0.09;
+      drone.connect(dg).connect(master); drone.start();
+      amb = { g, hg, dg };
+      loadSounds();
+    }
+    if (actx.state === 'suspended') actx.resume();
+  }
+  // 音を消す条件:自分で消した / CrazyGames の設定で消音 / 広告の再生中
+  let sdkMuted = false, adMuted = false;
+  function applyMute() { if (master) master.gain.setTargetAtTime(muted || sdkMuted || adMuted ? 0 : 0.9, actx.currentTime, 0.05); }
+  // iPhone で音が止まったとき、次に触ったときに戻す
+  document.addEventListener('touchend', () => { if (actx && actx.state === 'suspended') actx.resume(); });
+  function setMute(m) {
+    muted = m; store.set('tousou-mute', m);
+    soundBtn.textContent = (LANG === 'ja' ? '音 ' : 'Sound ') + (m ? 'OFF' : 'ON'); soundBtn.setAttribute('aria-pressed', String(!m));
+    applyMute();
+  }
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function osc(type, f, dur, v, f2, delay, dest) {
+    if (!actx) return;
+    const t = actx.currentTime + (delay || 0), o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, 0.005, v, dur);
+    o.connect(g).connect(dest || master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, v, freq, type, delay, f2, q) {
+    if (!actx) return;
+    const t = actx.currentTime + (delay || 0), s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    s.buffer = noiseBuf; f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq, t); if (q) f.Q.value = q;
+    if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, 0.004, v, dur);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  // 走っているときの「はぁ、はぁ」という息(声の通り道を2つの帯域フィルタでまねる)。k: 0=ふつう〜1=限界
+  // ---------- 実録の音(Higgsfield で作った効果音)。読めなければ合成音のまま ----------
+  const SND = {};
+  // 息の音のファイルの中の「1回分の息」の位置 [開始秒, 長さ秒, 大きさdB]
+  const BREATH_SEG = {
+    breath: [[1.06, 0.49, 0], [1.71, 0.28, -5.6], [3.05, 0.24, -2.6], [3.46, 0.48, -10.6], [5.03, 0.65, -10.1], [5.71, 0.25, -15.3]],
+    breath2: [[3.17, 0.81, -4.4], [4.25, 0.39, -8.3], [5.13, 0.9, 0]],
+  };
+  let stepLoop = null, ambLoop = null, skiLoop = null, avalLoop = null;
+  // ファイルはページを開いた時点で先に読み込んでおく(最初のプレイから鳴るように)
+  const SND_NAMES = ['doom', 'bigalarm', 'alarm', 'breath', 'breath2', 'impact', 'wind', 'ski', 'avalanche', 'roar', 'bear', 'leap', 'land', 'bury', 'lift'];
+  const RAW = {};
+  for (const n of SND_NAMES) RAW[n] = fetch('snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => null);
+  // ずっと回しておき、大きさだけ変える音
+  const LOOPS = { wind: 'amb', ski: 'ski', avalanche: 'aval' };
+  function loadSounds() {
+    for (const n of SND_NAMES) {
+      RAW[n].then(b => b ? new Promise((ok, ng) => actx.decodeAudioData(b, ok, ng)) : Promise.reject()).then(buf => {
+        SND[n] = buf;
+        if (LOOPS[n]) {
+          const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0;
+          src.connect(g).connect(master);
+          src.start();
+          const o = { src, g };
+          if (n === 'wind') ambLoop = o; else if (n === 'ski') skiLoop = o; else avalLoop = o;
+        }
+      }).catch(() => {});
+    }
+  }
+  function playBuf(n, o = {}) {
+    const buf = SND[n];
+    if (!buf || !actx) return false;
+    const t = actx.currentTime, src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = buf; src.playbackRate.value = o.rate || 1;
+    const off = o.offset || 0, dur = o.dur || buf.duration - off, v = o.vol == null ? 1 : o.vol;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.setValueAtTime(v, t + Math.max(0.02, dur / src.playbackRate.value - 0.06)); g.gain.linearRampToValueAtTime(0.0001, t + dur / src.playbackRate.value);
+    src.connect(g).connect(master); src.start(t, off, dur + 0.02);
+    return true;
+  }
+  // 本物の息:ゲージが減るほど苦しい息の割合が増え、大きく・速くなる
+  function realBreath(k) {
+    if (!SND.breath) return 0;
+    const useHard = SND.breath2 && Math.random() < Math.max(0, k - 0.3) * 1.4;
+    const name = useHard ? 'breath2' : 'breath', segs = BREATH_SEG[name];
+    const [off, dur, db] = segs[Math.floor(Math.random() * segs.length)];
+    const rate = 0.96 + k * 0.12 + Math.random() * 0.05;
+    playBuf(name, { offset: off, dur, rate, vol: (0.45 + k * 0.55) * Math.pow(10, -db / 40) });
+    return dur / rate;
+  }
+  function breath(k) {
+    if (!actx) return;
+    const t0 = actx.currentTime;
+    const part = (start, dur, peak, f1, f2, voiced, rise) => {
+      const s = actx.createBufferSource(); s.buffer = noiseBuf;
+      const out = actx.createGain(); out.gain.setValueAtTime(0.0001, start);
+      out.gain.linearRampToValueAtTime(peak, start + dur * 0.25);
+      out.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      for (const [f, q, v] of [[f1, 1.6, 1], [f2, 2.2, 0.7]]) {
+        const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+        bp.frequency.setValueAtTime(f, start); bp.frequency.linearRampToValueAtTime(f * rise, start + dur);
+        const g = actx.createGain(); g.gain.value = v;
+        s.connect(bp).connect(g).connect(out);
+      }
+      if (voiced > 0) {   // 苦しくなると喉が鳴る
+        const o = actx.createOscillator(), lp = actx.createBiquadFilter(), g = actx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(150 + Math.random() * 30, start); o.frequency.linearRampToValueAtTime(115, start + dur);
+        lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = voiced;
+        o.connect(lp).connect(g).connect(out); o.start(start); o.stop(start + dur + 0.05);
+      }
+      out.connect(master); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05);
+    };
+    const j = 0.9 + Math.random() * 0.2;
+    // 吐く「はぁ」→ 吸う「ひっ」
+    part(t0, (0.3 - k * 0.12) * j, 0.16 + k * 0.34, 820 + k * 200, 1300 + k * 250, k > 0.35 ? 0.04 + (k - 0.35) * 0.18 : 0, 0.85);
+    part(t0 + (0.34 - k * 0.14) * j, (0.2 - k * 0.07) * j, 0.07 + k * 0.2, 1500 + k * 300, 2500, 0, 1.12);
+  }
+  const sfx = {
+    step() { noise(0.09, 0.32, 260, 'lowpass'); osc('sine', 70, 0.08, 0.18, 40); },
+    beat(v) { osc('sine', 58, 0.13, 0.5 * v, 38); osc('sine', 52, 0.12, 0.35 * v, 34, 0.17); },
+    sting() { [61, 65, 92, 138, 185, 277].forEach((f, i) => osc(i % 2 ? 'sawtooth' : 'square', f, 1.4, 0.07, f * 0.94)); noise(0.9, 0.5, 2400, 'bandpass', 0, 600, 0.8); osc('sine', 36, 1.2, 0.5, 28); },
+    // 大岩が地面を打つ低い音(実録の地鳴りが読めないときの代わり)。v=大きさ, pan=左右
+    nStep(v, pan) {
+      if (!actx || v <= 0.02) return;
+      const t = actx.currentTime;
+      let dest = master;
+      if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(master); dest = p; }
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = 160 + Math.random() * 60; f.Q.value = 0.8;
+      env(g, t, 0.01, 0.9 * v, 0.25);
+      s.connect(f).connect(g).connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + 0.3);
+      osc('sine', 42 + Math.random() * 8, 0.3, 0.6 * v, 30, 0, dest);
+    },
+    // 女の金切り声(のこぎり波を声の響きの帯域に通し、震わせる)
+    shriek(len = 1.2, v = 1) {
+      if (!actx) return;
+      const t = actx.currentTime, out = actx.createGain();
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.32 * v, t + 0.05);
+      out.gain.setValueAtTime(0.32 * v, t + len * 0.6); out.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), mix = actx.createGain();
+      f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 2.5; f2.type = 'bandpass'; f2.frequency.value = 2900; f2.Q.value = 3.5;
+      mix.gain.value = 1; f1.connect(mix); f2.connect(mix); mix.connect(out); out.connect(master);
+      const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 7 + Math.random() * 3; lg.gain.value = 28; lfo.connect(lg); lfo.start(t); lfo.stop(t + len + 0.1);
+      for (const det of [1, 1.006, 0.994]) {
+        const o = actx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(480 * det, t); o.frequency.exponentialRampToValueAtTime(940 * det, t + 0.18); o.frequency.exponentialRampToValueAtTime(780 * det, t + len);
+        lg.connect(o.frequency); o.connect(f1); o.connect(f2); o.start(t); o.stop(t + len + 0.05);
+      }
+      noise(len * 0.9, 0.35 * v, 3200, 'bandpass', 0, 2200, 1.5);   // 息のかすれ
+    },
+    // ドンッ:驚かす瞬間の衝撃音
+    impact() { osc('sine', 62, 1.1, 0.9, 28); osc('square', 110, 0.4, 0.08, 55); noise(0.5, 0.9, 1800, 'lowpass', 0, 120); [233, 277, 349, 415].forEach(f => osc('sawtooth', f, 0.9, 0.05, f * 0.97)); },
+    // 警告音「ビーッ」(高い音と低い音を交互に)
+    alarm(hi) {
+      const f = hi ? 960 : 740;
+      osc('square', f, 0.26, 0.11); osc('square', f * 1.5, 0.26, 0.04); osc('sawtooth', f / 4, 0.26, 0.08);
+    },
+    scream() { [520, 740, 1110, 1480].forEach(f => osc('sawtooth', f, 0.85, 0.06, f * 0.6)); noise(0.8, 0.8, 3000, 'bandpass', 0, 900, 0.7); osc('sine', 44, 0.9, 0.7, 30); },
+    whoosh() { noise(0.35, 0.35, 500, 'bandpass', 0, 2600, 1.2); },
+    good() { osc('sine', 880, 0.25, 0.07); osc('sine', 1320, 0.3, 0.04, null, 0.04); },
+    tap() { osc('square', 210, 0.035, 0.05, 150); },
+    tick() { osc('sine', 1000, 0.07, 0.09); },
+    clank() { osc('square', 180, 0.12, 0.12, 90); noise(0.18, 0.4, 1500, 'bandpass', 0, 500, 2); },
+    bang() { osc('sine', 60, 0.4, 0.8, 32); noise(0.3, 0.7, 900, 'lowpass', 0, 200); osc('square', 210, 0.25, 0.06, 140); },
+    ding() { osc('sine', 1047, 0.9, 0.12); osc('sine', 831, 1.0, 0.1, null, 0.35); },
+    rewind() { osc('sawtooth', 300, 1.2, 0.06, 2400); noise(1.2, 0.25, 4000, 'highpass'); },
+    door() { noise(0.6, 0.35, 300, 'lowpass', 0, 120); osc('sawtooth', 70, 0.6, 0.05, 50); },
+    swell() { [55, 58.3, 82.4].forEach(f => { if (!actx) return; const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.0); o.connect(g).connect(master); o.start(t); o.stop(t + 2.1); }); },
+  };
+  // ---------- 3D の準備(吹雪の雪山・林・リフト・トンネル) ----------
+  renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  const scene = new THREE.Scene();
+  const FOGC = 0x9aa3ad;
+  scene.background = new THREE.Color(FOGC);
+  scene.fog = new THREE.FogExp2(FOGC, 0.018);
+  const loader = new THREE.TextureLoader();
+  // 写真や音の読み込みが終わったら知らせる
+  let pendingLoads = 0; const loadWaiters = [];
+  function whenLoaded(fn) { if (pendingLoads <= 0) fn(); else loadWaiters.push(fn); }
+  function loadDone() { if (--pendingLoads <= 0) while (loadWaiters.length) loadWaiters.shift()(); }
+  const camera = new THREE.PerspectiveCamera(72, W / H, 0.05, 420);
+  const hemi = new THREE.HemisphereLight(0xe6eef8, 0x7c8590, 1.15);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xdfe6f0, 0.55);
+  sun.position.set(-40, 60, 30); scene.add(sun);
+  const nearLight = new THREE.PointLight(0xffe0b8, 0, 7, 2);
+  scene.add(nearLight);
+
+  // 決まった乱数(毎回同じ山になる)
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function canvasTex(w, h, draw, srgb = true) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+  // 写真が読めないときの代わり:色+ざらざら
+  function noiseTex(base, vary, seed) {
+    return canvasTex(128, 128, (g, w, h) => {
+      const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1600; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${vary * r()})`; g.fillRect(r() * w, r() * h, 2, 2); }
+    });
+  }
+  const T = {
+    snow: noiseTex('#e9edf2', 0.12, 1), rock: noiseTex('#5d6166', 0.3, 2), log: noiseTex('#5a4232', 0.3, 3), crate: noiseTex('#6b5440', 0.3, 4),
+    tunwall: noiseTex('#4a4540', 0.25, 5), tunceil: noiseTex('#3a3632', 0.25, 6), mountains: noiseTex('#8d97a3', 0.1, 7),
+  };
+  // 透明な切り抜き写真(木・雪崩・リフト・熊)の代わり
+  const blobTex = (col) => canvasTex(64, 128, (g, w, h) => { g.fillStyle = col; g.beginPath(); g.moveTo(w / 2, 4); g.lineTo(w - 4, h - 10); g.lineTo(4, h - 10); g.fill(); });
+  const T2 = { tree: blobTex('#2c3a30'), aval: canvasTex(64, 32, (g, w, h) => { g.fillStyle = '#eef2f6'; g.beginPath(); g.ellipse(w / 2, h, w / 2, h * 0.9, 0, 0, Math.PI * 2); g.fill(); }), lift: blobTex('#7a7d80'), bear: blobTex('#4a3322') };
+  const M = {
+    snow: new THREE.MeshStandardMaterial({ map: T.snow, roughness: 0.95, color: 0xf4f7fb }),
+    rock: new THREE.MeshStandardMaterial({ map: T.rock, roughness: 0.9 }),
+    log: new THREE.MeshStandardMaterial({ map: T.log, roughness: 0.9 }),
+    crate: new THREE.MeshStandardMaterial({ map: T.crate, roughness: 0.85 }),
+    tunwall: new THREE.MeshStandardMaterial({ map: T.tunwall, roughness: 0.85, emissive: 0xffffff, emissiveMap: T.tunwall, emissiveIntensity: 0.12 }),
+    tunceil: new THREE.MeshStandardMaterial({ map: T.tunceil, roughness: 0.9 }),
+    tunfloor: new THREE.MeshStandardMaterial({ color: 0x6b6a68, roughness: 0.9 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x4b3a2c, roughness: 0.9 }),
+    black: new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.8 }),
+    cable: new THREE.MeshBasicMaterial({ color: 0x2a2c2e }),
+    red: new THREE.MeshStandardMaterial({ color: 0xc0261f, roughness: 0.5 }),
+    lampWarm: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 2.6 }),
+    exit: new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }),
+    sky: new THREE.MeshBasicMaterial({ map: T.mountains, side: THREE.BackSide, fog: false, depthWrite: false }),
+  };
+  function texRepeat(mat, rx, ry) { const m = mat.clone(); if (mat.map) { m.map = mat.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(rx, ry); if (mat.bumpMap) m.bumpMap = m.map; if (mat.emissiveMap) m.emissiveMap = m.map; } return m; }
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
+  const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
+  const faceYaw = (fx, fz) => Math.atan2(fx, fz);   // 板(PlaneGeometry)の表をこの向きに向ける
+
+  // ---------- 明かり(トンネルの灯り。近いものから順に、本物の光を置く) ----------
+  const lamps = [];
+  function addLamp(mesh, opt = {}) {
+    const L = { mesh, kind: opt.kind || 'on', mat: mesh.material, seed: Math.random() * 100, pos: new THREE.Vector3(), ready: false, mul: 1, power: opt.power || 8, dist: opt.dist || 9, color: opt.color || 0xffd9a0, grp: opt.grp || null };
+    L.mat = mesh.material.clone(); mesh.material = L.mat;
+    lamps.push(L);
+    return L;
+  }
+
+  // ---------- コース(上から見た滑る道順) ----------
+  // 山頂 → 南へ滑る → 少し右へ → 分かれ道:左は林のコース(熊)、右はリフトのコース → トンネル
+  // スピードが上がったぶん、全体を 1.4 倍に広げて障害物の間隔を空ける
+  const K = 1.4;
+  const TZ0 = -427, TZ1 = TZ0 - 40;   // トンネルの入口・出口(z)
+  const COMMON = [[0, 0], [0, -60], [14, -110], [14, -175]].map(([x, z]) => [x * K, z * K]);
+  const ROUTE = { L: [[-6 * K, -215 * K], [-6 * K, -261 * K]], R: [[34 * K, -215 * K], [34 * K, TZ1 - 6]] };
+  const ROUTE_NAME = { L: '林のコースへ', R: 'リフトのコースへ' };
+  function makePath(pts) {
+    const segs = []; let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az);
+      segs.push({ ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, s0: total }); total += len;
+    }
+    return { segs, total };
+  }
+  const PATHS = { C: makePath(COMMON.concat(ROUTE.R)), L: makePath(COMMON.concat(ROUTE.L)), R: makePath(COMMON.concat(ROUTE.R)) };
+  function rawPos(P, s) {
+    let g = P.segs[0];
+    if (s > 0) for (const q of P.segs) { g = q; if (s <= q.s0 + q.len) break; }
+    const u = s - g.s0;
+    return { x: g.ax + g.dx * u, z: g.az + g.dz * u, dx: g.dx, dz: g.dz };
+  }
+  function pathPos(P, s) {   // 曲がり角をなめらかに
+    const a = rawPos(P, s - 3), b = rawPos(P, s), c = rawPos(P, s + 3);
+    return { x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3, dx: b.dx, dz: b.dz };
+  }
+  const BRANCH_S = PATHS.C.segs[2].s0 + PATHS.C.segs[2].len;   // 分かれ道
+  const segT = PATHS.R.segs[PATHS.R.segs.length - 1];
+  const TUN0 = segT.s0 + (segT.az - TZ0);   // トンネルの入口
+  const TUN1 = TUN0 + 40;                   // トンネルの出口
+  const TX = 34 * K, TW = 3.6, TH = 4.6;   // トンネルの中心・幅の半分・高さ
+  const inTunnel = (x, z) => Math.abs(x - TX) < TW + 0.5 && z < TZ0 + 0.3 && z > TZ1 - 1;
+
+  // ---------- 部品 ----------
+  function plane(w, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); scene.add(m); return m; }
+  function vplane(w, h, mat, x, y, z, fx, fz) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = faceYaw(fx, fz); scene.add(m); return m; }
+  function place(obj, route, s, lat = 0, yawAdd = 0) {
+    const p = rawPos(PATHS[route], s);
+    obj.position.set(p.x + -p.dz * lat, obj.position.y, p.z + p.dx * lat);
+    obj.rotation.y = yawOf(p.dx, p.dz) + yawAdd;
+    scene.add(obj);
+    return obj;
+  }
+
+  // ---------- 遠くの山々(カメラについてくる円筒の内側に写真を貼る) ----------
+  const sky = new THREE.Mesh(new THREE.CylinderGeometry(300, 300, 330, 48, 1, true), M.sky);
+  sky.position.y = 100; sky.renderOrder = -1; scene.add(sky);
+  M.sky.map.repeat.set(4, 1);
+  // 一面の雪
+  plane(1700, 1700, texRepeat(M.snow, 220, 220), 30, 0, -240);
+
+  // ---------- 木(切り抜き写真を十字に組んだ板。1回の描画でまとめて出す) ----------
+  const treeMat = new THREE.MeshLambertMaterial({ map: T2.tree, alphaTest: 0.5, side: THREE.DoubleSide });
+  const segsAll = [];
+  for (const P of [PATHS.L, PATHS.R]) for (const g of P.segs) segsAll.push(g);
+  segsAll.push({ ax: 0, az: 60, dx: 0, dz: -1, len: 60, s0: 0 });   // スタートの後ろ(山頂)
+  function pathDist(x, z, list) {
+    let best = 1e9;
+    for (const g of list) {
+      const u = Math.max(0, Math.min(g.len, (x - g.ax) * g.dx + (z - g.az) * g.dz));
+      best = Math.min(best, Math.hypot(x - (g.ax + g.dx * u), z - (g.az + g.dz * u)));
+    }
+    return best;
+  }
+  const forestSegs = PATHS.L.segs.slice(3);
+  {
+    const r = rng(77), mats = [];
+    const tmp = new THREE.Object3D();
+    for (let i = 0; i < 9000 && mats.length < 3800; i++) {
+      const x = -90 + r() * 220, z = 50 - r() * 560;
+      if (x > TX - 40 && x < TX + 40 && z < TZ0 + 2) continue;   // トンネルのある山の中
+      const d = pathDist(x, z, segsAll), df = pathDist(x, z, forestSegs);
+      const inForest = df < 18 && z < -175 * K;
+      const minD = inForest ? 3.6 : 6.5;
+      if (d < minD || d > 60) continue;
+      if (!inForest && r() < 0.55 + Math.min(0.35, d / 120)) continue;
+      const h = 6 + r() * 7, w = h * 0.56, a = r() * Math.PI;
+      for (const k of [0, Math.PI / 2]) {
+        tmp.position.set(x, 0, z); tmp.rotation.set(0, a + k, 0); tmp.scale.set(w, h, 1); tmp.updateMatrix();
+        mats.push(tmp.matrix.clone());
+      }
+    }
+    const g = new THREE.PlaneGeometry(1, 1); g.translate(0, 0.5, 0);
+    const im = new THREE.InstancedMesh(g, treeMat, mats.length);
+    mats.forEach((m, i) => im.setMatrixAt(i, m));
+    scene.add(im);
+  }
+
+  // ---------- リフト(右のコースぞい。鉄塔とワイヤー) ----------
+  const liftMat = new THREE.MeshLambertMaterial({ map: T2.lift, alphaTest: 0.5, side: THREE.DoubleSide });
+  {
+    const tops = [];
+    const pathX = z => { for (const g of PATHS.R.segs) { const z1 = g.az + g.dz * g.len; if (z <= g.az && z >= z1) return g.ax + g.dx * ((g.az - z) / -g.dz); } return TX; };
+    for (let z = -92 * K; z > TZ0 + 4; z -= 26) {
+      const x = pathX(z) + 7.5;
+      const h = 12, w = h * 0.56;
+      for (const k of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), liftMat); m.position.set(x, h / 2, z); m.rotation.y = k + 0.2; scene.add(m); }
+      tops.push([x, z]);
+    }
+    for (let i = 0; i < tops.length - 1; i++) {
+      const [ax, az] = tops[i], [bx, bz] = tops[i + 1], L = Math.hypot(bx - ax, bz - az);
+      for (const off of [-1.6, 1.6]) {
+        const c = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, L), M.cable);
+        c.position.set((ax + bx) / 2 + off, 11.3, (az + bz) / 2); c.rotation.y = Math.atan2(bx - ax, bz - az); scene.add(c);
+      }
+    }
+  }
+
+  // ---------- トンネル(山の中へ。中は暗く、灯りが並ぶ) ----------
+  const tunnel = { bury: null, exit: null };
+  {
+    const L = TZ0 - TZ1, cz = (TZ0 + TZ1) / 2;
+    // 山(トンネルの外側)
+    scene.add(box(60, 40, 52, texRepeat(M.snow, 10, 6), TX - TW - 30, 20, cz - 2));
+    scene.add(box(60, 40, 52, texRepeat(M.snow, 10, 6), TX + TW + 30, 20, cz - 2));
+    scene.add(box(TW * 2, 40 - TH, 52, texRepeat(M.snow, 2, 6), TX, TH + (40 - TH) / 2, cz - 2));
+    // 中:壁・天井・床
+    vplane(L, TH, texRepeat(M.tunwall, L / 8, 1), TX - TW, TH / 2, cz, 1, 0);
+    vplane(L, TH, texRepeat(M.tunwall, L / 8, 1), TX + TW, TH / 2, cz, -1, 0);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(TW * 2, L), texRepeat(M.tunceil, 1, L / 7)); ce.rotation.x = Math.PI / 2; ce.position.set(TX, TH - 0.01, cz); scene.add(ce);
+    plane(TW * 2, L + 2, M.tunfloor, TX, 0.01, cz);
+    // 入口の枠(コンクリート)
+    for (const sx of [-1, 1]) scene.add(box(0.8, TH + 0.6, 0.8, M.rock, TX + sx * (TW + 0.2), (TH + 0.6) / 2, TZ0 + 0.2));
+    scene.add(box(TW * 2 + 1.6, 0.8, 0.8, M.rock, TX, TH + 0.3, TZ0 + 0.2));
+    // 灯り(左右の壁、8m ごと)
+    for (let z = TZ0 - 4; z > TZ1 + 1; z -= 8) for (const sx of [-1, 1]) {
+      const m = box(0.08, 0.18, 1.3, M.lampWarm, TX + sx * (TW - 0.05), 3.3, z - (sx > 0 ? 4 : 0)); scene.add(m);
+      addLamp(m, { power: 9, dist: 11, grp: 'tun' });
+    }
+    // 雪で埋まる入口
+    const bury = box(TW * 2 + 0.4, TH + 0.4, 1.6, new THREE.MeshStandardMaterial({ map: T.snow, color: 0xdfe6ee, roughness: 0.95, emissive: 0x8a96a6, emissiveIntensity: 0.35 }), TX, TH / 2 + 0.2, TZ0 + 0.6); bury.visible = false; scene.add(bury);
+    tunnel.bury = bury;
+    // 出口の光
+    tunnel.exit = vplane(TW * 2, TH, M.exit, TX, TH / 2, TZ1 - 0.5, 0, 1);
+  }
+  function setBury(k) { const b = tunnel.bury; b.visible = k > 0; b.scale.y = Math.max(0.01, k); b.position.y = TH + 0.4 - (TH + 0.4) * k / 2; }
+
+  // ---------- 障害物(丸太・岩・木箱・くぐる丸太・ジャンプ台) ----------
+  const snowCap = new THREE.MeshStandardMaterial({ color: 0xf2f5f8, roughness: 0.95 });
+  function logObj() {   // 跳び越える:雪の積もった丸太
+    const g = new THREE.Group();
+    const lg = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.62, 0.62), [M.wood, M.wood, snowCap, M.wood, texRepeat(M.log, 2, 1), texRepeat(M.log, 2, 1)]);
+    lg.position.y = 0.31; g.add(lg);
+    return g;
+  }
+  function beam() {   // しゃがんでくぐる:岩に渡った丸太
+    const g = new THREE.Group();
+    for (const sx of [-1, 1]) { const r = new THREE.Mesh(new THREE.IcosahedronGeometry(0.9, 0), M.rock); r.position.set(sx * 2.9, 0.6, 0); r.scale.set(1, 1.4, 1); g.add(r); }
+    const lg = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.5, 0.5), [M.wood, M.wood, snowCap, M.wood, texRepeat(M.log, 2.4, 1), texRepeat(M.log, 2.4, 1)]);
+    lg.position.y = 1.42; lg.rotation.z = 0.04; g.add(lg);
+    return g;
+  }
+  function rockObj() {
+    const g = new THREE.Group();
+    const r = new THREE.Mesh(new THREE.IcosahedronGeometry(1.0, 1), M.rock); r.scale.set(1.3, 0.95, 1.1); r.position.y = 0.7; g.add(r);
+    const c = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), snowCap); c.scale.set(1.3, 0.35, 1.1); c.position.y = 1.35; g.add(c);
+    return g;
+  }
+  function crates() {   // 山小屋の木箱
+    const g = new THREE.Group();
+    for (const [x, y, z] of [[-0.45, 0.45, 0], [0.5, 0.45, 0.1], [0, 1.35, 0.05]]) g.add(box(0.9, 0.9, 0.9, M.crate, x, y, z));
+    return g;
+  }
+  function pine() {   // よける:道に出ている木
+    const g = new THREE.Group();
+    for (const k of [0, Math.PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6), treeMat); m.position.y = 3; m.rotation.y = k + 0.3; g.add(m); }
+    return g;
+  }
+  function ramp() {   // 回る:ジャンプ台
+    const g = new THREE.Group();
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(3.2, 0); sh.lineTo(3.2, 0.9); sh.lineTo(0, 0);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 3.4, bevelEnabled: false }); geo.translate(-3.2, 0, -1.7); geo.rotateY(Math.PI / 2);
+    g.add(new THREE.Mesh(geo, snowCap));
+    for (const sx of [-1, 1]) { const b = box(0.12, 0.12, 3.3, M.red, sx * 1.75, 0.48, 0); b.rotation.x = 0.27; g.add(b); }
+    return g;
+  }
+  const SIDE_MAKE = [rockObj, crates, pine];
+  let sideN = 0;
+  function placeObstacle(route, e) {
+    if (e.type === 'up') place(logObj(), route, e.s, (e.s % 2 ? 0.2 : -0.2), 0.05);
+    if (e.type === 'down') place(beam(), route, e.s, 0, 0.02);
+    if (e.type === 'left' || e.type === 'right') {
+      const o = SIDE_MAKE[sideN++ % SIDE_MAKE.length]();
+      o.scale.setScalar(1.0);
+      place(o, route, e.s, (e.type === 'left' ? 1 : -1) * 1.1, (sideN % 2 ? 0.3 : -0.25));   // 左によけるなら障害物は右側
+    }
+    if (e.type === 'spin') place(ramp(), route, e.s - 1.2, 0);
+  }
+
+  // ---------- 降る雪(カメラのまわりだけ) ----------
+  const SNOW_N = 1400, SNOW_B = [36, 18, 36];
+  const snowGeo = new THREE.BufferGeometry();
+  {
+    const a = new Float32Array(SNOW_N * 3), r = rng(5);
+    for (let i = 0; i < SNOW_N; i++) { a[i * 3] = (r() - 0.5) * SNOW_B[0]; a[i * 3 + 1] = r() * SNOW_B[1]; a[i * 3 + 2] = (r() - 0.5) * SNOW_B[2]; }
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  }
+  const flakeTex = canvasTex(32, 32, (g, w, h) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const snowPts = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: flakeTex, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, color: 0xffffff }));
+  snowPts.frustumCulled = false; scene.add(snowPts);
+  function updateSnow(dt, wind) {
+    const a = snowGeo.attributes.position.array, cp = camera.position;
+    for (let i = 0; i < SNOW_N; i++) {
+      let y = a[i * 3 + 1] - dt * (1.4 + (i % 5) * 0.25);
+      if (y < 0) y += SNOW_B[1];
+      a[i * 3 + 1] = y;
+      a[i * 3] += wind * dt * (0.6 + (i % 7) * 0.1);
+      // カメラが動いても、まわりの箱の中に収まるように巻き戻す
+      for (const k of [0, 2]) {
+        const c = k === 0 ? cp.x : cp.z, h = SNOW_B[k] / 2;
+        let v = a[i * 3 + k];
+        if (v < c - h || v > c + h) v = c - h + ((((v - (c - h)) % SNOW_B[k]) + SNOW_B[k]) % SNOW_B[k]);
+        a[i * 3 + k] = v;
+      }
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---------- 雪崩(背後から迫る白い壁。切り抜き写真を何枚も重ねる) ----------
+  const avalMat = new THREE.MeshBasicMaterial({ map: T2.aval, transparent: true, alphaTest: 0.05, depthWrite: false, fog: false, color: 0xe8edf2 });
+  const aval3d = new THREE.Group();
+  {
+    const r = rng(9);
+    for (let i = 0; i < 6; i++) {
+      const w = 26 + r() * 12, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.56), avalMat);
+      m.position.set((r() - 0.5) * 22, 0, -i * 2.2); m.userData.ph = r() * 6; aval3d.add(m);
+    }
+    aval3d.visible = false; scene.add(aval3d);
+  }
+  const AV = { s: -60, route: 'C', on: false };
+  function poseAval(t) {
+    if (!AV.on) { aval3d.visible = false; return; }
+    aval3d.visible = true;
+    const p = rawPos(PATHS[AV.route] || PATHS.C, AV.s);
+    aval3d.position.set(p.x, 0, p.z);
+    aval3d.rotation.y = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
+    aval3d.children.forEach((m, i) => { m.position.y = m.geometry.parameters.height / 2 - 1.5 + Math.sin(t * 2 + m.userData.ph) * 0.6; m.scale.x = 1 + Math.sin(t * 1.3 + i) * 0.06; });
+  }
+
+  // ---------- 熊(左の林のコースの罠) ----------
+  const bearMat = new THREE.MeshStandardMaterial({ map: T2.bear, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, emissive: 0xffffff, emissiveMap: T2.bear, emissiveIntensity: 0.15 });
+  const bear3d = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), bearMat);
+  bear3d.visible = false; scene.add(bear3d);
+  const BEAR = { s: 0 };
+
+  // ---------- 追ってくる雪男(実写の写真を、いつもこちらを向く板にして立たせる) ----------
+  const NH = 2.6;   // 背の高さ(m)
+  const nurseFallback = canvasTex(128, 256, (g, w, h) => {   // 写真が読めないときの影
+    g.fillStyle = '#d8d8d4'; g.beginPath(); g.ellipse(w / 2, h * 0.5, w * 0.42, h * 0.45, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c11'; g.fillRect(w * 0.4, h * 0.2, w * 0.2, h * 0.04);
+  });
+  function buildNurse() {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ map: nurseFallback, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, emissive: 0xffffff, emissiveMap: nurseFallback, emissiveIntensity: 0.12 });
+    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    sprite.scale.set(NH * 0.56, NH, 1); sprite.position.y = NH / 2;
+    const pivot = new THREE.Group(); pivot.add(sprite); root.add(pivot);
+    const sh = canvasTex(128, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(60,70,80,0.55)'); gr.addColorStop(1, 'rgba(60,70,80,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.8), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
+    root.userData = { sprite, pivot, mat, shadow };
+    root.visible = false;
+    scene.add(root);
+    return root;
+  }
+  const nurse = buildNurse();
+  const NU = { mode: 'stand', phase: 0, s: -14, lat: 0, route: 'C', twitch: 0, glitch: 0, tilt: 0, jy: 0, y: 0, flip: false };
+  // 走るコマ(Higgsfield の動画から30コマを切り出して1枚に並べた画像)
+  const RUN = { file: 'yeti_run.png', cols: 6, rows: 5, n: 30, fps: 14, aspect: 0.723, h: 0.84 };
+  let runTex = null, standMap = null;
+  loader.load('tex/' + RUN.file, tx => {
+    tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(1 / RUN.cols, 1 / RUN.rows); tx.anisotropy = 4;
+    runTex = tx;
+  }, undefined, () => {});
+  let nurseAspect = 0.56;
+  function poseNurse(dt, t) {
+    const { sprite, pivot, mat } = nurse.userData;
+    const m = NU.mode, walk = m === 'walk';
+    const run = m === 'run' || m === 'lunge';
+    const film = run && runTex;   // 本物の走る動き
+    if (film && mat.map !== runTex) { standMap = mat.map; mat.map = runTex; mat.emissiveMap = runTex; }
+    if (!film && standMap && mat.map === runTex) { mat.map = standMap; mat.emissiveMap = standMap; }
+    if (film) {
+      NU.frame = (NU.frame || 0) + dt * RUN.fps * (m === 'lunge' ? 1.35 : 1.1);
+      const f = Math.floor(NU.frame) % RUN.n;
+      runTex.offset.set((f % RUN.cols) / RUN.cols, 1 - (Math.floor(f / RUN.cols) + 1) / RUN.rows);
+    }
+    NU.phase += dt * (run ? 9 : walk ? 4 : 0);
+    const hh = film ? NH * RUN.h : NH;
+    sprite.scale.y = hh;
+    sprite.position.y = hh / 2 + NU.jy - (film ? 0.12 : 0) + (run && !film ? Math.abs(Math.sin(NU.phase)) * 0.1 : walk ? Math.abs(Math.sin(NU.phase)) * 0.04 : film ? 0 : Math.sin(t * 1.7) * 0.01);
+    sprite.position.x = run && !film ? Math.sin(NU.phase * 0.5) * 0.08 : 0;
+    // ときどきコマ飛びのように「ずれる」
+    NU.twitch -= dt;
+    if (NU.twitch < 0) { NU.twitch = (run ? 0.4 : 0.8) + Math.random() * (run ? 0.8 : 1.6); NU.glitch = 0.05 + Math.random() * 0.05; NU.gx = (Math.random() - 0.5) * 0.3; NU.gr = (Math.random() - 0.5) * 0.15; }
+    NU.glitch -= dt;
+    const gl = NU.glitch > 0;
+    if (gl) sprite.position.x += NU.gx;
+    const targetTilt = m === 'peek' ? 0.12 : 0;
+    NU.tilt += (targetTilt - NU.tilt) * Math.min(1, dt * 2);
+    pivot.rotation.z = NU.tilt + (run ? Math.sin(NU.phase * 0.5) * 0.03 : 0) + (gl ? NU.gr : 0);
+    sprite.scale.x = hh * (film ? RUN.aspect : nurseAspect) * (gl ? 1.06 : 1);
+  }
+
+  // ---------- 実写素材(Higgsfield で作った写真)を読み込む。読めなければ手描きのまま ----------
+  function photo(name, targets, after) {
+    targets = [].concat(targets);
+    pendingLoads++;
+    loader.load('tex/' + name, tx => {
+      loadDone();
+      tx.colorSpace = targets[0].colorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+      const swap = m => {
+        if (!m) return;
+        for (const k of ['map', 'bumpMap', 'emissiveMap']) {
+          const o = m[k];
+          if (o && targets.some(tg => tg.source === o.source)) { const n = tx.clone(); n.repeat.copy(o.repeat); n.offset.copy(o.offset); n.needsUpdate = true; m[k] = n; m.needsUpdate = true; }
+        }
+      };
+      scene.traverse(o => { if (o.material) [].concat(o.material).forEach(swap); });
+      Object.values(M).forEach(swap);
+      [treeMat, liftMat, avalMat, bearMat].forEach(swap);
+      if (after) after(tx.image);
+    }, undefined, () => loadDone());
+  }
+  for (const n of ['snow', 'rock', 'log', 'crate', 'tunwall', 'tunceil']) photo(n + '.jpg', T[n]);
+  photo('mountains.jpg', T.mountains, () => { const m = M.sky.map; m.wrapS = THREE.MirroredRepeatWrapping; m.wrapT = THREE.ClampToEdgeWrapping; m.needsUpdate = true; });   // つなぎ目が出ないよう、左右反転でくり返す
+  photo('tree.png', T2.tree); photo('avalanche.png', T2.aval); photo('lift.png', T2.lift); photo('bear.png', T2.bear);
+  photo('yeti.png', nurseFallback, img => { nurseAspect = img.width / img.height; });
+  const faceImg = new Image(); faceImg.src = 'tex/face.jpg';
+  const bearImg = new Image(); bearImg.src = 'tex/bear.png';
+  const leapImg = new Image(); leapImg.src = 'tex/yeti_leap.png';
+
+
+  // ---------- 遊びの流れ(イベント) ----------
+  // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
+  // 第四夜は ★3:長押しで加速するスキー。速いぶん、障害物の間隔と帯は広め
+  const Z1 = [6.0, 1.8], Z2 = [5.6, 1.9], Z3 = [5.2, 2.0], ZS = [11, 1.3];   // 速いぶん、帯(m)も広い
+  const POUNCE = { n: 2, dur: 1.0, R0: 120, R: 34, band: [20, 50], t0: 1.5, gap: 0.55 };   // 飛びかかり:縮む輪が金色の輪に重なった瞬間にタップ
+  const LIGHT_N = 20, LIGHT_T = 3.6;
+  const EVENTS = {
+    C: [
+      { type: 'mash', s: 0.2, dur: 3.0, title: '滑れ', glance: true },
+      { type: 'up', s: 19.6, title: '跳べ', zone: Z1 },
+      { type: 'left', s: 30.8, title: 'よけろ', zone: Z1 },
+      { type: 'right', s: 42, title: 'よけろ', zone: Z1 },
+      { type: 'down', s: 53.2, title: 'しゃがめ', zone: Z1 },
+      { type: 'up', s: 64.4, title: '跳べ', zone: Z1 },
+      { type: 'spin', s: 81.2, title: '回れ', zone: ZS },
+      { type: 'left', s: 95.2, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 106.4, title: 'しゃがめ', zone: Z2 },
+      { type: 'pounce', s: 114.8, title: '飛びかかってくる！' },
+      { type: 'mash', s: 140, dur: 1.4, title: '滑れ', glance: true },
+      { type: 'right', s: 156.8, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 168, title: '跳べ', zone: Z2 },
+      { type: 'left', s: 179.2, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 190.4, title: 'しゃがめ', zone: Z2 },
+      { type: 'right', s: 201.6, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 212.8, title: '跳べ', zone: Z2 },
+      { type: 'choice', s: 221.2, title: 'どっちに逃げる' },
+    ],
+    L: [   // 林のコース:熊 → 引き返すと、雪男。挟まれる(罠)
+      { type: 'mash', s: 253.4, dur: 1.6, title: '滑れ' },
+      { type: 'bear', s: 274.4, title: '引き返せ' },
+    ],
+    R: [   // リフトのコース:障害物 → ジャンプ台 → 雪崩 → トンネル
+      { type: 'right', s: 266, title: 'よけろ', zone: Z3 },
+      { type: 'up', s: 277.2, title: '跳べ', zone: Z3 },
+      { type: 'spin', s: 292.6, title: '回れ', zone: ZS },
+      { type: 'left', s: 306.6, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 317.8, title: 'しゃがめ', zone: Z3 },
+      { type: 'up', s: 329, title: '跳べ', zone: Z3 },
+      { type: 'right', s: 340.2, title: 'よけろ', zone: Z3 },
+      { type: 'left', s: 351.4, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 362.6, title: 'しゃがめ', zone: Z3 },
+      { type: 'up', s: 373.8, title: '跳べ', zone: Z3 },
+      { type: 'rush', s: 382.2, title: 'トンネルへ、飛び込め' },
+      { type: 'tunnel', s: TUN0 + 2.5, title: '' },
+      { type: 'light', s: TUN0 + 2.5, title: '光へ、走れ' },
+    ],
+  };
+  for (const r of ['C', 'L', 'R']) for (const e of EVENTS[r]) if (['up', 'down', 'left', 'right', 'spin'].includes(e.type)) placeObstacle(r, e);
+  const OBST = { up: 1, down: 1, left: 1, right: 1, spin: 1 };
+  const need = e => e.type;   // 求める指の動き
+  const PRE = { up: 12, down: 12, left: 12, right: 12, spin: 16 };   // 合図が出る距離(m)。スローにはしない
+  const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ', spin: '指で円を描け' };
+  const DEATH_MSG = {
+    mash: '追いつかれた。', up: 'つまずいた。', down: '丸太に頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', early: '早すぎた。', wrong: '逆に動いた。',
+    spin: '回りきれなかった。', pounce: '飛びかかられた。', bear: '挟まれた。', aval: '雪崩に、のまれた。', light: '雪の壁が、破られた。',
+  };
+  const NOCHASE = ['pounce', 'bear', 'choice', 'rush', 'tunnel', 'light'];
+  const MASHY = t => t === 'mash' || t === 'rush';
+
+  let state = 'title', stateT = 0;
+  let s = 0, v = 0, timeScale = 1, route = null, path = PATHS.C;
+  let evs = [], cur = null;
+  let yaw = Math.PI, look = Math.PI, lookSpeed = 6, lat = 0, camY = 0, shake = 0, camRoll = 0, spinYaw = 0;
+  let pts = 0, deaths = 0, runTime = 0;
+  let popup = null, banner = null, sub = null, deadEv = null, deadWhy = null, flash = 0, leap = null;
+  const PRE_T = 3.6;
+  let tunDark = 0, tunFlick = false;
+  let extraY = 0;
+  let paceLvl = 0, breathT = 0, pitch = 0, alarmCyc = -1, alarmReal = false;
+  const ALARM_T = 0.42;   // 警告の点滅・警告音の間隔(秒)
+  let stepPhase = 0, beatT = 0, danger = 0, gauge = 1, result = null, auto = false, newBest = false;
+  const inp = { key: false };
+  const ptrs = new Map();   // 触れている指(複数):id → { x0, y0, x, y, swiped }
+  // 字幕(心の声)。voice=誰かの声なら『』で出す
+  function say(text, dur = 2.0, voice = false) { sub = { text, t: 0, dur, voice }; }
+
+  function resetRun() {
+    s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
+    evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
+    gauge = 1; paceLvl = 0; pitch = 0; revived = false; alarmCyc = -1; alarmReal = false;
+    lat = 0; camY = 0; camRoll = 0; spinYaw = 0; pts = 0; deaths = 0; runTime = 0; extraY = 0;
+    popup = null; banner = null; sub = null; result = null; newBest = false; leap = null; tunDark = 0; tunFlick = false;
+    NU.mode = 'stand'; NU.s = -14; NU.lat = 0; NU.route = 'C'; NU.jy = 0; NU.flip = false; NU.y = 0; nurse.visible = true;
+    AV.on = true; AV.s = -55; AV.route = 'C';
+    bear3d.visible = false; setBury(0);
+  }
+  function setState(st) {
+    state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over';
+    if (st === 'intro' || st === 'run') cg.start(); else if (st === 'dead' || st === 'over' || st === 'result' || st === 'title') cg.stop();
+    reviveBtn.hidden = !(st === 'over' && canRevive());
+    ytBtn.hidden = !(YT_URL && PLATFORM === 'web' && (st === 'over' || st === 'result'));
+    placeUi();
+  }
+
+  function succeed(e) {
+    e.st = 'ok'; cur = null; timeScale = 1;
+    if (OBST[e.type]) { sfx.whoosh(); e.actS = s; }
+  }
+  // 間を空けずに、次の場面へつなげる
+  function chain(e) { succeed(e); const n = evs.find(q => q.st === 'wait'); if (n) startEvent(n); }
+  function die(e, why) {
+    if (state !== 'run') return;
+    deadEv = e; deadWhy = why || e.why || e.type; deaths++;
+    cur = null; timeScale = 1;
+    setState('dead');
+    // うなり声 + 衝撃音(読めなければ合成音)
+    if (!(playBuf(deadWhy === 'bear' ? 'bear' : 'roar', { vol: 1.5 }) && playBuf('impact', { vol: 1.1 }))) { sfx.impact(); sfx.scream(); }
+    shake = 1; flash = 1;
+  }
+
+  // ---------- CrazyGames SDK(CrazyGames 版のときだけ動く。それ以外では何もしない) ----------
+  const ADS_ENABLED = false;   // ベーシック公開では広告が出ないので false。フル公開に選ばれたら true にする
+  const CG = { sdk: null, playing: false, adsOk: ADS_ENABLED || /[?&]ads\b/.test(location.search) };
+  let adBusy = false, revived = false;
+  async function cgInit() {
+    if (PLATFORM !== 'crazygames' || !window.CrazyGames || !window.CrazyGames.SDK) return;
+    try {
+      const sdk = window.CrazyGames.SDK;
+      await sdk.init();
+      if (sdk.environment === 'disabled') return;
+      CG.sdk = sdk;
+      try { sdk.game.loadingStart(); } catch (e) {}
+      const si = sdk.user && sdk.user.systemInfo;
+      if (si && si.locale && !/[?&]lang=/.test(location.search)) { setLang(si.locale); setMute(muted); }
+      const apply = st => { sdkMuted = !!(st && st.muteAudio); if (actx) applyMute(); };
+      apply(sdk.game.settings);
+      sdk.game.addSettingsChangeListener(apply);
+      if (state === 'intro' || state === 'run') cg.start();
+      whenLoaded(() => { try { sdk.game.loadingStop(); } catch (e) {} });
+    } catch (e) { CG.sdk = null; }
+  }
+  const cg = {
+    start() { if (CG.sdk && !CG.playing) { CG.playing = true; try { CG.sdk.game.gameplayStart(); } catch (e) {} } },
+    stop() { if (CG.sdk && CG.playing) { CG.playing = false; try { CG.sdk.game.gameplayStop(); } catch (e) {} } },
+    // 広告:始まったら音を消し、終わったら戻す。出せなかったら false
+    ad(type) {
+      return new Promise(res => {
+        if (!CG.sdk) return res(false);
+        try {
+          CG.sdk.ad.requestAd(type, {
+            adStarted: () => { adMuted = true; applyMute(); },
+            adFinished: () => { adMuted = false; applyMute(); res(true); },
+            adError: () => { adMuted = false; applyMute(); res(false); },
+          });
+        } catch (e) { res(false); }
+      });
+    },
+  };
+  // つかまった/クリアした区切りで途中広告を頼む(出すかどうか・間隔は CrazyGames 側が決める)
+  async function midgameAd() {
+    if (!CG.sdk) return;
+    adBusy = true; againBtn.disabled = true;
+    await cg.ad('midgame');
+    adBusy = false; againBtn.disabled = false;
+  }
+  // 広告を見て1回だけ、つかまった少し手前から再開できる(左の罠・トンネルから先は対象外)
+  function canRevive() { return !!(CG.adsOk && CG.sdk && !revived && result && result.over && deadEv && !['bear', 'tunnel', 'light'].includes(deadEv.type)); }
+  function revive() {
+    const e = deadEv, idx = evs.indexOf(e);
+    let cp = s - 3;
+    if (idx >= 0) {
+      cp = e.type === 'mash' ? s - 2 : e.s - (PRE[e.type] || 0) - 4;
+      for (let i = 0; i < idx; i++) if (evs[i].st === 'ok' && evs[i].type !== 'choice' && !MASHY(evs[i].type)) cp = Math.max(cp, evs[i].s + 5);
+      for (let i = idx; i < evs.length; i++) { const q = evs[i]; q.st = 'wait'; delete q.early; delete q.actS; delete q.why; }
+    }
+    s = Math.max(0, Math.min(cp, s)); v = 6; gauge = 1;
+    cur = null; lat = 0; look = 0; pitch = 0; result = null; extraY = 0; camRoll = 0; spinYaw = 0; leap = null;
+    NU.mode = 'run'; NU.route = route || 'C'; NU.flip = false; NU.jy = 0; nurse.visible = true;
+    banner = { text: 'ここから再開', t: 0 };
+    setState('run');
+  }
+
+  function startEvent(e) {
+    cur = e; e.st = 'active'; e.t = 0;
+    if (e.type === 'choice') { e.pick = null; e.tick = 3; sfx.tick(); }
+    if (e.type === 'pounce') { e.ring = 0; e.ringT = POUNCE.t0; e.done = 0; e.said = false; e.roared = false; e.side = -1; }
+    if (e.type === 'bear') { e.bs = s + 19; e.turn = false; bear3d.visible = true; }
+    if (e.type === 'rush') { AV.on = true; AV.route = route || 'R'; AV.s = s - 24; playBuf('avalanche', { vol: 1.2 }); shake = 0.6; }
+    if (e.type === 'tunnel') { e.buried = false; }
+    if (e.type === 'light') { e.taps = 0; e.go = false; e.s0 = s; e.prog = 0; }
+  }
+
+  // 入力(タップ・スワイプ・円を描く。指は何本でも)
+  function press(x, y) {
+    audio();
+    if (state === 'title') { resetRun(); setState('intro'); return; }
+    if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
+    if (state !== 'run' || !cur) return;
+    if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
+    if (cur.type === 'light' && cur.go) { cur.taps++; sfx.tap(); }
+    if (cur.type === 'pounce') pounceTap();
+  }
+  // 飛びかかり:縮む輪の大きさ
+  function pounceRing(e) {
+    if (!e || e.type !== 'pounce' || e.ring >= POUNCE.n || e.t < e.ringT) return null;
+    const u = (e.t - e.ringT) / POUNCE.dur;
+    return { u, r: POUNCE.R0 * (1 - u) };
+  }
+  function pounceTap() {
+    const e = cur, rg = pounceRing(e);
+    if (!rg) return;
+    if (rg.r >= POUNCE.band[0] && rg.r <= POUNCE.band[1]) {
+      sfx.good(); sfx.whoosh(); shake = 0.6; flash = 0.25;
+      popup = { text: 'PERFECT', t: 0, color: C.gold };
+      leap = { t: 0, dir: e.side };   // 雪男が頭の上を飛び越える
+      if (!playBuf('leap', { vol: 1.2 })) sfx.whoosh();
+      e.side = -e.side; e.ring++; e.ringT = e.t + POUNCE.gap + 0.35;
+    } else die(e, 'pounce');
+  }
+  const holding = () => ptrs.size > 0 || inp.key;
+  function release() {}
+  function swipe(dir) {
+    if (state !== 'run' || !cur) return;
+    if (cur.type === 'choice') { if (!cur.pick && cur.t > 0.15 && (dir === 'left' || dir === 'right')) pick(dir === 'left' ? 'L' : 'R'); return; }
+    if (cur.type === 'bear') { if (cur.t > 0.9 && !cur.turn) { cur.turn = true; cur.turnT = cur.t; sfx.whoosh(); } return; }
+    if (cur.type === 'spin') return;   // 回るときは、円を描く
+    if (!OBST[cur.type]) return;
+    // 障害物までの距離が「今」の帯に入っているときだけ成功。早すぎ・逆方向は失敗
+    const d = cur.s - s, [far] = cur.zone;
+    if (dir !== need(cur)) { cur.st = 'fail'; cur.why = 'wrong'; cur = null; }
+    else if (d > far) { cur.st = 'fail'; cur.why = 'early'; cur.early = s; cur = null; sfx.whoosh(); }
+    else succeed(cur);
+  }
+  // 指で円を描いた(ジャンプ台で回る)
+  function spinGesture() {
+    if (state !== 'run' || !cur || cur.type !== 'spin') return;
+    const d = cur.s - s, [far] = cur.zone;
+    if (d > far) { cur.st = 'fail'; cur.why = 'early'; cur.early = s; cur = null; sfx.whoosh(); }
+    else { succeed(cur); sfx.good(); popup = { text: 'NICE', t: 0, color: C.gold }; }
+  }
+  // 分かれ道のボタン(画面上の位置)
+  const CHOICE_BTN = { L: { x: 16, y: 262, w: 150, h: 72 }, R: { x: W - 166, y: 262, w: 150, h: 72 } };
+  const inBtn = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  function pick(k) { cur.pick = k; cur.pickT = cur.t; sfx.good(); }
+  const toLocal = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const [x, y] = toLocal(e);
+    ptrs.set(e.pointerId, { x0: x, y0: y, x, y, swiped: false, lx: x, ly: y, pa: null, turn: 0 });
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    press(x, y);
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    const [x, y] = toLocal(e); p.x = x; p.y = y;
+    // 円を描いているか:指の進む向きが、ぐるりと回った量を足していく
+    const mx = x - p.lx, my = y - p.ly;
+    if (Math.hypot(mx, my) > 7) {
+      const a = Math.atan2(my, mx);
+      if (p.pa != null) { let d = a - p.pa; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; p.turn += d; }
+      p.pa = a; p.lx = x; p.ly = y;
+      if (Math.abs(p.turn) > 4.4 && cur && cur.type === 'spin') { p.turn = 0; spinGesture(); }
+    }
+    const dx = x - p.x0, dy = y - p.y0;
+    if (!p.swiped && Math.hypot(dx, dy) > 34) {
+      p.swiped = true;
+      swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    }
+  });
+  const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); release(); };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+      e.preventDefault(); audio();
+      if (cur && cur.type === 'spin') spinGesture(); else swipe(k.slice(5).toLowerCase());
+    }
+    if ((k === 'r' || k === 'R') && !e.repeat) spinGesture();
+    if ((k === ' ' || k === 'Enter') && !e.repeat) { e.preventDefault(); inp.key = true; press(W / 2, 400); }
+  });
+  addEventListener('keyup', e => {
+    if (e.key === ' ' || e.key === 'Enter') { inp.key = false; release(); }
+  });
+  soundBtn.addEventListener('click', () => { audio(); setMute(!muted); });
+  setMute(muted);
+
+  // ---------- 更新 ----------
+  function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+  let autoT = 0;
+  function autoplay(dt) {   // 撮影・テスト用の自動操作
+    if (state !== 'run') return;
+    const e = cur;
+    inp.key = !e || MASHY(e.type);   // 長押しで加速
+    if (!e) return;
+    const mashing = e.type === 'light' && e.go;
+    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
+    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) { if (e.type === 'spin') spinGesture(); else swipe(need(e)); }
+    if (e.type === 'pounce') { const rg = pounceRing(e); if (rg && rg.r <= POUNCE.R + 2) press(W / 2, 330); }
+    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') pick(auto === 'L' ? 'L' : 'R');
+  }
+
+  function update(rdt) {
+    stateT += rdt;
+    const t = performance.now() / 1000;
+    if (auto) autoplay(rdt);
+    if (popup) { popup.t += rdt; if (popup.t > 0.9) popup = null; }
+    if (banner) { banner.t += rdt; if (banner.t > 1.8) banner = null; }
+    if (sub) { sub.t += rdt; if (sub.t > sub.dur) sub = null; }
+    if (leap) { leap.t += rdt; if (leap.t > 0.75) leap = null; }
+    shake = Math.max(0, shake - rdt * 2.2);
+    flash = Math.max(0, flash - rdt * 2.5);
+    let vTarget = 0;
+    danger = 0;
+    tunFlick = false;
+
+    if (state === 'title') { look = Math.PI; NU.mode = 'stand'; NU.s = -14; NU.lat = 0; NU.route = 'C'; nurse.visible = true; AV.on = true; AV.s = -55 + Math.sin(t * 0.3) * 2; }
+    if (state === 'intro') {
+      look = Math.PI;
+      NU.route = 'C'; NU.lat = 0; nurse.visible = true; AV.on = true;
+      // ① 予兆(0〜PRE_T秒):吹雪、遠くの地鳴り、白い影
+      if (stateT < PRE_T) {
+        NU.mode = 'stand'; NU.s = -14; AV.s = -55 + stateT * 2;
+        if (stateT > 0.3 && stateT - rdt <= 0.3) playBuf('avalanche', { vol: 0.5, rate: 0.85 });
+        if (stateT > 1.2 && stateT - rdt <= 1.2) say('……何か、いる', 2.0);
+        if (stateT > 1.9 && stateT - rdt <= 1.9) { if (!playBuf('doom', { vol: 1.1 })) sfx.swell(); }
+      } else {
+        // ② DANGER(PRE_T〜PRE_T+2.8秒):点滅と巨大な警報 → 雪男が飛びかかってくる
+        const u = stateT - PRE_T, cyc = Math.floor(u / ALARM_T);
+        AV.s = -48 + u * 6;
+        if (!alarmReal && SND.alarm && u < 0.5 && playBuf('alarm', { vol: 1.2, offset: u, dur: 2.8 - u })) { alarmReal = true; playBuf('bigalarm', { vol: 1.5, offset: u }); shake = Math.max(shake, 0.5); }
+        if (u < 2.6 && cyc !== alarmCyc) { alarmCyc = cyc; if (!alarmReal) sfx.alarm(cyc % 2 === 0); }
+        if (u < 2.8) NU.mode = 'stand';
+        else if (u < 3.55) {
+          const k = (u - 2.8) / 0.75;
+          NU.mode = 'lunge'; NU.s = -14 + k * k * 9.5; NU.jy = Math.max(0, Math.sin(Math.PI * Math.min(1, k * 1.6))) * 1.2;
+          shake = Math.max(shake, 0.4);
+        } else { NU.mode = 'run'; NU.jy = 0; setState('run'); look = 0; lookSpeed = 9; }
+        if (u > 2.8 && u - rdt <= 2.8) { sfx.sting(); playBuf('roar', { vol: 1.4 }); }
+        if (u > 3.45 && u - rdt <= 3.45) { if (!playBuf('impact', { vol: 0.8 })) sfx.impact(); shake = 0.9; }
+      }
+    }
+    if (state === 'run') {
+      runTime += rdt;
+      // 滑る速さ:長押ししている間は加速、離すと減速(ゲージ=スピード)
+      vTarget = 7 + Math.max(0, gauge) * 7.5 + (route ? 0.3 : 0);
+      lookSpeed = 6;
+      look = 0;
+      pitch += (-0.05 - pitch) * Math.min(1, rdt * 6);   // 下り坂を見下ろす
+      extraY += (0 - extraY) * Math.min(1, rdt * 4); camRoll += (0 - camRoll) * Math.min(1, rdt * 5);
+      AV.on = !!(cur && (cur.type === 'rush' || (cur.type === 'tunnel' && cur.t < 2.3)));
+      // 合図の開始
+      if (!cur && state === 'run') {
+        const e = evs.find(q => q.st === 'wait');
+        if (e && s >= e.s - (PRE[e.type] || 0)) startEvent(e);
+      }
+      for (const e of evs) if (e.st === 'fail' && s >= e.s - 0.9) { die(e); break; }
+      const e = cur;
+      if (state === 'run' && e) {
+        e.t += rdt;
+        if (OBST[e.type]) {
+          danger = Math.max(danger, 0.6);
+          if (e.s - s < e.zone[1]) { e.st = 'fail'; e.why = e.type; cur = null; }
+        } else if (e.type === 'mash') {
+          vTarget += 0.3;
+          if (e.glance) look = e.t > 0.7 && e.t < 1.5 ? Math.PI : 0;
+          // 速く滑って次の合図の位置に来たら、時間前でも終える(障害物を追い越さないように)
+          const nx = evs.find(q => q.st === 'wait');
+          if (e.t >= e.dur || (nx && s >= nx.s - (PRE[nx.type] || 0))) succeed(e);
+        } else if (e.type === 'pounce') {   // ……横に、いる。2回、飛びかかってくる
+          const T = e.t;
+          vTarget = 4.2; danger = 0.85;
+          if (T > 0.1 && !e.said) { e.said = true; say('……横に、いる', 1.6); }
+          if (T > POUNCE.t0 - 0.45 && !e.roared) { e.roared = true; if (!playBuf('roar', { vol: 1.2 })) sfx.sting(); }
+          look = (T < 1.0 ? Math.min(1, T / 0.35) * 0.75 : 0.3) * (e.side < 0 ? 1 : -1);
+          lookSpeed = 7;
+          nurse.visible = !leap; NU.route = 'C'; NU.mode = 'run'; NU.flip = false; NU.jy = 0;
+          NU.s = s + 2.6; NU.lat = e.side * (2.9 - Math.min(0.7, Math.max(0, T - e.ringT + 0.3)));
+          const rg = pounceRing(e);
+          if (rg && rg.u > 1) die(e, 'pounce');
+          else if (e.ring >= POUNCE.n && !leap) { nurse.visible = false; chain(e); }
+        } else if (e.type === 'choice') {
+          vTarget = 3.0; nurse.visible = false;   // 迷っている間は足がゆるむ(スローではない)
+          const tickNow = Math.max(1, 3 - Math.floor(e.t));
+          if (tickNow !== e.tick && e.t < 3) { e.tick = tickNow; sfx.tick(); }
+          if ((e.pick && e.t > e.pickT + 0.5) || e.t >= 3) {
+            route = e.pick || (Math.random() < 0.5 ? 'L' : 'R');
+            path = PATHS[route];
+            evs.push(...EVENTS[route].map(q => ({ ...q, st: 'wait' })));
+            banner = { text: ROUTE_NAME[route], t: 0 };
+            succeed(e);
+            NU.s = s - 9;
+          }
+        } else if (e.type === 'bear') {   // 林の中:熊。引き返すと、すぐ後ろに雪男(罠)
+          const T = e.t;
+          vTarget = 0; v *= Math.exp(-rdt * 2.6); danger = 1;
+          BEAR.s = Math.max(s + 2.2, e.bs - T * 7);
+          if (T > 0.15 && !e.said) { e.said = true; say('……熊！？', 1.4); if (!playBuf('bear', { vol: 1.4 })) sfx.sting(); shake = 0.5; }
+          if (!e.turn && T > 1.9) { e.turn = true; e.turnT = T; }
+          if (e.turn) {
+            const k = T - e.turnT;
+            look = Math.PI; lookSpeed = 8;
+            nurse.visible = true; NU.route = 'L'; NU.lat = 0; NU.s = s - 2.6 + Math.min(1, k * 2) * 0.9; NU.mode = k < 0.35 ? 'stand' : 'lunge';
+            if (k > 0.25 && !e.roar) { e.roar = true; playBuf('roar', { vol: 1.5 }); shake = 0.9; }
+            if (k > 0.85) die(e, 'bear');
+          } else nurse.visible = false;
+        } else if (e.type === 'rush') {   // 雪崩:トンネルまで全力で滑る
+          vTarget += 0.3;
+          AV.s += rdt * 11.5;
+          const gap = s - AV.s;
+          danger = Math.max(danger, Math.min(1, Math.max(0, 1 - (gap - 1.5) / 14)));
+          look = e.t > 0.6 && e.t < 1.3 ? Math.PI : 0;
+          nurse.visible = false;
+          if (e.t > 0.15 && !e.said) { e.said = true; say('……雪崩だ', 1.4); }
+          if (gap < 1.3) die(e, 'aval');
+          else if (s >= TUN0 + 0.8) chain(e);
+        } else if (e.type === 'tunnel') {   // トンネルの中で振り返る:入口に雪男 → 雪で埋まる → 光だ
+          const T = e.t;
+          vTarget = 0; v *= Math.exp(-rdt * 2.4);
+          AV.s = Math.min(AV.s + rdt * 11.5, TUN0 - 5);
+          look = T > 0.5 && T < 4.2 ? Math.PI : 0; lookSpeed = 5;
+          danger = T < 2.0 ? 0.9 : T < 4.2 ? 0.5 : 0.3;
+          if (T < 2.25) { nurse.visible = T > 0.4; NU.route = 'R'; NU.lat = 0; NU.s = TUN0 - 2 + Math.min(1.6, Math.max(0, T - 0.6)) * 1.1; NU.mode = T < 1.1 ? 'stand' : 'walk'; }
+          else nurse.visible = false;
+          const at = x => T > x && T - rdt <= x;
+          if (at(0.7)) say('……来る', 1.2);
+          if (at(1.0)) playBuf('roar', { vol: 1.3 });
+          if (T > 2.0) setBury(Math.min(1, (T - 2.0) / 0.3));
+          if (at(2.0)) { if (!playBuf('bury', { vol: 1.5 })) sfx.impact(); shake = 1; flash = 0.5; }
+          tunFlick = T > 2.0 && T < 4.4;
+          if (at(2.9)) say('……埋まった', 1.4);
+          if (at(4.5)) say('……光だ', 1.4);
+          if (T >= 5.3) chain(e);
+        } else if (e.type === 'light') {   // 最後:光へ向かって、限界の連打
+          danger = 0.8; look = 0; lookSpeed = 7;
+          if (e.t > 0.25) e.go = true;
+          e.prog = Math.min(1, e.taps / LIGHT_N);
+          s = e.s0 + e.prog * (TUN1 - 3 - e.s0);
+          if (e.t > 1.4 && !e.crack) { e.crack = true; playBuf('roar', { vol: 0.7, rate: 0.85 }); shake = 0.6; }
+          if (Math.random() < rdt * 3) shake = Math.max(shake, 0.15);   // 背後で雪の壁がきしむ
+          if (e.prog >= 1) { succeed(e); setState('ending'); sfx.good(); }
+          else if (e.t > LIGHT_T + 0.25) die(e, 'light');
+        }
+      }
+      // 滑っている間はゲージが減り続ける
+      if (state === 'run' && (!cur || MASHY(cur.type))) {
+        const p = Math.min(1, s / PATHS.R.total);
+        const dec = (0.45 + 0.4 * p) * (cur ? 1.1 : 1);
+        if (runTime > 0.3) gauge = Math.min(1, gauge + rdt * (holding() ? 0.6 : -dec));
+        danger = Math.max(danger, 1 - gauge);
+        const lvl = p > 0.78 ? 3 : p > 0.5 ? 2 : p > 0.2 ? 1 : 0;
+        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '絶対に、離すな'][lvl], t: 0 }; }
+        if (gauge <= 0) die(cur || { type: 'mash' });
+      }
+      // 追ってくる雪男(普段は背後の見えない位置)
+      if (state === 'run' && (!cur || !NOCHASE.includes(cur.type))) {
+        const gap = 2.4 + Math.max(0, gauge) * 6;
+        NU.route = route || 'C'; NU.s = s - gap; NU.lat = 0; NU.mode = 'run'; NU.flip = false; nurse.visible = true;
+      }
+    }
+    if (state === 'dead') {
+      vTarget = 0; v = 0;
+      if (stateT > 2.6) gameOver();   // 1回のミスで終わり
+    }
+    if (state === 'over') { nurse.visible = false; }
+    if (state === 'ending') {   // トンネルを抜けた:白い光の中へ
+      const T = stateT;
+      look = 0; lookSpeed = 6; nurse.visible = false; AV.on = false;
+      s = Math.min(TUN1 + 2, s + rdt * 8);
+      if (T > 6.4) finish();
+    }
+    bear3d.visible = !!(cur && cur.type === 'bear') || (state === 'dead' && deadWhy === 'bear');
+
+    // 移動
+    const sdt = rdt * timeScale;
+    v += (vTarget - v) * Math.min(1, rdt * 3);
+    if (state === 'run') s += v * sdt;
+    if (state === 'run' && path.total - 0.3 < s) s = path.total - 0.3;
+    if (state === 'run') stepPhase += sdt * v * 0.35;
+    // 息づかい:ゲージが減るほど速く・大きく・苦しく
+    breathT -= rdt;
+    const panting = state === 'run' && (v > 1.5 || (cur && cur.type === 'light'));
+    const endPant = state === 'ending' && stateT < 3.6;
+    if ((panting || endPant) && breathT <= 0) {
+      const k = endPant ? Math.max(0, 0.75 - stateT * 0.2) : Math.min(1, Math.max(0, (1 - gauge) * 1.25, danger * 0.8));
+      const len = realBreath(k);
+      if (!len) breath(k);
+      breathT = Math.max(len * 0.95, (0.66 - k * 0.36) * (0.92 + Math.random() * 0.16)) + (endPant ? stateT * 0.12 : 0);
+    }
+    beatT -= rdt;
+    const bpm = 64 + danger * 90;
+    if (beatT <= 0 && (state === 'run' || state === 'intro')) { beatT = 60 / bpm; sfx.beat(0.5 + danger * 0.7); }
+    // 環境音:外は吹雪、トンネルの中は静か。滑る音は速さで変わる
+    const inside = inTunnel(camera.position.x, camera.position.z);
+    const buried = cur && (cur.type === 'light' || (cur.type === 'tunnel' && cur.t > 2.1));
+    if (amb && actx) { amb.g.gain.setTargetAtTime(inside ? 0.05 : 0.16, actx.currentTime, 0.2); amb.hg.gain.setTargetAtTime(0, actx.currentTime, 0.3); }
+    if (ambLoop) ambLoop.g.gain.setTargetAtTime(inside ? 0.05 : state === 'title' ? 0.35 : 0.5, actx.currentTime, 0.3);
+    if (skiLoop) {
+      const on = state === 'run' && v > 1 && !inside;
+      skiLoop.g.gain.setTargetAtTime(on ? 0.12 + Math.min(1, v / 14) * 0.38 : 0, actx.currentTime, 0.08);
+      skiLoop.src.playbackRate.setTargetAtTime(0.8 + Math.min(1, v / 14) * 0.45, actx.currentTime, 0.1);
+    }
+    if (avalLoop) {
+      const d = s - AV.s, vol = AV.on && !buried ? (state === 'title' || state === 'intro' ? 0.25 : Math.min(1, Math.max(0.15, 1 - d / 40))) : 0;
+      avalLoop.g.gain.setTargetAtTime(muted ? 0 : vol, actx.currentTime, 0.15);
+    }
+
+    // 障害物を越えるときのカメラの動き(指を動かした位置から始まる。早すぎると障害物の手前で終わってしまう)
+    let ay = 0, alat = 0, sy = 0;
+    const span = Math.max(1, v / 7);
+    for (const e of evs) {
+      const a0 = e.st === 'ok' ? e.actS : e.st === 'fail' && e.early != null ? e.early : null;
+      if (a0 == null || !OBST[e.type]) continue;
+      const L = (e.type === 'up' ? 4.6 : e.type === 'down' ? 5.4 : e.type === 'spin' ? 8.5 : 6.2) * span, u = (s - a0) / L;
+      if (u > 0 && u < 1) {
+        const k = Math.sin(Math.PI * u);
+        if (e.type === 'up') ay += k * 0.95;
+        if (e.type === 'down') ay -= k * 0.85;
+        if (e.type === 'left' || e.type === 'right') alat += (e.type === 'left' ? -1 : 1) * k * 1.05;
+        if (e.type === 'spin' && e.st === 'ok') { ay += k * 1.7; sy = Math.PI * 2 * (u * u * (3 - 2 * u)); if (u > 0.88 && !e.landed) { e.landed = true; playBuf('land', { vol: 1.1 }); shake = Math.max(shake, 0.35); } }
+      }
+    }
+    if (state !== 'ending' && !(cur && cur.type === 'bear')) lat += (alat - lat) * Math.min(1, rdt * 8);
+    camY = ay; spinYaw = sy;
+
+    // 雪男の位置(写真の雪男は、いつもこちらを向いている)
+    if (nurse.visible) {
+      const P = PATHS[NU.route] || PATHS.C;
+      const p = rawPos(P, NU.s);
+      nurse.position.set(p.x - p.dz * NU.lat, 0, p.z + p.dx * NU.lat);
+      nurse.rotation.y = Math.atan2(camera.position.x - nurse.position.x, camera.position.z - nurse.position.z);
+      nurse.userData.shadow.visible = NU.jy < 0.05;
+      poseNurse(rdt, t);
+    }
+    // 熊の位置
+    if (bear3d.visible) {
+      const p = rawPos(PATHS.L, BEAR.s);
+      bear3d.position.set(p.x + p.dz * 0.2, 1.2 + Math.abs(Math.sin(t * 9)) * 0.12, p.z);
+      bear3d.rotation.y = Math.atan2(camera.position.x - bear3d.position.x, camera.position.z - bear3d.position.z);
+    }
+    // 雪男の足音:近いほど聞こえる
+    const nRunning = nurse.visible && (NU.mode === 'run' || NU.mode === 'lunge' || NU.mode === 'walk') && (state === 'run' || state === 'intro');
+    if (nRunning) {
+      const prevSt = NU.stepPh || 0;
+      NU.stepPh = prevSt + rdt * (NU.mode === 'walk' ? 1.8 : NU.mode === 'lunge' ? 5 : 3.4);
+      const d = Math.hypot(nurse.position.x - camera.position.x, nurse.position.z - camera.position.z);
+      if (Math.floor(prevSt) !== Math.floor(NU.stepPh) && d < 12) sfx.step();
+    }
+  }
+
+  // 点数はなし。逃げ切った時間(速いほど上)と、どこまで行けたか(%)だけを記録する
+  function finish() {
+    const time = runTime;
+    result = { time };
+    newBest = !best || !best.time || time < best.time;
+    best = { time: newBest ? time : best.time, prog: 100 };
+    store.set('tousou-snow-best', best);
+    const text = LANG === 'ja' ? `「逃げろ」第四夜 雪山から逃げ切った。\nタイム ${time.toFixed(1)}秒\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}` : `I escaped the Snow Mountain in ${time.toFixed(1)}s. #NIGERO\n${GAME_URL || location.href}`;
+    shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+    copyBtn.dataset.text = text;
+    setState('result');
+    midgameAd();
+  }
+  function gameOver() {
+    const prog = Math.min(99, Math.round(s / (route ? PATHS[route].total : PATHS.R.total) * 100));
+    const fin = deadWhy === 'light', trap = deadWhy === 'bear';
+    result = { over: true, prog, why: DEATH_MSG[deadWhy] || '', fin, trap };
+    newBest = !best || (!best.time && prog > (best.prog || 0));
+    if (newBest) { best = { prog }; store.set('tousou-snow-best', best); }
+    const text = fin ? `「逃げろ」第四夜 雪山…光の手前で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}` : `「逃げろ」第四夜 雪山…${prog}%地点で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+    copyBtn.dataset.text = text;
+    setState('over');
+    if (!canRevive()) midgameAd();   // 「広告で再開」と途中広告は同じ場面で重ねない
+  }
+
+  againBtn.addEventListener('click', () => { if (adBusy) return; audio(); resetRun(); setState('intro'); });
+  reviveBtn.addEventListener('click', async () => {
+    if (adBusy || !canRevive()) return;
+    audio(); adBusy = true; reviveBtn.disabled = againBtn.disabled = true;
+    const ok = await cg.ad('rewarded');
+    adBusy = false; reviveBtn.disabled = againBtn.disabled = false;
+    if (ok) { revived = true; revive(); } else { reviveBtn.hidden = true; toast('広告を読み込めませんでした。あとでもう一度'); }
+  });
+  copyBtn.addEventListener('click', () => {
+    const text = copyBtn.dataset.text || '';
+    const ok = () => toast('コピーしました');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => toast('コピーできませんでした'));
+  });
+  let toastTimer = 0;
+  function toast(m) { toastEl.textContent = L(m); toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1600); }
+  // ---------- 3D 描画 ----------
+  const pool = [];
+  for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xffd9a0, 0, 10, 2); scene.add(l); pool.push(l); }
+  function render3D(t, dt) {
+    const p = pathPos(path, s);
+    const hy = yawOf(p.dx, p.dz);
+    const lookAhead = rawPos(path, s + 4);
+    const tyaw = state === 'run' || state === 'ending' ? yawOf(lookAhead.x - p.x, lookAhead.z - p.z) : hy;
+    yaw = angLerp(yaw, tyaw + look, 1 - Math.exp(-dt * lookSpeed * 1.4));
+    const run = state === 'run' && v > 1;
+    const bob = run ? Math.sin(stepPhase * Math.PI) * 0.02 : 0;
+    const sway = run ? Math.sin(stepPhase * Math.PI * 0.5) * 0.06 : 0;   // スキーの左右の揺れ
+    const rx = -p.dz, rz = p.dx;
+    const sh = shake * shake * 0.08;
+    camera.position.set(p.x + rx * (lat + sway) + (Math.random() - 0.5) * sh, 1.45 + camY + bob + extraY + (Math.random() - 0.5) * sh, p.z + rz * (lat + sway) + (Math.random() - 0.5) * sh);
+    camera.rotation.set(pitch + (run ? bob * 0.3 : 0), yaw + spinYaw, (run ? -sway * 0.35 : 0) + camRoll - lat * 0.06, 'YXZ');
+    const fov = 72 + (run ? Math.max(0, v - 6) * 1.6 : 0);   // 速いほど視界が広がって、スピード感が出る
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+    sky.position.x = camera.position.x; sky.position.z = camera.position.z;
+    // トンネルの中は暗い。外の明るさを落とす
+    const inside = inTunnel(camera.position.x, camera.position.z);
+    tunDark += ((inside ? 1 : 0) - tunDark) * Math.min(1, dt * 3);
+    hemi.intensity = 1.15 * (1 - tunDark * 0.85); sun.intensity = 0.55 * (1 - tunDark);
+    scene.fog.density = 0.018 + tunDark * 0.02;
+    const exitK = cur && cur.type === 'tunnel' ? (cur.t > 4.2 ? 1 : 0.15) : 1;
+    M.exit.color.setScalar(exitK);
+    updateSnow(dt, inside ? 0 : 2.2);
+    snowPts.visible = !inside;
+    poseAval(t);
+    // 近くの灯りに、本物の光を置く(数は固定)
+    for (const L of lamps) {
+      if (!L.ready) { L.mesh.getWorldPosition(L.pos); L.ready = true; }
+      L.d = L.pos.distanceToSquared(camera.position);
+      if (tunFlick) {
+        const n = Math.sin(t * 13 + L.seed) + Math.sin(t * 31.7 + L.seed * 2.3) + Math.sin(t * 3.1 + L.seed);
+        L.mul = n > 0.8 ? 0.04 : n > 0.4 ? 0.45 : 1;
+      } else L.mul = 1;
+      L.mat.emissiveIntensity = 2.6 * L.mul;
+    }
+    const near = tunDark > 0.05 ? lamps.slice().sort((a, b) => a.d - b.d).slice(0, pool.length) : [];
+    pool.forEach((l, i) => {
+      const L = near[i];
+      if (!L) { l.intensity = 0; return; }
+      l.position.set(L.pos.x + (L.pos.x > TX ? -0.4 : 0.4), L.pos.y - 0.2, L.pos.z);
+      l.color.setHex(L.color); l.distance = L.dist;
+      l.intensity = L.power * L.mul * tunDark;
+    });
+    renderer.render(scene, camera);
+  }
+
+  // ---------- 2D(文字と合図) ----------
+
+  const grain = document.createElement('canvas'); grain.width = grain.height = 128;
+  { const g = grain.getContext('2d'), d = g.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
+  function text(str, x, y, size, color, o = {}) {
+    str = L(str);
+    if (PLATFORM === 'crazygames' && size < 13) size = Math.min(13, size * 1.2);
+    ctx.save();
+    ctx.globalAlpha = o.a == null ? 1 : Math.max(0, Math.min(1, o.a));
+    ctx.font = `${o.w || 800} ${size}px ${FS}`;
+    ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (o.ls || 0) + 'px';
+    if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = size * 0.6; }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1; }
+    ctx.fillStyle = color;
+    ctx.fillText(str, x + (o.ls && (o.align || 'center') === 'center' ? o.ls / 2 : 0), y);
+    ctx.restore();
+  }
+  function heading(str, a = 1, y = 92, size = 28, color = C.ink) {
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 22, y - 32, 44, 1.5); ctx.restore();
+    text(str, W / 2, y, size, color, { a, ls: 2 });
+  }
+  function vignette(strength, red) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.72);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, red ? `rgba(120,0,0,${strength})` : `rgba(0,0,0,${strength})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  function stripes(y, move = 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, 16); ctx.clip();
+    ctx.fillStyle = '#b8231d'; ctx.fillRect(0, y, W, 16);
+    ctx.fillStyle = '#1a0606';
+    for (let x = -48 + ((move * 60) % 24 + 24) % 24; x < W + 20; x += 24) { ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.lineTo(x + 12, y + 16); ctx.lineTo(x + 24, y); ctx.lineTo(x + 12, y); ctx.fill(); }
+    ctx.restore();
+  }
+  function ring(x, y, r, a, color, lw = 2, from = -Math.PI / 2, to = Math.PI * 1.5) {
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, from, to); ctx.stroke(); ctx.restore();
+  }
+  function tapIcon(x, y, t, a = 1) {
+    const p = (t * 2.2) % 1;
+    ring(x, y, 26, a * 0.9, C.ink, 1.5);
+    ring(x, y, 26 + p * 14, a * (1 - p), C.ink, 1.5);
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    text('TAP', x, y + 38, 9, C.ink, { a: a * 0.7, w: 600, ls: 3 });
+  }
+  function slideIcon(dir, t, a) {   // 指の動きの見本(電球のような指先が線に沿って動く)
+    const vert = dir === 'up' || dir === 'down', sign = dir === 'up' || dir === 'left' ? -1 : 1;
+    const cx = vert ? 300 : W / 2, cy = vert ? 400 : 445, len = 70;
+    const p = (t * 1.4) % 1, e = p < 0.7 ? p / 0.7 : 1;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+    ctx.beginPath(); vert ? (ctx.moveTo(cx, cy - len / 2), ctx.lineTo(cx, cy + len / 2)) : (ctx.moveTo(cx - len, cy), ctx.lineTo(cx + len, cy)); ctx.stroke();
+    const ax = vert ? cx : cx + sign * len, ay = vert ? cy + sign * len / 2 : cy;
+    ctx.beginPath(); vert ? (ctx.moveTo(ax - 6, ay - sign * 8), ctx.lineTo(ax, ay), ctx.lineTo(ax + 6, ay - sign * 8)) : (ctx.moveTo(ax - sign * 8, ay - 6), ctx.lineTo(ax, ay), ctx.lineTo(ax - sign * 8, ay + 6)); ctx.stroke();
+    const fx = vert ? cx : cx - sign * len * 0.6 + sign * len * 1.6 * e, fy = vert ? cy - sign * len * 0.4 + sign * len * 0.9 * e : cy;
+    const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 16); g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.5, 'rgba(255,236,180,0.85)'); g.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.globalAlpha = a * (p < 0.85 ? 1 : (1 - p) / 0.15); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    text(HINT[dir], vert ? cx : cx, vert ? cy - len / 2 - 16 : cy - 22, 12, C.gold, { a, w: 600 });
+  }
+  function timerBar(frac, y = 116) {
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(W / 2 - 60, y, 120, 2);
+    ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 60, y, 120 * Math.max(0, 1 - frac), 2);
+  }
+  // 字幕:誰かの声は『』、心の声はそのまま
+  function drawSub() {
+    if (!sub) return;
+    const a = Math.min(1, sub.t * 4, (sub.dur - sub.t) * 3);
+    if (sub.voice) {
+      const s2 = LANG === 'ja' ? '『' + L(sub.text) + '』' : '“' + L(sub.text) + '”';
+      const jx = Math.random() < 0.15 ? (Math.random() - 0.5) * 4 : 0;
+      ctx.save(); ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#000'; ctx.fillRect(0, 186, W, 40); ctx.restore();
+      text(s2, W / 2 + jx, 206, 20, '#efe6d0', { a, ls: 3, glow: 'rgba(200,40,30,0.55)' });
+    } else text(sub.text, W / 2, 206, 18, '#d9d4cc', { a, ls: 5 });
+  }
+  function skiOverlay(t) {   // スキー板の先(画面の下)
+    const sw = Math.sin(stepPhase * Math.PI * 0.5), yy = H + 6 - camY * 40 + Math.abs(Math.sin(stepPhase * Math.PI)) * 3;
+    ctx.save(); ctx.translate(lat * 16 + sw * 6, 0);
+    for (const sx of [-1, 1]) {
+      const bx = W / 2 + sx * 58, tx = W / 2 + sx * 30;
+      const g = ctx.createLinearGradient(0, yy - 140, 0, yy);
+      g.addColorStop(0, '#d8352b'); g.addColorStop(1, '#7c1410');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(bx - 22, yy); ctx.lineTo(tx - 10, yy - 128); ctx.quadraticCurveTo(tx, yy - 146, tx + 10, yy - 128); ctx.lineTo(bx + 22, yy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(bx - 2 + (tx - bx) * 0.2, yy - 40, 4, 40);
+    }
+    ctx.restore();
+  }
+  // 雪男が頭の上を飛び越える(飛びかかりをかわしたとき)
+  function drawLeap() {
+    if (!leap || !leapImg.complete || !leapImg.naturalWidth) return;
+    const k = leap.t / 0.75, w = 420 * (1 + Math.sin(Math.PI * k) * 0.5), h = w * leapImg.naturalHeight / leapImg.naturalWidth;
+    const x = W / 2 + leap.dir * (-1 + 2 * k) * 300 - w / 2, y = 260 - Math.sin(Math.PI * k) * 230 - h / 2;
+    ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 4);
+    if (leap.dir > 0) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(leapImg, 0, 0, w, h); } else ctx.drawImage(leapImg, x, y, w, h);
+    ctx.restore();
+  }
+  // 円を描く見本(指先の光が円の上を回る)
+  function spinIcon(cx, cy, t, a, hot) {
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.strokeStyle = hot ? C.gold : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6; ctx.shadowColor = hot ? 'rgba(242,193,78,0.9)' : 'rgba(0,0,0,0.7)'; ctx.shadowBlur = hot ? 18 : 8;
+    ctx.beginPath(); ctx.arc(cx, cy, 40, -Math.PI / 2 + 0.35, Math.PI * 1.5 - 0.1); ctx.stroke();
+    const ea = Math.PI * 1.5 - 0.1, ex = cx + Math.cos(ea) * 40, ey = cy + Math.sin(ea) * 40;
+    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.moveTo(ex + 10, ey); ctx.lineTo(ex - 6, ey - 10); ctx.lineTo(ex - 6, ey + 10); ctx.closePath(); ctx.fill();
+    const fa = -Math.PI / 2 + (t * 2.2 % 1) * Math.PI * 2, fx = cx + Math.cos(fa) * 40, fy = cy + Math.sin(fa) * 40;
+    const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 15); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.shadowBlur = 0; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    // フィルム粒子
+    ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'overlay';
+    const ox = Math.random() * 128, oy = Math.random() * 128;
+    for (let y = -oy; y < H; y += 128) for (let x = -ox; x < W; x += 128) ctx.drawImage(grain, x, y);
+    ctx.restore();
+    if (state === 'run' && !(cur && (cur.type === 'tunnel' || cur.type === 'light'))) skiOverlay(t);
+    drawLeap();
+    vignette(0.72);
+    if (danger > 0.05) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * (4 + danger * 8));
+      vignette(Math.min(0.75, danger * (0.35 + pulse * 0.35)), true);
+    }
+    if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; ctx.fillRect(0, 0, W, H); }
+
+    if (state === 'title') {
+      const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // タイトル「逃げろ」:大きな赤文字。ときどき蛍光灯のようにちらつく
+      const fl = Math.sin(t * 17) + Math.sin(t * 5.3) > 1.6 ? 0.35 : 1;
+      const jx = fl < 1 ? (Math.random() - 0.5) * 6 : 0;
+      text('逃げろ', W / 2 + jx, 165, 96, '#e02a22', { ls: 6, a: fl, glow: 'rgba(224,42,34,0.75)' });
+      text('逃げろ', W / 2 + jx, 165, 96, '#e02a22', { ls: 6, a: fl * 0.9 });
+      ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 30, 232, 60, 1.5);
+      text('雪山', W / 2, 262, 22, C.ink, { ls: 8 });
+      text('― 第四夜 ―', W / 2, 292, 12, C.ink, { w: 600, a: 0.75, ls: 4 });
+      text('一度でもミスしたら、終わり。', W / 2, 340, 13, C.red, { w: 600, ls: 3, a: 0.9 });
+      text('タップでスタート', W / 2, 500, 17, C.ink, { a: 0.55 + Math.sin(t * 3) * 0.4, ls: 3 });
+      text('音が出ます。イヤホン推奨', W / 2, 532, 11, C.ink, { w: 600, a: 0.6 });
+      if (best) text(best.time ? (LANG === 'ja' ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : 'Best time ' + best.time.toFixed(1) + 's') : (LANG === 'ja' ? '最高到達 ' : 'Best: ') + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
+      return;
+    }
+    if (state === 'intro' && stateT < PRE_T) {   // 予兆:吹雪の山頂
+      const k = Math.min(1, stateT / PRE_T);
+      ctx.fillStyle = `rgba(0,0,0,${0.1 + k * 0.3})`; ctx.fillRect(0, 0, W, H);
+      const a1 = Math.min(1, Math.max(0, stateT * 1.5)) * Math.min(1, Math.max(0, (PRE_T - 0.15 - stateT) * 3));
+      text('吹雪の山頂', W / 2, 120, 15, '#d9d4cc', { a: a1 * 0.85, ls: 6, w: 600 });
+      drawSub();
+      return;
+    }
+    if (state === 'intro' && stateT < PRE_T + 2.8) {
+      const ut = stateT - PRE_T;
+      const a = Math.min(1, ut * 4) * (ut > 2.55 ? (2.8 - ut) * 4 : 1);
+      // 警告灯のように点滅(警告音と同じ間隔)
+      const on = (ut % ALARM_T) < ALARM_T * 0.6;
+      if (on) { ctx.fillStyle = `rgba(190,0,0,${0.3 * a})`; ctx.fillRect(0, 0, W, H); }
+      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.35);
+      ctx.strokeStyle = on ? 'rgba(255,40,30,0.95)' : 'rgba(120,20,16,0.8)'; ctx.lineWidth = on ? 18 : 12; ctx.shadowColor = '#ff2a1f'; ctx.shadowBlur = on ? 40 : 10; ctx.strokeRect(0, 0, W, H);
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.55); stripes(70, ut); stripes(424, -ut); ctx.restore();
+      text('▲  WARNING  ▲', W / 2, 118, 10, on ? '#ffd2cc' : C.ink, { a: a * (on ? 1 : 0.5), w: 600, ls: 4 });
+      text('DANGER', W / 2, 150, on ? 48 : 44, on ? '#ff3b2f' : '#6a1410', { a, ls: 6, glow: on ? 'rgba(255,40,30,1)' : null });
+      if (on) text('DANGER', W / 2, 150, 48, '#ff3b2f', { a: a * 0.8, ls: 6, glow: 'rgba(255,90,60,0.9)' });
+      text('雪崩と雪男が、迫ってくる', W / 2, 186, 14, C.ink, { a: a * Math.min(1, ut * 2), w: 600, ls: 2 });
+      text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, ut - 0.5) * 3) });
+      text('長押し・跳ぶ・しゃがむ・よける・円を描く', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
+      return;
+    }
+    if (state === 'run' || state === 'intro') drawEvent(t);
+    if (state === 'run' && (!cur || MASHY(cur.type))) {   // 滑っている間:いつも連打
+      const g = Math.max(0, gauge), low = g < 0.3;
+      const held = holding();
+      text(held ? '加速中' : '長押しで、加速', W / 2, 440, 15, held ? C.gold : low ? C.red : C.ink, { w: 600, ls: 4 });
+      ring(W / 2, 498, 32, held ? 1 : 0.6 + Math.sin(t * 6) * 0.3, held ? C.gold : C.ink, held ? 5 : 2);
+      ctx.fillStyle = held ? C.gold : 'rgba(241,239,233,0.85)'; ctx.beginPath(); ctx.arc(W / 2, 498, held ? 21 : 18 + Math.sin(t * 6) * 2, 0, Math.PI * 2); ctx.fill();
+      text(held ? '加速' : '長押し', W / 2, 499, 11, '#111', { w: 800 });
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
+      ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
+      text('スピード', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
+      text(L('ペース') + ' ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
+    }
+    if (popup) {
+      const a = popup.t < 0.6 ? 1 : (0.9 - popup.t) / 0.3, yy = 300 - popup.t * 18;
+      text(popup.text, W / 2, yy, 22, popup.color, { a, ls: 3 });
+    }
+    if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
+    if (state === 'run' || state === 'ending') drawSub();
+    if (state === 'run' && runTime > 0.5) text(LANG === 'ja' ? runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km' : runTime.toFixed(1) + 's   ' + Math.round(v * 3.6) + ' km/h', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
+
+    if (state === 'dead') {
+      if (stateT < 1.25) faceScare(stateT, 1, deadWhy === 'bear' ? bearImg : faceImg);
+      else {
+        const a = Math.min(1, (stateT - 1.25) * 4);
+        ctx.fillStyle = `rgba(0,0,0,${0.94 * a})`; ctx.fillRect(0, 0, W, H);
+        text('DEAD', W / 2, 300, 50, C.red, { a, ls: 12, glow: 'rgba(216,49,44,0.6)' });
+        text(DEATH_MSG[deadWhy] || '', W / 2, 342, 13, C.ink, { a: a * 0.85, w: 600, ls: 2 });
+      }
+    }
+    if (state === 'over' && result) {
+      ctx.fillStyle = 'rgba(0,0,0,0.94)'; ctx.fillRect(0, 0, W, H);
+      text('GAME OVER', W / 2, 150, 34, C.red, { ls: 6, glow: 'rgba(216,49,44,0.6)' });
+      text(result.why, W / 2, 190, 13, C.ink, { w: 600, a: 0.8, ls: 2 });
+      if (result.fin) text('あと少しで、逃げ切れた……', W / 2, 220, 12, C.gold, { w: 600, a: 0.85, ls: 2 });
+      if (result.trap) text('左は、罠だった。', W / 2, 220, 13, C.gold, { w: 600, a: 0.9, ls: 3 });
+      text('到達', W / 2, 262, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.prog + '%', W / 2, 310, 56, C.ink);
+      if (newBest) text('最高到達を更新', W / 2, 388, 11, C.gold, { w: 600 });
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 356, W - 140, 3);
+      ctx.fillStyle = C.red; ctx.fillRect(70, 356, (W - 140) * result.prog / 100, 3);
+      text('ミスは1回まで。もう一度、最初から。', W / 2, reviveBtn.hidden ? 470 : 420, 12, C.ink, { w: 600, a: 0.75 });
+      if (stateT > 1.2 && reviveBtn.hidden) text('画面をタップで、すぐにもう一度', W / 2, 500, 11, C.gold, { w: 600, a: 0.5 + Math.sin(t * 3) * 0.35 });
+    }
+    if (state === 'ending') {   // トンネルの出口、白い光の中へ
+      const T = stateT;
+      if (T > 0.3) { ctx.fillStyle = `rgba(245,248,255,${Math.min(0.95, (T - 0.3) * 0.5)})`; ctx.fillRect(0, 0, W, H); }
+      if (T > 1.2 && T < 3.6) heading('……抜けた', Math.min(1, (T - 1.2) * 3, (3.6 - T) * 3), 110, 22, '#1b1f27');
+      if (T > 3.4) {
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(0.88, (T - 3.4) * 1.2)})`; ctx.fillRect(0, 0, W, H);
+        text('SURVIVED', W / 2, 280, 40, C.green, { a: Math.min(1, Math.max(0, T - 3.6) * 2), ls: 8, glow: 'rgba(116,224,168,0.7)' });
+        text('雪崩を、くぐり抜けた。', W / 2, 322, 14, C.ink, { a: Math.min(1, Math.max(0, T - 3.9) * 2) * 0.9, w: 600, ls: 3 });
+      }
+    }
+    if (state === 'result' && result) {
+      ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, W, H);
+      text('SURVIVED', W / 2, 130, 34, C.green, { ls: 6, glow: 'rgba(116,224,168,0.7)' });
+      text('雪山から、逃げ切った。', W / 2, 168, 12, C.ink, { w: 600, a: 0.8, ls: 2 });
+      text('クリアタイム', W / 2, 250, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.time.toFixed(1) + (LANG === 'ja' ? '秒' : 's'), W / 2, 300, 48, C.ink, { ls: 2 });
+      text(newBest ? 'ベストタイム更新' : (LANG === 'ja' ? 'ベスト ' + best.time.toFixed(1) + '秒' : 'Best ' + best.time.toFixed(1) + 's'), W / 2, 346, 12, newBest ? C.gold : C.ink, { w: 600, a: 0.85 });
+      text(LANG === 'ja' ? 'ルート:リフトのコース' : 'Route: The lift course', W / 2, 420, 12, C.ink, { w: 600, a: 0.7 });
+      text('次は、もっと速く。', W / 2, 470, 13, C.gold, { w: 600, a: 0.85, ls: 2 });
+    }
+  }
+
+  // 実写の顔が画面いっぱいに迫る(つかまったとき)
+  function faceScare(T, strength, img = faceImg) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (img.complete && img.naturalWidth) {
+      const z = 1.05 + Math.min(1, T * 3) * 0.35 + T * 0.1;
+      const sz = H * z, jx = (Math.random() - 0.5) * 14 * strength, jy = (Math.random() - 0.5) * 14 * strength;
+      const x = W / 2 - sz / 2 + jx, y = H * 0.42 - sz / 2 + jy;
+      ctx.drawImage(img, x, y, sz, sz);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 * strength;   // 色ずれ
+      ctx.drawImage(img, x + 8, y, sz, sz); ctx.restore();
+      ctx.fillStyle = `rgba(120,0,0,${0.18 + Math.random() * 0.12})`; ctx.fillRect(0, 0, W, H);
+      if (Math.random() < 0.25) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, Math.random() * H, W, 10 + Math.random() * 40); }
+    } else { ctx.fillStyle = `rgba(160,0,0,${0.3 + Math.random() * 0.2})`; ctx.fillRect(0, 0, W, H); }
+    if (T < 0.1) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, 0, W, H); }
+  }
+  function mashUi(title, sub2, prog, label, t, color = C.gold) {
+    heading(title, 1, 92, 30, color);
+    text(sub2, W / 2, 440, 15, C.ink, { w: 600, ls: 3 });
+    tapIcon(W / 2, 498, t * 1.6, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
+    ctx.fillStyle = color; ctx.fillRect(70, 590, (W - 140) * prog, 4);
+    text(L(label) + ' ' + Math.round(prog * 100) + '%', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.85 });
+  }
+
+  function drawEvent(t) {
+    const e = cur;
+    if (!e) return;
+    const a = Math.min(1, e.t * 5);
+    if (e.type === 'mash') heading(e.title, a);
+    if (e.type === 'rush') {
+      const gap = s - AV.s;
+      heading(e.title, a, 92, 28, C.red);
+      text(LANG === 'ja' ? '雪崩まで ' + Math.max(0, gap).toFixed(0) + 'm' : 'Avalanche ' + Math.max(0, gap).toFixed(0) + 'm', W / 2, 130, 12, gap < 6 ? C.red : C.ink, { w: 700, a: 0.9 });
+    }
+    if (OBST[e.type]) {
+      const sp = e.type === 'spin';
+      text(e.title, W / 2, 520, sp ? 52 : 48, sp ? C.gold : C.ink, { a: a * (0.85 + Math.sin(t * 10) * 0.15), ls: 4 });
+      // 障害物までの距離:白い点が金色の帯に入った瞬間に指を動かす
+      const d = e.s - s, [far, near] = e.zone, X = dd => W / 2 - 100 + (1 - dd / PRE[e.type]) * 200, by = 560;
+      const inZone = d <= far && d >= near;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(W / 2 - 100, by, 200, 3);
+      ctx.fillStyle = inZone ? C.gold : 'rgba(242,193,78,0.45)'; ctx.fillRect(X(far), by - 3, X(near) - X(far), 9);
+      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), by + 1.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+      if (inZone) text('今', W / 2, by + 26, 12, C.gold, { w: 800 });
+      if (sp) { spinIcon(W / 2, 400, t, a, inZone); text(HINT.spin, W / 2, 462, 13, inZone ? C.gold : C.ink, { a, w: 700 }); }
+      else slideIcon(need(e), t, a);
+    }
+    if (e.type === 'pounce') {   // 縮む輪が、金色の輪に重なった瞬間にタップ
+      const T = e.t, cx = W / 2, cy = 330;
+      if (T > POUNCE.t0 - 0.5) heading(e.title, Math.min(1, (T - POUNCE.t0 + 0.5) * 4), 92, 28, C.red);
+      const dots = Array.from({ length: POUNCE.n }, (_, i) => i < e.ring ? '●' : '○').join(' ');
+      text(dots, W / 2, 128, 12, C.gold, { w: 600, a: 0.8, ls: 2 });
+      const rg = pounceRing(e);
+      if (rg) {
+        const inBand = rg.r >= POUNCE.band[0] && rg.r <= POUNCE.band[1];
+        ring(cx, cy, POUNCE.R, inBand ? 1 : 0.7, C.gold, inBand ? 7 : 4);
+        ring(cx, cy, Math.max(1, rg.r), 1, inBand ? '#fff6d8' : C.red, 3);
+        text(inBand ? 'タップ！' : '2回タップでかわせ', cx, cy + 92, inBand ? 18 : 13, inBand ? C.gold : C.ink, { w: 700, ls: 2 });
+        tapIcon(cx, cy, t * 2, 0.6);
+      } else if (e.ring < POUNCE.n && T > POUNCE.t0 - 0.5) text('2回タップでかわせ', cx, cy + 92, 13, C.ink, { w: 700, ls: 2, a: 0.8 });
+    }
+    if (e.type === 'bear') {
+      if (e.t > 0.9 && !e.turn) {
+        heading(e.title, Math.min(1, (e.t - 0.9) * 5), 92, 32, C.red);
+        slideIcon('down', t * 1.4, 1);
+      }
+    }
+    if (e.type === 'light' && e.t > 0) {
+      const left = Math.max(0, LIGHT_T + 0.25 - e.t);
+      mashUi(e.title, '限界まで、連打', e.prog || 0, '出口', t, C.gold);
+      text(left.toFixed(1), W / 2, 150, 22, left < 1 ? C.red : C.ink, { w: 600 });
+    }
+    if (e.type === 'tunnel' && e.t > 2.0 && e.t < 2.35) { ctx.fillStyle = `rgba(0,0,0,${0.85 * Math.sin(Math.PI * (e.t - 2.0) / 0.35)})`; ctx.fillRect(0, 0, W, H); }
+    if (e.type === 'choice') {
+      heading(e.title, a);
+      text('行きたい方のボタンを押せ', W / 2, 118, 11, C.ink, { a: a * 0.8, w: 600, ls: 2 });
+      for (const [k, b, label] of [['L', CHOICE_BTN.L, '← 林のコース'], ['R', CHOICE_BTN.R, 'リフトのコース →']]) {
+        const on = e.pick === k, dim = e.pick && !on;
+        ctx.save(); ctx.globalAlpha = a * (dim ? 0.3 : 1);
+        ctx.fillStyle = on ? 'rgba(242,193,78,0.9)' : 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 8) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill();
+        ctx.strokeStyle = on ? C.gold : 'rgba(241,239,233,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+        text(label, b.x + b.w / 2, b.y + b.h / 2, 15, on ? '#111' : C.ink, { a: a * (dim ? 0.3 : 1) });
+      }
+      const n = Math.max(1, 3 - Math.floor(e.t)), fr = e.t % 1;
+      ring(W / 2, 400, 40, a * 0.5, C.ink, 1.5);
+      ring(W / 2, 400, 40, a, C.red, 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - fr));
+      text(String(n), W / 2, 402, 42, C.ink, { a, w: 600 });
+    }
+  }
+
+  let last = performance.now();
+  let manualMode = false, manualT = 0;   // 動画の書き出し用:時間を自分で進める
+  function frame(now) {
+    if (manualMode) { requestAnimationFrame(frame); return; }
+    const dt = Math.min((now - last) / 1000, 1 / 20);
+    last = now;
+    update(dt);
+    render3D(now / 1000, dt);
+    draw(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ptrs.clear(); inp.key = false; } });
+  // テスト・撮影用(URL に ?capture を付けたときだけ)
+  if (/[?&]capture\b/.test(location.search)) {
+    window.__capture = {
+      state: () => state,
+      info: () => ({ why: deadWhy, snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, ring: cur && cur.type === 'pounce' ? cur.ring : null, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
+      start(autoMode) { audio(); resetRun(); setState('intro'); auto = autoMode || false; },
+      auto(m) { auto = m; },
+      manual(on) { manualMode = on; manualT = performance.now() / 1000; },
+      step(dt) { manualT += dt; update(dt); render3D(manualT, dt); draw(manualT); },
+      // テスト用:時間を早送りして、条件を満たしたところで止める
+      until(src, max = 6000, dt = 1 / 30) {
+        manualMode = true; const f = new Function('i', 'return (' + src + ')');
+        for (let k = 0; k < max; k++) {
+          manualT += dt; update(dt);
+          if (k % 3 === 0) render3D(manualT, dt * 3);
+          if (f(this.info())) break;
+        }
+        render3D(manualT, dt); draw(manualT);
+        return this.info();
+      },
+      frames(w, h, n, dt, ns) {
+        manualMode = true; if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        const out = [];
+        for (let i = 0; i < n; i++) { manualT += dt; update(dt); render3D(manualT, dt); out.push(gl.toDataURL('image/jpeg', 0.9)); }
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize(); manualMode = false;
+        return out;
+      },
+      // カバー画像用:好きな大きさで3D画面だけを描いて画像にする(店員の距離 ns)
+      shot(w, h, ns) {
+        if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        update(0.016); render3D(performance.now() / 1000, 0.5);
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        render3D(performance.now() / 1000, 0.5);
+        const url = gl.toDataURL('image/jpeg', 0.92);
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize();
+        return url;
+      },
+      skip(toS) { s = toS; for (const e of evs) if (e.s < toS - 0.5 && e.st === 'wait') e.st = 'ok'; },
+    };
+  }
+  setLang(LANG); setMute(muted);
+  if (YT_URL) ytBtn.href = YT_URL;
+  if (PLATFORM === 'crazygames') { shareBtn.hidden = true; copyBtn.hidden = true; }
+  cgInit();
+  resetRun();
+  revived = false;
+  setState('title');
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
