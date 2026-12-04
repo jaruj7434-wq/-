@@ -111,7 +111,7 @@ run_steps('steps', 29.4, 31.2, -12, 1.1)
 run_steps('steps', 31.2, 80, -14)
 run_steps('steps', 80, 100, -11, 1.18)        # 全力ダッシュ
 run_steps('steps', 100, 170, -14)
-for a, b in seg('interval')['bursts']: run_steps('steps', a, b + 0.6, -14, 1.25); wh(a - 0.1, -11)   # 加速
+for a, b in seg('interval')['bursts']: run_steps('steps', a, b + 0.6, -14, 1.25)   # 加速
 run_steps('steps', 170, 188.6, -10, 1.25)     # 全力ダッシュ
 run_steps('steps', 188.6, 190.3, -14)
 run_steps('steps', 170.3, 181, -19, 1.4, start=3.0)   # すぐ後ろの足音
@@ -140,6 +140,7 @@ for e in seg('star')['ev']: wh(e - 0.25, -13); land(e + 0.35, -11)
 for e in seg('gap')['ev']: wh(e - 0.3, -9); land(e + 0.55, -6)
 PU = [onset('punch', length=0.4, nth=k) for k in range(4)]
 wh(188.35, -8, -0.5)   # 横から飛び出してくる
+for a, b in seg('interval')['bursts']: wh(a - 0.1, -11)
 # つかまれる → パンチ連打で振りほどく
 place(PU[1], 190.4, -5)
 def mash(g0, g1, step, gain, pitch=1.0, alt=0.25):

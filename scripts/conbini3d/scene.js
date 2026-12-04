@@ -74,7 +74,7 @@ class MotionBlurPass extends Pass {
 }
 const mblur = new MotionBlurPass(); mblur.needsSwap = false; composer.addPass(mblur);
 // 接地・隅の陰影（アンビエントオクルージョン）：半分の解像度で計算して重ねる
-const AO = new URLSearchParams(location.search).get('ao') !== '0';
+const AO = new URLSearchParams(location.search).get('ao') === '1';   // 空が暗くなるので標準では使わない
 const gtao = new GTAOPass(scene, camera, W, H); gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 }); gtao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 }); gtao.blendIntensity = 0.85;
 if (AO) composer.addPass(gtao);
 class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
@@ -121,7 +121,7 @@ const ENVS = {
 };
 ENVS.A2 = ENVS.A;
 // 夜明け（屋上・逃走成功のあと）
-const DAWN = { fog: [0x8a7e88, 60, 900], hemi: [0xffd2b4, 0x3a3c48, 0.75], env: 0.9, exp: 1.0, bloom: [0.55, 0.82], moon: 2.6, tint: [1.06, 1.0, 0.94], sat: 1.0 };
+const DAWN = { fog: [0x8a7e88, 60, 900], hemi: [0xffd8c0, 0x6a6470, 3.4], env: 1.4, exp: 1.05, bloom: [0.55, 0.82], moon: 2.6, tint: [1.06, 1.0, 0.94], sat: 1.0 };
 const dawnU = (t, cam) => (cam.set === 'G' ? ss((t - 451) / 15) : 0);
 const cA = new THREE.Color(), cB = new THREE.Color();
 const mixHex = (a, b, u) => cA.setHex(a).lerp(cB.setHex(b), u).getHex();
@@ -147,7 +147,7 @@ function applyAtmo(e, cam) {
   grade.uniforms.uTint.value.set(...e.tint); grade.uniforms.uSat.value = e.sat;
   moon.intensity = e.moon; renderer.shadowMap.autoUpdate = e.moon > 0;
   moon.position.set(cam.wx - 60, cam.wy + 120, cam.wz + 40); moon.target.position.set(cam.wx, cam.wy, cam.wz - 8); moon.color.setHex(0xc8d0e0);
-  if (e.dawn) { const d = e.dawn; moon.position.set(cam.wx + lerp(-60, 10, d), cam.wy + lerp(120, 14, d), cam.wz + lerp(40, -120, d)); moon.color.setHex(mixHex(0xc8d0e0, 0xffb27a, d)); }
+  if (e.dawn) { const d = e.dawn; moon.position.set(cam.wx + lerp(-60, 10, d), cam.wy + lerp(120, 34, d), cam.wz + lerp(40, -120, d)); moon.color.setHex(mixHex(0xc8d0e0, 0xffb27a, d)); }
   fpHemi.color.setHex(e.hemi[0]); fpHemi.groundColor.setHex(e.hemi[1]); fpHemi.intensity = 0.5 + e.hemi[2];
 }
 function placeLights(group, wx, wy, wz) {

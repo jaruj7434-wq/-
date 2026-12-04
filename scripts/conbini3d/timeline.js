@@ -10,7 +10,7 @@ export const SEGS = [
   { t0: 0,     t1: 14,    type: 'intro',     set: 'A' },                                     // 深夜2時、店に入る
   { t0: 14,    t1: 29,    type: 'march',     set: 'A', label: 'その場足踏み' },               // 店員に見られながら、ウォームアップ
   { t0: 29,    t1: 31,    type: 'escape',    set: 'A' },                                     // 自動ドアを抜けて、そのまま外へ
-  { t0: 31,    t1: 60,    type: 'skater',    set: 'B', label: 'サイドステップ', ev: ev(33.5, 58.5, 2.5) }   // 走りながら、近づいた障害物を横によける,
+  { t0: 31,    t1: 60,    type: 'skater',    set: 'B', label: 'サイドステップ', ev: ev(33.5, 58.5, 2.5) },  // 走りながら、近づいた障害物を横によける
   { t0: 60,    t1: 70,    type: 'tuck',      set: 'B', label: 'タックジャンプ', ev: [62, 64.5, 67, 69.4] },
   { t0: 70,    t1: 80,    type: 'weave',     set: 'B', label: 'スクワット', ev: [72, 74.5, 77, 79.2] },
   { t0: 80,    t1: 100,   type: 'dash',      set: 'B', label: '全力ダッシュ' },
