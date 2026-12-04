@@ -49,11 +49,12 @@ if (mode === 'shots') {
   const t0 = +t0s, t1 = +t1s, fps = +fpss, n = Math.round((t1 - t0) * fps), K = +par;
   const tmp = outp + '.parts'; fs.mkdirSync(tmp, { recursive: true });
   const chunk = Math.ceil(n / K), start = Date.now();
-  let done = 0;
+  let done = 0, opening = Promise.resolve();
   await Promise.all([...Array(K).keys()].map(async (k) => {
     const a0 = k * chunk, a1 = Math.min(n, a0 + chunk);
     if (a0 >= a1) return;
-    const page = await openPage(browser, port, +w, +h);
+    // ページの読み込み（3D モデル・テクスチャ）は一つずつ：同時に読むとメモリが跳ねて落ちる
+    const page = await (opening = opening.then(() => openPage(browser, port, +w, +h)));
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(tmp, `p${k}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let i = a0; i < a1; i++) {
