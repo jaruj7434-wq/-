@@ -1,17 +1,16 @@
-// Part 01: 参考動画 0.0〜7.0秒(7.0秒) — 冒頭9人の顔アップ連打(作り直し版)
+// Part 01: 参考動画 0.0〜6.3秒(6.3秒) — 冒頭9人の顔アップ連打(作り直し版)
 // 10fps で全フレームを見て、各キャラの細かい動き(目を開く・振り向く・視線・髪の揺れ)を再現。
 //
 //  #  時間        キャラ                     細かい動き
 //  1  0.45–1.15  光る顔(オレンジの目)        細目 → 0.85秒から目を開き黒目が見える。ゆっくり寄る
-//  2  1.15–1.45  青い顔・黒髪(赤い目)        横顔 → 正面へ振り向く。光の筋が斜めに走る
+//  2  1.15–1.45  青い顔・黒髪(赤い目)        横顔 → 振り向いてカメラ目線。光の筋が斜めに走る
 //  3  1.45–1.75  緑の顔・マスク・白い額当て    少し右を見る → 正面へ。光の筋
 //  4  1.75–2.15  白く光る顔(赤い目)          正面を見据える。カメラが少し引く
 //  5  2.15–2.45  緑のマスクの横顔            細めた目 → 少し開いて右を見る。光の筋2本
 //  6  2.45–2.80  赤橙の顔・黒髪              伏し目 → 目を開いて正面へ。瞳に光が入る
 //  7  2.80–3.45  黄色い模様の極アップ        静止 → 3.35秒からガラスのようにひびが入る
-//  8  3.45–4.85  灰色の顔(赤い目)            ガラスが砕けて現れる。視線が一瞬左へ動いて戻る
-//  9  4.85–7.00  紫の顔・黒い長髪(ニヤリ)    灰色の顔から重なって現れる。頭を傾け、髪が揺れて片目を隠す
-//                                              → 6.3秒から茶色い顔の残像が重なる
+//  8  3.45–4.85  灰色の顔(赤い目)            ガラスが砕けて現れる。視線は正面のまま
+//  9  4.85–6.30  紫の顔・黒い長髪(ニヤリ)    灰色の顔から重なって現れる。顔はずっと正面、前髪が揺れて片目を隠す
 import { THREE, glowSprite, fire, skyDome, particles, key, rng, mesh, toon, bigFace } from '/tools/render3d/engine.js';
 import { lightSwipe, shards } from './common.js';
 
@@ -65,8 +64,8 @@ const eyeCam = (d, z0, z1, { y = 0.12, x = 0, roll = 0, roll1 = roll + 1.5, shak
 
 export default {
   name: 'part01',
-  source: [0.0, 7.0],
-  duration: 7.0,
+  source: [0.0, 6.3],
+  duration: 6.3,
   grade: { bloom: 0.8, vignette: 0.5 },
   shots: [
     { start: 0.0, end: 0.45, build: () => null, grade: { black: 1 } },
@@ -96,8 +95,8 @@ export default {
       dissolveIn: 0.08,
       extra: ({ scene }) => lightSwipe(scene, { angle: 0.3, from: 0.6, to: -0.1, dur: 0.3 }),
       anim: (t, f, g) => {
-        g.rotation.y = key([[0, -1.0], [0.16, -0.05, 'out']], t);
-        f.setEyes({ open: 1, lookX: key([[0, -0.8], [0.16, 0.1]], t) });
+        g.rotation.y = key([[0, -1.0], [0.14, 0.08, 'out']], t);
+        f.setEyes({ open: 1, lookX: key([[0, -0.8], [0.12, 0]], t), lookY: 0 });
       },
       cam: eyeCam(0.3, 2.3, 2.2, { x: 0.25, y: 0.05, roll: -3 }),
     }),
@@ -229,50 +228,39 @@ export default {
         scene.add(refl);
         return sh;
       },
-      anim: (t, f) => f.setEyes({ open: 0.8, lookX: key([[0, 0], [0.45, 0], [0.55, -0.6], [0.75, -0.6], [0.85, 0]], t), brow: -0.3 }),
+      anim: (t, f) => f.setEyes({ open: 0.8, lookX: 0, lookY: 0, brow: -0.3 }),
       cam: eyeCam(1.4, 2.0, 2.15, { y: 0.15, shake: 0.3 }),
       grade: { sat: 0.7 },
     }),
 
-    // 9: 紫の顔・長髪がニヤリ。頭を傾け、髪が揺れて片目を隠す → 茶色い顔の残像
-    face(4.85, 7.0, {
+    // 9: 紫の顔・長髪がニヤリ。顔はずっと正面(カメラ目線)のまま、前髪だけが揺れて片目を隠す
+    //    ※ユーザー指定: 茶色い顔が重なる部分は不要。紫の男が映るところで終わる
+    face(4.85, 6.3, {
       face: { skin: 0x9a78c8, eye: 0xff2010, hair: 0x0a0a10, hairStyle: 'long', grin: true },
       bg: [0x000000, 0x100818],
       dissolveIn: 0.4,
       extra: ({ scene }, f) => {
         const strands = hairStrands(f.group, { count: 6 });
-        const ghosts = [];
-        for (const [x, s] of [[-2.2, 1.3], [2.3, 1.2], [-1.2, 1.0]]) {
-          const g = bigFace({ skin: 0x8a5a30, eye: 0x3a2010, hair: 0x5a3a18, glowEyes: false });
-          g.group.scale.setScalar(s);
-          g.group.position.set(x, 0.3, -1.2);
-          g.group.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0; } });
-          scene.add(g.group);
-          ghosts.push(g.group);
-        }
         return (t) => {
           strands.forEach((s, i) => {
             // 0.8〜1.3秒あたりで大きく揺れて左目を隠す
             const swing = key([[0, 0], [0.8, 0], [1.1, 0.35], [1.4, 0.1]], t);
             s.piv.rotation.z = s.base + Math.sin(t * 3 + s.ph) * 0.05 + swing * (i < 3 ? 1 : 0.4);
           });
-          const k = key([[0, 0], [1.45, 0], [2.1, 0.6]], t);
-          ghosts.forEach((g) => g.traverse((o) => { if (o.material) o.material.opacity = k; }));
         };
       },
       anim: (t, f, g) => {
-        g.rotation.z = key([[0, 0.05], [0.8, 0.22], [1.5, 0.28]], t);
-        g.rotation.y = key([[0, 0], [1.0, -0.2]], t);
-        g.rotation.x = key([[0, 0.1], [1.0, 0.25]], t);
-        f.setEyes({ open: key([[0, 0.7], [0.4, 0.55]], t), lookX: key([[0, 0], [0.6, 0.5]], t), lookY: 0.3, brow: -0.6 });
+        g.rotation.set(0, 0, 0);
+        f.setEyes({ open: key([[0, 0.7], [0.4, 0.6]], t), lookX: 0, lookY: 0, brow: -0.6 });
       },
       cam: {
-        pos: [[0, [0.1, -0.1, 3.1]], [1.2, [0.35, -0.05, 2.7]], [2.15, [0.2, -0.1, 3.6]]],
-        look: [[0, [0, -0.05, 0]], [1.2, [0.2, 0.05, 0]], [2.15, [0, 0, 0]]],
+        // 正面からゆっくり寄る(傾きはカメラ側のロールだけ)
+        pos: [[0, [0, -0.1, 3.1]], [1.45, [0, -0.05, 2.6]]],
+        look: [[0, [0, -0.05, 0]], [1.45, [0, 0.0, 0]]],
         fov: [[0, 42]],
-        roll: [[0, -3], [1.2, -8]],
+        roll: [[0, -3], [1.45, -7]],
       },
-      grade: { sepia: [[0, 0], [1.45, 0], [2.15, 0.45]] },
+      fadeOut: 0.15,
     }),
   ],
 };
