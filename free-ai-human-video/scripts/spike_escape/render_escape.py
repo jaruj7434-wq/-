@@ -223,7 +223,6 @@ def render(seed):
             fr = frozen
         if ghost is not None and over and t - end_t < SCARE_DUR:
             ghost.draw(surf, t - end_t)
-            P.rainbow_ghost(surf, t - end_t, seed)
             ff.stdin.write(surf.get_data())
             continue
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
