@@ -527,24 +527,36 @@ export function bigFace({ skin = 0xf6d2b0, eye = 0xff2020, iris = 0x000000, hair
   head.scale.set(0.9, 1.1, 0.95);
   g.add(head);
   const eyes = [];
+  const lidMat = toon(skin);
   for (const sx of [-1, 1]) {
+    // 目はグループにまとめ、まぶた(lid)と黒目(ir/pu)を動かせるようにする
+    const eg = new THREE.Group();
+    eg.position.set(0.36 * sx, 0.1, 0.9);
+    eg.rotation.z = -0.25 * sx;
+    g.add(eg);
     const white = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xc8c8c8 }));
     white.scale.set(1.3, 0.62, 0.3);
-    white.position.set(0.36 * sx, 0.1, 0.9);
-    white.rotation.z = -0.25 * sx;
-    g.add(white);
+    eg.add(white);
     const ir = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), glowEyes ? new THREE.MeshBasicMaterial({ color: eye }) : toon(eye));
     ir.scale.set(1, 1, 0.3);
-    ir.position.set(0.36 * sx, 0.1, 0.96);
-    g.add(ir);
+    ir.position.z = 0.06;
+    eg.add(ir);
     const pu = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 8), new THREE.MeshBasicMaterial({ color: iris }));
-    pu.position.set(0.36 * sx, 0.1, 1.0);
-    g.add(pu);
+    pu.position.z = 0.1;
+    eg.add(pu);
+    // 上まぶた(肌色の板)+まつげの線。open=0 で目を覆い、open=1 で上に退く
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), lidMat);
+    lid.scale.set(1.42, 0.7, 0.8);
+    lid.position.z = 0.0;
+    eg.add(lid);
+    const lash = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.02), new THREE.MeshBasicMaterial({ color: 0x1a1010 }));
+    lash.position.z = 0.13;
+    eg.add(lash);
     const brow = mesh(new THREE.BoxGeometry(0.42, 0.06, 0.06), toon(0x1a1a1a), 0);
     brow.position.set(0.36 * sx, 0.34, 0.9);
     brow.rotation.z = 0.3 * sx;
     g.add(brow);
-    eyes.push({ white, ir, pu, brow });
+    eyes.push({ eg, white, ir, pu, lid, lash, brow, sx });
   }
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 8, 24, Math.PI), new THREE.MeshBasicMaterial({ color: 0x401010 }));
   mouth.position.set(0, -0.45, 0.88);
@@ -625,7 +637,25 @@ export function bigFace({ skin = 0xf6d2b0, eye = 0xff2020, iris = 0x000000, hair
       g.add(l);
     }
   }
-  return { group: g, eyes, mouth };
+  // 目の開き具合(0〜1、配列で左右別も可)・視線(-1〜1)・眉の上下を設定する
+  const setEyes = ({ open = 1, lookX = 0, lookY = 0, brow = 0 } = {}) => {
+    eyes.forEach((e, i) => {
+      const o = Array.isArray(open) ? open[i] : open;
+      // まぶたは目の上端から下へ伸びる平たい楕円。閉じ具合 (1-o) に比例して高さが変わる
+      const top = 0.13, full = 0.28;
+      const h = full * (1 - o);
+      e.lid.visible = h > 0.004;
+      e.lid.scale.y = Math.max(0.001, 0.7 * (1 - o)) * 1.0;
+      e.lid.position.y = top - h / 2;
+      e.lash.position.y = top - h;
+      const lx = lookX * 0.1, ly = lookY * 0.045;
+      e.ir.position.set(lx, ly, 0.06);
+      e.pu.position.set(lx * 1.05, ly, 0.1);
+      e.brow.position.y = 0.34 + brow * 0.06;
+    });
+  };
+  setEyes({});
+  return { group: g, eyes, mouth, setEyes };
 }
 
 // ---------------------------------------------------------------- エンジン本体

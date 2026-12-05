@@ -102,12 +102,12 @@ export function lightSwipe(scene, { color = 0xffffff, angle = 0.35, z = 1.05, wi
 }
 
 // 飛び散るガラス片
-export function shards(scene, { count = 40, color = 0xffd040, seed = 3, center = [0, 0, 1.2], speed = 3 } = {}) {
+export function shards(scene, { count = 40, color = 0xffd040, seed = 3, center = [0, 0, 1.2], speed = 3, minR = 0, size = 1 } = {}) {
   const r = rng(seed);
   const items = [];
   for (let i = 0; i < count; i++) {
     const geo = new THREE.BufferGeometry();
-    const a = 0.08 + r() * 0.25;
+    const a = (0.08 + r() * 0.25) * size;
     geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, a, r() * a * 2, 0, -a * 0.5, a * 1.5, 0], 3));
     geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: i % 4 === 0 ? 0xbfd8ff : color, side: THREE.DoubleSide }));
@@ -117,7 +117,8 @@ export function shards(scene, { count = 40, color = 0xffd040, seed = 3, center =
   }
   return (t) => {
     for (const it of items) {
-      it.m.position.set(center[0] + it.dir.x * it.sp * (0.3 + t), center[1] + it.dir.y * it.sp * (0.3 + t), center[2] + it.dir.z * it.sp * t);
+      const d = minR + it.sp * (0.3 + t);
+      it.m.position.set(center[0] + it.dir.x * d * 1.6, center[1] + it.dir.y * d, center[2] + it.dir.z * it.sp * t);
       it.m.rotation.set(t * it.rs, t * it.rs * 0.7, t * it.rs * 0.3);
     }
   };
