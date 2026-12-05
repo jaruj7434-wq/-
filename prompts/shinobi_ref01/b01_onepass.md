@@ -35,3 +35,9 @@ Realistic skin pores, cinematic lighting, anamorphic lens, film grain. No text.
 - 9人を1本で切り替えるため、顔が混ざる・一部の参照が無視される可能性がある
 - 0.3秒前後の短いカットは、AIが差し替えきれずアニメ調が残る可能性がある
 - 失敗した場合は、うまくいかなかったカットだけを個別に作り直す
+
+## 生成記録
+- 2026-12-05 480p 下書き(draft)/ video_edit / 音声なし / 通常クレジット 23(ユーザー承認済み)
+  - job_id: 2b2b3569-1115-40e3-9e07-f2f91a6506ad
+  - S5 の参照は c7 見つめる顔(d295bf3f...)、S7 は作り直し版(28fe7d5d...)
+  - 結果: **ip_detected「Rejected due to copyright restrictions.」**(著作権制限で拒否)。残高は 4359.91 のまま(クレジットは消費されていない)
