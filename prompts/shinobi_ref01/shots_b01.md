@@ -7,7 +7,7 @@
 |---|---|---|---|---|---|
 | 0 | 0.00–0.47 | 0.47s | 黒画面 | ― | 黒のまま |
 | C1 | 0.47–1.20 | 0.73s | 金髪・ヒゲ痕・オレンジの目。背景は炎 | ゆっくりドリーイン | c1 |
-| C2 | 1.20–1.70 | 0.50s | 赤い目。寒色の肌。白い光の筋が横切る | 固定、光の筋が走る | c2 |
+| C2 | 1.20–1.70 | 0.50s | 白髪・赤い目・口元を覆う緑のマスク。白い光の筋が横切る | 固定、光の筋が走る | c9 |
 | C3 | 1.70–2.20 | 0.50s | ヒゲ痕・赤い目。背景は炎 | わずかに寄る | c6(狐の目) |
 | FL | 2.20–2.40 | 0.20s | 白フラッシュ | ― | ffmpeg で作る |
 | C4 | 2.40–2.60 | 0.20s | オレンジの顔・黒い目。光の筋 | 固定 | c3 |
@@ -24,7 +24,7 @@ dramatic high-contrast lighting, embers and heat haze
 
 ## 開始フレーム用プロンプト(gpt_image_2_6 / 16:9 / 2k / medium、参照 = 各キャラシート)
 - C1: Extreme close-up of the eyes of the character in the reference (spiky blond hair, whisker-like dark marks on cheeks, glowing orange eyes, golden flame aura), live-action photoreal, intense determined glare, roaring orange fire behind, sparks, warm backlight.
-- C2: Extreme close-up of the eyes of the character in the reference (black spiky hair, glowing red eyes), live-action photoreal, cold teal-blue light on skin, a sharp white light streak slashing diagonally across the frame, dark background.
+- C2: Extreme close-up of the eyes of the character in the reference (silver-white spiky hair, dark navy face mask covering nose and mouth), both eyes glowing red, live-action photoreal, cold teal-blue light on skin, a sharp white light streak slashing diagonally across the frame, dark background.
 - C3: Extreme close-up of the eyes of the giant golden fox in the reference, glowing red slit pupils, burning fur with black markings, raging fire background, live-action creature VFX realism.
 - C4: Extreme close-up of the eyes of the character in the reference (blond spiky hair, flame aura), face lit deep orange, dark irises, a white light streak across the frame, live-action photoreal.
 - C6: Extreme close-up of the eyes of the character in the reference (white spiky hair, red markings on face), red eyes, stern cold glare, near-black background, soft top light, live-action photoreal.
