@@ -501,6 +501,8 @@ def synth(res, duration, path):
                 break
             g = min(40.0, g * want / max(r2, 1e-9))
         a[:i_end] = np.tanh(g * body / 0.9) * 0.9
+    elif rms > want * 1.06:   # ガラスがたくさんわれてうるさすぎるときは、プレイ中だけ下げる(結末の音はそのまま)
+        a[:i_end] *= want / rms
     a = np.clip(a, -0.98, 0.98)
     with wave.open(path, "wb") as w:
         w.setnchannels(1)

@@ -39,11 +39,12 @@ def env(k, d):
 
 
 BR = P.BR
-SPEED = env("SPEED", 760.0)
+SPEED = env("SPEED", 1000.0)
+WALL_E = env("WALL_E", 0.6)          # うずまきのかべのはね返り(弱いほど道にそって走る)
 INSET = 6.0                          # ガラスの板のはしと、道のかべのすきま(ボールは通れない)
 BORN = int(env("BORN", 1))                  # ガラス1枚で生まれるボールの数
 MAXB = 600                           # 動いているボールの上限(重くなりすぎないように)
-TIME_LIMIT = env("TIME_LIMIT", 64.6)
+TIME_LIMIT = env("TIME_LIMIT", 23.0)
 POP = env("POP", 0.3)               # 棒がこわれてから、そこに新しいボールが「ぽん」と出るまで(秒)
 RESPAWN = 0.45                       # 灰色になってから次のボールが出るまで(秒)
 
@@ -53,10 +54,10 @@ SPIKE_A0 = math.radians(env("SPK0", 88))     # トゲの範囲(画面の角度:�
 SPIKE_A1 = math.radians(env("SPK1", 200))
 SPIKE_H = 18.0
 GAP_A = math.radians(env("GAP_A", 24))       # すき間のまん中の角度
-GAP_K = env("GAP_K", 1.08)                   # すき間の広さ(通路の幅に対する倍率)
+GAP_K = env("GAP_K", 1.8)                   # すき間の広さ(通路の幅に対する倍率)
 # うずまき
 SX, SY, RO = 470.0, 1330.0, 330.0
-LANE = 58.0                          # 道の幅
+LANE = env("LANE", 58.0)                          # 道の幅
 HUB = 44.0                           # まん中の金色の玉
 BAR_STEP = math.radians(env("BAR_STEP", 4.6))  # 棒をならべる間かく(角度)
 
@@ -139,10 +140,11 @@ class Game:
         sp.iterations = 12
         self.space = sp
         st = sp.static_body
-        for poly in WALLS:
+        for wi, poly in enumerate(WALLS):
             for a, b in zip(poly[:-1], poly[1:]):
                 s = pymunk.Segment(st, a, b, 2)
-                s.elasticity, s.friction = 1.0, 0.0
+                # うずまきのかべ(外の円とうずまき)は、はね返りを少し弱く → 道にそって走る向きの動きが育つ
+                s.elasticity, s.friction = (WALL_E if wi >= 3 else 1.0), 0.0
                 s.collision_type = 2
                 sp.add(s)
         # トゲ:部屋のかべの内がわ(SPIKE_H の高さ)にふれたら止まる、うすい円弧のセンサー
@@ -211,7 +213,7 @@ class Game:
         self.bounces.clear()
         self.space.step(dt)
         self.t += dt
-        if self.result == "success":
+        if self.result is not None:     # 結果が出たら(成功・時間切れとも)ガラスはもうわれない
             return
         # トゲにふれた → その場で灰色になって止まる(かべとして残る)
         for s in list(self.hit_spike):
