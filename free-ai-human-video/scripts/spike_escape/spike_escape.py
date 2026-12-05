@@ -39,12 +39,13 @@ def env(k, d):
 
 
 BR = P.BR
-SPEED = env("SPEED", 1000.0)
-WALL_E = env("WALL_E", 0.6)          # うずまきのかべのはね返り(弱いほど道にそって走る)
+SPEED = env("SPEED", 1200.0)
+WALL_E = env("WALL_E", 0.5)          # 通路とうずまきのかべのはね返り(弱いほど道にそって走る)
+KILL = int(env("KILL", 5))              # うずまきでこの枚数われたボールは消える
 INSET = 6.0                          # ガラスの板のはしと、道のかべのすきま(ボールは通れない)
 BORN = int(env("BORN", 1))                  # ガラス1枚で生まれるボールの数
 MAXB = 600                           # 動いているボールの上限(重くなりすぎないように)
-TIME_LIMIT = env("TIME_LIMIT", 23.0)
+TIME_LIMIT = env("TIME_LIMIT", 37.3)
 POP = env("POP", 0.3)               # 棒がこわれてから、そこに新しいボールが「ぽん」と出るまで(秒)
 RESPAWN = 0.45                       # 灰色になってから次のボールが出るまで(秒)
 
@@ -54,7 +55,7 @@ SPIKE_A0 = math.radians(env("SPK0", 88))     # トゲの範囲(画面の角度:�
 SPIKE_A1 = math.radians(env("SPK1", 200))
 SPIKE_H = 18.0
 GAP_A = math.radians(env("GAP_A", 24))       # すき間のまん中の角度
-GAP_K = env("GAP_K", 1.8)                   # すき間の広さ(通路の幅に対する倍率)
+GAP_K = env("GAP_K", 2.4)                   # すき間の広さ(通路の幅に対する倍率)
 # うずまき
 SX, SY, RO = 470.0, 1330.0, 330.0
 LANE = env("LANE", 58.0)                          # 道の幅
@@ -106,14 +107,17 @@ def build_geometry():
     walls.append(sp)
     # 棒:道にそって BAR_STEP ごとに(入り口すぐから、まん中まで)
     bars = []
-    ph = BAR_STEP * 2
+    ph = BAR_STEP * 0.5
     k = 0
     while True:
         r_in = spiral_r(ph) if ph <= PHI_END else HUB + 4
         r_out = RO if ph < 2 * math.pi else spiral_r(ph - 2 * math.pi)
-        if r_out - r_in < LANE * 0.5 or r_out <= HUB + 10:
+        if ph < 2 * math.pi and math.cos(ph) > 0 and math.sin(ph) < 0:
+            # 1周目の終わり(右上)は、上から来る通路の内がわのかべ(x = xin)までで止める(通路の中には置かない)
+            r_out = min(r_out, (RO - LANE) / math.cos(ph) - 2.0)
+        if (ph >= 2 * math.pi and r_out - r_in < LANE * 0.5) or r_out <= HUB + 10:
             break
-        if not (2 * math.pi - 0.62 < ph < 2 * math.pi):   # 入り口(通路とつながる所)には棒を置かない
+        if r_out - r_in > LANE * 0.5:
             bars.append((ph, r_in, r_out, k))
             k += 1
         # 内がわほど道が短いので、棒の間かくを長さでそろえる
@@ -143,8 +147,8 @@ class Game:
         for wi, poly in enumerate(WALLS):
             for a, b in zip(poly[:-1], poly[1:]):
                 s = pymunk.Segment(st, a, b, 2)
-                # うずまきのかべ(外の円とうずまき)は、はね返りを少し弱く → 道にそって走る向きの動きが育つ
-                s.elasticity, s.friction = (WALL_E if wi >= 3 else 1.0), 0.0
+                # 通路とうずまきのかべ(フラスコ以外)は、はね返りを少し弱く → 道にそって走る向きの動きが育つ
+                s.elasticity, s.friction = (1.0 if wi == 2 else WALL_E), 0.0
                 s.collision_type = 2
                 sp.add(s)
         # トゲ:部屋のかべの内がわ(SPIKE_H の高さ)にふれたら止まる、うすい円弧のセンサー
@@ -181,7 +185,7 @@ class Game:
         self.escaped_t = None
         self.next_spawn = 0.3
         self.n_born = 0
-        self.frame_new, self.frame_dead, self.frame_bars = [], [], []
+        self.frame_new, self.frame_dead, self.frame_bars, self.frame_gone = [], [], [], []
         self.pending = []
 
     def total(self):
@@ -196,7 +200,7 @@ class Game:
         s.collision_type = 1
         self.space.add(b, s)
         self.n_born += 1
-        self.balls[s] = {"b": b, "h": int(self.n_born * P.HUE_STEP) % P.N_HUE, "first": first}
+        self.balls[s] = {"b": b, "h": int(self.n_born * P.HUE_STEP) % P.N_HUE, "first": first, "hits": 0}
         return s
 
     def spawn_top(self):
@@ -234,7 +238,8 @@ class Game:
         # ガラスにふれた → われて、上のフラスコに新しいボールが1個
         for bs, bar in self.hit_bar:
             k = self.bar_shapes.get(bar)
-            if k is None or k not in self.alive_bars:
+            o = self.balls.get(bs)
+            if k is None or k not in self.alive_bars or o is None:
                 continue
             self.alive_bars.discard(k)
             self.space.remove(bar)
@@ -250,6 +255,15 @@ class Game:
             for _ in range(BORN):
                 self.pending.append((x, y, self.t + POP))
             self.events.append(("bar", self.t, (k, len(self.alive_bars))))
+            o["hits"] += 1
+            if o["hits"] >= KILL:      # 5枚われたら、そのボールは消える
+                bx, by = o["b"].position
+                self.space.remove(o["b"], bs)
+                del self.balls[bs]
+                self.frame_gone.append((bx, by, o["h"]))
+                self.events.append(("gone", self.t, None))
+        if not self.balls and not self.pending and self.next_spawn is None and self.result is None:
+            self.next_spawn = self.t + RESPAWN     # 動いているボールがいなくなったら、上から次が出る
         keep = []
         for (sx_, sy_, t0) in self.pending:
             if self.t < t0 or len(self.balls) >= MAXB:
@@ -293,7 +307,7 @@ def simulate(seed, record=False, extra_fail=0.0, extra_win=0.0):
     frames = []
     dt = 1 / FPS / SUBSTEPS
     while True:
-        g.frame_new, g.frame_dead, g.frame_bars = [], [], []
+        g.frame_new, g.frame_dead, g.frame_bars, g.frame_gone = [], [], [], []
         bounce = 0
         for _ in range(SUBSTEPS):
             g.step(dt)
@@ -305,7 +319,7 @@ def simulate(seed, record=False, extra_fail=0.0, extra_win=0.0):
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["h"], 1 if o["first"] else 0,
                                            o["b"].velocity.x, o["b"].velocity.y) for o in g.balls.values()], np.float32),
                            "dead": list(g.dead), "bars": set(g.alive_bars) if g.frame_bars or not frames else None,
-                           "new": g.frame_new, "newdead": g.frame_dead, "broke": g.frame_bars, "bounce": bounce})
+                           "new": g.frame_new, "newdead": g.frame_dead, "broke": g.frame_bars, "gone": g.frame_gone, "bounce": bounce})
         if g.result is not None:
             extra = extra_fail if g.result == "fail" else extra_win
             if not record or g.t > g.result_t + extra:

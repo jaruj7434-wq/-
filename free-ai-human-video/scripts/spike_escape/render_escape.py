@@ -237,6 +237,8 @@ def render(seed):
                     v = srng.uniform(80, 320)
                     shards.append([x, y, v * math.cos(a), v * math.sin(a), t, col, srng.uniform(0, 6.28), srng.normal(0, 12)])
                 flashes.append((E.SX + (r_in + r_out) / 2 * math.cos(ph), E.SY + (r_in + r_out) / 2 * math.sin(ph), t, col, 0.18, 26))
+            for x, y, h in fr["gone"]:   # 5枚われたボールが「シュッ」と消える光
+                flashes.append((x, y, t, (0.85, 0.95, 1.0), 0.32, 34))
             for x, y in fr["newdead"]:
                 flashes.append((x, y, t, (1, 0.5, 0.7), 0.3, 40))
                 shake = min(14.0, shake + 7)
