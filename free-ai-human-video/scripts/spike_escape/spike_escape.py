@@ -40,8 +40,10 @@ def env(k, d):
 
 BR = P.BR
 SPEED = env("SPEED", 760.0)
+INSET = 6.0                          # ガラスの板のはしと、道のかべのすきま(ボールは通れない)
+BORN = int(env("BORN", 1))                  # ガラス1枚で生まれるボールの数
 MAXB = 600                           # 動いているボールの上限(重くなりすぎないように)
-TIME_LIMIT = env("TIME_LIMIT", 59.6)
+TIME_LIMIT = env("TIME_LIMIT", 64.6)
 POP = env("POP", 0.3)               # 棒がこわれてから、そこに新しいボールが「ぽん」と出るまで(秒)
 RESPAWN = 0.45                       # 灰色になってから次のボールが出るまで(秒)
 
@@ -51,6 +53,7 @@ SPIKE_A0 = math.radians(env("SPK0", 88))     # トゲの範囲(画面の角度:�
 SPIKE_A1 = math.radians(env("SPK1", 200))
 SPIKE_H = 18.0
 GAP_A = math.radians(env("GAP_A", 24))       # すき間のまん中の角度
+GAP_K = env("GAP_K", 1.08)                   # すき間の広さ(通路の幅に対する倍率)
 # うずまき
 SX, SY, RO = 470.0, 1330.0, 330.0
 LANE = 58.0                          # 道の幅
@@ -77,7 +80,7 @@ def build_geometry():
     d = (math.cos(math.radians(58)), math.sin(math.radians(58)))
     xin, xout = SX + RO - LANE, SX + RO
     # 外がわ(上・右)のかべ:すき間の上のはしから
-    half = math.asin((LANE / 2) / RR) * 1.08
+    half = math.asin((LANE / 2) / RR) * GAP_K
     a_up, a_lo = GAP_A - half, GAP_A + half
     U0 = (RX + RR * math.cos(a_up), RY + RR * math.sin(a_up))
     L0 = (RX + RR * math.cos(a_lo), RY + RR * math.sin(a_lo))
@@ -150,11 +153,13 @@ class Game:
             s.collision_type = 4
             s.filter = SENSOR_F
             sp.add(s)
-        # うずまきの棒(センサー)
+        # うずまきのガラス:その道を通って、そこまで来たボールがふれたときだけわれる。
+        # 板のはしは道のかべから INSET だけはなしてあるので、となりの道からかべごしにわれることはない
         self.bar_shapes = {}
         for ph, r_in, r_out, k in BARS:
             c, s_ = math.cos(ph), math.sin(ph)
-            seg = pymunk.Segment(st, (SX + r_in * c, SY + r_in * s_), (SX + r_out * c, SY + r_out * s_), 1)
+            a_, b_ = r_in + INSET, r_out - INSET
+            seg = pymunk.Segment(st, (SX + a_ * c, SY + a_ * s_), (SX + b_ * c, SY + b_ * s_), 1)
             seg.sensor = True
             seg.collision_type = 5
             seg.filter = SENSOR_F
@@ -198,7 +203,7 @@ class Game:
         self.events.append(("spawn", self.t, None))
 
     def step(self, dt):
-        if self.result is None and self.escaped_t is None and self.next_spawn is not None and self.t >= self.next_spawn:
+        if self.result is None and self.next_spawn is not None and self.t >= self.next_spawn:
             self.next_spawn = None
             self.spawn_top()
         self.hit_spike.clear()
@@ -222,9 +227,9 @@ class Game:
             self.dead.append((x, y))
             self.frame_dead.append((x, y))
             self.events.append(("dead", self.t, len(self.dead)))
-            if self.escaped_t is None:
+            if not self.balls and not self.pending and self.next_spawn is None:   # 動いているボールがいなくなったら、上から次が出る
                 self.next_spawn = self.t + RESPAWN
-        # 棒にふれた → 棒がこわれて、そこから新しいボールが1個
+        # ガラスにふれた → われて、上のフラスコに新しいボールが1個
         for bs, bar in self.hit_bar:
             k = self.bar_shapes.get(bar)
             if k is None or k not in self.alive_bars:
@@ -240,7 +245,8 @@ class Game:
             x, y = SX + rr * math.cos(ph), SY + rr * math.sin(ph)
             self.frame_bars.append(k)
             # こわれたガラス1枚ぶん、上のフラスコ(部屋)に新しいボールが1個生まれる(0.3秒後に「ぽん」)
-            self.pending.append((x, y, self.t + POP))
+            for _ in range(BORN):
+                self.pending.append((x, y, self.t + POP))
             self.events.append(("bar", self.t, (k, len(self.alive_bars))))
         keep = []
         for (sx_, sy_, t0) in self.pending:
