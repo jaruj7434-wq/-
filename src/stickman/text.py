@@ -25,12 +25,17 @@ def font(size: int) -> ImageFont.FreeTypeFont:
 
 def draw_subtitle(draw: ImageDraw.ImageDraw, text: str, *, speaker: str | None = None, tag_color=None,
                   color=(255, 255, 255), size=64, y=985, W=1920):
-    f = font(size)
-    tf = font(int(size * 0.72))
-    tw = draw.textlength(text, font=f)
-    tag_w = 0
-    if speaker:
-        tag_w = draw.textlength(speaker, font=tf) + 40 + 18
+    # 画面幅に収まらない長いテロップは、収まるまで文字を小さくする(はみ出し防止)
+    while True:
+        f = font(size)
+        tf = font(int(size * 0.72))
+        tw = draw.textlength(text, font=f)
+        tag_w = 0
+        if speaker:
+            tag_w = draw.textlength(speaker, font=tf) + 40 + 18
+        if tw + tag_w <= W - 120 or size <= 36:
+            break
+        size -= 2
     x = (W - tw - tag_w) / 2 + tag_w
     if speaker:
         bx0 = x - tag_w
