@@ -153,6 +153,9 @@ def hero_sprite():
     return s
 
 
+TITLE_Y, INFO_Y = 232, 328
+
+
 def render(seed):
     res = E.simulate(seed, record=True, extra_fail=OUTRO + SCARE_DUR, extra_win=PRE + WIN_DUR)
     events, frames, result, end_t = res["events"], res["frames"], res["result"], res["result_t"]
@@ -345,9 +348,13 @@ def render(seed):
         ctx.set_source_surface(front, 0, 0)
         ctx.paint()
         ctx.restore()
-        chic(ctx, "ガラス全部われる？", W / 2, 150, 66, rgb=(1, 0.88, 0.6))
+        # 上の文字は、フラスコのすぐ上まで下げる(タイトル → のこりの枚数と制限時間)
+        chic(ctx, "ガラス全部われる？", W / 2, TITLE_Y, 62, rgb=(1, 0.88, 0.6))
         n = fr["n"]
-        chic(ctx, f"のこり {n}", W / 2, 262, 92, rgb=(1, 1, 1) if n > 10 else (1, 0.5, 0.6), weight="Medium")
+        chic(ctx, f"のこり {n}", W / 2 - 215, INFO_Y, 70, rgb=(1, 1, 1) if n > 10 else (1, 0.5, 0.6), weight="Medium")
+        left = max(0.0, E.TIME_LIMIT - min(t, end_t if end_t is not None else t))   # 制限時間(結果が出たらそこで止まる)
+        chic(ctx, f"{left:4.1f}秒", W / 2 + 215, INFO_Y, 70,
+             rgb=(1, 1, 1) if left > 5 else (1, 0.45, 0.45), weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1790, 74, t)
         if over and fail:

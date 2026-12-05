@@ -45,7 +45,7 @@ KILL = int(env("KILL", 5))              # うずまきでこの枚数われた�
 INSET = 6.0                          # ガラスの板のはしと、道のかべのすきま(ボールは通れない)
 BORN = int(env("BORN", 1))                  # ガラス1枚で生まれるボールの数
 MAXB = 600                           # 動いているボールの上限(重くなりすぎないように)
-TIME_LIMIT = env("TIME_LIMIT", 37.3)
+TIME_LIMIT = env("TIME_LIMIT", 38.0)
 POP = env("POP", 0.3)               # 棒がこわれてから、そこに新しいボールが「ぽん」と出るまで(秒)
 RESPAWN = 0.45                       # 灰色になってから次のボールが出るまで(秒)
 
@@ -105,6 +105,8 @@ def build_geometry():
         r = spiral_r(ph)
         sp.append((SX + r * math.cos(ph), SY + r * math.sin(ph)))
     walls.append(sp)
+    # 道の終わりのふた:うずまきのかべの先から中心の玉までをふさぐ(まん中が輪にならず、しっかり行き止まりになる)
+    walls.append([(SX + (HUB - 2) * math.cos(PHI_END), SY + (HUB - 2) * math.sin(PHI_END)), sp[-1]])
     # 棒:道にそって BAR_STEP ごとに(入り口すぐから、まん中まで)
     bars = []
     ph = BAR_STEP * 0.5
@@ -115,7 +117,7 @@ def build_geometry():
         if ph < 2 * math.pi and math.cos(ph) > 0 and math.sin(ph) < 0:
             # 1周目の終わり(右上)は、上から来る通路の内がわのかべ(x = xin)までで止める(通路の中には置かない)
             r_out = min(r_out, (RO - LANE) / math.cos(ph) - 2.0)
-        if (ph >= 2 * math.pi and r_out - r_in < LANE * 0.5) or r_out <= HUB + 10:
+        if ph > PHI_END + 2 * math.pi - BAR_STEP * 0.3 or r_out <= HUB + 10:   # 行き止まり(ふた)まで
             break
         if r_out - r_in > LANE * 0.5:
             bars.append((ph, r_in, r_out, k))
@@ -151,6 +153,11 @@ class Game:
                 s.elasticity, s.friction = (1.0 if wi == 2 else WALL_E), 0.0
                 s.collision_type = 2
                 sp.add(s)
+        # まん中の金色の玉:かたい玉(ボールはすりぬけられない)
+        hub = pymunk.Circle(st, HUB, (SX, SY))
+        hub.elasticity, hub.friction = WALL_E, 0.0
+        hub.collision_type = 2
+        sp.add(hub)
         # トゲ:部屋のかべの内がわ(SPIKE_H の高さ)にふれたら止まる、うすい円弧のセンサー
         for a0, a1 in zip(np.linspace(SPIKE_A0, SPIKE_A1, 40)[:-1], np.linspace(SPIKE_A0, SPIKE_A1, 40)[1:]):
             r = RR - SPIKE_H * 0.55
