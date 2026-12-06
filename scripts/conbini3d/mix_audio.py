@@ -1,4 +1,4 @@
-# 効果音ミックス（コンビニ逃走 v4）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（コンビニ逃走 v5）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、効果音フォルダの SOURCES.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import json, subprocess, sys
@@ -16,7 +16,7 @@ def load(name):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success']
+         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert']
 S = {n: load(n) for n in NAMES}
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
 for n in ['drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
@@ -178,6 +178,19 @@ for k, t in enumerate([448.3, 449.0, 449.9, 450.9]): place(resample(cut('slam', 
 STING_SKIP = {'猫！？'}
 for cc in CUES:
     if cc['kind'] == 'danger' and cc['big'] not in STING_SKIP: place(cut('sting', 0, 6), cc['t0'] - 0.05, -9)
+# DANGER 画面：警報（巨大生物版と同じ）＋低い衝撃
+alert = fade(cut('alert', 0.0, 0.9), 0.005, 0.3)
+for cc in CUES:
+    if cc['kind'] == 'alarm':
+        for k, tt in enumerate(np.arange(cc['t0'], cc['t1'] - 0.3, 0.95)): place(alert, tt, -9 - 1.5 * k)
+        place(cut('failhit', 0, 3), cc['t0'] - 0.03, -11)
+# 振り返ると、すぐ後ろ：迫る足音（だんだん大きく）＋スティンガー → 前を向いて全力で
+for a, d in [(51.4, 3), (91, 3), (175, 3), (410, 3)]:
+    x = resample(loop('steps', int(4 * SR), start=5.0), 1.5)[:int(2.8 * SR)]
+    env = np.interp(np.arange(len(x)) / SR, [0, 1.3, 2.2, 2.8], [db(-14), db(-4), db(-3), 0]).astype(np.float32)
+    place(x * env[:, None], a + 0.1)
+    place(cut('sting', 0, 5), a + 0.85, -7)
+    run_steps('steps', a + d - 0.5, a + d + 2.6, -11, 1.3)
 place(cut('bell', 0, 6), 244.6, -12)        # 倉庫『いらっしゃいませ』
 place(cut('sting', 0, 5), 246.6, -8)        # つかまれる
 place(cut('success', 0, 6), 461.1, -8)     # 逃走成功！

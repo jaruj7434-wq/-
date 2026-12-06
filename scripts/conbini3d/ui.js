@@ -5,7 +5,7 @@
 import { DUR, SEGS, seg1, repTimes, BRANCH, REWIND, segAt } from './timeline.js';
 import { ss, clamp, lerp, frac, PI } from './lib.js';
 import { KCAL_TOTAL, BODY_KG, stats, poseFor, joints, POSE, kcalAt } from './coach.js';
-import { gaugeShown } from './player.js';
+import { gaugeShown, fearAt } from './player.js';
 
 const SERIF = '"Shippori Mincho", "Noto Serif CJK JP", serif';
 const WHITE = '#f3f1ea', RED = '#e3171f', GOLD = '#f3c443', ORANGE = '#f39a2a', MINT = '#8fe3c8';
@@ -101,23 +101,27 @@ export const CUES = [];
 const cue = (t0, t1, big, sub, kind = 'seg', extra = {}) => CUES.push({ t0, t1, big, sub, kind, ...extra });
 const say = (t0, t1, s) => cue(t0, t1, '', '', 'say', { line: s });         // セリフ（『』）
 const danger = (t0, t1, big, sub = '') => cue(t0, t1, big, sub, 'danger');
+const alarm = (t0, t1, sub, sub2 = '') => cue(t0, t1, '', sub, 'alarm', { sub2 });   // 巨大生物版と同じ DANGER 画面
 // --- 店内 ---
 say(8.6, 12.8, '『……いらっしゃいませ』');
 cue(14, 18.5, '体を動かして、逃げろ', '走る・跳ぶ・しゃがむ・左右・キック', 'tut');
 cue(18.5, 26.4, '足踏みで、ウォームアップ', '……店員に、ずっと見られている', 'seg', { remain: 29 });
-cue(26.4, 29, '……動いた', '', 'rv');
-danger(29, 31.3, '逃げろ');
+cue(26.4, 27.5, '……動いた', '', 'rv');
+alarm(27.5, 30.2, '店員が、追ってくる', '外へ、逃げろ');
+cue(30.2, 31.3, '逃げろ', '', 'rv');
 // --- 住宅街 ---
 cue(31.3, 33, '走れ', '障害物が来たら、横にステップでよけろ', 'rv');
-cue(50.6, 53.4, '……まだ、追ってくる', '', 'rv');
+alarm(48.9, 51.4, '店員が、迫ってくる', '止まるな、走れ');
+cue(51.6, 53.3, '……すぐ後ろだ', '', 'rv');
 seg1('skater').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 cue(60, 61.1, '工事中だ', 'バリケードを、跳び越えろ', 'rv');
 seg1('tuck').ev.forEach((e) => cue(e - 0.9, e + 0.3, '跳べ', '膝を、胸まで', 'ev'));
 cue(70, 71.2, '頭上に、パイプ', 'しゃがんで、くぐれ', 'rv');
 seg1('weave').ev.forEach((e) => cue(e - 0.9, e + 0.4, 'しゃがめ', '', 'ev'));
 cue(80, 82.6, '路地だ', '全力で、走り抜けろ', 'rv');
-cue(82.6, 91, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 100 });
-cue(91, 93.6, '……足音が、近い', '', 'rv');
+cue(82.6, 88.4, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 100 });
+alarm(88.4, 91, '足音が、近づいてくる', 'もっと速く');
+cue(91.2, 93.6, '……すぐ後ろだ', '', 'rv');
 cue(93.6, 100, 'もっと速く', '', 'seg', { remain: 100 });
 cue(100, 102.6, '大通りに出た', '足音が近づいたら、加速', 'rv');
 seg1('interval').bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '足音が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.6, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
@@ -127,13 +131,13 @@ cue(130, 131.4, '道をふさがれている', '跳び越えろ', 'rv');
 seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e + 0.3, '猫！？', '跳べ'); else cue(e - 0.9, e + 0.3, '跳べ', '', 'ev'); });
 cue(145, 148, '急な、上り坂', '膝を高く、駆け上がれ', 'rv');
 cue(148, 170, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 170 });
-danger(170, 172.6, '真後ろに、いる', '全力で、走れ！');
-cue(172.6, 175, '全力ダッシュ', '腕を大きく、最速で振れ', 'seg', { remain: 190 });
+cue(170, 172.4, '全力ダッシュ', '腕を大きく、最速で振れ', 'seg', { remain: 190 });
+alarm(172.4, 175, '店員が、迫ってくる', '全力で、走れ！');
 cue(175, 178, '……すぐ後ろだ', '', 'rv');
 cue(178, 182, '全力ダッシュ', '止まるな', 'seg', { remain: 190 });
 cue(182.8, 185.6, '……いない？', '', 'rv');
 cue(185.6, 188.3, '全力ダッシュ', 'このまま、走り抜けろ', 'seg', { remain: 190 });
-danger(188.3, 190.3, '先回りされた！');
+alarm(188.3, 190.3, '先回りされた！', '');
 danger(190.3, 192.5, 'つかまれた！');
 cue(207.5, 210, '今だ、逃げろ', '', 'rv');
 // --- 店内（分かれ道） ---
@@ -163,8 +167,10 @@ cue(365, 367.5, 'ビルの隙間だ', '深くしゃがんで、跳べ', 'rv');
 seg1('gap').ev.forEach((e) => { cue(e - 1.4, e - 0.4, 'しゃがんで…', '', 'ev'); cue(e - 0.4, e + 0.4, '跳べ！', '', 'ev'); });
 cue(395, 396.8, '室外機だ', '走りながら、横にステップ', 'rv');
 seg1('dodge').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
-cue(410.3, 412.8, '……まだ、来る', '', 'rv');
-cue(425, 428, '階段から、来る', '扉を、蹴り閉めろ', 'rv');
+alarm(407.9, 410.3, '店員が、迫ってくる', '横にステップで、振り切れ');
+cue(410.6, 412.6, '……すぐ後ろだ', '', 'rv');
+cue(412.9, 414.1, '振り切れ！', '', 'ev');
+alarm(425, 428, '店員が、階段から来る', '扉を、蹴り閉めろ');
 cue(447.5, 450, '閉まった', '', 'rv');
 say(448.2, 450.6, '……ドン、ドン');
 cue(451, 455, '……静かになった', '', 'rv');
@@ -174,11 +180,11 @@ cue(466.5, 476, '朝日を見ながら、クールダウン', '前屈で、息�
 const PRAISE = ['いいぞ', 'その調子', 'よし', '完璧だ'];
 let pi = 0;
 for (const s of SEGS) if (['skater', 'tuck', 'weave', 'hurdle', 'star', 'gap', 'dodge'].includes(s.type)) cue(s.t1, s.t1 + 1.2, PRAISE[pi++ % PRAISE.length], '', 'praise');
-const PRI = { danger: 7, say: 6, rv: 5, tut: 5, praise: 4, ev: 3, side: 3, rep: 2, seg: 1 };
+const PRI = { alarm: 8, danger: 7, say: 6, rv: 5, tut: 5, praise: 4, ev: 3, side: 3, rep: 2, seg: 1 };
 function cueAt(t) {
   let best = null;
   for (const c of CUES) if (t >= c.t0 && t < c.t1) {
-    if (c.kind === 'praise' && CUES.some((d) => ['rv', 'danger', 'say'].includes(d.kind) && d.t1 > c.t0 && d.t0 < c.t1)) continue;
+    if (c.kind === 'praise' && CUES.some((d) => ['rv', 'danger', 'alarm', 'say'].includes(d.kind) && d.t1 > c.t0 && d.t0 < c.t1)) continue;
     if (!best || PRI[c.kind] > PRI[best.kind] || (PRI[c.kind] === PRI[best.kind] && c.t0 > best.t0)) best = c;
   }
   return best;
@@ -283,6 +289,38 @@ function rewindUI(ctx, t, W, H, u) {
   const f = Math.floor(frac(tv) * 30);
   txt(ctx, `00:0${Math.floor(tv / 60)}:${String(Math.floor(tv % 60)).padStart(2, '0')}:${String(f).padStart(2, '0')}`, W - 60 * u, H * 0.08, 28 * u, { align: 'right', sp: 0.1 });
 }
+// 危険（巨大生物版と同じ）：赤いふち＋黒赤のしま帯＋「▲ WARNING ▲ / DANGER」
+function alarmUI(ctx, t, c, age, a, W, H, u) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(70,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
+  const pulse = 0.85 + 0.15 * Math.sin(t * 6);
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
+  g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(215,10,15,${0.75 * pulse})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const band = (yc) => {
+    const h = 58 * u, y0 = yc - h / 2, off = (t * 60 * u) % (64 * u);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y0, W, h); ctx.clip();
+    ctx.fillStyle = 'rgba(15,0,0,0.75)'; ctx.fillRect(0, y0, W, h);
+    ctx.fillStyle = 'rgba(205,20,25,0.92)';
+    for (let x = -h - 64 * u + off; x < W + h; x += 64 * u) { ctx.beginPath(); ctx.moveTo(x, y0 + h); ctx.lineTo(x + 30 * u, y0 + h); ctx.lineTo(x + 30 * u + h, y0); ctx.lineTo(x + h, y0); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = 'rgba(205,20,25,0.9)'; ctx.fillRect(0, y0 - 8 * u, W, 2 * u); ctx.fillRect(0, y0 + h + 6 * u, W, 2 * u);
+  };
+  band(H * 0.17); band(H * 0.83);
+  const sh = age < 0.4 ? Math.sin(t * 70) * 6 * u * (1 - age / 0.4) : 0;
+  txt(ctx, '▲　WARNING　▲', W / 2, H * 0.33, 26 * u, { sp: 0.45, alpha: 0.85 });
+  ctx.save(); ctx.shadowColor = 'rgba(255,0,0,0.7)'; ctx.shadowBlur = 30 * u;
+  txt(ctx, 'DANGER', W / 2 + sh, H * 0.47, 176 * u, { w: 800, fill: RED, sp: 0.14, shadow: 0 }); ctx.restore();
+  txt(ctx, c.sub, W / 2, H * 0.6, 50 * u, { sp: 0.1, maxW: W * 0.8 });
+  if (c.sub2) txt(ctx, c.sub2, W / 2, H * 0.69, 42 * u, { w: 800, fill: GOLD, sp: 0.1, maxW: W * 0.8 });
+  ctx.restore();
+}
+// 振り返って店員が迫っている間：赤く脈打つふち
+function fearUI(ctx, t, W, H, u) {
+  const f = fearAt(t); if (f <= 0) return;
+  const p = 0.8 + 0.2 * Math.sin(t * 9);
+  const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.6);
+  g.addColorStop(0, 'rgba(160,0,0,0)'); g.addColorStop(1, `rgba(190,0,0,${0.6 * f * p})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
 // 中央の見出し
 function headline(ctx, t, s, u, W, H) {
   const c = cueAt(t); if (!c) return;
@@ -292,6 +330,7 @@ function headline(ctx, t, s, u, W, H) {
     txt(ctx, c.line, W / 2, H * 0.62, 50 * u, { w: 500, sp: 0.16, fill: 'rgba(243,236,228,0.92)', alpha: ss(age / 0.6), glow: 'rgba(0,0,0,0.9)' });
     ctx.restore(); return;
   }
+  if (c.kind === 'alarm') { ctx.restore(); alarmUI(ctx, t, c, age, a, W, H, u); return; }
   if (c.kind === 'danger') {
     const sh = age < 0.4 ? Math.sin(t * 70) * 7 * u * (1 - age / 0.4) : 0;
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); vg.addColorStop(0, 'rgba(120,0,0,0)'); vg.addColorStop(1, `rgba(150,0,0,${0.55 * (0.85 + 0.15 * Math.sin(t * 8))})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
@@ -393,9 +432,10 @@ export function drawUI(ctx, t, cam, W, H) {
   if (s.type === 'cooldown' && t > 476) { result(ctx, t, s, 476, W, H, u); coach(ctx, t, s, u, H); return; }
   if (ca < 1) {
     ctx.save(); ctx.globalAlpha = 1 - ca;
+    fearUI(ctx, t, W, H, u);
     if (t > 5) hud(ctx, t, cam, W, u);
     const c = cueAt(t);
-    if (!(c && c.kind === 'danger')) coach(ctx, t, s, u, H);
+    if (!(c && (c.kind === 'danger' || c.kind === 'alarm'))) coach(ctx, t, s, u, H);
     const inChoice = (t >= BRANCH.t0 && t < BRANCH.pick + 1.5) || (s.type === 'rewind' && t >= REWIND.b);
     if (inChoice) choiceUI(ctx, t, W, H, u, s.type === 'rewind' ? 1 : t >= BRANCH.pick ? -1 : 0);
     else {

@@ -114,6 +114,14 @@ const HGT = [0, -0.35, -0.35, -0.8, -0.8];
 export const BLDGS = (() => { const b = []; let z0 = 5.2; GAPZ.forEach((g, i) => { b.push({ z0, z1: g + 0.75, y: HGT[i] }); z0 = g - 0.75; }); b.push({ z0, z1: G_EDGE - 0.4, y: HGT[4] }); return b; })();
 export const groundG = (z) => { for (const b of BLDGS) if (z <= b.z0 + 3 && z >= b.z1) return b.y; return z > 0 ? 0 : HGT[4]; };
 
+// ================= 追われる瞬間 =================
+// 振り返り [開始, 長さ]：この間に店員が一気に距離を詰める（恐怖）。終わったら全力で前へ（加速）
+export const LOOKS = [[51.4, 3], [91, 3], [175, 3], [410, 3]];
+export const fearAt = (t) => { let f = 0; for (const [a, d] of LOOKS) f = Math.max(f, bell((t - a - d * 0.2) / (d * 0.75))); return f; };
+export const boostAt = (t) => { let b = 0; for (const [a, d] of LOOKS) { const e = a + d - 0.5; b = Math.max(b, ss((t - e) / 0.35) * (1 - ss((t - e - 2.2) / 1.3))); } return b; };
+// 店員が近いほど、手を伸ばしてくる
+const lunge = (o, gap, cam) => { o.x = lerp(o.x, cam.x, ss((6 - gap) / 3)); const r = ss((3.8 - gap) / 1.8); o.reach = Math.max(o.reach, r); o.lean += 0.22 * r; o.headTilt = Math.max(o.headTilt, 0.3 * r); o.ph *= 1 + 0.25 * r; };
+
 // ================= カメラ =================
 export function cameraState(t) {
   const s = segAt(t);
@@ -131,6 +139,10 @@ export function cameraState(t) {
   c.yaw += h * (0.003 * Math.sin(t * 0.9 + 2.0) + 0.0016 * Math.sin(t * 2.7 + 0.3));
   c.roll += h * (0.002 * Math.sin(t * 1.1 + 0.7) + 0.0012 * Math.sin(t * 4.3));
   if (c.shake) { c.x += c.shake * 0.035 * Math.sin(t * 53); c.y += c.shake * 0.035 * Math.sin(t * 61 + 1); c.roll += c.shake * 0.02 * Math.sin(t * 47); c.pitch += c.shake * 0.012 * Math.sin(t * 43 + 2); }
+  // 振り返ると、店員がすぐそこまで迫っている → 前を向いて、急いで逃げる
+  const f = fearAt(t), b = boostAt(t);
+  if (f) { c.shake += 0.65 * f; c.fov -= 7 * f; c.roll += 0.03 * f * Math.sin(t * 9); }
+  if (b) { c.fov += 11 * b; c.shake += 0.3 * b; gait(c, t, 3.8, 0.035 * b); c.act += 0.6 * b; c.roll += 0.018 * b * Math.sin(t * PI * 3.8); c.pitch -= 0.03 * b; }
   // 店の中か外か（空気の切り替え用）
   if (c.set === 'A' && c.z > 0.2) { c.set = 'B'; [c.x, c.z] = [-c.x, 1.5 - c.z]; c.yaw += PI; }
   const [wx, wy, wz] = toWorld(c.set, c.x, c.y, c.z); c.wx = wx; c.wy = wy; c.wz = wz; c.wyaw = c.yaw + (ROT[c.set] || 0);
@@ -215,7 +227,7 @@ function streetCam(t, s, c) {
       const d = t - nearest(s.ev, t);   // 走りながら、横へ一歩（サイドステップ）
       runG(); c.y += 0.1 * bell((d + 0.3) / 0.45); c.roll += -0.045 * Math.sign(c.x || 1) * bell((d + 0.3) / 0.6);
       if (t > 31.4 && t < 34.4) c.yaw += PI * 0.9 * bell((t - 31.4) / 3.0);   // 振り返ると、店員が店から飛び出してくる
-      if (t > 50.5 && t < 53.5) c.yaw += PI * 0.88 * bell((t - 50.5) / 3);
+      if (t > 51.4 && t < 54.4) c.yaw += PI * 0.9 * bell((t - 51.4) / 3);
       break;
     }
     case 'tuck': { const d = t - nearest(s.ev, t); runG(); c.y += 0.95 * bell((d + 0.35) / 0.75) - 0.18 * bell((d + 0.6) / 0.3) - 0.15 * bell((d - 0.4) / 0.3); c.pitch += -0.14 * bell((d + 0.9) / 0.9) + 0.05 * bell((d + 0.2) / 0.5); break; }
@@ -367,7 +379,7 @@ function clerkPathA(t) { return pathAt(CLERK_A, clerkDist(t)); }       // 26.8 �
 export const T_CL_DOOR = (() => { let t = 26.8; while (clerkDist(t) < LCA && t < 40) t += 0.005; return t; })();
 const clerkRunZ = (t) => 1.1 - CL_V * (t - T_CL_DOOR);                 // ドアを出てからの z（道の座標）
 // 道の上の店員：前を走る視聴者との距離
-const GAPB = [[37, clerkRunZ(37) - zAtB(37)], [40, 11], [50, 14], [52, 12], [60, 16], [80, 18], [90, 8], [94, 7], [100, 10], [115, 14], [118, 12], [130, 22], [145, 30]];
+const GAPB = [[37, clerkRunZ(37) - zAtB(37)], [40, 11], [48, 12], [51.2, 8], [52.6, 2.6], [53.8, 1.9], [55.6, 5], [58, 12], [60, 16], [80, 18], [88, 12], [90.8, 7], [92.2, 2.4], [93.4, 1.8], [95.4, 5], [100, 10], [115, 14], [118, 12], [130, 22], [145, 30]];
 export function clerkState(t) {
   const s = segAt(t), cam = cameraState(t);
   const o = { visible: false, set: s.set, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', ph: 0, reach: 0, lean: 0, headTilt: 0, fall: 0 };
@@ -384,6 +396,7 @@ export function clerkState(t) {
     o.set = 'B'; o.visible = true;
     if (t < 146) {
       const gap = lin(GAPB, t); o.mode = 'run'; o.ph = t * 2.5; o.z = cam.z + gap; o.x = 0.3 * Math.sin(t * 0.3); o.yaw = PI; o.y = groundB(o.z);
+      lunge(o, gap, cam); o.ph = t * 2.5 * (1 + 0.25 * o.reach);
       if (t < 37) { o.z = clerkRunZ(t); o.x = 0; o.y = 0; }
       // 障害物で、跳ぶ／かがむ
       for (const z of [...OBST.tuck, ...OBST.hurdle]) o.y += 0.55 * bell((z - o.z + 0.9) / 1.8);
@@ -395,8 +408,8 @@ export function clerkState(t) {
     if (t < 190.3) {
       // 全力ダッシュ：すぐ後ろまで迫る → 横の路地へ消える → 前の路地から飛び出してつかみにくる
       if (t < 182) {
-        const gap = lin([[170, 18], [175, 7], [178, 5], [182, 4.5]], t);
-        o.visible = t > 170.4 && t < 181.2; o.mode = 'run'; o.ph = t * 2.6; o.z = cam.z + gap; o.x = 0.3 * Math.sin(t * 0.4) - 4.5 * ss((t - 179.4) / 1.6); o.yaw = PI - 0.9 * ss((t - 179.4) / 1); o.y = groundB(o.z); o.lean = 0.1; return o;
+        const gap = lin([[170, 18], [174.8, 6], [176.3, 2.6], [177.4, 2.2], [179.4, 3.6], [182, 4.5]], t);
+        o.visible = t > 170.4 && t < 181.2; o.mode = 'run'; o.ph = t * 2.6; o.z = cam.z + gap; o.x = 0.3 * Math.sin(t * 0.4) - 4.5 * ss((t - 179.4) / 1.6); o.yaw = PI - 0.9 * ss((t - 179.4) / 1); o.y = groundB(o.z); o.lean = 0.1; lunge(o, gap, cam); return o;
       }
       if (t < 188.3) return o;
       const u = ss((t - 188.3) / 1.3);
@@ -445,9 +458,10 @@ export function clerkState(t) {
       o.visible = true; o.mode = 'run'; o.ph = t * 2.4; o.x = p.x; o.z = p.z; o.y = p.y; o.yaw = p.yaw + PI; o.lean = 0.25; return o;
     }
     if (s.type === 'star' || s.type === 'gap' || s.type === 'dodge') {
-      const gap = lin([[335, 26], [350, 16], [365, 18], [386, 14], [395, 16], [410, 12], [425, 30]], t);
+      const gap = lin([[335, 26], [350, 16], [365, 18], [386, 14], [395, 16], [407, 12], [410.6, 6.5], [411.8, 2.3], [412.9, 1.9], [414.6, 7], [418, 12], [425, 30]], t);
       o.visible = t > 338; o.mode = 'run'; o.ph = t * 2.5; o.z = cam.z + gap; o.x = 0; o.yaw = PI; o.y = groundG(o.z);
       for (const g of GAPZ) o.y += 0.6 * bell((g - o.z + 1.0) / 2.0);
+      lunge(o, gap, cam);
       return o;
     }
     if (s.type === 'sidekick') { o.visible = t > 426.5 && t < 447.6; o.mode = 'reach'; o.x = G_DOOR.x + 0.1; o.z = G_DOOR.z + 0.1; o.y = HGT[4]; o.yaw = -PI / 2; o.reach = 1; o.lean = 0.25; o.headTilt = 0.3; return o; }
