@@ -75,3 +75,15 @@
 - 概要欄の表記(任意だが推奨): 「音声: AivisSpeech(まお、コハク、阿井田 茂 ほか)」
 - 2026-12-06: 聞き比べ用に Higgs Field「Text to Speech V2」(ElevenLabs エンジン)で感情タグ付き3本を生成
   (マコ=Pixie [crying] / ゴトウ=Barrett [angry] / カイト=Ian [whispers]、計0.45クレジット)。
+
+## 3DCG 試作(2026-12-06)
+
+| 素材・ツール | ライセンス | 備考 |
+|---|---|---|
+| Blender 4.5.17 LTS(download.blender.org) | GPL(本体) | 作ったレンダー画像・動画は自由に使える(Blender の GPL は出力物に及ばない)。クレジット不要 |
+| MPFB2(MakeHuman for Blender、github.com/makehumancommunity/mpfb2) | コード GPL / 同梱素材 CC0 | 人体の土台メッシュ・ターゲット・リグ。`/home/user/tools/mpfb2` から拡張機能として導入 |
+| makehuman_system_assets(files.makehumancommunity.org、`_cc0.zip`) | CC0 | 肌・目・眉・まつ毛・髪・服・靴。クレジット不要 |
+
+- 導入手順: `src/mpfb` を zip にして `blender --command extension install-file -r user_default -e mpfb.zip`。
+  素材は `~/.config/blender/4.5/extensions/.user/user_default/mpfb/data/<skins|hair|clothes…>` にシンボリックリンク。
+- 服のうち `female_casualsuit01/02`・`male_casualsuit02/04` は MakeHuman のロゴ入りTシャツなので使わない。
