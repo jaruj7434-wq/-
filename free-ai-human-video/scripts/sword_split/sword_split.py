@@ -20,7 +20,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-os.environ.setdefault("BR", "6.5")
+os.environ.setdefault("BR", "9")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "press_one"))
 import press_one as P  # noqa: E402
@@ -37,8 +37,8 @@ SUBSTEPS = int(env("SUBSTEPS", 6))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 BR = P.BR                                   # ボールの半径
-CX, CY, R = 540.0, 800.0, 330.0             # 丸いわく
-MOUTH = math.radians(env("MOUTH", 64))      # てっぺんの口の広さ(角度)
+CX, CY, R = 540.0, 940.0, 420.0             # 丸いわく
+MOUTH = math.radians(env("MOUTH", 0))       # てっぺんの口の広さ(角度・0 = 口なしの丸いわく)
 HUB = 30.0                                  # まん中の金色の軸
 BLADE_L = R - 6.0                           # 刀の長さ(軸の中心から先まで)
 BLADE_W = 9.0                               # 刀のはばの半分
@@ -47,17 +47,20 @@ GRAV = env("GRAV", 1000.0)
 CD = env("CD", 0.45)                       # 分かれたボールが次に分かれられるまでの時間
 N2 = int(env("N2", 60))                     # 刀が2本になる個数
 N3 = int(env("N3", 400))                    # 刀が3本になる個数
-TARGET = int(env("TARGET", 2000))
-TIME_LIMIT = env("TIME_LIMIT", 38.9)
+TARGET = int(env("TARGET", 4000))
+TIME_LIMIT = env("TIME_LIMIT", 27.5)
 START = int(env("START", 1))
 KICK = env("KICK", 1.45)                    # 切られたボールがはじかれる速さ(刀の速さに対する倍率)
 SEP = env("SEP", 180.0)                     # 分かれた2個がはなれる速さ
-ROOM = env("ROOM", 0.3)                    # 新しいボールに必要な空き(半径の何倍・小さいほど重なってよい)
+FILL = env("FILL", 0.42)                   # ボールが多くなったら、全部の面積がわくのこの割合になるように全員を小さくする
 FLOOR_Y = H - 4.0
-S_MOUTH = MOUTH / 2
-SOLID = pymunk.ShapeFilter(mask=pymunk.ShapeFilter.ALL_MASKS() ^ 0b10)   # 刀(センサー)は空きさがしで数えない
 
 PRE = 3.0
+
+
+def ball_r(n):
+    """ボールの半径:はじめは BR。数が増えたら、全部の面積がわくの FILL になるように全員そろって小さくなる。"""
+    return min(BR, (R - 4) * math.sqrt(FILL / max(n, 1)))
 WIN_DUR = P.WIN_DUR
 OUTRO = P.OUTRO
 SCARE_DUR = P.SCARE_DUR
@@ -101,6 +104,7 @@ class Game:
         sp.on_collision(1, 3, begin=self._touch)
         self.touch = []
         self.balls = {}
+        self.r = BR
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
@@ -138,7 +142,7 @@ class Game:
         b = pymunk.Body(1, float("inf"))
         b.position = (x, y)
         b.velocity = (vx, vy)
-        s = pymunk.Circle(b, BR)
+        s = pymunk.Circle(b, self.r)
         s.elasticity, s.friction = 0.35, 0.2
         s.collision_type = 1
         self.space.add(b, s)
@@ -160,42 +164,27 @@ class Game:
             x, y = b.position
             o["last"] = self.t
             o["g"] += 1
-            # 刀が通った所で2つに分かれる:もう1個は、刀にそってとなりに生まれ(重なってもよい・物理で押し合う)、
-            # 2個とも刀の動く向きに「スパッ」とはじかれる
+            # 刀が通った所で、刀の線にそって真っ二つ → 2個になる(刀の前と後ろに半分ずつ)。
+            # 前の半分は刀におされて速く、後ろの半分はおそく、どちらも刀の動く向きへ「スパッ」と飛ぶ
             dx, dy = x - CX, y - CY
             r = math.hypot(dx, dy) or 1.0
             ex, ey = dx / r, dy / r                  # 刀にそった向き(外向き)
             tx, ty = -ey, ex                         # 刀の動く向き(時計まわり)
             vb = OMEGA * r * KICK                    # 刀のその場所の速さ × KICK
-            # もう1個が入れる空きをさがす(刀にそった向きを先に・なければまわり)。空きがなければ分かれず、はじかれるだけ
-            spot = None
-            for k in range(14):
-                if k < 2:
-                    sg = 1 if (k == 0) == (self.rng.uniform() < 0.5) else -1
-                    ax, ay = sg * ex, sg * ey
-                else:
-                    a_ = self.rng.uniform(0, 2 * math.pi)
-                    ax, ay = math.cos(a_), math.sin(a_)
-                dd = BR * (1.8 + 2.2 * k / 14)          # 近くから少しずつ遠くへ
-                px, py = x + ax * dd, y + ay * dd
-                d2 = (px - CX) ** 2 + (py - CY) ** 2
-                if d2 > (R - BR - 2) ** 2 and py > CY - R * math.cos(S_MOUTH):
-                    continue
-                if d2 < (HUB + BR) ** 2:
-                    continue
-                if not self.space.point_query((px, py), BR * ROOM, SOLID):   # 少しの重なりはよい(押し合ってひろがる)
-                    spot = (px, py, ax, ay)
-                    break
-            if spot is None:
-                o["g"] -= 1
-                b.velocity = (tx * vb, ty * vb)
-                continue
-            px, py, ax, ay = spot
-            self.add(px, py, tx * vb + ax * SEP, ty * vb + ay * SEP, o["g"], self.t)
-            b.velocity = (tx * vb - ax * SEP, ty * vb - ay * SEP)
-            self.frame_split.append((x, y, o["g"]))
-        if self.frame_split:
-            pass
+            rr = self.r
+            fx, fy = x + tx * rr * 1.02, y + ty * rr * 1.02
+            if (fx - CX) ** 2 + (fy - CY) ** 2 > (R - rr - 2) ** 2:
+                fx, fy = x, y
+            b.position = (x - tx * rr * 1.02, y - ty * rr * 1.02)
+            self.add(fx, fy, tx * (vb + SEP) + ex * self.rng.normal(0, 60), ty * (vb + SEP) + ey * self.rng.normal(0, 60), o["g"], self.t)
+            b.velocity = (tx * max(0.0, vb - SEP), ty * max(0.0, vb - SEP))
+            self.frame_split.append((x, y, o["g"], math.atan2(ey, ex), rr))
+        # 数が増えたら全員そろって小さくなる
+        nr = ball_r(len(self.balls))
+        if nr < self.r - 0.02:
+            self.r = nr
+            for sh in self.balls:
+                sh.unsafe_set_radius(nr)
 
     def check(self):
         if self.result is not None:
@@ -226,7 +215,7 @@ def simulate(seed, record=False):
         if g.frame_split:
             g.events.append(("snap", g.t, (0, len(g.frame_split), n0, [])))
         if record:
-            frames.append({"t": g.t, "n": len(g.balls), "ang": g.rotor.angle, "nbl": len(g.blades),
+            frames.append({"t": g.t, "n": len(g.balls), "r": g.r, "ang": g.rotor.angle, "nbl": len(g.blades),
                            "newblade": g.frame_blade, "split": list(g.frame_split),
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["g"]) for o in g.balls.values()], np.float32)})
         if g.result is not None:

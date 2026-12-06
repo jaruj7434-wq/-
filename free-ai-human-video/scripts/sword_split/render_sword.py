@@ -31,6 +31,69 @@ def hue_of(g):
     return int(9 + g * 8.5) % P.N_HUE
 
 
+_SPR = {}
+
+
+def sprite(r, h):
+    """つやつやの玉(半径 r・色 h)。大きさは 0.25px きざみでキャッシュ。"""
+    rq = round(r * 4) / 4
+    key = (rq, h)
+    if key not in _SPR:
+        n = int(rq * 4 + 6)
+        sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
+        c = cairo.Context(sf)
+        cx = n / 2
+        col = hsv(h / P.N_HUE, 0.85, 1.0)
+        gl = cairo.RadialGradient(cx, cx, rq * 0.8, cx, cx, rq * 1.9)
+        gl.add_color_stop_rgba(0, *col, 0.35)
+        gl.add_color_stop_rgba(1, *col, 0.0)
+        c.set_source(gl)
+        c.paint()
+        g = cairo.RadialGradient(cx - rq * 0.35, cx - rq * 0.4, rq * 0.1, cx, cx, rq)
+        g.add_color_stop_rgb(0, min(1, col[0] * 0.5 + 0.6), min(1, col[1] * 0.5 + 0.6), min(1, col[2] * 0.5 + 0.6))
+        g.add_color_stop_rgb(0.55, *col)
+        g.add_color_stop_rgb(1, col[0] * 0.55, col[1] * 0.55, col[2] * 0.55)
+        c.arc(cx, cx, rq, 0, 2 * math.pi)
+        c.set_source(g)
+        c.fill()
+        _SPR[key] = (sf, cx)
+    return _SPR[key]
+
+
+def draw_cut(ctx, x, y, ang, rr, h, age):
+    """切られた瞬間:刀の線で真っ二つ → 半分ずつ左右に分かれて飛ぶ+白い斬撃の線。"""
+    D = 0.2
+    k = age / D
+    col = hsv(h / P.N_HUE, 0.85, 1.0)
+    tx, ty = -math.sin(ang), math.cos(ang)
+    sep = rr * (0.15 + 1.6 * k)
+    for sg in (1, -1):
+        ctx.save()
+        ctx.translate(x + sg * tx * sep, y + sg * ty * sep)
+        ctx.rotate(ang + sg * 0.5 * k)
+        ctx.new_path()
+        if sg > 0:
+            ctx.arc(0, 0, rr * 1.15, 0, math.pi)
+        else:
+            ctx.arc(0, 0, rr * 1.15, math.pi, 2 * math.pi)
+        ctx.close_path()
+        ctx.set_source_rgba(*col, 0.95 * (1 - k))
+        ctx.fill_preserve()
+        ctx.set_source_rgba(1, 1, 1, 0.9 * (1 - k))
+        ctx.set_line_width(1.2)
+        ctx.stroke()
+        ctx.restore()
+    if k < 0.6:
+        q = 1 - k / 0.6
+        ex, ey = math.cos(ang), math.sin(ang)
+        L = rr * (2.2 + 2.5 * k)
+        ctx.move_to(x - ex * L, y - ey * L)
+        ctx.line_to(x + ex * L, y + ey * L)
+        ctx.set_source_rgba(1, 1, 1, 0.9 * q)
+        ctx.set_line_width(1.0 + 1.5 * q)
+        ctx.stroke()
+
+
 def make_bg():
     bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(bg)
@@ -181,8 +244,8 @@ def render(seed):
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
         tt = min(t, end_t) if end_t is not None else t
         if not over:
-            for x, y, g in fr["split"][:60]:
-                sparks.append((x, y, t, hue_of(g)))
+            for x, y, g, ang, rr in fr["split"][:150]:
+                sparks.append((x, y, t, hue_of(g - 1), ang, rr))
             if fr["newblade"]:
                 rings.append(t)
                 shake = 16
@@ -212,32 +275,27 @@ def render(seed):
                 ctx.close_path()
                 ctx.set_source_rgba(0.7, 0.95, 1.0, 0.05 * k)
                 ctx.fill()
+        rb = fr["r"]
         for x, y, g in fr["b"]:
-            ctx.set_source_surface(P.ball_sprite(hue_of(int(g))), x - BR * 2 - 2, y - BR * 2 - 2)
+            sf, c0 = sprite(rb, hue_of(int(g)))
+            ctx.set_source_surface(sf, x - c0, y - c0)
             ctx.paint()
         draw_rim(ctx)
         glow = min(1.0, len(fr["split"]) / 6.0) if not over else 0.0
         for j in range(nb):
             draw_blade(ctx, fr["ang"] + 2 * math.pi * j / nb, glow)
         draw_hub(ctx)
-        # 火花
+        # 切られたボール(真っ二つ → 2個に)
         keep = []
-        ctx.set_operator(cairo.OPERATOR_ADD)
-        for x, y, t0, h in sparks:
-            age = t - t0
-            if age > 0.22:
+        for sp_ in sparks:
+            age = t - sp_[2]
+            if age > 0.2:
                 continue
-            keep.append((x, y, t0, h))
-            k = 1 - age / 0.22
-            col = hsv(h / P.N_HUE, 0.35, 1.0)
-            ctx.set_source_rgba(*col, 0.55 * k)
-            ctx.arc(x, y, BR * (1.2 + 2.2 * (1 - k)), 0, 2 * math.pi)
-            ctx.set_line_width(1.6)
-            ctx.stroke()
-            ctx.set_source_rgba(1, 1, 1, 0.5 * k)
-            ctx.arc(x, y, BR * 0.7 * k, 0, 2 * math.pi)
-            ctx.fill()
-        sparks = keep[-900:]
+            keep.append(sp_)
+            x, y, _t0, h, ang, rr = sp_
+            draw_cut(ctx, x, y, ang, rr, h, age)
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        sparks = keep[-1500:]
         for t0 in rings:
             age = t - t0
             if 0 <= age < 0.6:
