@@ -1,8 +1,7 @@
 """「回る刀にふれると2つに分かれるボール、○個いける?」(67本目・参考動画あり)
-画面の上のほうに丸いわく(てっぺんに口が開いている)。まん中の金色の軸から刀がぐるぐる回る。
-わくの中のボールは重力で下にたまり、回ってきた刀にふれると「スパッ」と2つに分かれる(次の色になる)。
-刀にはね上げられたボールは、てっぺんの口からあふれて外へこぼれ、画面の下にどんどんたまっていく。
-ボールが N2 個をこえると刀が2本、N3 個をこえると3本になる。
+画面の上のほうに丸いわく(すき間なし)。まん中の金色の軸から刀が1本、ぐるぐる回る(最後までずっと1本)。
+わくの中のボールは重力で下にたまり、回ってきた刀に切られると真っ二つになって2個に増える(次の色になる)。
+ボールが増えると、全員そろって少しずつ小さくなる(わくからあふれない)。
 TIME_LIMIT 秒以内に TARGET 個になれば成功(虹イルミ → 大当たり)、ならなければ失敗(幽霊 → 「Failed...」)。
 
 - 物理エンジン pymunk。ねらい・補正なし。刀の回り方は決まっていて、シードで変わるのは、はじめのボールの位置と向きだけ。
@@ -45,10 +44,8 @@ BLADE_W = 9.0                               # 刀のはばの半分
 OMEGA = env("OMEGA", 2.0)                   # 刀の回る速さ(ラジアン/秒・時計まわり)
 GRAV = env("GRAV", 1000.0)
 CD = env("CD", 0.45)                       # 分かれたボールが次に分かれられるまでの時間
-N2 = int(env("N2", 60))                     # 刀が2本になる個数
-N3 = int(env("N3", 400))                    # 刀が3本になる個数
-TARGET = int(env("TARGET", 4000))
-TIME_LIMIT = env("TIME_LIMIT", 27.5)
+TARGET = int(env("TARGET", 5000))
+TIME_LIMIT = env("TIME_LIMIT", 39.4)
 START = int(env("START", 1))
 KICK = env("KICK", 1.45)                    # 切られたボールがはじかれる速さ(刀の速さに対する倍率)
 SEP = env("SEP", 180.0)                     # 分かれた2個がはなれる速さ
@@ -190,9 +187,6 @@ class Game:
         if self.result is not None:
             return
         n = len(self.balls)
-        if len(self.blades) == 1 and n >= N2 or len(self.blades) == 2 and n >= N3:
-            self.add_blade()
-            self.events.append(("blade", self.t, len(self.blades)))
         if n >= TARGET:
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
