@@ -41,3 +41,7 @@ Realistic skin pores, cinematic lighting, anamorphic lens, film grain. No text.
   - job_id: 2b2b3569-1115-40e3-9e07-f2f91a6506ad
   - S5 の参照は c7 見つめる顔(d295bf3f...)、S7 は作り直し版(28fe7d5d...)
   - 結果: **ip_detected「Rejected due to copyright restrictions.」**(著作権制限で拒否)。残高は 4359.91 のまま(クレジットは消費されていない)
+- 2026-12-06 再試行(ユーザーがサポートに問い合わせ、誤判定の可能性ありとの回答を受けて、同一内容で1回のみ)
+  - job_id: a0782820-3e95-40aa-8d9d-f938c8f84a8e
+  - 結果: 再び ip_detected「Rejected due to copyright restrictions.」。23 クレジットは一度引かれたあと返金済み(transactions で確認)
+  - 方針: 同一内容での再送信はこれで終了。次はオリジナルキャラ、またはユーザー自身が権利を持つキャラで進める
