@@ -197,11 +197,15 @@ short("bankhow", 18890, "銀行強盗のコツ", ["バレずに大金ゲット",
  ("最大の敵は検問。道がふさがれていなければ、まっすぐ大通りを飛ばして逃げ切れます!", [[225,232],[239,246]], "ポイント", "最大の敵は/検問"),
 ])
 
+# 読み間違いの頭を切る(秒)。atm8「拾った」→「しろった」と聞こえる / fence1「強盗」→「こうとう」と聞こえる
+NARR_START = {("atm", 8): 0.55, ("fence", 1): 1.12}
+
 def write_configs():
     for key, s in S.items():
         segs = []
         for i, (narr, clips, l1, l2) in enumerate(s["lines"]):
             seg = {"narr": f"../../03_edit/narr20/{key}/line{i+1}.mp3", "clips": clips, "game_audio": False}
+            if (key, i + 1) in NARR_START: seg["narr_start"] = NARR_START[(key, i + 1)]
             if l1: seg["l1"] = l1
             if l2 and i > 0: seg["l2"] = l2  # 1文目はフック(hook / hook_big)と重なるのでテロップなし
             segs.append(seg)
