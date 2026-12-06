@@ -245,7 +245,7 @@ def define():
     S("a09_c", (0, booth("hover_red", False, "tense"), None), (0.4, booth("press_red", True, "tense"), None))
     door0 = {"Goto": dict(pos=[5.3, 1.6], rot=face_to(5.3, 1.6, 6.6, 3.2), expr="stern"),
              "Kaito": dict(pos=[6.3, 2.5], rot=face_to(6.3, 2.5, 3.4, -1.6), expr="tense")}
-    door1 = {"Goto": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6) * 0.5 + 180 * 0.5, expr="smirk"),
+    door1 = {"Goto": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6), expr="smirk"),
              "Kaito": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 3.4, -1.6), expr="tense")}
     S("a09_d", (0, shot(door0, DOOR, B2), None), (2.2, shot(door1, close("Goto", dist=2.0, lens=70), B2), None),
       cam=((1.0, 960, 540), (1.06, 1000, 540)))
