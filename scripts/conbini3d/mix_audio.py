@@ -100,7 +100,7 @@ door_in(210.3, -13)     # 戻ってきてしまった
 door_in(253.4, -15)
 place(cut('bell', 0, 6), 25.0, -13)         # 『イ……ラッシャイ……マセ……』
 # 振り向くとバケモノ：照明がチカチカ → 叫び＋衝撃 → 缶が床に落ちる
-place(cut('flicker', 0, 4.5), 25.05, -14)
+place(cut('flicker', 3.6, 8.0), 25.05, -16)
 place(cut('flicker', 10, 13), 26.2, -16)
 place(cut('sting', 0, 6), 25.97, -4)
 place(cut('failhit', 0, 3), 25.98, -7)
