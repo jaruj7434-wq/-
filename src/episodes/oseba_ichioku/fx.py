@@ -368,10 +368,15 @@ def fx_rule_red(img, draw, t, cut):
     """ルール3: 赤を1人だけ → +2億。2人なら誰ももらえない。"""
     _btn(draw, 520, 520, (210, 30, 30), lit=t > 0.8, r=130)
     draw.text((520, 760), "赤 =「取る」", font=font(60), fill=(255, 140, 130), anchor="mm")
-    if t > 1.2:
-        draw.text((1280, 420), "1人だけ → +2億円", font=font(76), fill=(255, 230, 120), anchor="mm")
-    if t > 3.0:
-        draw.text((1280, 620), "2人以上 → 誰ももらえない", font=font(60), fill=(200, 200, 210), anchor="mm")
+    st = [ln.start for ln in cut.lines] + [99] * 4
+    if t > st[1]:
+        draw.text((1280, 380), "1人だけ → +2億円", font=font(76), fill=(255, 230, 120), anchor="mm")
+    if t > st[2]:
+        draw.text((1280, 540), "2人以上 → 誰ももらえない", font=font(60), fill=(200, 200, 210), anchor="mm")
+    if t > st[3]:
+        draw.text((1280, 670), "誰も押さない → 誰ももらえない", font=font(60), fill=(200, 200, 210), anchor="mm")
+    if t > st[3]:
+        draw.text((1280, 800), "(そのターンの2億は消える・罰はなし)", font=font(46), fill=(255, 140, 130), anchor="mm")
 
 
 def fx_rule_black(img, draw, t, cut):
@@ -414,9 +419,9 @@ def fx_rule_bell(img, draw, t, cut):
         if v < 2 and t > 2.0:
             draw.rectangle([x - 70, 600, x + 70, 640], fill=(0, 0, 0), outline=(255, 120, 60), width=6)
     if t > 1.2:
-        draw.text((W / 2, 780), "♪ 終わりのベル", font=font(60), fill=GOLD, anchor="mm")
+        draw.text((W / 2, 750), "♪ 終わりのベル", font=font(60), fill=GOLD, anchor="mm")
     if t > 2.4:
-        draw.text((W / 2, 900), "2億円に満たない者は、命札が燃える", font=font(56), fill=(255, 120, 110), anchor="mm")
+        draw.text((W / 2, 850), "2億円に満たない者は、命札が燃える", font=font(56), fill=(255, 120, 110), anchor="mm")
 
 
 def fx_rule_give(img, draw, t, cut):
