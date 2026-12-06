@@ -210,7 +210,7 @@ def write_configs():
                "style": "pro", "narr_speed": 1.12, "gap": 0.22, "game_vol": 0.0, "x": 0.5,
                "pre_crop": [0, 81, 990, 557],
                "title": ["GTA6", s["title"]], "hook": s["hook"], "hook_big": s["hook_big"],
-               "hook_big_size": 200, "hook_big_y": 1380, "hook_scale": 0.62, "hook_y": 1630,
+               "hook_big_size": 200, "hook_big_y": 1320, "hook_scale": 0.62, "hook_y": 1630,
                "hook_big_size_h": 190, "hook_big_y_h": 800, "hook_scale_h": 0.7, "hook_x_h": "right", "hook_y_h": 70,
                "outro": ["元動画は", "概要欄から!"], "outro_sec": 0.01,
                "credit": "素材: iRunYew (YouTube / CC BY)", "segments": segs}
