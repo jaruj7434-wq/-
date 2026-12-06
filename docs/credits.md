@@ -73,3 +73,5 @@
   | マコ | まお(©Oz Chat/Trippy、CV: ねゆたろ。表記するなら「AivisSpeech: まお」) | AivisSpeech 既定モデル |
   | 声(運営) | 観測症 | AivisHub 公開者 |
 - 概要欄の表記(任意だが推奨): 「音声: AivisSpeech(まお、コハク、阿井田 茂 ほか)」
+- 2026-12-06: 聞き比べ用に Higgs Field「Text to Speech V2」(ElevenLabs エンジン)で感情タグ付き3本を生成
+  (マコ=Pixie [crying] / ゴトウ=Barrett [angry] / カイト=Ian [whispers]、計0.45クレジット)。
