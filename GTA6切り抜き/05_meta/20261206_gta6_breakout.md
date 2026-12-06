@@ -1,7 +1,7 @@
 # 20261206_gta6_breakout
 
-- 縦型: `04_output/20261206_gta6_breakout_vertical.mp4`(1080x1920)
-- 横型: `04_output/20261206_gta6_breakout_horizontal.mp4`(1920x1080)
+- 縦型: `04_output/20261206_gta6_breakout_vertical.mp4`(1080x1920 / 51秒 / -14.0 LUFS)
+- 横型: `04_output/20261206_gta6_breakout_horizontal.mp4`(1920x1080 / 51秒 / -14.0 LUFS)
 - 編集設定: `05_meta/src20/breakout_edit.json`(生成元 `05_meta/src20/scripts.py`)→ `scripts/build_narrated.py`(style: pro)
 - 元動画: iRunYew「GTA 6 MILLIONAIRE🥇 ROBBING BANKS, HEISTS & LOOT SPOTS」https://www.youtube.com/watch?v=lksR8mphkE8(配信アーカイブ内の切り出し `clip_12930.mp4` = 配信 3:35:30 付近から)
 - 音声: 日本語ナレーション(ElevenLabs / 女性声 Hana / 1.12倍速)、元音声(配信者の声・ゲーム音)は全区間ミュート
