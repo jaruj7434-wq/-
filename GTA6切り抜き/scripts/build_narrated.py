@@ -54,6 +54,10 @@ def build(cfg, cfg_dir, src, outdir):
             vp = os.path.join(tmp, f"v{i:02d}_{j}.mkv")
             vol = gvol if s.get("game_audio", True) else 0
             vf = f"setpts=PTS/{spd}," if spd != 1.0 else ""
+            # pre_crop: [x, y, w, h] 配信のワイプ(顔出し枠)や透かしを除くため、先に切り取って元サイズに戻す
+            if cfg.get("pre_crop"):
+                px, py, pw, ph = cfg["pre_crop"]
+                vf += f"crop={pw}:{ph}:{px}:{py},scale={sw}:{sh}:flags=lanczos,"
             if zm != 1.0:
                 vf += f"crop=iw/{zm}:ih/{zm},scale={sw}:{sh}:flags=lanczos,"
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{c0:.3f}", "-t", f"{ln * spd:.4f}", "-i", src,
