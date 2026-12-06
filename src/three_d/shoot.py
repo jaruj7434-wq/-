@@ -107,6 +107,12 @@ for i, sh in enumerate(todo):
     else:
         aim(c["loc"], c["target"], c.get("lens", 35), c.get("fstop", 4.0), c.get("focus"))
     sc = bpy.context.scene
+    eng = sh.get("engine", "CYCLES")
+    if eng == "EEVEE":
+        sc.render.engine = "BLENDER_EEVEE_NEXT"
+        sc.eevee.taa_render_samples = sh.get("samples", 16)
+    else:
+        sc.render.engine = "CYCLES"
     sc.cycles.samples = sh.get("samples", 32)
     sc.render.resolution_x, sc.render.resolution_y = sh.get("res", [1920, 1080])
     sc.render.filepath = sh["out"]

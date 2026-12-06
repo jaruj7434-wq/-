@@ -323,8 +323,8 @@ def build():
 
 def main():
     global OUT
-    if "--3d" in sys.argv:   # 3D の静止画+カメラワーク版(shots3d.py)
-        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / "part1_3d"
+    if "--3d" in sys.argv or "--anim" in sys.argv:   # 3D 版(shots3d.py)。--anim は動く3D アニメ(anim3d.py)
+        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / ("part1_anim" if "--anim" in sys.argv else "part1_3d")
     if "--no-voice" in sys.argv:
         render.VOICE = False
     if "--aivis" in sys.argv:   # AivisSpeech で声を入れる(エンジンを 127.0.0.1:10101 で起動しておく)
@@ -336,7 +336,14 @@ def main():
                  if l.strip() and not l.startswith("#")]
         voice.AIVIS_YOMI = lambda t: tts_text(t, words)
     _build = build
-    if "--3d" in sys.argv:
+    if "--anim" in sys.argv:
+        from . import shots3d
+        build_ = lambda: shots3d.apply_anim(shots3d.apply(_build()))  # noqa: E731
+        if "--anim-export" in sys.argv:   # 音声の長さでタイミングを決めて anim.json を書く
+            cuts = _build()   # C() の中で layout 済み(--aivis なら AivisSpeech の音声の長さ)
+            shots3d.export_anim(cuts)
+            return
+    elif "--3d" in sys.argv:
         from . import shots3d
         build_ = lambda: shots3d.apply(_build())  # noqa: E731
     else:

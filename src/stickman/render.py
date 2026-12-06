@@ -109,6 +109,8 @@ class Cut:
     # 3D の静止画: [(開始秒, 画像パス, 口を開けた画像パス or None, 話者 or None), ...]
     # 話者のセリフ中は、口の開いた絵と閉じた絵を交互に出す(簡易の口パク)
     stills: list = field(default_factory=list)
+    # 3D アニメ: (フレームのフォルダ, fps, 枚数)。00000.png から順に
+    frames: tuple | None = None
 
     def layout(self):
         # 読み上げ音声を合成し、その長さをセリフの尺にする。
@@ -212,7 +214,9 @@ def render_frame(i: int) -> bytes:
     cast: dict[str, CharacterDesign] = _CTX["cast"]
     t_local = i / FPS
     t = t_local + cut.offset
-    if cut.stills:
+    if cut.frames:
+        stage = _anim_frame(cut, t)
+    elif cut.stills:
         stage = _still_at(cut, t).copy()
     else:
         stage = _CTX["bg2x"].copy()
@@ -300,6 +304,13 @@ def render_frame(i: int) -> bytes:
     if k < 1:
         img = Image.blend(Image.new("RGB", (W, H)), img, max(0, k))
     return img.tobytes()
+
+
+def _anim_frame(cut, t):
+    d, fps, n = cut.frames
+    i = max(0, min(n - 1, int(t * fps)))
+    im = Image.open(f"{d}/{i:05d}.png").convert("RGB")
+    return im.resize((W * SS, H * SS), Image.BICUBIC)
 
 
 def _still_at(cut, t):

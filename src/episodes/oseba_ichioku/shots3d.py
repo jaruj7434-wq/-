@@ -328,3 +328,115 @@ def apply(cuts):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "export":
         export()
+
+
+# ---- 3D アニメーション版(anim3d.py) -----------------------------------------------------------
+ANIM = D3 / "anim"
+ANIM_FPS = 24
+
+
+def _vowels(text):
+    """セリフの母音の並び(pyopenjtalk の読み)。"""
+    import pyopenjtalk
+    out = []
+    for p in pyopenjtalk.g2p(text).split():
+        if p in ("a", "i", "u", "e", "o", "N"):
+            out.append(p)
+        elif p in ("A", "I", "U", "E", "O"):   # 無声化した母音は口をあまり開けない
+            out.append(p.lower())
+        elif p == "pau":
+            out.append("pau")
+    return out
+
+
+def _speech(cut):
+    """セリフごとの口パク用データ: 母音の時刻と、音声の大きさ(100Hz)。音声がなければ文字数から均等に。"""
+    import numpy as np
+    from src.stickman import voice
+    rows = []
+    groups = {}
+    cur = None
+    for ln in cut.lines:   # 文の途中で分けた行は、最初の行の音声を共有している
+        if ln.audio is not None:
+            cur = ln
+        elif not ln.voiced and cur is not None:
+            pass
+        else:
+            cur = None
+        groups[id(ln)] = cur
+    for ln in cut.lines:
+        spk = JP.get(ln.speaker.split("(")[0]) if ln.speaker else None
+        if spk is None:
+            continue
+        head = groups.get(id(ln))
+        env = None
+        if head is not None:
+            a = np.abs(head.audio)
+            hop = voice.SR // 100
+            n = len(a) // hop
+            e = a[:n * hop].reshape(n, hop).max(axis=1)
+            e = e / (e.max() + 1e-6)
+            off = int(round((ln.start - head.start) * 100))
+            m = int(round((ln.end - ln.start) * 100))
+            env = [float(x) for x in e[off:off + m]]
+        vs = [v for v in _vowels(ln.text)]
+        dur = ln.end - ln.start
+        # 声のある時間に母音を均等に並べる(音声があれば、声の大きい部分だけに)
+        if env:
+            on = [i for i, x in enumerate(env) if x > 0.08]
+            tl = [ln.start + i / 100 for i in on] or [ln.start]
+        else:
+            tl = [ln.start + dur * i / 100 for i in range(100)]
+        real = [v for v in vs if v != "pau"]
+        vow = []
+        if real:
+            k = len(tl) / len(real)
+            for j, v in enumerate(real):
+                t0 = tl[min(len(tl) - 1, int(j * k))]
+                t1 = tl[min(len(tl) - 1, int((j + 1) * k) - 1)] + 0.01
+                vow.append([round(t0, 3), round(max(t1, t0 + 0.05), 3), v])
+        rows.append(dict(start=round(ln.start, 3), end=round(ln.end, 3), speaker=spk, vowels=vow, env=env))
+    return rows
+
+
+def export_anim(cuts, res=(1280, 720), samples=4):
+    """anim3d.py 用の指示(anim.json)を書く。cuts は layout 済み(音声があれば音声の長さ)のカット。"""
+    import subprocess
+    subprocess.run([sys.executable, str(ROOT / "src" / "three_d" / "props_tex.py"), str(TEX)], check=True)
+    define()
+    out = []
+    for c in cuts:
+        spec = SHOTS.get(c.name)
+        if not spec:
+            continue
+        segs = [dict(t=t, shot=sh) for t, sh, _ in spec["stills"]]
+        out.append(dict(name=c.name, dur=round(c.dur, 3), out_dir=str(ANIM / c.name),
+                        segments=segs, lines=_speech(c), dolly=[spec["cam"][0][0], spec["cam"][1][0]]))
+    cfg = dict(tex_dir=str(TEX), board0=board_png("dots", lines=["……"]), fps=ANIM_FPS, res=list(res),
+               samples=samples, cuts=out)
+    D3.mkdir(parents=True, exist_ok=True)
+    (D3 / "anim.json").write_text(json.dumps(cfg, ensure_ascii=False))
+    print(f"{len(out)} カット / {sum(x['dur'] for x in out):.1f} 秒 -> {D3 / 'anim.json'}")
+
+
+def apply_anim(cuts):
+    """描き終わった 3D アニメのカットを差し込む(フレームがそろっていないカットは静止画版か 2D のまま)。"""
+    define()
+    for c in cuts:
+        spec = SHOTS.get(c.name)
+        d = ANIM / c.name
+        if not spec or not d.exists():
+            continue
+        n = int(round(c.dur * ANIM_FPS))
+        if not (d / f"{n - 1:05d}.png").exists():
+            print(f"注意: {c.name} のアニメが途中までです。静止画版を使います")
+            continue
+        c.frames = (str(d), ANIM_FPS, n)
+        c.stills = []
+        c.actors = {}
+        drop = DROP_ALWAYS + tuple(spec["drop"])
+        c.stage_fx = [f for f in c.stage_fx if f.__qualname__.split(".")[0] not in drop]
+        c.post_fx = [f for f in c.post_fx if f.__qualname__.split(".")[0] not in drop]
+        c.cam = ((1.0, 960, 540), (1.0, 960, 540))   # カメラの動きは 3D で付けてある
+        c.vignette = 0.3
+    return cuts
