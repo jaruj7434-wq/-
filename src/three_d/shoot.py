@@ -68,7 +68,8 @@ def _hide_blockers(who, cam_loc, subj):
             continue
         p = Vector(d["rig"].location[:2])
         u = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
-        if u < 0.92 and (a + ab * u - p).length < 0.55:
+        if u < 0.92 and (a + ab * u - p).length < 0.8:
+            print("  隠す(カメラの前):", name, flush=True)
             for o in d["objs"]:
                 o.hide_render = True
 

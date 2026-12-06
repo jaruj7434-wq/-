@@ -236,6 +236,7 @@ def _add_tag(name, rig, tex_dir):
         mid, d = (a + b) / 2, b - a
         bpy.ops.mesh.primitive_cylinder_add(radius=0.0025, depth=d.length, location=mid)
         c = bpy.context.object
+        c.name = f"{name}.cord{sx}"
         c.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
         c.data.materials.append(cord)
         objs.append(c)
