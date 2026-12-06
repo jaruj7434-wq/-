@@ -1,4 +1,4 @@
-"""「命札」ゲーム1「押せば、2億。」前編のカット定義(prompts/oseba_ichioku/script.md v6 の前編に対応)。
+"""「命札」ゲーム1「押せば、3億。」前編のカット定義(prompts/oseba_ichioku/script.md v7 の前編に対応)。
 
 POV(画面=主人公カイトの目)。カイトの体は描かず、手(紺の袖)だけを描く。
 使い方(リポジトリのルートで):
@@ -114,13 +114,13 @@ def build():
     b = Board()
 
     # ---- A00 フック ----------------------------------------------------------------------
-    booth("a00_a", [M("赤を押せば、2億円。", pause=0.4), M("黒を押せば……誰かの2億を、奪える。", pause=0.5)],
+    booth("a00_a", [M("赤を押せば、3億円。", pause=0.4), M("黒を押せば……誰かの賞金を、まるごと奪える。", pause=0.5)],
           hands=dict(pose="rest", to="hover_black", at=2.6, dur=1.2), lit=0.0, timer=False, lead=1.0,
           sfx=[(0.3, "heartbeat", 0.6)], drone=True, cam=((1.15, 960, 640), (1.0, 960, 560)))
     booth("a00_b", [M("光っている。", pause=0.3), M("……今なら、奪える。", pause=0.8)], hands="hover_black", lit=0.0, timer=False,
           drone=True, cam=((1.0, 1100, 620), (1.25, 1180, 660)), sfx=[(0.2, "heartbeat", 0.8), (1.0, "heartbeat", 0.8)])
     C("a00_c", "BLACK", ambience=None, dur=4.0, fade_in=0.3,
-      post_fx=[fx_text("命札", size=90, y=330, color=(240, 200, 110)), fx_text("押せば、2億。", at=0.5, size=150, y=520),
+      post_fx=[fx_text("命札", size=90, y=330, color=(240, 200, 110)), fx_text("押せば、3億。", at=0.5, size=150, y=520),
                fx_text("ゲーム1 【前編】", at=1.2, size=60, y=700, color=(220, 220, 230))],
       sfx=[(0.0, "boom", 0.9)])
 
@@ -167,7 +167,7 @@ def build():
           poses={n: "hands_up" for n in ALL}, eyes={n: "wide" for n in ALL}, wall=["……"], drone=True, shake=[(0.0, 0.6, 8)])
 
     # ---- A04 ルール ----------------------------------------------------------------------------
-    lobby("a04_0", [V("第1ゲーム。「押せば、2億」。", pause=0.6)], wall=["第1ゲーム", "押せば、2億"], cam=((1.0, 960, 400), (1.4, 960, 260)),
+    lobby("a04_0", [V("第1ゲーム。「押せば、3億」。", pause=0.6)], wall=["第1ゲーム", "押せば、3億"], cam=((1.0, 960, 400), (1.4, 960, 260)),
           sfx=[(0.2, "boom", 0.6)])
     R = RULE
     C("a04_1", R, ambience=None, post_fx=[fx.rule_header("自分の文字は、自分しか知らない。", 1), fx.fx_rule_letters], lead=0.4,
@@ -176,27 +176,31 @@ def build():
     C("a04_2", R, ambience=None, post_fx=[fx.rule_header("8ターン。1人ずつ順番にブースへ。", 2), fx.fx_rule_booth], lead=0.4,
       lines=[V("ゲームは8ターン。", pause=0.1), V("毎ターン、順番に1人ずつ、このブースに入っていただきます。", pause=0.2),
              V("1人30秒です。", pause=0.8)], sfx=[(0.7 * k, "door", 0.25) for k in range(1, 8)])
-    C("a04_3", R, ambience=None, post_fx=[fx.rule_header("赤「取る」:1人だけなら、2億円。", 3), fx.fx_rule_red], lead=0.4,
-      lines=[V("赤いボタンは、「取る」。", pause=0.2), V("そのターンに赤を押したのが1人だけなら、その方に2億円。", pause=0.2),
-             V("2人以上が赤を押したら、どなたも受け取れません。", pause=0.2),
-             V("誰も赤を押さなかった場合も、同じです。そのターンの2億円は、消えます。", pause=0.2),
-             V("罰は、ありません。", pause=0.8)], sfx=[(0.8, "tick", 0.7)])
-    C("a04_4", R, ambience=None, post_fx=[fx.rule_header("黒「奪う」:赤の人の2億を、横取りできる。", 4), fx.fx_rule_black], lead=0.4,
-      lines=[V("黒いボタンは、「奪う」。", pause=0.2), V("そのターンに赤を押した方がいれば、その2億円を、横取りできます。", pause=0.2),
+    C("a04_3", R, ambience=None, post_fx=[fx.rule_header("赤「取る」:1人だけなら、賞金を受け取る。", 3), fx.fx_rule_red], lead=0.4,
+      lines=[V("赤いボタンは、「取る」。毎ターンの賞金は、3億円です。", pause=0.2),
+             V("そのターンに赤を押したのが1人だけなら、その方が賞金を受け取ります。", pause=0.2),
+             V("2人以上が赤を押したら、賞金は、消えます。", pause=0.8)], sfx=[(0.8, "tick", 0.7)])
+    C("a04_3b", R, ambience=None, post_fx=[fx.rule_header("誰も押さなければ、賞金は次へ繰り越し。", 4), fx.fx_rule_carry], lead=0.4,
+      lines=[V("誰も赤を押さなかった場合。どなたも受け取れません。罰も、ありません。", pause=0.2),
+             V("その賞金は、次のターンに繰り越されます。", pause=0.3),
+             V("3億が、6億に。6億が、9億に。", pause=1.0)], sfx=[(4.0, "clink", 0.6), (5.0, "clink", 0.7), (6.0, "clink", 0.8)])
+    C("a04_4", R, ambience=None, post_fx=[fx.rule_header("黒「奪う」:赤の人の賞金を、まるごと横取り。", 5), fx.fx_rule_black], lead=0.4,
+      lines=[V("黒いボタンは、「奪う」。", pause=0.2), V("そのターンに赤を押した方がいれば、その賞金を、まるごと横取りできます。", pause=0.2),
              V("黒が押せるのは、ゲーム中、お1人1回までです。", pause=0.8)], sfx=[(1.0, "whoosh", 0.6)])
-    C("a04_5", R, ambience=None, post_fx=[fx.rule_header("赤がいないのに黒を押せば、命札が燃える。", 5), fx.fx_rule_death], lead=0.4,
+    C("a04_5", R, ambience=None, post_fx=[fx.rule_header("赤がいないのに黒を押せば、命札が燃える。", 6), fx.fx_rule_death], lead=0.4,
       lines=[V("ただし。", pause=0.3), V("そのターンに赤を押した方が1人もいなかった場合。", pause=0.1),
              V("黒を押した方の命札は、燃えます。", pause=0.4),
-             V("黒を2人以上が押した場合、横取りは失敗。2億円は、赤を押した方のものです。", pause=0.6),
-             M("奪えば2億。でも、外せば……死ぬ。", pause=0.8)], sfx=[(2.2, "thud", 0.9)], drone=True)
-    C("a04_6", R, ambience=None, post_fx=[fx.rule_header("8ターン後、2億円に満たない者は、命札が燃える。", 6), fx.fx_rule_bell], lead=0.4,
-      lines=[V("8ターンが終わったとき。", pause=0.2), V("賞金が2億円に満たない方は、命札が燃えます。", pause=0.8),
-             M("2億は、1ターンにひとつ。8ターンで、ちょうど8人分。", pause=0.3),
-             M("1つでも消えたら……誰かが、死ぬ。", pause=1.0)],
+             V("黒を2人以上が押した場合、横取りは失敗。賞金は、赤を押した方のものです。", pause=0.6),
+             M("奪えば大金。でも、外せば……死ぬ。", pause=0.8)], sfx=[(2.2, "thud", 0.9)], drone=True)
+    C("a04_6", R, ambience=None, post_fx=[fx.rule_header("8ターン後、3億円に満たない者は、命札が燃える。", 7), fx.fx_rule_bell], lead=0.4,
+      lines=[V("8ターンが終わったとき。", pause=0.2), V("賞金が3億円に満たない方は、命札が燃えます。", pause=0.3),
+             V("8ターン目が終わって残った賞金は、消えます。", pause=0.8),
+             M("賞金は全部で24億。8人で割れば、ちょうど3億ずつ。", pause=0.3),
+             M("1円でも消えたら……誰かが、死ぬ。", pause=1.0)],
       sfx=[(1.2, "clink", 0.8), (2.0, "thud", 0.9)])
-    C("a04_7", R, ambience=None, post_fx=[fx.rule_header("賞金は、譲ることができる。", 7), fx.fx_rule_give], lead=0.4,
+    C("a04_7", R, ambience=None, post_fx=[fx.rule_header("賞金は、譲ることができる。", 8), fx.fx_rule_give], lead=0.4,
       lines=[V("終わりのベルの前に、賞金を他の方へお譲りいただくことも、できます。", pause=0.8)])
-    C("a04_8", R, ambience=None, post_fx=[fx.rule_header("結果は、ボードに。名前は出ない。", 8), fx.fx_rule_board], lead=0.4,
+    C("a04_8", R, ambience=None, post_fx=[fx.rule_header("結果は、ボードに。名前は出ない。", 9), fx.fx_rule_board], lead=0.4,
       lines=[V("結果は、このボードに表示します。", pause=0.2), V("赤を押した文字、黒を押した文字、そして賞金。", pause=0.2),
              V("お名前は、出しません。", pause=0.8)])
     # 伏線#1: 実演で、押された赤ボタンが光り続ける(声は何も言わない)
@@ -227,18 +231,18 @@ def build():
                              L("レイカ", "文字の順番に、1ターンに1人ずつ、赤を押せばいい。", pause=0.4)], pose="point")
     ins("a06_b", fx.fx_plan, lead=0.4, tail=1.2,
         lines=[L("レイカ", "1ターン目はAの人だけ。2ターン目はBの人だけ。最後はHの人。", pause=0.3),
-               L("レイカ", "黒は、誰も押さない。そうすれば、全員がちょうど2億。誰も死なない。", pause=0.3),
+               L("レイカ", "黒は、誰も押さない。そうすれば、全員がちょうど3億。誰も死なない。", pause=0.3),
                L("レイカ", "文字は、誰にも言わなくていい。", pause=0.6)])
     lobby("a06_c", [L("サワダ", "……全員、助かる……?", pause=0.2), L("ジン", "ほっほ。よくできとる。", pause=0.2),
                     L("ユキ", "すごい……!", pause=0.2), L("マコ", "よかった……みんな、助かるんだ……。", emotion="sad", pause=0.4)],
           poses={"サワダ": "hands_up", "ユキ": "hands_up"})
     close("a06_d", "ゴトウ", [L("ゴトウ", "けっ。黒を押さねえ保証が、どこにある。", pause=0.3)], pose="arms_cross")
-    lobby("a06_e", [L("カイト", "……押したら、そいつの2億のために、誰かが死ぬんだ。普通は押さない。", pause=0.3)],
+    lobby("a06_e", [L("カイト", "……押したら、そいつの賞金のために、誰かが死ぬんだ。普通は押さない。", pause=0.3)],
           hands="rest", cam=((1.1, 400, 600), (1.12, 400, 600)))
     close("a06_f", "ゴトウ", [L("ゴトウ", "普通、ねえ。", pause=0.2), L("ゴトウ", "借金まみれの若造が、偉そうに。", pause=0.3)], pose="point", eyes="down")
     lobby("a06_g", [L("カイト", "あんたも借金まみれだろ。", pause=0.3)], hands="rest", cam=((1.1, 400, 600), (1.12, 400, 600)))
     close("a06_h", "ゴトウ", [L("ゴトウ", "……てめえ。覚えとけよ。", pause=0.5)], pose="shout", shake=[(0.0, 0.4, 6)])
-    lobby("a06_i", [M("全員がちょうど2億。余りは、ない。", pause=0.3), M("誰かが黒を押せば、奪われた方は——", pause=0.8)],
+    lobby("a06_i", [M("全員がちょうど3億。余りは、ない。", pause=0.3), M("誰かが黒を押せば、奪われた方は——", pause=0.8)],
           drone=True, cam=((1.0, 960, 560), (1.1, 960, 600)))
 
     # ---- A07 1ターン目 ------------------------------------------------------------------------
@@ -251,31 +255,31 @@ def build():
     booth("a07_d", [M("ジンさんが、赤を押したんだ。", pause=0.2), M("1ターン目は、Aの番。……ジンさんは、Aだ。", pause=0.3),
                     M("光が見えれば、赤が押されたと分かる。", pause=0.3)], hands="rest", lit=0.0, timer_rate=0.6)
     booth("a07_e", [M("なら、今、黒を押せば……", pause=0.4), M("絶対に、死なない。", pause=0.3),
-                    M("ジンさんの2億が、俺のものになる。", pause=0.5)],
+                    M("ジンさんの3億が、俺のものになる。", pause=0.5)],
           hands=dict(pose="rest", to="hover_black", at=0.6, dur=1.4), lit=0.0, timer_rate=0.6, drone=True,
           sfx=[(1.0, "heartbeat", 0.6), (2.0, "heartbeat", 0.6)])
     booth("a07_f", [M("……ジンさんは、死ぬ。", pause=1.2)], hands=dict(pose="hover_black", shake=4), lit=0.0, drone=True,
           cam=((1.1, 1150, 620), (1.25, 1200, 660)), sfx=[(0.3, "heartbeat", 0.9), (1.1, "heartbeat", 0.9)])
     booth("a07_g", [M("押せるわけ、ないだろ。", pause=0.6)], hands=dict(pose="hover_black", to="rest", at=0.3, dur=0.8), lit=0.0)
-    b1 = b.copy().red(1, "A").add("A", 2)
+    b1 = b.copy().red(1, "A").add("A", 3)
     ins("a07_h", fx.ins_board(b1, "第1ターン 結果", turn_hl=1, hl=("A",), reveal=1.0), dur=3.4, sfx=[(0.2, "tick", 0.8), (1.0, "boom", 0.4)],
         lines=[V("第1ターン、終了。", pause=1.4)], lead=0.3)
-    lobby("a07_i", [L("ハルキ", "うおおお! マジで入った! 2億!", emotion="shout", pause=0.4)], board=b1,
+    lobby("a07_i", [L("ハルキ", "うおおお! マジで入った! 3億!", emotion="shout", pause=0.4)], board=b1,
           poses={"ハルキ": "hands_up", "サワダ": "hands_up", "ユキ": "hands_up", "マコ": "hands_up"})
     lobby("a07_j", [M("光のことは……誰にも言わない方がいい。", pause=0.2), M("言えば、後ろの人ほど、奪いやすくなる。", pause=0.6)],
           board=b1, hands="receipt", cam=((1.05, 960, 600), (1.1, 960, 640)))
 
     # ---- A08 2ターン目 ------------------------------------------------------------------------
-    b2 = b1.copy().red(2, "B").add("B", 2)
+    b2 = b1.copy().red(2, "B").add("B", 3)
     title_card("a08_t", "2ターン目", "B の番", dur=1.8)
     ins("a08_a", fx.ins_board(b2, "第2ターン 結果", turn_hl=2, hl=("B",)), dur=2.8, sfx=[(0.2, "tick", 0.8)],
         lines=[V("第2ターン、終了。", pause=1.0)], lead=0.3)
     close("a08_b", "レイカ", [L("レイカ", "……よし。", pause=0.6)], pose="arms_cross")
     close("a08_c", "サワダ", [L("サワダ", "娘が……来月、運動会なんです。", pause=0.2),
-                             L("サワダ", "2億あったら、借金を返して、見に行ける……。", pause=0.2), L("ユキ", "行けますよ。きっと。", pause=0.4)],
+                             L("サワダ", "3億あったら、借金を返して、見に行ける……。", pause=0.2), L("ユキ", "行けますよ。きっと。", pause=0.4)],
           pose="relaxed", eyes="sad")
     close("a08_d", "マコ", [L("マコ", "私、弟がいるんです。", pause=0.4)], pose="cards", eyes="down")
-    ins("a08_e", fx.ins_photo, lines=[L("マコ", "2億あれば、きっと……。", emotion="sad", pause=0.6)], lead=0.8)
+    ins("a08_e", fx.ins_photo, lines=[L("マコ", "弟を……迎えに行かなきゃ……。", emotion="sad", pause=0.6)], lead=0.8)
     lobby("a08_f", [M("……視線を感じる。", pause=0.6)], board=b2, eyes={"ゴトウ": "down"}, poses={"ゴトウ": "arms_cross"},
           cam=((1.0, 960, 560), (1.6, 260, 640)), drone=True)
 
@@ -283,8 +287,9 @@ def build():
     title_card("a09_t", "3ターン目", "C の番")
     ins("a09_a", fx.ins_order(ORDER, title="3ターン目", hl=("カイト", "ゴトウ")), dur=3.4,
         lines=[M("3ターン目は、C。……俺の番だ。", pause=0.3), M("すぐ後ろは、ゴトウ。", pause=0.6)], lead=0.4)
-    booth("a09_b", [M("赤を押せば、2億。借金が、消える。", pause=0.5)], hands=dict(pose="rest", to="hover_red", at=1.6, dur=1.0),
-          lead=0.6, sfx=[(0.0, "door", 0.5)])
+    booth("a09_b0", [M("押さなければ、俺の3億は次のターンへ繰り越し。", pause=0.2), M("次は……ゴトウの番だ。", pause=0.3),
+                     M("ゴトウの賞金が、6億になるだけだ。", pause=0.6)], hands="rest", lead=0.6, sfx=[(0.0, "door", 0.5)], drone=True)
+    booth("a09_b", [M("赤を押せば、3億。借金が、消える。", pause=0.5)], hands=dict(pose="rest", to="hover_red", at=1.6, dur=1.0))
     booth("a09_c", [M("……押した。", pause=0.8)], hands=dict(pose="hover_red", to="press_red", at=0.2, dur=0.25), red=0.45, lit=0.5,
           sfx=[(0.45, "tick", 1.0)], lead=1.0)
     gtp = P("ゴトウ", 1300, 1000, 0.95, -1, "relaxed", walk=True)
@@ -295,12 +300,12 @@ def build():
       lines=[M("ブースを出る。入れ違いに、ゴトウが入っていく。", pause=0.3), M("……笑った?", pause=0.8)])
 
     # ---- A10 3ターン目の結果 -------------------------------------------------------------------
-    b3 = b2.copy().red(3, "C").black(3, "D").add("D", 2)
+    b3 = b2.copy().red(3, "C").black(3, "D").add("D", 3)
     ins("a10_a", fx.ins_board(b3, "第3ターン 結果", turn_hl=3, hl=("C", "D"), blink=True), dur=4.2,
         sfx=[(0.2, "tick", 0.8), (1.2, "boom", 1.0)], lines=[V("第3ターン、終了。", pause=2.4)], lead=0.3, drone=True)
     lobby("a10_b", [L("レイカ", "……黒。", pause=0.4), L("サワダ", "奪った……誰かが、奪った……。", pause=0.5)], board=b3,
           eyes={n: "wide" for n in ALL}, poses={"サワダ": "hands_up", "ユキ": "hands_up"}, drone=True)
-    ins("a10_c", fx.ins_board(b3, "", turn_hl=3, hl=("C",)), lines=[M("俺の、2億が。", pause=0.4), M("C の番は、もう来ない。", pause=0.3),
+    ins("a10_c", fx.ins_board(b3, "", turn_hl=3, hl=("C",)), lines=[M("俺の、3億が。", pause=0.4), M("C の番は、もう来ない。", pause=0.3),
                                                                M("このまま8ターンが終われば……", pause=0.2), M("俺は、死ぬ。", pause=1.0)],
         lead=0.6, drone=True, sfx=[(0.5, "heartbeat", 0.9), (2.0, "heartbeat", 0.9), (3.5, "heartbeat", 0.9)])
     gc = K(P("ゴトウ", 960, 1150, 1.6, 0, "relaxed", eyes="down"), 1.0, eyes="closed", pose="arms_cross")

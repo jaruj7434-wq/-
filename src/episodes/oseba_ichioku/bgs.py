@@ -1,4 +1,4 @@
-"""「押せば、2億。」の仮背景(コードで描く)。ボード・ボタンの光・床の穴は fx.py で描く。"""
+"""「押せば、3億。」の仮背景(コードで描く)。ボード・ボタンの光・床の穴は fx.py で描く。"""
 from __future__ import annotations
 
 from PIL import Image, ImageDraw, ImageFilter

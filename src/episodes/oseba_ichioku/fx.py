@@ -1,4 +1,4 @@
-"""「押せば、2億。」の演出(すべてコードで描く)。
+"""「押せば、3億。」の演出(すべてコードで描く)。
 
 POV(画面=主人公カイトの目): カイトの体は描かず、画面の下に手(紺の袖)を描く。
 stage_fx: f(draw, t, cut)  ※SS 倍のキャンバス / post_fx: f(img, draw, t, cut)  ※最終画面
@@ -19,6 +19,7 @@ RED = (235, 50, 50)
 GOLD = (240, 200, 110)
 SLEEVE = (40, 50, 80)
 SKIN = (246, 244, 240)
+LIFE = 3          # 生存ライン(億)
 
 
 def _r(x0, y0, x1, y1):
@@ -37,12 +38,14 @@ class Board:
         self.marks = {c: [""] * 8 for c in LETTERS}
         self.prize = {c: 0 for c in LETTERS}
         self.gray = set()
+        self.pot = 3      # 次のターンの賞金(億)。繰り越すと増える
 
     def copy(self):
         b = Board()
         b.marks = {k: list(v) for k, v in self.marks.items()}
         b.prize = dict(self.prize)
         b.gray = set(self.gray)
+        b.pot = self.pot
         return b
 
     def red(self, turn, c):
@@ -92,7 +95,7 @@ def draw_board(draw, box, b: Board, k=1.0, hl=(), turn_hl=None, reveal=1.0, blin
             draw.text((cx, y), m, font=f_m, fill=(90, 90, 96) if gray else (RED if m == "●" else (40, 40, 44)), anchor="mm",
                       stroke_width=0 if m == "●" else max(1, int(rowh * 0.05)), stroke_fill=(210, 210, 220))
         v = b.prize[c]
-        col = (90, 90, 96) if gray else ((255, 255, 255) if v >= 2 else (255, 70, 70))
+        col = (90, 90, 96) if gray else ((255, 255, 255) if v >= LIFE else (255, 70, 70))
         draw.text(((colx1 + x1) / 2, y), oku(v), font=f_m, fill=col, anchor="mm")
     for j in range(9):
         x = colx0 + colw * j
@@ -119,7 +122,7 @@ def fx_wall_text(lines, color=(230, 230, 240), size=46):
     return f
 
 
-def ins_board(b: Board, title="", hl=(), turn_hl=None, reveal=None, blink=False):
+def ins_board(b: Board, title="", hl=(), turn_hl=None, reveal=None, blink=False, pot=True):
     """ボードの大写し。reveal 秒かけて上から順に出す。"""
     def f(img, draw, t, cut):
         draw.rectangle([0, 0, W, H], fill=(20, 14, 16))
@@ -127,6 +130,8 @@ def ins_board(b: Board, title="", hl=(), turn_hl=None, reveal=None, blink=False)
         rv = 1.0 if reveal is None else min(1.0, t / reveal)
         draw_board(draw, (172, 120, W - 172, H - 62), b, k=1.0, hl=hl, turn_hl=turn_hl, reveal=rv, blink_t=t if blink else None)
         draw.text((W / 2, 80), title, font=font(44), fill=(30, 20, 10), anchor="mm")
+        if pot:
+            draw.text((W - 190, 80), f"次の賞金 {b.pot}億", font=font(40), fill=(120, 20, 10) if b.pot > 3 else (30, 20, 10), anchor="rm")
     return f
 
 
@@ -365,22 +370,36 @@ def fx_rule_booth(img, draw, t, cut):
 
 
 def fx_rule_red(img, draw, t, cut):
-    """ルール3: 赤を1人だけ → +2億。2人なら誰ももらえない。"""
+    """ルール3: 赤を1人だけ → そのターンの賞金。2人以上 → 賞金は消える。"""
     _btn(draw, 520, 520, (210, 30, 30), lit=t > 0.8, r=130)
     draw.text((520, 760), "赤 =「取る」", font=font(60), fill=(255, 140, 130), anchor="mm")
     st = [ln.start for ln in cut.lines] + [99] * 4
+    if t > st[0] + 1.0:
+        draw.text((1280, 330), "毎ターンの賞金:3億円", font=font(60), fill=(230, 230, 240), anchor="mm")
     if t > st[1]:
-        draw.text((1280, 380), "1人だけ → +2億円", font=font(76), fill=(255, 230, 120), anchor="mm")
+        draw.text((1280, 500), "1人だけ → 賞金を受け取る", font=font(68), fill=(255, 230, 120), anchor="mm")
     if t > st[2]:
-        draw.text((1280, 540), "2人以上 → 誰ももらえない", font=font(60), fill=(200, 200, 210), anchor="mm")
-    if t > st[3]:
-        draw.text((1280, 670), "誰も押さない → 誰ももらえない", font=font(60), fill=(200, 200, 210), anchor="mm")
-    if t > st[3]:
-        draw.text((1280, 800), "(そのターンの2億は消える・罰はなし)", font=font(46), fill=(255, 140, 130), anchor="mm")
+        draw.text((1280, 660), "2人以上 → 賞金は消える", font=font(60), fill=(255, 140, 130), anchor="mm")
+
+
+def fx_rule_carry(img, draw, t, cut):
+    """ルール4: 誰も押さない → 次のターンへ繰り越し。3億 → 6億 → 9億。"""
+    st = [ln.start for ln in cut.lines] + [99] * 4
+    draw.text((W / 2, 300), "誰も押さない → 誰ももらえない(罰もない)", font=font(56), fill=(230, 230, 240), anchor="mm")
+    if t > st[1]:
+        k = min(3, 1 + int((t - st[1]) / 1.0))
+        for i in range(k):
+            x = 520 + i * 440
+            draw.text((x, 470), f"{i + 1}ターン目", font=font(44), fill=(170, 170, 185), anchor="mm")
+            draw.rounded_rectangle([x - 140, 520, x + 140, 640], radius=16, fill=(250, 220, 110), outline=(120, 90, 30), width=6)
+            draw.text((x, 580), f"{3 * (i + 1)}億", font=font(70), fill=(90, 60, 10), anchor="mm")
+            if i:
+                draw.text((x - 220, 580), "→", font=font(70), fill=GOLD, anchor="mm")
+        draw.text((W / 2, 780), "賞金は、次のターンへ繰り越し", font=font(64), fill=(255, 230, 120), anchor="mm")
 
 
 def fx_rule_black(img, draw, t, cut):
-    """ルール4: 黒 → 赤の人の2億を横取り。"""
+    """ルール5: 黒 → 赤の人の賞金を、まるごと横取り。"""
     _btn(draw, 420, 520, (24, 24, 28), r=130)
     draw.text((420, 760), "黒 =「奪う」", font=font(60), fill=(220, 220, 230), anchor="mm")
     u = min(1.0, max(0.0, (t - 1.0) / 1.2))
@@ -388,71 +407,74 @@ def fx_rule_black(img, draw, t, cut):
     draw.text((1600, 420), "黒の人", font=font(56), fill=(220, 220, 230), anchor="mm")
     x = 1000 + 600 * u
     draw.rounded_rectangle([x - 110, 520, x + 110, 620], radius=14, fill=(250, 220, 110), outline=(120, 90, 30), width=5)
-    draw.text((x, 570), "2億", font=font(56), fill=(90, 60, 10), anchor="mm")
+    draw.text((x, 570), "賞金", font=font(56), fill=(90, 60, 10), anchor="mm")
     if t > 2.6:
         draw.text((1300, 790), "黒は、ゲーム中1人1回まで", font=font(52), fill=(230, 230, 240), anchor="mm")
 
 
 def fx_rule_death(img, draw, t, cut):
     """ルール5: 赤が誰もいないのに黒 → 命札が燃える。"""
-    _btn(draw, 520, 470, (210, 30, 30), r=100)
-    draw.text((520, 640), "赤:誰も押さない", font=font(48), fill=(200, 200, 210), anchor="mm")
-    _btn(draw, 1400, 470, (24, 24, 28), r=100)
-    draw.text((1400, 640), "黒:押した", font=font(48), fill=(220, 220, 230), anchor="mm")
+    _btn(draw, 520, 400, (210, 30, 30), r=100)
+    draw.text((520, 560), "赤:誰も押さない", font=font(48), fill=(200, 200, 210), anchor="mm")
+    _btn(draw, 1400, 400, (24, 24, 28), r=100)
+    draw.text((1400, 560), "黒:押した", font=font(48), fill=(220, 220, 230), anchor="mm")
     if t > 1.4:
         g = 0.5 + 0.5 * math.sin(t * 8)
-        draw.rectangle([1260, 760, 1540, 820], outline=(255, int(120 + 100 * g), 60), width=8)
+        draw.rectangle([1260, 660, 1540, 720], outline=(255, int(120 + 100 * g), 60), width=8)
         if t > 2.2:
-            draw.rectangle([1268, 768, 1532, 812], fill=(0, 0, 0))
-            draw.text((1400, 900), "命札が燃える", font=font(60), fill=(255, 90, 80), anchor="mm")
+            draw.rectangle([1268, 668, 1532, 712], fill=(0, 0, 0))
+            draw.text((1400, 780), "命札が燃える", font=font(60), fill=(255, 90, 80), anchor="mm")
     if t > 3.4:
-        draw.text((W / 2, 1000), "黒が2人以上 → 横取りは失敗(2億は赤の人へ)", font=font(44), fill=(200, 200, 210), anchor="mm")
+        draw.text((W / 2, 880), "黒が2人以上 → 横取りは失敗(賞金は赤の人へ)", font=font(44), fill=(200, 200, 210), anchor="mm")
 
 
 def fx_rule_bell(img, draw, t, cut):
-    """ルール6: 8ターンの終わり、2億に満たない者は命札が燃える。"""
-    vals = [2, 2, 0, 2, 2, 2, 0, 2]
+    """ルール7: 8ターンの終わり、3億に満たない者は命札が燃える。"""
+    vals = [3, 3, 0, 3, 6, 3, 0, 3]
     for i, v in enumerate(vals):
         x = 240 + i * 206
-        draw.text((x, 360), LETTERS[i], font=font(80), fill=(230, 230, 240), anchor="mm")
-        draw.text((x, 480), oku(v), font=font(64), fill=(255, 255, 255) if v >= 2 else (255, 70, 70), anchor="mm")
-        if v < 2 and t > 2.0:
-            draw.rectangle([x - 70, 600, x + 70, 640], fill=(0, 0, 0), outline=(255, 120, 60), width=6)
+        draw.text((x, 330), LETTERS[i], font=font(80), fill=(230, 230, 240), anchor="mm")
+        draw.text((x, 450), oku(v), font=font(64), fill=(255, 255, 255) if v >= LIFE else (255, 70, 70), anchor="mm")
+        if v < LIFE and t > 2.0:
+            draw.rectangle([x - 70, 560, x + 70, 600], fill=(0, 0, 0), outline=(255, 120, 60), width=6)
     if t > 1.2:
-        draw.text((W / 2, 750), "♪ 終わりのベル", font=font(60), fill=GOLD, anchor="mm")
+        draw.text((W / 2, 690), "♪ 終わりのベル", font=font(60), fill=GOLD, anchor="mm")
     if t > 2.4:
-        draw.text((W / 2, 850), "2億円に満たない者は、命札が燃える", font=font(56), fill=(255, 120, 110), anchor="mm")
+        draw.text((W / 2, 790), "3億円に満たない者は、命札が燃える", font=font(56), fill=(255, 120, 110), anchor="mm")
+    st = [ln.start for ln in cut.lines] + [99] * 4
+    if t > st[2]:
+        draw.text((W / 2, 880), "8ターン目に残った賞金は、消える", font=font(46), fill=(200, 200, 210), anchor="mm")
 
 
 def fx_rule_give(img, draw, t, cut):
-    """ルール7: 賞金を譲れる。"""
+    """ルール8: 賞金を譲れる。"""
     u = min(1.0, max(0.0, (t - 0.8) / 1.2))
     for x in (520, 1400):
         draw.ellipse([x - 70, 380, x + 70, 520], fill=SKIN, outline=INK, width=6)
         draw.rectangle([x - 60, 530, x + 60, 760], fill=(120, 124, 140), outline=INK, width=5)
     x = 620 + 680 * u
     draw.rounded_rectangle([x - 110, 560, x + 110, 660], radius=14, fill=(250, 220, 110), outline=(120, 90, 30), width=5)
-    draw.text((x, 610), "2億", font=font(56), fill=(90, 60, 10), anchor="mm")
+    draw.text((x, 610), "3億", font=font(56), fill=(90, 60, 10), anchor="mm")
     draw.text((W / 2, 900), "終わりのベルの前なら、譲ることができる", font=font(52), fill=(230, 230, 240), anchor="mm")
 
 
 def fx_rule_board(img, draw, t, cut):
     b = Board()
     if t > 1.0:
-        b.red(1, "A").add("A", 2)
+        b.red(1, "A").add("A", 3)
     if t > 2.0:
-        b.red(2, "B").black(2, "C").add("C", 2)
+        b.red(2, "B").black(2, "C").add("C", 3)
     draw_board(draw, (300, 200, 1620, 820), b, k=0.8)
     draw.text((W / 2, 870), "● 赤を押した  ◆ 黒を押した  名前は出ない", font=font(46), fill=(230, 230, 240), anchor="mm")
 
 
 def fx_plan(img, draw, t, cut):
-    """レイカの約束: 対角線に●が並び、全員2億。"""
+    """レイカの約束: 対角線に●が並び、全員3億。"""
     b = Board()
     n = min(8, int(t / 0.45))
     for i in range(n):
-        b.red(i + 1, LETTERS[i]).add(LETTERS[i], 2)
+        b.red(i + 1, LETTERS[i]).add(LETTERS[i], 3)
     draw.rectangle([0, 0, W, H], fill=(20, 14, 16))
     draw_board(draw, (300, 90, 1620, 820), b, k=0.8)
     if n >= 8:
-        draw.text((W / 2, 870), "全員2億。誰も死なない。", font=font(64), fill=(255, 230, 120), anchor="mm")
+        draw.text((W / 2, 870), "全員3億。誰も死なない。", font=font(64), fill=(255, 230, 120), anchor="mm")
