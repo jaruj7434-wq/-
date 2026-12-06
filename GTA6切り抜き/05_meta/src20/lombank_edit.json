@@ -53,12 +53,12 @@
    "narr": "../../03_edit/narr20/lombank/line2.mp3",
    "clips": [
     [
-     20.5,
-     24.5
+     19.2,
+     22.3
     ],
     [
      33,
-     35.5
+     40
     ]
    ],
    "game_audio": false,
