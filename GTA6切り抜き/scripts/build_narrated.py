@@ -37,7 +37,9 @@ def build(cfg, cfg_dir, src, outdir):
         # ナレーションの前後の無音を詰め、速さを調整
         nw = os.path.join(tmp, f"n{i:02d}.wav")
         # narr_start: ナレーション音声の途中から使う(読み間違えた冒頭を切るときなど)
-        run(["ffmpeg", "-v", "error", "-y", "-ss", str(s.get("narr_start", 0)), "-i", narr, "-af",
+        # narr_end: ナレーション音声をここ(元音声の秒)で打ち切る(読み間違えた末尾を切るとき)
+        cut = ["-t", str(s["narr_end"] - s.get("narr_start", 0))] if s.get("narr_end") else []
+        run(["ffmpeg", "-v", "error", "-y", "-ss", str(s.get("narr_start", 0))] + cut + ["-i", narr, "-af",
              "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
              "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
              f"atempo={speed},aresample=48000", "-ac", "2", nw])
