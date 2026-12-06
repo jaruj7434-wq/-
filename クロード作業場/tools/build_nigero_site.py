@@ -69,7 +69,15 @@ STAGES = [
         "hint": "雪崩の向こうから、白い影。", "time": "約1分",
         "difficulty": 4, "clear_rate": 25,
     },
-    {"slug": "stage5", "night": "第五夜", "title": "夜の遊園地", "playable": False, "hint": "笑い声が、近づいてくる。"},
+    {
+        # 解禁ステージ:ほかの全ステージをクリアすると(この端末に記録があると)カードと遊ぶページが開く
+        "slug": "stage5", "night": "第五夜", "title": "深夜モール", "en": "Midnight Mall",
+        "playable": True, "unlock": True, "src": "src/stage5/index.html",
+        "extra_dirs": ["src/stage5/tex", "src/stage5/snd"],
+        "img": "img/stage5.jpg", "best_key": "tousou-mall-best",
+        "hint": "あの子の目を、見るな。", "time": "約1分",
+        "difficulty": 5, "clear_rate": 7,
+    },
 ]
 
 esc = html.escape
@@ -137,7 +145,27 @@ def level(s):
           </dl>"""
 
 
+def unlock_keys():
+    """解禁ステージを開くのに必要な、ほかのステージの記録のキー"""
+    return [x["best_key"] for x in STAGES if x["playable"] and not x.get("unlock")]
+
+
 def stage_card(s):
+    if s.get("unlock"):
+        n = len(unlock_keys())
+        locked = f"""
+      <div class="stage locked rise" data-unlock="{esc(','.join(unlock_keys()))}" data-target="card-{s['slug']}" aria-label="{esc(s['night'])} 未解放">
+        <div class="stage-img"><div class="static"></div><span class="q">？</span></div>
+        <div class="stage-body">
+          <p class="stage-night">{esc(s['night'])}</p>
+          <h3>？？？</h3>
+          <p class="stage-hint">全{n}ステージをクリアすると、解放される。</p>{level({})}
+          <p class="stage-meta"><span class="chip">解放条件:全クリア</span><span class="unlock-prog"></span></p>
+        </div>
+      </div>"""
+        card = stage_card({**s, "unlock": False}).replace('<a class="stage rise"', f'<a class="stage secret rise" id="card-{s["slug"]}" hidden', 1)
+        card = card.replace('<span class="chip red">逃げられる</span>', '<span class="chip red">逃げられる</span><span class="chip pink">解禁</span>', 1)
+        return locked + card
     if s["playable"]:
         return f"""
       <a class="stage rise" href="play/{s['slug']}/index.html" data-best="{esc(s['best_key'])}">
@@ -234,6 +262,14 @@ def build_index():
 </section>
 </main>
 <script>
+// 解禁ステージ:ほかの全ステージのクリア記録がそろっていれば、カードを開く
+document.querySelectorAll('.stage[data-unlock]').forEach(function (lk) {{
+  var keys = lk.getAttribute('data-unlock').split(','), n = 0;
+  keys.forEach(function (k) {{ try {{ var b = JSON.parse(localStorage.getItem(k) || 'null'); if (b && b.time) n++; }} catch (e) {{}} }});
+  lk.querySelector('.unlock-prog').textContent = 'クリア ' + n + ' / ' + keys.length;
+  var card = document.getElementById(lk.getAttribute('data-target'));
+  if (n >= keys.length && card) {{ card.hidden = false; card.classList.add('in'); lk.remove(); }}
+}});
 // 自己ベスト(この端末で遊んだ記録)をステージに表示
 document.querySelectorAll('.stage[data-best]').forEach(function (a) {{
   try {{
@@ -270,7 +306,7 @@ def build_play(s):
         + gh + beacon() + "</head>\n<body>\n"
         + '<a class="nb-home" href="../../index.html" aria-label="逃げろ トップへ">逃</a>\n'
         + '<style>.nb-home{position:fixed;left:calc(8px + env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:50;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.5);color:#d8312c;border:1px solid rgba(216,49,44,.45);font:800 17px "Shippori Mincho B1",serif;text-decoration:none}</style>\n'
-        + gb + "</body>\n</html>\n"
+        + gate(s) + gb + "</body>\n</html>\n"
     )
     out = OUT / "play" / s["slug"]
     if out.exists():
@@ -280,6 +316,24 @@ def build_play(s):
     for d in s["extra_dirs"]:
         p = ROOT / d
         shutil.copytree(p, out / p.name, ignore=shutil.ignore_patterns("shriek.mp3"))
+
+
+def gate(s):
+    if not s.get("unlock"):
+        return ""
+    keys = unlock_keys()
+    return (
+        '<div id="lockGate" style="display:none;position:fixed;inset:0;z-index:60;background:#050505;color:#e9e4dc;place-items:center;text-align:center;padding:24px;font-family:\'Shippori Mincho B1\',serif">'
+        f'<div><p style="margin:0;color:#d8312c;letter-spacing:.3em;font-size:13px">{esc(s["night"])}</p>'
+        '<p style="margin:.3em 0;font-size:34px;font-weight:800;letter-spacing:.15em">？？？</p>'
+        f'<p style="font-size:14px">全{len(keys)}ステージをクリアすると、解放される。</p>'
+        '<p id="lockProg" style="color:#f2c14e;font-size:13px"></p>'
+        '<p style="margin-top:22px"><a href="../../index.html#stages" style="color:#fff;border:1px solid rgba(233,228,220,.4);padding:10px 22px;text-decoration:none;letter-spacing:.2em">ステージを選ぶ</a></p></div></div>\n'
+        '<script>(function(){var ks=' + repr(keys).replace("'", '"') + ',n=0;'
+        'ks.forEach(function(k){try{var b=JSON.parse(localStorage.getItem(k)||"null");if(b&&b.time)n++;}catch(e){}});'
+        'if(n<ks.length&&!/[?&](capture|unlock)\\b/.test(location.search)){var g=document.getElementById("lockGate");g.style.display="grid";'
+        'document.getElementById("lockProg").textContent="クリア "+n+" / "+ks.length;}})();</script>\n'
+    )
 
 
 def build_static():

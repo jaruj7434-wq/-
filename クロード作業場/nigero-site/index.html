@@ -103,19 +103,32 @@
           <p class="stage-meta"><span class="chip red">逃げられる</span><span class="best"></span></p>
         </div>
       </a>
-      <div class="stage locked rise" aria-label="第五夜 近日公開">
+      <div class="stage locked rise" data-unlock="tousou-hospital-best2,tousou-boulder-best,tousou-konbini-best,tousou-snow-best" data-target="card-stage5" aria-label="第五夜 未解放">
         <div class="stage-img"><div class="static"></div><span class="q">？</span></div>
         <div class="stage-body">
           <p class="stage-night">第五夜</p>
           <h3>？？？</h3>
-          <p class="stage-hint">笑い声が、近づいてくる。</p>
+          <p class="stage-hint">全4ステージをクリアすると、解放される。</p>
           <dl class="level">
             <div><dt>難易度</dt><dd class="stars" aria-label="難易度 不明 / 5">？？？</dd></div>
             <div><dt>クリア率</dt><dd><span class="rate"><span class="rate-num">？</span></span></dd></div>
           </dl>
-          <p class="stage-meta"><span class="chip">近日公開</span></p>
+          <p class="stage-meta"><span class="chip">解放条件:全クリア</span><span class="unlock-prog"></span></p>
         </div>
       </div>
+      <a class="stage secret rise" id="card-stage5" hidden href="play/stage5/index.html" data-best="tousou-mall-best">
+        <div class="stage-img"><img src="img/stage5.jpg" alt="第五夜「深夜モール」の場面" loading="lazy" width="540" height="720"></div>
+        <div class="stage-body">
+          <p class="stage-night">第五夜</p>
+          <h3>深夜モール</h3>
+          <p class="stage-hint">あの子の目を、見るな。</p>
+          <dl class="level">
+            <div><dt>難易度</dt><dd class="stars" aria-label="難易度 5 / 5">★★★★★</dd></div>
+            <div><dt>クリア率</dt><dd><span class="rate"><span class="rate-num">7%</span><span class="rate-bar"><i style="width:7%"></i></span></span></dd></div>
+          </dl>
+          <p class="stage-meta"><span class="chip red">逃げられる</span><span class="chip pink">解禁</span><span class="best"></span></p>
+        </div>
+      </a>
     </div>
   </div>
 </section>
@@ -150,6 +163,14 @@
 </section>
 </main>
 <script>
+// 解禁ステージ:ほかの全ステージのクリア記録がそろっていれば、カードを開く
+document.querySelectorAll('.stage[data-unlock]').forEach(function (lk) {
+  var keys = lk.getAttribute('data-unlock').split(','), n = 0;
+  keys.forEach(function (k) { try { var b = JSON.parse(localStorage.getItem(k) || 'null'); if (b && b.time) n++; } catch (e) {} });
+  lk.querySelector('.unlock-prog').textContent = 'クリア ' + n + ' / ' + keys.length;
+  var card = document.getElementById(lk.getAttribute('data-target'));
+  if (n >= keys.length && card) { card.hidden = false; card.classList.add('in'); lk.remove(); }
+});
 // 自己ベスト(この端末で遊んだ記録)をステージに表示
 document.querySelectorAll('.stage[data-best]').forEach(function (a) {
   try {

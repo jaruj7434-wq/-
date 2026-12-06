@@ -1,0 +1,1780 @@
+<meta charset="utf-8">
+<title>逃げろ 深夜モール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<style>
+/* 閉店後のショッピングモールで、虹色の目の子どもに追われて一人称で逃げる(解禁ステージ)。3D(下の canvas)の上に、文字や操作の合図(上の canvas)を重ねる縦長 9:16 の1画面構成 */
+:root {
+  --bg: #050607;
+  --ink: #f1efe9;
+  --red: #d8312c;
+  --gold: #f2c14e;
+  --green: #74e0a8;
+  --font: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); overflow: hidden; -webkit-user-select: none; user-select: none; }
+#wrap { position: fixed; inset: 0; display: flex; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+#fit { flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#stage { position: relative; background: #000; overflow: hidden; }
+#gl { position: absolute; left: 0; top: 0; display: block; }
+#cut { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+#cut[hidden] { display: none; }
+#cv { position: relative; display: block; touch-action: none; cursor: pointer; }
+.ui { position: absolute; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ui[hidden], .btn[hidden] { display: none !important; }
+.ui.col { flex-direction: column; align-items: center; }
+.ui.col .btn { width: 250px; justify-content: center; }
+.btn {
+  font: 800 15px var(--font);
+  color: #111;
+  background: var(--ink);
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 18px;
+  min-height: 46px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0.08em;
+}
+.btn.alt { background: rgba(0, 0, 0, 0.55); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(241, 239, 233, 0.6); }
+.btn:focus-visible, .mini:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mini { position: absolute; top: 8px; right: 8px; font: 600 12px var(--font); color: var(--ink); background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(241, 239, 233, 0.3); border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.mini.yt { right: auto; left: 8px; text-decoration: none; display: inline-flex; align-items: center; }
+#toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 20%; background: rgba(0, 0, 0, 0.8); color: var(--ink); padding: 8px 14px; border-radius: 6px; font-size: 13px; }
+</style>
+
+<div id="wrap">
+  <div id="fit">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+            <canvas id="cv" aria-label="逃げろ 深夜モール ゲーム画面"></canvas>
+      <button id="soundBtn" class="mini" type="button" aria-pressed="true">音 ON</button>
+      <a id="ytBtn" class="mini yt" href="#" target="_blank" rel="noopener" hidden>▶ 動画で見る</a>
+      <div id="resultUi" class="ui" hidden>
+        <button id="againBtn" class="btn" type="button">もう一度 逃げる</button>
+        <button id="reviveBtn" class="btn" type="button" hidden>▶ 広告を見て、ここから再開</button>
+        <a id="shareBtn" class="btn alt" href="#" target="_blank" rel="noopener">X でシェア</a>
+        <button id="copyBtn" class="btn alt" type="button">コピー</button>
+      </div>
+      <div id="toast" hidden></div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+(() => {
+  const W = 360, H = 640;
+  // サイトで公開するときは、ビルドでこのページの URL が入る(シェア文に載る)
+  const GAME_URL = '';
+  const SHARE_TAG = '#逃げろ';
+  // 配信先。CrazyGames 用のビルドで 'crazygames' に置きかわる
+  const PLATFORM = 'web';
+  // YouTube チャンネル(サイトのビルドで入る)。空なら出さない
+  const YT_URL = '';
+
+
+  // ---------- ことば(日本語 / 英語)。日本語の文をそのまま鍵にして英語を引く ----------
+  let LANG = /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  if (/[?&]lang=en\b/.test(location.search)) LANG = 'en';
+  if (/[?&]lang=ja\b/.test(location.search)) LANG = 'ja';
+  const EN = {
+    '逃げろ': 'RUN', '跳べ': 'JUMP', 'よけろ': 'DODGE', 'しゃがめ': 'DUCK', '左へ曲がれ': 'TURN LEFT', '右へ曲がれ': 'TURN RIGHT', '走れ': 'SPRINT', 'どっちに逃げる': 'WHICH WAY?',
+    '指を上へ': 'Swipe up', '指を下へ': 'Swipe down', '指を左へ': 'Swipe left', '指を右へ': 'Swipe right',
+    '追いつかれた。': 'He caught you.', 'つまずいた。': 'You tripped.', '頭を打った。': 'You hit your head.', 'ぶつかった。': 'You crashed.', '早すぎた。': 'Too early.', '逆に動いた。': 'Wrong way.', '塀に激突した。': 'You slammed into the wall.',
+    '見つかった。': 'He found you.', '息をするのが早すぎた。見つかった。': 'You breathed too soon. He found you.', '息が続かなかった。見つかった。': 'You ran out of breath. He found you.',
+    '振りほどけなかった。': 'You could not break free.', '鍵が、間に合わなかった。': 'You did not lock it in time.', '目は、最後まで笑っていなかった。': 'His eyes never smiled. Not even at the end.', '逃走失敗。': 'ESCAPE FAILED.',
+    'またのご来店を、お待ちしております。': 'We look forward to your next visit.', 'あと少しで、逃げ切れた……': 'You were so close...',
+    'ペースが上がる': 'PICK UP THE PACE', 'もっと速く': 'FASTER', '全力で連打': 'TAP FOR YOUR LIFE', 'バックヤードへ': 'To the back room', 'コンビニに、逃げ込め': 'INTO THE STORE', 'トイレへ': 'To the restroom',
+    '深夜コンビニ': 'Midnight Konbini', '― 第三夜 ―': '— Night Three —', '一度でもミスしたら、終わり。': 'One mistake, and it is over.',
+    'タップでスタート': 'Tap to start', '音が出ます。イヤホン推奨': 'Sound on. Headphones recommended.', '深夜2時、コンビニ': '2 a.m. A convenience store.',
+    '店員の目が、笑っていない': 'The clerk is smiling. His eyes are not.', '指を動かして、回避しろ！': 'Move your finger. Survive.', '跳ぶ・しゃがむ・よける・連打・長押し・自転車': 'Jump · Duck · Dodge · Tap · Hold · Bike',
+    'タップして、早く': 'Tap, fast', '距離': 'Distance', 'ペース': 'Pace', '到達': 'Reached', '最高到達を更新': 'New best distance',
+    'ミスは1回まで。もう一度、最初から。': 'One mistake ends it. Start over.', '画面をタップで、すぐにもう一度': 'Tap the screen to try again',
+    '……外だ': '...outside', '夜明けまで、逃げ切った。': 'You made it to dawn.', '深夜コンビニから、逃げ切った。': 'You escaped the Midnight Konbini.', 'クリアタイム': 'Clear time', 'ベストタイム更新': 'New best time', '次は、どっちに逃げる？': 'Which way next time?',
+    '今': 'NOW', '長押しで、息を止めろ': 'Press and hold your breath', '今だ、離せ': 'NOW. Let go.', '息を止めろ…金色で離せ': 'Hold... let go on gold',
+    '離す': 'GO', '息': 'HOLD', '長押し': 'PRESS', 'ここで離せ': 'let go here', '行きたい方のボタンを押せ': 'Pick a way', '← STAFF ONLY': '← STAFF ONLY', 'トイレ →': 'Restroom →',
+    '自転車だ！': 'A BIKE!', '画面の左を、長押しでこげ': 'Hold the left side to pedal', '左を長押しで、こげ': 'Hold left to pedal', 'こいでる': 'PEDAL', '右手で、スワイプ': 'Swipe with your right',
+    'つかまれた！': 'HE GOT YOU!', '連打で、振りほどけ': 'Mash to break free', '振りほどく': 'Break free', '振りほどいた': 'BROKE FREE',
+    '鍵をかけろ！': 'LOCK IT!', '連打で、扉を閉めろ': 'Mash to shut the door', '扉': 'Door', '棚の裏に、隠れろ': 'HIDE!',
+    '……来る': '...here it comes', '合図より先に、動くな': 'Do not move before the signal', '突き飛ばせ': 'SHOVE', '裏口へ、走れ！': 'TO THE BACK DOOR!', '開けて、飛び出せ！': 'UNLOCK IT. GET OUT!', '限界まで、連打': 'Tap like your life depends on it', '裏口': 'Back door', '鍵': 'Lock',
+    'いらっしゃいませ': 'Welcome...', 'お客様……？': 'Sir...?', 'ありがとうございました': 'Thank you for your visit.', '……来てる': '...he is coming', '……レジに、誰もいない': '...no one at the register',
+    '……コン、コン、コン': '...knock, knock, knock', '……音が、止んだ': '...the sound stopped', '……目の前で、止まった': '...he stopped. Right in front of me.',
+    'もう一度 逃げる': 'Run again', '▶ 広告を見て、ここから再開': '▶ Watch an ad to continue', '広告を読み込めませんでした。あとでもう一度': 'No ad available right now. Try again later.', 'ここから再開': 'CONTINUE', 'X でシェア': 'Share on X', 'コピー': 'Copy', '▶ 動画で見る': '▶ Watch on YouTube', 'コピーしました': 'Copied', 'コピーできませんでした': 'Could not copy',
+    '深夜モール': 'Midnight Mall', '― 第五夜 ―': '— Night Five —', '解禁ステージ。いちばん、むずかしい。': 'Unlocked stage. The hardest one.', '深夜3時、閉店後のモール': '3 a.m. The mall is closed.',
+    '……あそぼ？': '...wanna play?', 'あの子の目を、見るな': 'Do not look into its eyes.', '跳ぶ・しゃがむ・よける・連打・投げる・なぞる': 'Jump · Duck · Dodge · Tap · Throw · Trace',
+    'ゲームを、投げろ': 'THROW THE GAME', '……飛びついてくる': '...it is going to jump', '……ゲームに、夢中': '...it is hooked on the game', '重なった瞬間に、タップ': 'Tap when the rings meet', 'タップ！': 'TAP!',
+    '目を、見るな': 'DO NOT LOOK', '……操作が、逆になる': '...controls are reversed', '元に戻った': 'BACK TO NORMAL', '逆': 'REV', '操作が逆': 'Reversed', '逆に、動け': 'Move the OPPOSITE way',
+    'モールの奥へ、走れ': 'DEEPER INTO THE MALL', '家電売り場へ': 'To the electronics', '服屋の奥へ': 'Through the clothes shop', '← 家電売り場': '← Electronics', '服屋の奥 →': 'Clothes shop →',
+    '……画面が、全部ついた': '...every screen turned on', '……画面の中に、いる': '...it is inside the screens', '左は、罠だった。': 'Left was a trap.',
+    'ケーブルを、たどれ': 'FOLLOW THE CABLE', '指を離さずに、線をなぞれ': 'Trace the line. Do not lift your finger.', 'ここに指を置いて': 'Put your finger here', '……コンセントに、つながってる': '...it leads to the outlet',
+    '電源を、抜け': 'PULL THE PLUG', '電源': 'Power', '……止まった？': '...did it stop?', '電源が切れて、動かなくなった。': 'The power died. So did it.',
+    '深夜モールから、逃げ切った。': 'You escaped the Midnight Mall.', '全五夜、制覇。': 'All five nights. Cleared.', '……あの子は、まだ、あそびたがっている。': '...it still wants to play.',
+    '目を、見てしまった。': 'You looked into its eyes.', '飛びつかれた。': 'It jumped on you.', '画面に、吸い込まれた。': 'You were pulled into the screen.', 'ケーブルを、見失った。': 'You lost the cable.', '電源が、抜けなかった。': 'You could not pull the plug.', '壁に激突した。': 'You slammed into the wall.',
+  };
+
+  const L = s => (LANG === 'ja' || s == null ? s : (EN[s] != null ? EN[s] : s));
+  function setLang(loc) {
+    LANG = /^ja/i.test(loc || '') ? 'ja' : 'en';
+    document.title = LANG === 'ja' ? '逃げろ 深夜モール' : 'NIGERO: Midnight Mall';
+    for (const [id, s] of [['againBtn', 'もう一度 逃げる'], ['reviveBtn', '▶ 広告を見て、ここから再開'], ['shareBtn', 'X でシェア'], ['copyBtn', 'コピー'], ['ytBtn', '▶ 動画で見る']]) { const el = document.getElementById(id); if (el) el.textContent = L(s); }
+  }
+
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), gl = $('gl'), stage = $('stage'), fit = $('fit');
+  const reviveBtn = $('reviveBtn');
+  const ytBtn = $('ytBtn');
+  const resultUi = $('resultUi'), againBtn = $('againBtn'), shareBtn = $('shareBtn'), copyBtn = $('copyBtn'), soundBtn = $('soundBtn'), toastEl = $('toast');
+  const css = getComputedStyle(document.documentElement);
+  const tok = n => css.getPropertyValue(n).trim();
+  const C = { ink: tok('--ink'), red: tok('--red'), gold: tok('--gold'), green: tok('--green') };
+  const FS = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif';
+  try {
+    document.fonts.load('800 20px "Shippori Mincho B1"', '第五夜モール家電売り場服屋奥罠画面吸い込ゲーム投夢中逆元戻見操作ケーブルたどなぞ線指離電源抜止解禁制覇全あそぼ子飛びつ店員の目が笑っていない迫跳ぶしゃがむよける連打長押し自転車左右曲がれ逃げろ走れ込め隠れ棚裏息止鍵扉閉開飛び出突き飛ばせ来る合図先動くつかまれた振りほどけ外夜明切失敗ごまたのご来店をお待ちしておりますいらっしゃいませありがとうございました客様音止んだ目前レジ誰もいないコン猫どっちトイレSURVIVEDDEADWARNINGDANGERSTAFFONLY0123456789%');
+    document.fonts.load('600 14px "Shippori Mincho B1"', 'タップでスタート音が出ますイヤホン推奨ハイスコアリトライクリアタイム秒判定');
+  } catch (e) {}
+
+  // ---------- 画面サイズ ----------
+  let scale = 1, renderer;
+  function resize() {
+    const r = fit.getBoundingClientRect();
+    scale = Math.max(0.1, Math.min(r.width / W, r.height / H));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cw = W * scale, ch = H * scale;
+    stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+    placeUi();
+    if (renderer) { renderer.setPixelRatio(Math.min(dpr, 1.5)); renderer.setSize(cw, ch); }
+  }
+  // 結果画面のボタンの位置(ゲームオーバーで「広告で再開」があるときは上に寄せて縦に並べる)
+  function placeUi() {
+    const twoRows = !reviveBtn.hidden;
+    resultUi.classList.toggle('col', twoRows);
+    resultUi.style.top = ((twoRows ? 472 : 552) * scale) + 'px';
+  }
+  addEventListener('resize', resize);
+
+  // ---------- 保存 ----------
+  const store = {
+    get(k, fb) { try { const v = localStorage.getItem(k); return v == null ? fb : JSON.parse(v); } catch (e) { return fb; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let best = store.get('tousou-mall-best', null);
+
+  // ---------- 音(すべてその場で合成) ----------
+  let actx = null, master = null, muted = !!store.get('tousou-mute', false), noiseBuf = null;
+  let amb = null;
+  function audio() {
+    if (!actx) {
+      try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+      master = actx.createGain(); master.gain.value = muted || sdkMuted || adMuted ? 0 : 0.9;
+      const comp = actx.createDynamicsCompressor();   // 爆音でも音が割れないように
+      comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 8; comp.attack.value = 0.002; comp.release.value = 0.2;
+      master.connect(comp).connect(actx.destination);
+      noiseBuf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+      const a = noiseBuf.getChannelData(0);
+      let b = 0;
+      for (let i = 0; i < a.length; i++) { const w = Math.random() * 2 - 1; b = (b + 0.02 * w) / 1.02; a[i] = i % 2 ? w : b * 3.5; }
+      // 環境音:低いうなり + 蛍光灯のジー音
+      const n = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.frequency.value = 170; g.gain.value = 0.22;
+      n.connect(f).connect(g).connect(master); n.start();
+      const hum = actx.createOscillator(), hg = actx.createGain(), bp = actx.createBiquadFilter();
+      hum.type = 'sawtooth'; hum.frequency.value = 100; bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 6; hg.gain.value = 0;   // 館内の照明のジー音(大きさは update で決める)
+      hum.connect(bp).connect(hg).connect(master); hum.start();
+      const drone = actx.createOscillator(), dg = actx.createGain();
+      drone.type = 'sine'; drone.frequency.value = 43; dg.gain.value = 0.09;
+      drone.connect(dg).connect(master); drone.start();
+      amb = { g, hg, dg };
+      loadSounds();
+    }
+    if (actx.state === 'suspended') actx.resume();
+  }
+  // 音を消す条件:自分で消した / CrazyGames の設定で消音 / 広告の再生中
+  let sdkMuted = false, adMuted = false;
+  function applyMute() { if (master) master.gain.setTargetAtTime(muted || sdkMuted || adMuted ? 0 : 0.9, actx.currentTime, 0.05); }
+  // iPhone で音が止まったとき、次に触ったときに戻す
+  document.addEventListener('touchend', () => { if (actx && actx.state === 'suspended') actx.resume(); });
+  function setMute(m) {
+    muted = m; store.set('tousou-mute', m);
+    soundBtn.textContent = (LANG === 'ja' ? '音 ' : 'Sound ') + (m ? 'OFF' : 'ON'); soundBtn.setAttribute('aria-pressed', String(!m));
+    applyMute();
+  }
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function osc(type, f, dur, v, f2, delay, dest) {
+    if (!actx) return;
+    const t = actx.currentTime + (delay || 0), o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, 0.005, v, dur);
+    o.connect(g).connect(dest || master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function noise(dur, v, freq, type, delay, f2, q) {
+    if (!actx) return;
+    const t = actx.currentTime + (delay || 0), s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    s.buffer = noiseBuf; f.type = type || 'lowpass'; f.frequency.setValueAtTime(freq, t); if (q) f.Q.value = q;
+    if (f2) f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    env(g, t, 0.004, v, dur);
+    s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  // 走っているときの「はぁ、はぁ」という息(声の通り道を2つの帯域フィルタでまねる)。k: 0=ふつう〜1=限界
+  // ---------- 実録の音(Higgsfield で作った効果音)。読めなければ合成音のまま ----------
+  const SND = {};
+  // 息の音のファイルの中の「1回分の息」の位置 [開始秒, 長さ秒, 大きさdB]
+  const BREATH_SEG = {
+    breath: [[1.06, 0.49, 0], [1.71, 0.28, -5.6], [3.05, 0.24, -2.6], [3.46, 0.48, -10.6], [5.03, 0.65, -10.1], [5.71, 0.25, -15.3]],
+    breath2: [[3.17, 0.81, -4.4], [4.25, 0.39, -8.3], [5.13, 0.9, 0]],
+  };
+  let stepLoop = null, ambLoop = null, storeLoop = null, pedalLoop = null;
+  // ファイルはページを開いた時点で先に読み込んでおく(最初のプレイから鳴るように)
+  const SND_NAMES = ['doom', 'bigalarm', 'alarm', 'breath', 'breath2', 'impact', 'steps', 'giggle', 'glitch', 'powerdown', 'suck', 'mall'];
+  const RAW = {};
+  for (const n of SND_NAMES) RAW[n] = fetch('snd/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).catch(() => null);
+  // ずっと回しておき、大きさだけ変える音
+  const LOOPS = { steps: 'step', mall: 'amb' };
+  function loadSounds() {
+    for (const n of SND_NAMES) {
+      RAW[n].then(b => b ? new Promise((ok, ng) => actx.decodeAudioData(b, ok, ng)) : Promise.reject()).then(buf => {
+        SND[n] = buf;
+        if (LOOPS[n]) {
+          const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; src.loop = true; g.gain.value = 0;
+          let pn = null; if (n === 'steps' && actx.createStereoPanner) { pn = actx.createStereoPanner(); src.connect(g).connect(pn).connect(master); } else src.connect(g).connect(master);
+          src.start();
+          const o = { src, g, pn };
+          if (n === 'steps') stepLoop = o; else ambLoop = o;
+        }
+      }).catch(() => {});
+    }
+  }
+  function playBuf(n, o = {}) {
+    const buf = SND[n];
+    if (!buf || !actx) return false;
+    const t = actx.currentTime, src = actx.createBufferSource(), g = actx.createGain();
+    src.buffer = buf; src.playbackRate.value = o.rate || 1;
+    const off = o.offset || 0, dur = o.dur || buf.duration - off, v = o.vol == null ? 1 : o.vol;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.015);
+    g.gain.setValueAtTime(v, t + Math.max(0.02, dur / src.playbackRate.value - 0.06)); g.gain.linearRampToValueAtTime(0.0001, t + dur / src.playbackRate.value);
+    src.connect(g).connect(master); src.start(t, off, dur + 0.02);
+    return true;
+  }
+  // 本物の息:ゲージが減るほど苦しい息の割合が増え、大きく・速くなる
+  function realBreath(k) {
+    if (!SND.breath) return 0;
+    const useHard = SND.breath2 && Math.random() < Math.max(0, k - 0.3) * 1.4;
+    const name = useHard ? 'breath2' : 'breath', segs = BREATH_SEG[name];
+    const [off, dur, db] = segs[Math.floor(Math.random() * segs.length)];
+    const rate = 0.96 + k * 0.12 + Math.random() * 0.05;
+    playBuf(name, { offset: off, dur, rate, vol: (0.45 + k * 0.55) * Math.pow(10, -db / 40) });
+    return dur / rate;
+  }
+  function breath(k) {
+    if (!actx) return;
+    const t0 = actx.currentTime;
+    const part = (start, dur, peak, f1, f2, voiced, rise) => {
+      const s = actx.createBufferSource(); s.buffer = noiseBuf;
+      const out = actx.createGain(); out.gain.setValueAtTime(0.0001, start);
+      out.gain.linearRampToValueAtTime(peak, start + dur * 0.25);
+      out.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      for (const [f, q, v] of [[f1, 1.6, 1], [f2, 2.2, 0.7]]) {
+        const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+        bp.frequency.setValueAtTime(f, start); bp.frequency.linearRampToValueAtTime(f * rise, start + dur);
+        const g = actx.createGain(); g.gain.value = v;
+        s.connect(bp).connect(g).connect(out);
+      }
+      if (voiced > 0) {   // 苦しくなると喉が鳴る
+        const o = actx.createOscillator(), lp = actx.createBiquadFilter(), g = actx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(150 + Math.random() * 30, start); o.frequency.linearRampToValueAtTime(115, start + dur);
+        lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = voiced;
+        o.connect(lp).connect(g).connect(out); o.start(start); o.stop(start + dur + 0.05);
+      }
+      out.connect(master); s.start(start, Math.random() * 1.5); s.stop(start + dur + 0.05);
+    };
+    const j = 0.9 + Math.random() * 0.2;
+    // 吐く「はぁ」→ 吸う「ひっ」
+    part(t0, (0.3 - k * 0.12) * j, 0.16 + k * 0.34, 820 + k * 200, 1300 + k * 250, k > 0.35 ? 0.04 + (k - 0.35) * 0.18 : 0, 0.85);
+    part(t0 + (0.34 - k * 0.14) * j, (0.2 - k * 0.07) * j, 0.07 + k * 0.2, 1500 + k * 300, 2500, 0, 1.12);
+  }
+  const sfx = {
+    step() { noise(0.09, 0.32, 260, 'lowpass'); osc('sine', 70, 0.08, 0.18, 40); },
+    beat(v) { osc('sine', 58, 0.13, 0.5 * v, 38); osc('sine', 52, 0.12, 0.35 * v, 34, 0.17); },
+    sting() { [61, 65, 92, 138, 185, 277].forEach((f, i) => osc(i % 2 ? 'sawtooth' : 'square', f, 1.4, 0.07, f * 0.94)); noise(0.9, 0.5, 2400, 'bandpass', 0, 600, 0.8); osc('sine', 36, 1.2, 0.5, 28); },
+    // 大岩が地面を打つ低い音(実録の地鳴りが読めないときの代わり)。v=大きさ, pan=左右
+    nStep(v, pan) {
+      if (!actx || v <= 0.02) return;
+      const t = actx.currentTime;
+      let dest = master;
+      if (actx.createStereoPanner) { const p = actx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(master); dest = p; }
+      const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+      s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = 160 + Math.random() * 60; f.Q.value = 0.8;
+      env(g, t, 0.01, 0.9 * v, 0.25);
+      s.connect(f).connect(g).connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + 0.3);
+      osc('sine', 42 + Math.random() * 8, 0.3, 0.6 * v, 30, 0, dest);
+    },
+    // 女の金切り声(のこぎり波を声の響きの帯域に通し、震わせる)
+    shriek(len = 1.2, v = 1) {
+      if (!actx) return;
+      const t = actx.currentTime, out = actx.createGain();
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.32 * v, t + 0.05);
+      out.gain.setValueAtTime(0.32 * v, t + len * 0.6); out.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      const f1 = actx.createBiquadFilter(), f2 = actx.createBiquadFilter(), mix = actx.createGain();
+      f1.type = 'bandpass'; f1.frequency.value = 1150; f1.Q.value = 2.5; f2.type = 'bandpass'; f2.frequency.value = 2900; f2.Q.value = 3.5;
+      mix.gain.value = 1; f1.connect(mix); f2.connect(mix); mix.connect(out); out.connect(master);
+      const lfo = actx.createOscillator(), lg = actx.createGain(); lfo.frequency.value = 7 + Math.random() * 3; lg.gain.value = 28; lfo.connect(lg); lfo.start(t); lfo.stop(t + len + 0.1);
+      for (const det of [1, 1.006, 0.994]) {
+        const o = actx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.setValueAtTime(480 * det, t); o.frequency.exponentialRampToValueAtTime(940 * det, t + 0.18); o.frequency.exponentialRampToValueAtTime(780 * det, t + len);
+        lg.connect(o.frequency); o.connect(f1); o.connect(f2); o.start(t); o.stop(t + len + 0.05);
+      }
+      noise(len * 0.9, 0.35 * v, 3200, 'bandpass', 0, 2200, 1.5);   // 息のかすれ
+    },
+    // ドンッ:驚かす瞬間の衝撃音
+    impact() { osc('sine', 62, 1.1, 0.9, 28); osc('square', 110, 0.4, 0.08, 55); noise(0.5, 0.9, 1800, 'lowpass', 0, 120); [233, 277, 349, 415].forEach(f => osc('sawtooth', f, 0.9, 0.05, f * 0.97)); },
+    // 警告音「ビーッ」(高い音と低い音を交互に)
+    alarm(hi) {
+      const f = hi ? 960 : 740;
+      osc('square', f, 0.26, 0.11); osc('square', f * 1.5, 0.26, 0.04); osc('sawtooth', f / 4, 0.26, 0.08);
+    },
+    scream() { [520, 740, 1110, 1480].forEach(f => osc('sawtooth', f, 0.85, 0.06, f * 0.6)); noise(0.8, 0.8, 3000, 'bandpass', 0, 900, 0.7); osc('sine', 44, 0.9, 0.7, 30); },
+    whoosh() { noise(0.35, 0.35, 500, 'bandpass', 0, 2600, 1.2); },
+    good() { osc('sine', 880, 0.25, 0.07); osc('sine', 1320, 0.3, 0.04, null, 0.04); },
+    tap() { osc('square', 210, 0.035, 0.05, 150); },
+    tick() { osc('sine', 1000, 0.07, 0.09); },
+    clank() { osc('square', 180, 0.12, 0.12, 90); noise(0.18, 0.4, 1500, 'bandpass', 0, 500, 2); },
+    bang() { osc('sine', 60, 0.4, 0.8, 32); noise(0.3, 0.7, 900, 'lowpass', 0, 200); osc('square', 210, 0.25, 0.06, 140); },
+    ding() { osc('sine', 1047, 0.9, 0.12); osc('sine', 831, 1.0, 0.1, null, 0.35); },
+    rewind() { osc('sawtooth', 300, 1.2, 0.06, 2400); noise(1.2, 0.25, 4000, 'highpass'); },
+    door() { noise(0.6, 0.35, 300, 'lowpass', 0, 120); osc('sawtooth', 70, 0.6, 0.05, 50); },
+    swell() { [55, 58.3, 82.4].forEach(f => { if (!actx) return; const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.08, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.0); o.connect(g).connect(master); o.start(t); o.stop(t + 2.1); }); },
+  };
+  // ---------- 3D の準備(閉店後のショッピングモール) ----------
+  renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  const scene = new THREE.Scene();
+  const FOGC = 0x07040c;
+  scene.background = new THREE.Color(FOGC);
+  scene.fog = new THREE.FogExp2(FOGC, 0.045);
+  const loader = new THREE.TextureLoader();
+  // 写真や音の読み込みが終わったら知らせる
+  let pendingLoads = 0; const loadWaiters = [];
+  function whenLoaded(fn) { if (pendingLoads <= 0) fn(); else loadWaiters.push(fn); }
+  function loadDone() { if (--pendingLoads <= 0) while (loadWaiters.length) loadWaiters.shift()(); }
+  const camera = new THREE.PerspectiveCamera(72, W / H, 0.05, 140);
+  const hemi = new THREE.HemisphereLight(0x9a86c0, 0x140f1c, 0.38);
+  scene.add(hemi);
+  const nearLight = new THREE.PointLight(0xd8c8ff, 0.55, 6, 2);
+  scene.add(nearLight);
+  const faceLight = new THREE.PointLight(0xff40c0, 0, 3, 2);
+  scene.add(faceLight);
+
+  // 決まった乱数(毎回同じモールになる)
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function canvasTex(w, h, draw, srgb = true) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  }
+  // 写真が読めないときの代わり:色+ざらざら
+  function noiseTex(base, vary, seed) {
+    return canvasTex(128, 128, (g, w, h) => {
+      const r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1600; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${vary * r()})`; g.fillRect(r() * w, r() * h, 2, 2); }
+    });
+  }
+  function signTex(lines, fg, bg, w = 512, h = 128) {
+    return canvasTex(w, h, (g) => {
+      g.fillStyle = bg; g.fillRect(0, 0, w, h);
+      g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      lines.forEach(([t, x, y, s]) => { g.font = `bold ${s}px sans-serif`; g.shadowColor = fg; g.shadowBlur = 18; g.fillText(t, x, y); });
+    });
+  }
+  const T = {
+    floor: noiseTex('#8d8a92', 0.1, 1), ceil: noiseTex('#2a2830', 0.15, 2), shutter: noiseTex('#5a5c60', 0.2, 3),
+    screenwall: noiseTex('#101830', 0.3, 4), denki: noiseTex('#303848', 0.3, 5), fuku: noiseTex('#4a3840', 0.3, 6), outlet: noiseTex('#d8d4cc', 0.1, 7),
+  };
+  // ガチャガチャの正面(色とりどりのカプセル)
+  const texGacha = canvasTex(128, 256, (g, w, h) => {
+    const r = rng(41); g.fillStyle = '#e8e0f0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1a1424'; g.fillRect(10, 12, w - 20, 120);
+    for (let i = 0; i < 26; i++) { g.fillStyle = `hsl(${Math.floor(r() * 360)},80%,60%)`; g.beginPath(); g.arc(20 + r() * (w - 40), 30 + r() * 95, 9, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#d0287a'; g.fillRect(0, 140, w, 40);
+    g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText('GACHA', w / 2, 168);
+    g.fillStyle = '#333'; g.beginPath(); g.arc(w / 2, 214, 18, 0, Math.PI * 2); g.fill();
+  });
+  const texSale = signTex([['SALE  50% OFF', 256, 64, 62]], '#ff4fd8', '#140818');
+  const M = {
+    floor: new THREE.MeshStandardMaterial({ map: T.floor, roughness: 0.22, metalness: 0.15 }),
+    ceil: new THREE.MeshStandardMaterial({ map: T.ceil, roughness: 0.9, emissive: 0xffffff, emissiveMap: T.ceil, emissiveIntensity: 0.12 }),
+    shutter: new THREE.MeshStandardMaterial({ map: T.shutter, roughness: 0.6, metalness: 0.3, emissive: 0xffffff, emissiveMap: T.shutter, emissiveIntensity: 0.3 }),
+    denki: new THREE.MeshStandardMaterial({ map: T.denki, roughness: 0.5, emissive: 0xffffff, emissiveMap: T.denki, emissiveIntensity: 0.55 }),
+    fuku: new THREE.MeshStandardMaterial({ map: T.fuku, roughness: 0.7, emissive: 0xffffff, emissiveMap: T.fuku, emissiveIntensity: 0.45 }),
+    screenwall: new THREE.MeshStandardMaterial({ map: T.screenwall, roughness: 0.3, emissive: 0xffffff, emissiveMap: T.screenwall, emissiveIntensity: 0.9 }),
+    outlet: new THREE.MeshStandardMaterial({ map: T.outlet, roughness: 0.6, emissive: 0xffffff, emissiveMap: T.outlet, emissiveIntensity: 0.4 }),
+    gacha: new THREE.MeshStandardMaterial({ map: texGacha, roughness: 0.4, emissive: 0xffffff, emissiveMap: texGacha, emissiveIntensity: 0.6 }),
+    sale: new THREE.MeshStandardMaterial({ map: texSale, emissive: 0xffffff, emissiveMap: texSale, emissiveIntensity: 1.4 }),
+    pillar: new THREE.MeshStandardMaterial({ color: 0x3a3442, roughness: 0.5, metalness: 0.2 }),
+    wall: new THREE.MeshStandardMaterial({ color: 0x2c2834, roughness: 0.8 }),
+    lampOn: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf0e8ff, emissiveIntensity: 2.4 }),
+    lampOff: new THREE.MeshStandardMaterial({ color: 0x202020, roughness: 0.6 }),
+    pole: new THREE.MeshStandardMaterial({ color: 0x6d7174, roughness: 0.5, metalness: 0.6 }),
+    black: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.7 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0x9a9ea2, roughness: 0.35, metalness: 0.75 }),
+    red: new THREE.MeshStandardMaterial({ color: 0xb8231d, roughness: 0.5, metalness: 0.3 }),
+    cardboard: new THREE.MeshStandardMaterial({ color: 0xa8865a, roughness: 0.9 }),
+    neon: [0xff3fd0, 0x36e8ff, 0xb45cff, 0xfff04a].map(c => new THREE.MeshBasicMaterial({ color: c })),
+  };
+  function texRepeat(mat, rx, ry) { const m = mat.clone(); if (mat.map) { m.map = mat.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(rx, ry); if (mat.bumpMap) m.bumpMap = m.map; if (mat.emissiveMap) m.emissiveMap = m.map; } return m; }
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); return m; };
+  const cyl = (r, h, mat, x, y, z, seg = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat); m.position.set(x, y, z); return m; };
+  const DIR = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+  const yawOf = (dx, dz) => Math.atan2(-dx, -dz);
+  const faceYaw = (fx, fz) => Math.atan2(fx, fz);   // 板(PlaneGeometry)の表をこの向きに向ける
+
+  // ---------- 明かり(近いものから順に、本物の光を置く) ----------
+  const lamps = [];
+  function addLamp(mesh, opt = {}) {
+    const L = { mesh, kind: opt.kind || 'on', mat: mesh.material, seed: Math.random() * 100, pos: new THREE.Vector3(), ready: false, mul: 1, power: opt.power || 8, dist: opt.dist || 9, color: opt.color || 0xe8e0ff, grp: opt.grp || null };
+    if (L.kind === 'flick') { L.mat = mesh.material.clone(); mesh.material = L.mat; }
+    lamps.push(L);
+    return L;
+  }
+
+  // ---------- コース(上から見た道順) ----------
+  // 入口の通路を北へ → 右へ曲がる → 左へ曲がって北へ → 突き当たりで分かれ道
+  // 左は家電売り場(画面だらけ)、右は服屋の奥 → 裏通路 → 突き当たりにコンセント
+  const COMMON = [[0, 0], [0, -70], [45, -70], [45, -160]];
+  const ROUTE = { L: [[30, -160]], R: [[58, -160], [58, -186]] };
+  const ROUTE_NAME = { L: '家電売り場へ', R: '服屋の奥へ' };
+  function makePath(pts) {
+    const segs = []; let total = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1], len = Math.hypot(bx - ax, bz - az);
+      segs.push({ ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, s0: total }); total += len;
+    }
+    return { segs, total };
+  }
+  const PATHS = { C: makePath(COMMON.concat(ROUTE.R)), L: makePath(COMMON.concat(ROUTE.L)), R: makePath(COMMON.concat(ROUTE.R)) };
+  function rawPos(P, s) {
+    let g = P.segs[0];
+    if (s > 0) for (const q of P.segs) { g = q; if (s <= q.s0 + q.len) break; }
+    const u = s - g.s0;
+    return { x: g.ax + g.dx * u, z: g.az + g.dz * u, dx: g.dx, dz: g.dz };
+  }
+  function pathPos(P, s) {   // 角を少し丸める
+    const a = rawPos(P, s - 1.3), b = rawPos(P, s), c = rawPos(P, s + 1.3);
+    return { x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3, dx: b.dx, dz: b.dz };
+  }
+  const SCREEN_S = 210.5;   // 家電売り場で、画面に見つめられる位置
+  const CABLE_S = 232;      // 裏通路で、ケーブルをたどる位置
+  const PLUG_S = 242.6;     // コンセントの前
+
+  // ---------- 部品 ----------
+  function plane(w, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); scene.add(m); return m; }
+  function ceilPlane(w, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); scene.add(m); return m; }
+  function vplane(w, h, mat, x, y, z, fx, fz) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.y = faceYaw(fx, fz); scene.add(m); return m; }
+  function ceilLamp(x, y, z, alongX, opt = {}) {
+    const m = box(alongX ? 1.6 : 0.3, 0.04, alongX ? 0.3 : 1.6, opt.kind === 'off' ? M.lampOff : M.lampOn, x, y - 0.03, z);
+    scene.add(m);
+    if (opt.kind !== 'off') addLamp(m, { power: opt.power || 7, dist: opt.dist || 9, kind: opt.kind, color: opt.color || 0xeee6ff, grp: opt.grp });
+    return m;
+  }
+
+  // ---------- モールの通路(左右にお店、天井に照明、ネオン) ----------
+  const HW = 3.2, CH = 4.0, SHOP = 7.1;   // 通路の半分の幅・天井の高さ・お店1軒の幅
+  // kinds: 並べるお店の種類(shutter=シャッター / denki=家電 / fuku=服)
+  function corridor(ax, az, bx, bz, trimA, trimB, seed, kinds) {
+    const r = rng(seed);
+    let dx = bx - ax, dz = bz - az; const Ln = Math.hypot(dx, dz); dx /= Ln; dz /= Ln;
+    const Lc = Ln - trimA - trimB;
+    const g = new THREE.Group();
+    g.position.set(ax + dx * (trimA + Lc / 2), 0, az + dz * (trimA + Lc / 2));
+    g.rotation.y = yawOf(dx, dz);   // 中では -z が進む方向、+x が右
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, Lc), texRepeat(M.floor, HW * 2 / 3, Lc / 3)); fl.rotation.x = -Math.PI / 2; g.add(fl);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, Lc), texRepeat(M.ceil, HW * 2 / 4, Lc / 4)); ce.rotation.x = Math.PI / 2; ce.position.y = CH; g.add(ce);
+    kinds = kinds || ['shutter', 'shutter', 'denki', 'fuku'];
+    for (const sd of [-1, 1]) {
+      for (let z = Lc / 2; z > -Lc / 2 + 0.3; z -= SHOP + 0.5) {
+        const w = Math.min(SHOP, z + Lc / 2);
+        const kind = kinds[Math.floor(r() * kinds.length)];
+        const mat = w < SHOP - 0.01 ? texRepeat(M[kind], w / SHOP, 1) : M[kind];
+        const shop = new THREE.Mesh(new THREE.PlaneGeometry(w, CH), mat);
+        shop.rotation.y = -sd * Math.PI / 2; shop.position.set(sd * HW, CH / 2, z - w / 2); g.add(shop);
+        if (w > 3) {   // お店の上のネオン管
+          const nm = M.neon[Math.floor(r() * M.neon.length)];
+          const tube = box(0.05, 0.05, w * 0.8, nm, sd * (HW - 0.06), CH - 0.28, z - w / 2); g.add(tube);
+        }
+        if (z - w - 0.25 > -Lc / 2) g.add(box(0.5, CH, 0.5, M.pillar, sd * HW, CH / 2, z - w - 0.25));   // 柱
+      }
+    }
+    // 天井の照明(真ん中に一列。ところどころ消えている・ちらつく)
+    for (let z = Lc / 2 - 3; z > -Lc / 2 + 1; z -= 6) {
+      const k = r(), kind = k < 0.15 ? 'off' : k < 0.33 ? 'flick' : 'on';
+      const m = box(0.3, 0.04, 1.6, kind === 'off' ? M.lampOff : M.lampOn, 0, CH - 0.03, z); g.add(m);
+      if (kind !== 'off') addLamp(m, { power: 7, dist: 9, kind, color: r() < 0.3 ? 0xffc8f0 : 0xeee6ff });
+    }
+    scene.add(g);
+  }
+  // 交差点(角):open にない方向はシャッターでふさぐ
+  function junction(x, z, open, wallKind = 'shutter') {
+    plane(HW * 2, HW * 2, texRepeat(M.floor, HW * 2 / 3, HW * 2 / 3), x, 0, z);
+    ceilPlane(HW * 2, HW * 2, texRepeat(M.ceil, HW * 2 / 4, HW * 2 / 4), x, CH, z);
+    for (const k of ['N', 'S', 'E', 'W']) {
+      if (open.includes(k)) continue;
+      const [dx, dz] = DIR[k];
+      vplane(HW * 2, CH, texRepeat(M[wallKind], HW * 2 / SHOP, 1), x + dx * HW, CH / 2, z + dz * HW, -dx, -dz);
+    }
+    ceilLamp(x, CH, z, false, { power: 8, dist: 10 });
+  }
+  corridor(0, 16, 0, -70, 0, HW, 11);
+  vplane(HW * 2, CH, texRepeat(M.shutter, HW * 2 / SHOP, 1), 0, CH / 2, 16, 0, -1);   // スタートの後ろ(閉まったシャッター)
+  junction(0, -70, ['S', 'E']);
+  corridor(0, -70, 45, -70, HW, HW, 12);
+  junction(45, -70, ['W', 'N']);
+  corridor(45, -70, 45, -160, HW, HW, 13, ['shutter', 'denki', 'fuku', 'fuku']);
+  junction(45, -160, ['S', 'W', 'E']);
+  // 分かれ道の正面:案内板(左 家電 / 右 服)
+  {
+    const tx = signTex([['← 家電', 128, 64, 50], ['服 →', 384, 64, 50]], '#e8f4ff', '#121020');
+    vplane(3.2, 0.8, new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 1.0 }), 45, 2.9, -163.15, 0, 1);
+  }
+  // 左:家電売り場(突き当たりは、テレビが並ぶ壁)
+  corridor(45, -160, 27, -160, HW, 0, 14, ['denki']);
+  const screenMat = M.screenwall.clone();
+  vplane(HW * 2, CH, screenMat, 27, CH / 2, -160, 1, 0);
+  // 右:服屋の奥 → 裏通路(突き当たりにコンセント)
+  corridor(45, -160, 58, -160, HW, HW, 15, ['fuku']);
+  junction(58, -160, ['W', 'N'], 'fuku');
+  corridor(58, -160, 58, -190, HW, 0, 16, ['shutter']);
+  vplane(HW * 2, CH, M.wall, 58, CH / 2, -190, 0, 1);
+  const outletM = vplane(2.6, 2.6, M.outlet, 58, 1.3, -189.97, 0, 1);
+  // 床をはう太いケーブル(ゲーム機 → コンセント)
+  {
+    const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(new THREE.Vector3(58 + Math.sin(u * 9) * 1.1 * (1 - u), 0.05, -168 - u * 21.6)); }
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.05, 6), M.black); scene.add(tube);
+  }
+
+  // ---------- 障害物(おもちゃの山・SALE の看板・ガチャ・カート・段ボール) ----------
+  function place(obj, route, s, lat = 0, yawAdd = 0) {
+    const p = rawPos(PATHS[route], s);
+    obj.position.set(p.x + -p.dz * lat, obj.position.y, p.z + p.dx * lat);
+    obj.rotation.y = yawOf(p.dx, p.dz) + yawAdd;
+    scene.add(obj);
+    return obj;
+  }
+  const texToys = canvasTex(64, 32, (g, w, h) => { const r = rng(5); for (let i = 0; i < 14; i++) { g.fillStyle = `hsl(${Math.floor(r() * 360)},70%,55%)`; g.fillRect(r() * 56, 10 + r() * 18, 8, 8); } });
+  const toysMat = new THREE.MeshStandardMaterial({ map: texToys, transparent: true, alphaTest: 0.35, roughness: 0.6, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: texToys, emissiveIntensity: 0.25 });
+  function toys() {   // 跳び越える:おもちゃの山
+    const g = new THREE.Group();
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.94), toysMat); p.position.y = 0.46; g.add(p);
+    const p2 = p.clone(); p2.position.set(-0.4, 0.42, 0.35); p2.scale.set(0.85, 0.9, 1); g.add(p2);
+    return g;
+  }
+  function saleSign() {   // しゃがんでくぐる:吊り下がった SALE の看板
+    const g = new THREE.Group();
+    g.add(box(5.8, 0.5, 0.08, [M.black, M.black, M.black, M.black, M.sale, M.sale], 0, 1.5, 0));
+    for (const sx of [-2.6, 2.6]) g.add(cyl(0.015, CH - 1.75, M.steel, sx, (CH + 1.75) / 2, 0, 5));
+    return g;
+  }
+  function gacha() {   // ガチャガチャの台
+    const g = new THREE.Group();
+    for (const x of [-0.5, 0.5]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.7), [M.pillar, M.pillar, M.pillar, M.pillar, M.gacha, M.pillar]); m.position.set(x, 0.85, 0); g.add(m); }
+    return g;
+  }
+  function cart() {   // ショッピングカート
+    const g = new THREE.Group();
+    g.add(box(1.1, 0.05, 0.75, M.steel, 0, 0.45, 0));
+    for (const [x, z] of [[-0.55, 0], [0.55, 0]]) g.add(box(0.03, 0.55, 0.75, M.steel, x, 0.72, z));
+    g.add(box(1.1, 0.55, 0.03, M.steel, 0, 0.72, -0.37)); g.add(box(1.1, 0.55, 0.03, M.steel, 0, 0.72, 0.37));
+    g.add(box(1.1, 0.04, 0.04, M.red, 0, 1.05, 0.42));
+    for (const x of [-0.45, 0.45]) for (const z of [-0.3, 0.3]) g.add(cyl(0.06, 0.04, M.black, x, 0.06, z));
+    g.add(box(0.5, 0.35, 0.5, M.cardboard, 0.1, 0.65, 0));
+    return g;
+  }
+  function cartons() {   // 積まれた段ボール
+    const g = new THREE.Group();
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) g.add(box(0.62, 0.42, 0.5, M.cardboard, -0.35 + i * 0.68, 0.21 + j * 0.43, (j % 2) * 0.06));
+    return g;
+  }
+  const SIDE_MAKE = [gacha, cart, cartons];
+  let sideN = 0;
+  function placeObstacle(route, e) {
+    if (e.type === 'up') place(toys(), route, e.s, (e.s % 2 ? 0.2 : -0.2));
+    if (e.type === 'down') place(saleSign(), route, e.s, 0, 0.02);
+    if (e.type === 'left' || e.type === 'right') {
+      const o = SIDE_MAKE[sideN++ % SIDE_MAKE.length]();
+      o.scale.setScalar(1.3);
+      place(o, route, e.s, (e.type === 'left' ? 1 : -1) * 0.8, (sideN % 2 ? 0.3 : -0.25));   // 左によけるなら障害物は右側
+    }
+  }
+
+  // ---------- 追ってくる子ども(全身の写真を、いつもこちらを向く板にして立たせる) ----------
+  const NH = 1.32;   // 背の高さ(m)
+  const nurseFallback = canvasTex(128, 256, (g, w, h) => {   // 写真が読めないときの影
+    g.fillStyle = '#2a2430'; g.fillRect(w * 0.28, h * 0.25, w * 0.44, h * 0.38);
+    g.fillStyle = '#111'; g.fillRect(w * 0.33, h * 0.6, w * 0.34, h * 0.38);
+    g.fillStyle = '#2a2430'; g.beginPath(); g.ellipse(w / 2, h * 0.15, w * 0.2, h * 0.12, 0, 0, Math.PI * 2); g.fill();
+    for (const sx of [-1, 1]) { g.fillStyle = '#ff60e0'; g.beginPath(); g.arc(w / 2 + sx * 12, h * 0.15, 8, 0, Math.PI * 2); g.fill(); }
+  });
+  function buildNurse() {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ map: nurseFallback, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.95, emissive: 0xffffff, emissiveMap: nurseFallback, emissiveIntensity: 0.16 });
+    const sprite = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    sprite.scale.set(NH * 0.35, NH, 1); sprite.position.y = NH / 2;
+    const pivot = new THREE.Group(); pivot.add(sprite); root.add(pivot);
+    const sh = canvasTex(128, 64, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01; root.add(shadow);
+    root.userData = { sprite, pivot, mat, shadow };
+    root.visible = false;
+    scene.add(root);
+    return root;
+  }
+  const nurse = buildNurse();
+  // 子どもだけをうっすら照らす光(虹色の目の光)
+  const nurseLight = new THREE.PointLight(0xffb0f0, 2.0, 4.5, 2);
+  scene.add(nurseLight);
+  const NU = { mode: 'stand', phase: 0, s: -10.4, lat: 0, route: 'C', twitch: 0, glitch: 0, tilt: 0, jy: 0, y: 0, flip: false, freeze: false };
+  // 走るコマ(Higgsfield の動画から30コマを切り出して1枚に並べた画像)
+  const RUN = { file: 'dopa_run.png', cols: 6, rows: 5, n: 30, fps: 30, aspect: 0.434, h: 1.0 };
+  let runTex = null, standMap = null;
+  loader.load('tex/' + RUN.file, tx => {
+    tx.colorSpace = THREE.SRGBColorSpace; tx.repeat.set(1 / RUN.cols, 1 / RUN.rows); tx.anisotropy = 4;
+    runTex = tx;
+  }, undefined, () => {});
+  let nurseAspect = 0.353;
+  function poseNurse(dt, t) {
+    const { sprite, pivot, mat } = nurse.userData;
+    const m = NU.mode, walk = m === 'walk';
+    const run = m === 'run' || m === 'lunge';
+    const film = run && runTex;   // 本物の走る動き
+    if (film && mat.map !== runTex) { standMap = mat.map; mat.map = runTex; mat.emissiveMap = runTex; }
+    if (!film && standMap && mat.map === runTex) { mat.map = standMap; mat.emissiveMap = standMap; }
+    if (film && !NU.freeze) {
+      NU.frame = (NU.frame || 0) + dt * RUN.fps * (m === 'lunge' ? 1.35 : 1.1);
+      const f = Math.floor(NU.frame) % RUN.n;
+      runTex.offset.set((f % RUN.cols) / RUN.cols, 1 - (Math.floor(f / RUN.cols) + 1) / RUN.rows);
+    }
+    if (NU.freeze) dt = 0;
+    NU.phase += dt * (run ? 12 : walk ? 5 : 0);
+    const hh = film ? NH * RUN.h : NH;
+    sprite.scale.y = hh;
+    sprite.position.y = hh / 2 + NU.jy + (run && !film ? Math.abs(Math.sin(NU.phase)) * 0.08 : walk ? Math.abs(Math.sin(NU.phase)) * 0.03 : film ? 0 : Math.sin(t * 1.7) * 0.004 * (NU.freeze ? 0 : 1));
+    sprite.position.x = run && !film ? Math.sin(NU.phase * 0.5) * 0.06 : 0;
+    // ときどきコマ飛びのように「ずれる」。のぞきこむときは首をかしげる
+    NU.twitch -= dt;
+    if (NU.twitch < 0) { NU.twitch = (run ? 0.25 : 0.5) + Math.random() * (run ? 0.6 : 1.6); NU.glitch = 0.06 + Math.random() * 0.06; NU.gx = (Math.random() - 0.5) * 0.3; NU.gr = (Math.random() - 0.5) * 0.3; }
+    NU.glitch -= dt;
+    const gl = NU.glitch > 0 && !NU.freeze;
+    if (gl) sprite.position.x += NU.gx;
+    const targetTilt = m === 'peek' ? 0.24 : m === 'stand' ? 0.1 : 0;
+    NU.tilt += (targetTilt - NU.tilt) * Math.min(1, dt * 2);
+    pivot.rotation.z = NU.tilt + (run ? Math.sin(NU.phase * 0.5) * 0.04 : 0) + (gl ? NU.gr : 0) + (NU.flip ? Math.PI : 0);
+    sprite.scale.x = hh * (film ? RUN.aspect : nurseAspect) * (gl ? 1.08 : 1);
+  }
+
+  // ---------- 実写素材(Higgsfield で作った写真)を読み込む。読めなければ手描きのまま ----------
+  function photo(name, targets, after) {
+    targets = [].concat(targets);
+    pendingLoads++;
+    loader.load('tex/' + name, tx => {
+      loadDone();
+      tx.colorSpace = targets[0].colorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+      const swap = m => {
+        if (!m) return;
+        for (const k of ['map', 'bumpMap', 'emissiveMap']) {
+          const o = m[k];
+          if (o && targets.some(tg => tg.source === o.source)) { const n = tx.clone(); n.repeat.copy(o.repeat); n.offset.copy(o.offset); n.needsUpdate = true; m[k] = n; m.needsUpdate = true; }
+        }
+      };
+      scene.traverse(o => { if (o.material) [].concat(o.material).forEach(swap); });
+      Object.values(M).forEach(swap);
+      swap(screenMat);
+      if (after) after(tx.image, tx);
+    }, undefined, () => loadDone());
+  }
+  for (const n of ['floor', 'ceil', 'shutter', 'screenwall', 'denki', 'fuku', 'outlet']) photo(n + '.jpg', T[n]);
+  photo('toys.png', texToys);
+  photo('dopa.png', nurseFallback, img => { nurseAspect = img.width / img.height; });
+  // 家電売り場の画面に映る顔(罠)
+  let faceTex = null;
+  loader.load('tex/face.jpg', tx => { tx.colorSpace = THREE.SRGBColorSpace; faceTex = tx; }, undefined, () => {});
+  const faceImg = new Image(); faceImg.src = 'tex/face.jpg';
+  const leapImg = new Image(); leapImg.src = 'tex/leap.png';
+  const consoleImg = new Image(); consoleImg.src = 'tex/console.png';
+  // ---------- 遊びの流れ(イベント) ----------
+  // s = コース上の距離(m)。障害物は s の位置にあり、手前 PRE m で合図が出る
+  // 第五夜は解禁ステージ:帯がいちばんせまく、障害物が 4.5m おきに続く。「目」を見ると操作が逆になる
+  const Z1 = [3.4, 1.7], Z2 = [3.2, 1.75], Z3 = [3.0, 1.8], TZ = [4.2, 1.1];
+  // ゲームを投げる:縮む輪が金色の輪に重なった瞬間にタップ(2回)。2回目の投げはもっと速い
+  const THROW = { n: 2, R0: 120, R: 34, band: [20, 50], t0: 1.3, gap: 0.5 };
+  // ケーブルをたどる:画面の線を、指でなぞる(離したら・外れたら終わり)
+  const CABLE = { time: 3.6, tol: 34, wait: 0.7 };
+  const PLUG = { n: 34, time: 3.6 };
+  const EVENTS = {
+    C: [
+      { type: 'mash', s: 0.2, dur: 3.0, title: '逃げろ', glance: true },
+      { type: 'up', s: 13, title: '跳べ', zone: Z1 },
+      { type: 'left', s: 17.5, title: 'よけろ', zone: Z1 },
+      { type: 'down', s: 22, title: 'しゃがめ', zone: Z1 },
+      { type: 'right', s: 26.5, title: 'よけろ', zone: Z1 },
+      { type: 'up', s: 31, title: '跳べ', zone: Z2 },
+      { type: 'down', s: 35.5, title: 'しゃがめ', zone: Z2 },
+      { type: 'left', s: 40, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 44.5, title: '跳べ', zone: Z2 },
+      { type: 'right', s: 49, title: 'よけろ', zone: Z2 },
+      { type: 'down', s: 53.5, title: 'しゃがめ', zone: Z2 },
+      { type: 'left', s: 58, title: 'よけろ', zone: Z2 },
+      { type: 'turn', dir: 'right', s: 70, title: '右へ曲がれ', zone: TZ },
+      { type: 'throw', s: 74, title: 'ゲームを、投げろ', dur: 0.85 },
+      { type: 'mash', s: 74.5, dur: 1.0, title: '走れ' },
+      { type: 'hypno', s: 84.5, title: '目を、見るな' },
+      { type: 'down', s: 91, title: 'しゃがめ', zone: Z2 },
+      { type: 'left', s: 95.5, title: 'よけろ', zone: Z2 },
+      { type: 'up', s: 100, title: '跳べ', zone: Z2 },
+      { type: 'right', s: 104.5, title: 'よけろ', zone: Z2 },
+      { type: 'unhypno', s: 106, title: '' },
+      { type: 'turn', dir: 'left', s: 115, title: '左へ曲がれ', zone: TZ },
+      { type: 'right', s: 122, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 126.5, title: 'しゃがめ', zone: Z3 },
+      { type: 'up', s: 131, title: '跳べ', zone: Z3 },
+      { type: 'left', s: 135.5, title: 'よけろ', zone: Z3 },
+      { type: 'throw', s: 140, title: 'ゲームを、投げろ', dur: 0.7 },
+      { type: 'mash', s: 140.5, dur: 1.0, title: '走れ' },
+      { type: 'up', s: 156, title: '跳べ', zone: Z3 },
+      { type: 'right', s: 160.5, title: 'よけろ', zone: Z3 },
+      { type: 'down', s: 165, title: 'しゃがめ', zone: Z3 },
+      { type: 'hypno', s: 167.5, title: '目を、見るな' },
+      { type: 'left', s: 173, title: 'よけろ', zone: Z3 },
+      { type: 'up', s: 177.5, title: '跳べ', zone: Z3 },
+      { type: 'right', s: 182, title: 'よけろ', zone: Z3 },
+      { type: 'unhypno', s: 184, title: '' },
+      { type: 'mash', s: 184.5, dur: 1.0, title: 'モールの奥へ、走れ', glance: true },
+      { type: 'down', s: 191.5, title: 'しゃがめ', zone: Z3 },
+      { type: 'choice', s: 196, title: 'どっちに逃げる' },
+    ],
+    L: [   // 家電売り場:画面が、全部こっちを見る(罠)
+      { type: 'screen', s: SCREEN_S, title: '' },
+    ],
+    R: [   // 服屋の奥 → 裏通路 → ケーブルをたどって、電源を抜く
+      { type: 'mash', s: 205.5, dur: 1.0, title: '走れ' },
+      { type: 'turn', dir: 'left', s: 218, title: '左へ曲がれ', zone: TZ },
+      { type: 'up', s: 223.5, title: '跳べ', zone: Z3 },
+      { type: 'down', s: 228, title: 'しゃがめ', zone: Z3 },
+      { type: 'cable', s: CABLE_S, title: 'ケーブルを、たどれ' },
+      { type: 'plug', s: CABLE_S, title: '電源を、抜け' },
+    ],
+  };
+  // 「目を、見るな」から「unhypno」までの障害物は、操作が逆になる
+  for (const r of ['C', 'L', 'R']) { let rv = false; for (const e of EVENTS[r]) { if (e.type === 'hypno') rv = true; if (e.type === 'unhypno') rv = false; if (rv && ['up', 'down', 'left', 'right'].includes(e.type)) e.rev = true; } }
+  for (const r of ['C', 'L', 'R']) for (const e of EVENTS[r]) if (['up', 'down', 'left', 'right'].includes(e.type)) placeObstacle(r, e);
+  const OBST = { up: 1, down: 1, left: 1, right: 1, turn: 1 };
+  const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const need = e => e.type === 'turn' ? e.dir : e.rev ? OPP[e.type] : e.type;   // 求める指の向き
+  const PRE = { up: 8, down: 8, left: 8, right: 8, turn: 8 };   // 合図が出る距離(m)。スローにはしない
+  const HINT = { up: '指を上へ', down: '指を下へ', left: '指を左へ', right: '指を右へ' };
+  const DEATH_MSG = {
+    mash: '追いつかれた。', up: 'つまずいた。', down: '頭を打った。', left: 'ぶつかった。', right: 'ぶつかった。', early: '早すぎた。', wrong: '逆に動いた。', turn: '壁に激突した。',
+    hypno: '目を、見てしまった。', throw: '飛びつかれた。', screen: '画面に、吸い込まれた。', cable: 'ケーブルを、見失った。', plug: '電源が、抜けなかった。',
+  };
+  const NOCHASE = ['throw', 'screen', 'cable', 'plug', 'choice'];
+
+  let state = 'title', stateT = 0;
+  let s = 0, v = 0, timeScale = 1, route = null, path = PATHS.C;
+  let evs = [], cur = null;
+  let yaw = Math.PI, look = Math.PI, lookSpeed = 6, lat = 0, camY = 0, shake = 0, camRoll = 0;
+  let pts = 0, deaths = 0, runTime = 0;
+  let popup = null, banner = null, sub = null, deadEv = null, deadWhy = null, flash = 0, leap = null, toss = null;
+  let hypno = false, hypnoK = 0, hypnoFlash = 0, lightsOut = 0;
+  const TAP_ADD = 0.1;
+  const PRE_T = 3.6;
+  let riding = false, introFlick = false;
+  const tapTimes = [];
+  let tapRate = 0, tapClock = 0;
+  let extraY = 0;
+  let paceLvl = 0, breathT = 0, pitch = 0, alarmCyc = -1, alarmReal = false;
+  const ALARM_T = 0.42;   // 警告の点滅・警告音の間隔(秒)
+  let stepPhase = 0, beatT = 0, danger = 0, gauge = 1, result = null, auto = false, newBest = false;
+  const inp = { key: false };
+  const ptrs = new Map();   // 触れている指(複数):id → { x0, y0, x, y, swiped }
+  // 字幕(子どもの声・心の声)。text, t, dur, voice=子どもの声なら『』で出す
+  function say(text, dur = 2.0, voice = false) { sub = { text, t: 0, dur, voice }; }
+
+  function resetRun() {
+    s = 0; v = 0; timeScale = 1; route = null; path = PATHS.C;
+    evs = EVENTS.C.map(e => ({ ...e, st: 'wait' })); cur = null;
+    gauge = 1; paceLvl = 0; pitch = 0; revived = false; tapTimes.length = 0; tapRate = 0; tapClock = 0; alarmCyc = -1; alarmReal = false;
+    lat = 0; camY = 0; camRoll = 0; pts = 0; deaths = 0; runTime = 0; extraY = 0;
+    popup = null; banner = null; sub = null; result = null; newBest = false; riding = false; introFlick = false; leap = null; toss = null;
+    hypno = false; hypnoK = 0; hypnoFlash = 0; lightsOut = 0;
+    NU.mode = 'stand'; NU.s = -10.4; NU.lat = 0; NU.route = 'C'; NU.jy = 0; NU.flip = false; NU.y = 0; NU.freeze = false; nurse.visible = true;
+    setScreenFace(false);
+  }
+  // 家電売り場の壁の画面:ふつうの映像 ⇔ 顔
+  let screenOrig = null;
+  function setScreenFace(on) {
+    let m = null;
+    if (on && faceTex && screenMat.map !== faceTex) { screenOrig = screenMat.map; m = faceTex; }
+    if (!on && screenMat.map === faceTex && screenOrig) m = screenOrig;
+    if (m) { screenMat.map = m; screenMat.emissiveMap = m; screenMat.needsUpdate = true; }
+  }
+  function setState(st) {
+    state = st; stateT = 0; resultUi.hidden = st !== 'result' && st !== 'over';
+    if (st === 'intro' || st === 'run') cg.start(); else if (st === 'dead' || st === 'over' || st === 'result' || st === 'title') cg.stop();
+    reviveBtn.hidden = !(st === 'over' && canRevive());
+    ytBtn.hidden = !(YT_URL && PLATFORM === 'web' && (st === 'over' || st === 'result'));
+    placeUi();
+  }
+
+  function succeed(e) {
+    e.st = 'ok'; cur = null; timeScale = 1;
+    if (OBST[e.type]) { sfx.whoosh(); e.actS = s; }
+  }
+  // 間を空けずに、次の場面へつなげる
+  function chain(e) { succeed(e); const n = evs.find(q => q.st === 'wait'); if (n) startEvent(n); }
+  function die(e, why) {
+    if (state !== 'run') return;
+    deadEv = e; deadWhy = why || e.why || e.type; deaths++;
+    cur = null; timeScale = 1; riding = false;
+    setState('dead');
+    // 笑い声 + 衝撃音(読めなければ合成音)
+    if (!(playBuf('giggle', { vol: 1.5, offset: 0.2, dur: 2.4, rate: 1.0 }) && playBuf('impact', { vol: 1.1 }))) { sfx.impact(); sfx.scream(); }
+    shake = 1; flash = 1;
+  }
+  // ---------- CrazyGames SDK(CrazyGames 版のときだけ動く。それ以外では何もしない) ----------
+  const ADS_ENABLED = false;   // ベーシック公開では広告が出ないので false。フル公開に選ばれたら true にする
+  const CG = { sdk: null, playing: false, adsOk: ADS_ENABLED || /[?&]ads\b/.test(location.search) };
+  let adBusy = false, revived = false;
+  async function cgInit() {
+    if (PLATFORM !== 'crazygames' || !window.CrazyGames || !window.CrazyGames.SDK) return;
+    try {
+      const sdk = window.CrazyGames.SDK;
+      await sdk.init();
+      if (sdk.environment === 'disabled') return;
+      CG.sdk = sdk;
+      try { sdk.game.loadingStart(); } catch (e) {}
+      const si = sdk.user && sdk.user.systemInfo;
+      if (si && si.locale && !/[?&]lang=/.test(location.search)) { setLang(si.locale); setMute(muted); }
+      const apply = st => { sdkMuted = !!(st && st.muteAudio); if (actx) applyMute(); };
+      apply(sdk.game.settings);
+      sdk.game.addSettingsChangeListener(apply);
+      if (state === 'intro' || state === 'run') cg.start();
+      whenLoaded(() => { try { sdk.game.loadingStop(); } catch (e) {} });
+    } catch (e) { CG.sdk = null; }
+  }
+  const cg = {
+    start() { if (CG.sdk && !CG.playing) { CG.playing = true; try { CG.sdk.game.gameplayStart(); } catch (e) {} } },
+    stop() { if (CG.sdk && CG.playing) { CG.playing = false; try { CG.sdk.game.gameplayStop(); } catch (e) {} } },
+    // 広告:始まったら音を消し、終わったら戻す。出せなかったら false
+    ad(type) {
+      return new Promise(res => {
+        if (!CG.sdk) return res(false);
+        try {
+          CG.sdk.ad.requestAd(type, {
+            adStarted: () => { adMuted = true; applyMute(); },
+            adFinished: () => { adMuted = false; applyMute(); res(true); },
+            adError: () => { adMuted = false; applyMute(); res(false); },
+          });
+        } catch (e) { res(false); }
+      });
+    },
+  };
+  // つかまった/クリアした区切りで途中広告を頼む(出すかどうか・間隔は CrazyGames 側が決める)
+  async function midgameAd() {
+    if (!CG.sdk) return;
+    adBusy = true; againBtn.disabled = true;
+    await cg.ad('midgame');
+    adBusy = false; againBtn.disabled = false;
+  }
+  // 広告を見て1回だけ、つかまった少し手前から再開できる(最後の操作・鍵・振りほどきは対象外)
+  function canRevive() { return !!(CG.adsOk && CG.sdk && !revived && result && result.over && deadEv && !['screen', 'cable', 'plug'].includes(deadEv.type)); }
+  function revive() {
+    const e = deadEv, idx = evs.indexOf(e);
+    let cp = s - 3;
+    if (idx >= 0) {
+      cp = e.type === 'mash' ? s - 2 : e.s - (PRE[e.type] || 0) - 4;
+      for (let i = 0; i < idx; i++) if (evs[i].st === 'ok' && evs[i].type !== 'choice' && evs[i].type !== 'mash') cp = Math.max(cp, evs[i].s + 5);
+      for (let i = idx; i < evs.length; i++) { const q = evs[i]; q.st = 'wait'; delete q.early; delete q.actS; delete q.why; }
+    }
+    // 「目を、見るな」の途中で倒れたら、逆のまま再開
+    hypno = false; for (const q of evs) { if (q.st !== 'ok') continue; if (q.type === 'hypno') hypno = true; if (q.type === 'unhypno') hypno = false; }
+    leap = null; toss = null; warp = 0;
+    s = Math.max(0, Math.min(cp, s)); v = 3; gauge = 1; tapTimes.length = 0; tapClock = 0;
+    cur = null; lat = 0; look = 0; pitch = 0; result = null; extraY = 0; camRoll = 0;
+    NU.mode = 'run'; NU.route = route || 'C'; NU.flip = false; NU.jy = 0; nurse.visible = true;
+    banner = { text: 'ここから再開', t: 0 };
+    setState('run');
+  }
+
+  function startEvent(e) {
+    cur = e; e.st = 'active'; e.t = 0;
+    if (e.type === 'choice') { e.pick = null; e.tick = 3; sfx.tick(); }
+    if (e.type === 'throw') { e.ring = 0; e.ringT = THROW.t0; e.said = false; e.cued = false; }
+    if (e.type === 'hypno') {   // 虹色の目を見てしまった:ここから操作が逆になる
+      hypno = true; hypnoFlash = 1; shake = 0.6;
+      if (!playBuf('glitch', { vol: 1.2 })) sfx.rewind();
+      playBuf('giggle', { vol: 0.8, offset: 0.4, dur: 1.4 });
+      banner = { text: '目を、見るな', t: 0 }; say('……操作が、逆になる', 2.0);
+      succeed(e); return;
+    }
+    if (e.type === 'unhypno') { hypno = false; flash = 0.3; sfx.good(); banner = { text: '元に戻った', t: 0 }; succeed(e); return; }
+    if (e.type === 'screen') { e.stage = 0; }
+    if (e.type === 'cable') { e.prog = 0; e.on = false; e.go = false; e.ptr = null; }
+    if (e.type === 'plug') { e.taps = 0; e.go = false; e.prog = 0; e.s0 = s; }
+  }
+
+  // ゲームを投げる:縮む輪
+  function throwRing(e) {
+    if (!e || e.type !== 'throw' || e.ring >= THROW.n || e.t < e.ringT) return null;
+    const u = (e.t - e.ringT) / e.dur;
+    return { u, r: THROW.R0 * (1 - u) };
+  }
+  function throwTap() {
+    const e = cur, rg = throwRing(e);
+    if (!rg) return;
+    if (rg.r >= THROW.band[0] && rg.r <= THROW.band[1]) {
+      sfx.good(); sfx.whoosh(); shake = 0.5; flash = 0.2;
+      popup = { text: 'PERFECT', t: 0, color: C.gold };
+      toss = { t: 0 }; leap = null;
+      playBuf('giggle', { vol: 0.9, offset: 2.0, dur: 1.2, rate: 1.15 });
+      e.ring++; e.ringT = e.t + THROW.gap + 0.35;
+    } else die(e, 'throw');
+  }
+
+  // ケーブルの線(画面上)。u=0 が手もと、u=1 がコンセント
+  function cablePt(u) { return { x: W / 2 + Math.sin(u * Math.PI * 3.2 + 0.4) * 112 * (1 - u * 0.35), y: 560 - u * 400 }; }
+  function cableMove(x, y) {
+    const e = cur;
+    if (!e || e.type !== 'cable' || !e.go) return;
+    if (!e.on) {   // 手もと(線のはじまり)に指を置く
+      const p0 = cablePt(0);
+      if (Math.hypot(x - p0.x, y - p0.y) < CABLE.tol * 1.6) { e.on = true; sfx.tick(); }
+      return;
+    }
+    // 今いるところから少し先までで、指にいちばん近い点をさがす
+    let bu = e.prog, bd = 1e9;
+    for (let u = Math.max(0, e.prog - 0.04); u <= Math.min(1, e.prog + 0.09); u += 0.004) { const p = cablePt(u), d = Math.hypot(x - p.x, y - p.y); if (d < bd) { bd = d; bu = u; } }
+    if (bd > CABLE.tol) { die(e, 'cable'); return; }
+    if (bu > e.prog) e.prog = bu;
+    if (e.prog >= 0.985) { sfx.good(); flash = 0.25; chain(e); }
+  }
+
+  // 入力(タップ・スワイプ・なぞる。指は何本でも)
+  function press(x, y) {
+    audio();
+    if (state === 'title') { resetRun(); setState('intro'); return; }
+    if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
+    if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 走っている間はいつも連打(速く叩くほど速く走る)
+    if (state !== 'run' || !cur) return;
+    if (cur.type === 'choice' && !cur.pick && cur.t > 0.1) { if (inBtn(CHOICE_BTN.L, x, y)) pick('L'); else if (inBtn(CHOICE_BTN.R, x, y)) pick('R'); }
+    if (cur.type === 'throw') throwTap();
+    if (cur.type === 'plug' && cur.go) { cur.taps++; sfx.tap(); }
+    if (cur.type === 'cable') cableMove(x, y);
+  }
+  const holding = () => ptrs.size > 0 || inp.key;
+  function release() {
+    if (holding()) return;
+    if (state === 'run' && cur && cur.type === 'cable' && cur.on) die(cur, 'cable');   // なぞっている途中で指を離した
+  }
+  function swipe(dir) {
+    if (state !== 'run' || !cur) return;
+    if (cur.type === 'choice') { if (!cur.pick && cur.t > 0.15 && (dir === 'left' || dir === 'right')) pick(dir === 'left' ? 'L' : 'R'); return; }
+    if (!OBST[cur.type]) return;
+    // 障害物までの距離が「今」の帯に入っているときだけ成功。早すぎ・逆方向は失敗
+    const d = cur.s - s, [far] = cur.zone;
+    if (dir !== need(cur)) { cur.st = 'fail'; cur.why = cur.rev ? 'hypno' : 'wrong'; cur = null; }
+    else if (d > far) { cur.st = 'fail'; cur.why = 'early'; cur.early = s; cur = null; sfx.whoosh(); }
+    else succeed(cur);
+  }
+  // 分かれ道のボタン(画面上の位置)
+  const CHOICE_BTN = { L: { x: 16, y: 262, w: 150, h: 72 }, R: { x: W - 166, y: 262, w: 150, h: 72 } };
+  const inBtn = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+  function pick(k) { cur.pick = k; cur.pickT = cur.t; sfx.good(); }
+  const toLocal = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const [x, y] = toLocal(e);
+    ptrs.set(e.pointerId, { x0: x, y0: y, x, y, swiped: false });
+    try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    press(x, y);
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId);
+    if (!p) return;
+    const [x, y] = toLocal(e); p.x = x; p.y = y;
+    if (cur && cur.type === 'cable') { cableMove(x, y); return; }   // なぞっている間は、スワイプにしない
+    const dx = x - p.x0, dy = y - p.y0;
+    if (!p.swiped && Math.hypot(dx, dy) > 34) {
+      p.swiped = true;
+      swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+    }
+  });
+  const up = e => { if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId); release(); };
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); audio(); swipe(k.slice(5).toLowerCase()); }
+    if ((k === ' ' || k === 'Enter') && !e.repeat) { e.preventDefault(); inp.key = true; press(W / 2, 400); }
+  });
+  addEventListener('keyup', e => {
+    if (e.key === ' ' || e.key === 'Enter') { inp.key = false; release(); }
+  });
+  soundBtn.addEventListener('click', () => { audio(); setMute(!muted); });
+  setMute(muted);
+  // ---------- 更新 ----------
+  function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
+  let autoT = 0, warp = 0;
+  function autoplay(dt) {   // 撮影・テスト用の自動操作
+    if (state !== 'run') return;
+    const e = cur;
+    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
+    const mashing = e.type === 'mash' || (e.type === 'plug' && e.go);
+    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
+    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(need(e));
+    if (e.type === 'throw') { const rg = throwRing(e); if (rg && rg.r <= THROW.R + 2) press(W / 2, 330); }
+    if (e.type === 'cable' && e.go) {   // 線に沿って指を動かす
+      if (!e.on) { const p = cablePt(0); press(p.x, p.y); }
+      else { const p = cablePt(Math.min(1, e.prog + 0.03)); cableMove(p.x + 4, p.y - 3); }
+    }
+    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') pick(auto === 'L' ? 'L' : 'R');
+  }
+
+  function update(rdt) {
+    stateT += rdt;
+    const t = performance.now() / 1000;
+    if (auto) autoplay(rdt);
+    if (popup) { popup.t += rdt; if (popup.t > 0.9) popup = null; }
+    if (banner) { banner.t += rdt; if (banner.t > 1.8) banner = null; }
+    if (sub) { sub.t += rdt; if (sub.t > sub.dur) sub = null; }
+    if (toss) { toss.t += rdt; if (toss.t > 0.7) toss = null; }
+    shake = Math.max(0, shake - rdt * 2.2);
+    flash = Math.max(0, flash - rdt * 2.5);
+    hypnoFlash = Math.max(0, hypnoFlash - rdt * 1.6);
+    hypnoK += ((hypno && state === 'run' ? 1 : 0) - hypnoK) * Math.min(1, rdt * 3);
+    warp = Math.max(0, warp - rdt * 2);
+    let vTarget = 0;
+    danger = 0;
+    leap = null;
+
+    if (state === 'title') { look = Math.PI; NU.mode = 'stand'; NU.s = -10.4; }
+    if (state === 'intro') {
+      look = Math.PI;
+      NU.route = 'C'; NU.lat = 0; nurse.visible = true;
+      // ① 予兆(0〜PRE_T秒):くすくす笑う声、子どもの声、明かりがちらつき、首をかしげる
+      if (stateT < PRE_T) {
+        NU.mode = stateT > 2.9 ? 'peek' : 'stand'; NU.s = -10.4;
+        if (stateT > 0.25 && stateT - rdt <= 0.25) playBuf('giggle', { vol: 0.5, offset: 0, dur: 1.6 });
+        if (stateT > 1.0 && stateT - rdt <= 1.0) say('……あそぼ？', 2.2, true);
+        if (stateT > 1.9 && stateT - rdt <= 1.9) { if (!playBuf('doom', { vol: 1.1 })) sfx.swell(); }
+        introFlick = stateT > 2.4;
+      } else {
+        // ② DANGER(PRE_T〜PRE_T+2.8秒):点滅と巨大な警報 → 走り出してくる
+        const u = stateT - PRE_T, cyc = Math.floor(u / ALARM_T);
+        if (!alarmReal && SND.alarm && u < 0.5 && playBuf('alarm', { vol: 1.2, offset: u, dur: 2.8 - u })) { alarmReal = true; playBuf('bigalarm', { vol: 1.5, offset: u }); shake = Math.max(shake, 0.5); }
+        if (u < 2.6 && cyc !== alarmCyc) { alarmCyc = cyc; if (!alarmReal) sfx.alarm(cyc % 2 === 0); }
+        if (u < 2.8) NU.mode = 'peek';
+        else if (u < 3.55) {
+          const k = (u - 2.8) / 0.75;
+          NU.mode = 'lunge'; NU.s = -10.4 + k * k * 8.6; NU.jy = 0;
+          shake = Math.max(shake, 0.4);
+        } else { NU.mode = 'run'; NU.jy = 0; introFlick = false; setState('run'); look = 0; lookSpeed = 9; }
+        if (u > 2.8 && u - rdt <= 2.8) { sfx.sting(); playBuf('giggle', { vol: 1.2, offset: 0.5, dur: 2.0, rate: 1.1 }); }
+        if (u > 3.45 && u - rdt <= 3.45) { if (!playBuf('impact', { vol: 0.8 })) sfx.impact(); shake = 0.9; }
+      }
+    }
+    if (state === 'run') {
+      runTime += rdt;
+      // 走る速さ:直近1.2秒のタップ回数で決まる
+      if (!cur || cur.type === 'mash') tapClock += rdt;
+      while (tapTimes.length && tapTimes[0] < tapClock - 1.2) tapTimes.shift();
+      tapRate = tapTimes.length / Math.min(1.2, Math.max(0.4, tapClock));
+      vTarget = Math.min(9.8, 4.6 + tapRate * 0.45) + (route ? 0.3 : 0);
+      lookSpeed = 6;
+      look = 0;
+      if (!cur || (cur.type !== 'cable' && cur.type !== 'screen')) pitch += (0 - pitch) * Math.min(1, rdt * 6);
+      extraY += (0 - extraY) * Math.min(1, rdt * 4);
+      camRoll += (Math.sin(t * 2.3) * 0.07 * hypnoK - camRoll) * Math.min(1, rdt * 5);
+      // 合図の開始
+      if (!cur && state === 'run') {
+        const e = evs.find(q => q.st === 'wait');
+        if (e && s >= e.s - (PRE[e.type] || 0)) startEvent(e);
+      }
+      for (const e of evs) if (e.st === 'fail' && s >= e.s - 0.9) { die(e); break; }
+      const e = cur;
+      if (state === 'run' && e) {
+        e.t += rdt;
+        if (OBST[e.type]) {
+          danger = Math.max(danger, 0.6);
+          if (e.s - s < e.zone[1]) { e.st = 'fail'; e.why = e.type; cur = null; }
+        } else if (e.type === 'mash') {
+          vTarget += 0.3;
+          if (e.glance) look = e.t > 0.7 && e.t < 1.5 ? Math.PI : 0;
+          // 速く走って次の合図の位置に来たら、時間前でも終える(障害物を追い越さないように)
+          const nx = evs.find(q => q.st === 'wait');
+          if (e.t >= e.dur || (nx && s >= nx.s - (PRE[nx.type] || 0))) succeed(e);
+        } else if (e.type === 'throw') {   // 振り返ると、飛びついてくる。ゲーム機を投げてそらす(2回)
+          const T = e.t;
+          vTarget = 2.2; danger = 0.85;
+          look = Math.min(1, T / 0.3) * Math.PI; lookSpeed = 9;
+          if (T > 0.1 && !e.said) { e.said = true; say('……飛びついてくる', 1.3); }
+          if (T > THROW.t0 - 0.4 && !e.cued) { e.cued = true; if (!playBuf('giggle', { vol: 1.2, offset: 0.1, dur: 1.0, rate: 1.2 })) sfx.sting(); }
+          const rg = throwRing(e);
+          NU.route = 'C'; NU.lat = 0; NU.flip = false; NU.jy = 0; NU.mode = 'run';
+          NU.s = s - 3.0 - (e.ring * 1.6) - (toss ? toss.t * 6 : 0);
+          nurse.visible = !rg;
+          if (rg) leap = { k: rg.u };   // 飛びついてくる姿(画面)
+          if (rg && rg.u > 1) die(e, 'throw');
+          else if (e.ring >= THROW.n && !toss) { say('……ゲームに、夢中', 1.6); NU.s = s - 9; chain(e); }
+        } else if (e.type === 'choice') {
+          vTarget = 1.6; nurse.visible = false;   // 迷っている間は足がゆるむ(スローではない)
+          const tickNow = Math.max(1, 3 - Math.floor(e.t));
+          if (tickNow !== e.tick && e.t < 3) { e.tick = tickNow; sfx.tick(); }
+          if ((e.pick && e.t > e.pickT + 0.5) || e.t >= 3) {
+            route = e.pick || (Math.random() < 0.5 ? 'L' : 'R');
+            path = PATHS[route];
+            evs.push(...EVENTS[route].map(q => ({ ...q, st: 'wait' })));
+            banner = { text: ROUTE_NAME[route], t: 0 };
+            succeed(e);
+            NU.s = s - 9;
+          }
+        } else if (e.type === 'screen') {   // 家電売り場:画面が全部ついて、顔が映る → 吸い込まれる(罠)
+          const T = e.t, at = x => T > x && T - rdt <= x;
+          nurse.visible = false;
+          vTarget = T < 1.2 ? 2.4 * (1 - T / 1.2) : 0;
+          danger = Math.min(1, 0.3 + T * 0.18);
+          if (at(0.3)) say('……画面が、全部ついた', 1.5);
+          if (at(1.6)) { setScreenFace(true); if (!playBuf('glitch', { vol: 1.3 })) sfx.rewind(); shake = 0.5; flash = 0.3; hypnoFlash = 0.8; }
+          if (T > 1.6) screenMat.emissiveIntensity = 0.9 + Math.random() * 0.8;
+          if (at(2.2)) { say('……画面の中に、いる', 1.6); playBuf('giggle', { vol: 1.2, offset: 0.3, dur: 1.8 }); }
+          if (at(3.3)) { if (!playBuf('suck', { vol: 1.4 })) sfx.rewind(); }
+          if (T > 3.3) {   // 引きずり込まれる
+            v = 0; warp = Math.min(1, (T - 3.3) * 1.5);
+            s = Math.min(PATHS.L.total - 0.4, s + rdt * Math.min(16, (T - 3.3) * 22));
+            shake = Math.max(shake, 0.35); danger = 1;
+          }
+          if (T > 4.4) die(e, 'screen');
+        } else if (e.type === 'cable') {   // 床のケーブルを、指でたどる。後ろから、近づいてくる
+          vTarget = 0; v = 0; look = 0; lookSpeed = 6;
+          pitch += (-0.32 - pitch) * Math.min(1, rdt * 4);
+          if (e.t > CABLE.wait) e.go = true;
+          const k = Math.max(0, e.t - CABLE.wait) / CABLE.time;
+          NU.mode = 'run'; NU.route = 'R'; NU.lat = 0; nurse.visible = true; NU.s = s - 15 + k * 13;
+          danger = Math.min(1, 0.4 + k * 0.6);
+          if (e.t > 0.15 && !e.said) { e.said = true; say('……コンセントに、つながってる', 1.6); }
+          if (e.t > CABLE.wait + CABLE.time) die(e, 'cable');
+        } else if (e.type === 'plug') {   // 限界の連打で、電源を抜く
+          vTarget = 0; v = 0; look = 0; danger = 1;
+          pitch += (0 - pitch) * Math.min(1, rdt * 5);
+          if (e.t > 0.25) e.go = true;
+          e.prog = Math.min(1, e.taps / PLUG.n);
+          s = e.s0 + e.prog * (PLUG_S - e.s0);
+          NU.mode = 'run'; NU.route = 'R'; NU.lat = 0; nurse.visible = true; NU.s = s - 4.6 + Math.min(1, e.t / PLUG.time) * 3.6 - e.prog * 1.5;
+          if (e.prog >= 1) {
+            succeed(e); setState('ending');
+            if (!playBuf('powerdown', { vol: 1.4 })) sfx.swell();
+            sfx.bang(); shake = 0.8; flash = 0.5;
+          } else if (e.t > PLUG.time + 0.25) die(e, 'plug');
+        }
+      }
+      // 走っている間はゲージが減り続ける。今までで一番速く減る
+      if (state === 'run' && (!cur || cur.type === 'mash')) {
+        const p = Math.min(1, s / PATHS.R.total);
+        const dec = (0.45 + 0.6 * p) * (cur ? 1.15 : 1);
+        if (runTime > 0.5) gauge -= rdt * dec;
+        danger = Math.max(danger, 1 - gauge);
+        const lvl = p > 0.75 ? 3 : p > 0.45 ? 2 : p > 0.18 ? 1 : 0;
+        if (lvl > paceLvl) { paceLvl = lvl; banner = { text: ['', 'ペースが上がる', 'もっと速く', '全力で連打'][lvl], t: 0 }; }
+        if (gauge <= 0) die(cur || { type: 'mash' });
+      }
+      // 追ってくる子ども(普段は背後の見えない位置)
+      if (state === 'run' && (!cur || !NOCHASE.includes(cur.type))) {
+        const gap = 2.0 + Math.max(0, gauge) * 6;
+        NU.route = route || 'C'; NU.s = s - gap; NU.lat = 0; NU.mode = 'run'; NU.flip = false; nurse.visible = true;
+      }
+    }
+    if (state === 'dead') {
+      vTarget = 0; v = 0;
+      if (stateT > 2.6) gameOver();   // 1回のミスで終わり
+    }
+    if (state === 'over') { nurse.visible = false; }
+    if (state === 'ending') {   // 電源が切れた:明かりが消え、子どもが止まる
+      const T = stateT, at = x => T > x && T - rdt <= x;
+      lightsOut = Math.min(1, T / 1.0);
+      NU.route = 'R'; NU.lat = 0; NU.mode = 'run'; NU.freeze = true; nurse.visible = true;
+      NU.s = Math.min(NU.s, s - 1.3);
+      look = T > 1.4 ? Math.PI : 0; lookSpeed = 3;
+      if (at(1.8)) say('……止まった？', 1.8);
+      if (at(3.0)) playBuf('giggle', { vol: 0.25, offset: 2.4, dur: 1.2, rate: 0.6 });   // 遠くで、のびた笑い声
+      if (T > 6.4) finish();
+    }
+
+    // 移動
+    const sdt = rdt * timeScale;
+    v += (vTarget - v) * Math.min(1, rdt * 3);
+    if (state === 'run') s += v * sdt;
+    if (state === 'run' && path.total - 0.3 < s) s = path.total - 0.3;
+
+    // 足音・心音
+    if (state === 'run' && v > 1) {
+      const prev = stepPhase; stepPhase += sdt * v * 0.62;
+      if (Math.floor(prev) !== Math.floor(stepPhase)) sfx.step();
+    }
+    // 息づかい:ゲージが減るほど速く・大きく・苦しく
+    breathT -= rdt;
+    const panting = state === 'run' && v > 1.5;
+    const endPant = state === 'ending' && stateT < 3.6;
+    if ((panting || endPant) && breathT <= 0) {
+      const k = endPant ? Math.max(0, 0.75 - stateT * 0.2) : Math.min(1, Math.max(0, (1 - gauge) * 1.25, danger * 0.8));
+      const len = realBreath(k);
+      if (!len) breath(k);
+      breathT = Math.max(len * 0.95, (0.66 - k * 0.36) * (0.92 + Math.random() * 0.16)) + (endPant ? stateT * 0.12 : 0);
+    }
+    beatT -= rdt;
+    const bpm = 64 + danger * 90;
+    if (beatT <= 0 && (state === 'run' || state === 'intro')) { beatT = 60 / bpm; sfx.beat(0.5 + danger * 0.7); }
+    // 環境音:閉店後のモールの館内音(電源が切れたら止まる)
+    const quiet = state === 'ending' || (cur && cur.type === 'screen' && cur.t > 1.6);
+    if (amb && actx) { amb.g.gain.setTargetAtTime(0.16, actx.currentTime, 0.2); amb.hg.gain.setTargetAtTime(quiet ? 0 : 0.01, actx.currentTime, 0.3); }
+    if (ambLoop) ambLoop.g.gain.setTargetAtTime(quiet ? 0 : state === 'title' ? 0.35 : 0.45, actx.currentTime, 0.3);
+
+    // 障害物を越えるときのカメラの動き(指を動かした位置から始まる。早すぎると障害物の手前で終わってしまう)
+    let ay = 0, alat = 0;
+    for (const e of evs) {
+      const a0 = e.st === 'ok' ? e.actS : e.st === 'fail' && e.early != null ? e.early : null;
+      if (a0 == null || !OBST[e.type]) continue;
+      const Ld = e.type === 'up' ? 4.6 : e.type === 'down' ? 5.4 : 6.2, u = (s - a0) / Ld;
+      if (u > 0 && u < 1) {
+        const k = Math.sin(Math.PI * u);
+        if (e.type === 'up') ay += k * 0.95;
+        if (e.type === 'down') ay -= k * 0.95;
+        if (e.type === 'left' || e.type === 'right') alat += (e.type === 'left' ? -1 : 1) * k * 1.05;
+      }
+    }
+    if (state !== 'ending') lat += (alat - lat) * Math.min(1, rdt * 8);
+    camY = ay;
+
+    // 子どもの位置(写真の子どもは、いつもこちらを向いている)
+    if (nurse.visible) {
+      const P = PATHS[NU.route] || PATHS.C;
+      const p = rawPos(P, NU.s);
+      nurse.position.set(p.x - p.dz * NU.lat, NU.flip ? NU.y : 0, p.z + p.dx * NU.lat);
+      nurse.rotation.y = Math.atan2(camera.position.x - nurse.position.x, camera.position.z - nurse.position.z);
+      nurse.userData.shadow.visible = !NU.flip && NU.jy < 0.05;
+      poseNurse(rdt, t);
+    }
+    // 子どもの足音:近いほど大きく、いる方向(左右)から聞こえる
+    const nRunning = nurse.visible && !NU.freeze && (NU.mode === 'run' || NU.mode === 'lunge' || NU.mode === 'walk') && (state === 'run' || state === 'intro');
+    if (stepLoop) {
+      let vol = 0, pan = 0;
+      if (nRunning) {
+        const dx = nurse.position.x - camera.position.x, dz = nurse.position.z - camera.position.z, d = Math.hypot(dx, dz) || 1;
+        vol = Math.pow(Math.max(0, 1 - d / 18), 1.3) * (NU.mode === 'walk' ? 0.7 : 1.2);
+        pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d * 0.8;
+      }
+      stepLoop.g.gain.setTargetAtTime(muted ? 0 : vol, actx.currentTime, 0.06);
+      stepLoop.src.playbackRate.setTargetAtTime(NU.mode === 'lunge' ? 1.45 : 1.25, actx.currentTime, 0.1);   // 子どもの、小刻みな足音
+      if (stepLoop.pn) stepLoop.pn.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), actx.currentTime, 0.05);
+    } else if (nRunning) {
+      const prevSt = NU.stepPh || 0;
+      NU.stepPh = prevSt + rdt * (NU.mode === 'lunge' ? 7 : 5.2);
+      if (Math.floor(prevSt) !== Math.floor(NU.stepPh)) sfx.step();
+    }
+    nurseLight.position.set(nurse.position.x, 1.5, nurse.position.z);
+    nurseLight.intensity = nurse.visible && state !== 'over' ? (state === 'ending' ? 0.4 : 1.5) : 0;
+    faceLight.intensity = 0;
+  }
+  // 点数はなし。逃げ切った時間(速いほど上)と、どこまで行けたか(%)だけを記録する
+  const BEST_KEY = 'tousou-mall-best';
+  function finish() {
+    const time = runTime;
+    result = { time };
+    newBest = !best || !best.time || time < best.time;
+    best = { time: newBest ? time : best.time, prog: 100 };
+    store.set(BEST_KEY, best);
+    const text = LANG === 'ja' ? `「逃げろ」第五夜 深夜モールから逃げ切った。\nタイム ${time.toFixed(1)}秒\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}` : `I escaped the Midnight Mall in ${time.toFixed(1)}s. #NIGERO\n${GAME_URL || location.href}`;
+    shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+    copyBtn.dataset.text = text;
+    setState('result');
+    midgameAd();
+  }
+  function gameOver() {
+    const prog = Math.min(99, Math.round(s / (route ? PATHS[route].total : PATHS.R.total) * 100));
+    const fin = deadWhy === 'plug' || deadWhy === 'cable';
+    result = { over: true, prog, why: DEATH_MSG[deadWhy] || '', fin, trap: deadWhy === 'screen' };
+    newBest = !best || (!best.time && prog > (best.prog || 0));
+    if (newBest) { best = { prog }; store.set(BEST_KEY, best); }
+    const text = fin ? `「逃げろ」第五夜 深夜モール…最後の最後で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}` : `「逃げろ」第五夜 深夜モール…${prog}%地点で、つかまった。\n${SHARE_TAG} #ゆびさき工房\n${GAME_URL || location.href}`;
+    shareBtn.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
+    copyBtn.dataset.text = text;
+    setState('over');
+    if (!canRevive()) midgameAd();   // 「広告で再開」と途中広告は同じ場面で重ねない
+  }
+
+  againBtn.addEventListener('click', () => { if (adBusy) return; audio(); resetRun(); setState('intro'); });
+  reviveBtn.addEventListener('click', async () => {
+    if (adBusy || !canRevive()) return;
+    audio(); adBusy = true; reviveBtn.disabled = againBtn.disabled = true;
+    const ok = await cg.ad('rewarded');
+    adBusy = false; reviveBtn.disabled = againBtn.disabled = false;
+    if (ok) { revived = true; revive(); } else { reviveBtn.hidden = true; toast('広告を読み込めませんでした。あとでもう一度'); }
+  });
+  copyBtn.addEventListener('click', () => {
+    const text = copyBtn.dataset.text || '';
+    const ok = () => toast('コピーしました');
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, () => toast('コピーできませんでした'));
+  });
+  let toastTimer = 0;
+  function toast(m) { toastEl.textContent = L(m); toastEl.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastEl.hidden = true; }, 1600); }
+  // ---------- 3D 描画 ----------
+  const pool = [];
+  for (let i = 0; i < 8; i++) { const l = new THREE.PointLight(0xdbe6ff, 0, 10, 2); scene.add(l); pool.push(l); }
+  function render3D(t, dt) {
+    const p = pathPos(path, s);
+    const hy = yawOf(p.dx, p.dz);
+    // 角を曲がる合図にまだ成功していなければ、まっすぐ前を向いたまま(勝手には曲がらない)
+    const pendingTurn = evs.find(e => e.type === 'turn' && e.st !== 'ok' && e.s > s - 0.5 && e.s - s < 6);
+    const lookAhead = rawPos(path, s + 2.6);
+    const tyaw = state === 'run' && !pendingTurn ? yawOf(lookAhead.x - p.x, lookAhead.z - p.z) : state === 'run' ? yawOf(rawPos(path, s - 0.01).dx, rawPos(path, s - 0.01).dz) : hy;
+    yaw = angLerp(yaw, tyaw + look, 1 - Math.exp(-dt * lookSpeed * 1.4));
+    const run = state === 'run' && v > 1;
+    const bob = run ? Math.sin(stepPhase * Math.PI) * 0.045 : 0;
+    const sway = run ? Math.sin(stepPhase * Math.PI * 0.5) * 0.03 : 0;
+    const rx = -p.dz, rz = p.dx;
+    const sh = shake * shake * 0.08;
+    camera.position.set(p.x + rx * (lat + sway) + (Math.random() - 0.5) * sh, 1.6 + camY + bob + extraY + (Math.random() - 0.5) * sh, p.z + rz * (lat + sway) + (Math.random() - 0.5) * sh);
+    camera.rotation.set((run ? -0.02 + bob * 0.3 : 0) + pitch, yaw, (run ? sway * 0.6 : 0) + camRoll, 'YXZ');
+    // 速いほど視界が広がる。目を見たときはぐにゃりとゆがみ、画面に吸い込まれるときは一気に広がる
+    const fov = 72 + (run ? Math.max(0, v - 6) * 1.8 : 0) + hypnoK * Math.sin(t * 3.1) * 5 + warp * 40;
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * (warp > 0 ? 10 : 4)); camera.updateProjectionMatrix(); }
+    nearLight.position.set(camera.position.x, 2.2, camera.position.z);
+    renderer.toneMappingExposure = 1.15 * (1 - 0.8 * lightsOut);
+    // 近くの明かりに、本物の光を置く(数は固定)
+    for (const L of lamps) {
+      if (!L.ready) { L.mesh.getWorldPosition(L.pos); L.ready = true; }
+      L.d = L.kind === 'off' ? 1e9 : L.pos.distanceToSquared(camera.position);
+      const fl = L.kind === 'flick' || introFlick || hypnoK > 0.5;
+      if (fl) {
+        const n = Math.sin(t * 13 + L.seed) + Math.sin(t * 31.7 + L.seed * 2.3) + Math.sin(t * 3.1 + L.seed);
+        L.mul = n > 1.2 ? 0.06 : n > 0.9 ? 0.5 : 1;
+      } else L.mul = 1;
+      L.mul *= 1 - lightsOut;
+      if (L.mat.emissiveIntensity != null && L.mat !== M.lampOn) L.mat.emissiveIntensity = 2.4 * L.mul;
+    }
+    M.lampOn.emissiveIntensity = 2.4 * (1 - lightsOut);
+    const near = lamps.filter(L => L.kind !== 'off').sort((a, b) => a.d - b.d).slice(0, pool.length);
+    pool.forEach((l, i) => {
+      const L = near[i];
+      if (!L) { l.intensity = 0; return; }
+      l.position.set(L.pos.x, L.pos.y - 0.25, L.pos.z);
+      l.color.setHex(L.color); l.distance = L.dist;
+      l.intensity = L.power * L.mul;
+    });
+    renderer.render(scene, camera);
+  }
+
+  // ---------- 2D(文字と合図) ----------
+
+  const grain = document.createElement('canvas'); grain.width = grain.height = 128;
+  { const g = grain.getContext('2d'), d = g.createImageData(128, 128); for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
+  function text(str, x, y, size, color, o = {}) {
+    str = L(str);
+    if (PLATFORM === 'crazygames' && size < 13) size = Math.min(13, size * 1.2);
+    ctx.save();
+    ctx.globalAlpha = o.a == null ? 1 : Math.max(0, Math.min(1, o.a));
+    ctx.font = `${o.w || 800} ${size}px ${FS}`;
+    ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (o.ls || 0) + 'px';
+    if (o.glow) { ctx.shadowColor = o.glow; ctx.shadowBlur = size * 0.6; }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1; }
+    ctx.fillStyle = color;
+    ctx.fillText(str, x + (o.ls && (o.align || 'center') === 'center' ? o.ls / 2 : 0), y);
+    ctx.restore();
+  }
+  function heading(str, a = 1, y = 92, size = 28, color = C.ink) {
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 22, y - 32, 44, 1.5); ctx.restore();
+    text(str, W / 2, y, size, color, { a, ls: 2 });
+  }
+  function vignette(strength, red) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.72);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, red ? `rgba(120,0,0,${strength})` : `rgba(0,0,0,${strength})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  function stripes(y, move = 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, 16); ctx.clip();
+    ctx.fillStyle = '#b8231d'; ctx.fillRect(0, y, W, 16);
+    ctx.fillStyle = '#1a0606';
+    for (let x = -48 + ((move * 60) % 24 + 24) % 24; x < W + 20; x += 24) { ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.lineTo(x + 12, y + 16); ctx.lineTo(x + 24, y); ctx.lineTo(x + 12, y); ctx.fill(); }
+    ctx.restore();
+  }
+  function ring(x, y, r, a, color, lw = 2, from = -Math.PI / 2, to = Math.PI * 1.5) {
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, from, to); ctx.stroke(); ctx.restore();
+  }
+  function tapIcon(x, y, t, a = 1) {
+    const p = (t * 2.2) % 1;
+    ring(x, y, 26, a * 0.9, C.ink, 1.5);
+    ring(x, y, 26 + p * 14, a * (1 - p), C.ink, 1.5);
+    ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    text('TAP', x, y + 38, 9, C.ink, { a: a * 0.7, w: 600, ls: 3 });
+  }
+  function slideIcon(dir, t, a) {   // 指の動きの見本(電球のような指先が線に沿って動く)
+    const vert = dir === 'up' || dir === 'down', sign = dir === 'up' || dir === 'left' ? -1 : 1;
+    const cx = vert ? 300 : W / 2, cy = vert ? 400 : 445, len = 70;
+    const p = (t * 1.4) % 1, e = p < 0.7 ? p / 0.7 : 1;
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+    ctx.beginPath(); vert ? (ctx.moveTo(cx, cy - len / 2), ctx.lineTo(cx, cy + len / 2)) : (ctx.moveTo(cx - len, cy), ctx.lineTo(cx + len, cy)); ctx.stroke();
+    const ax = vert ? cx : cx + sign * len, ay = vert ? cy + sign * len / 2 : cy;
+    ctx.beginPath(); vert ? (ctx.moveTo(ax - 6, ay - sign * 8), ctx.lineTo(ax, ay), ctx.lineTo(ax + 6, ay - sign * 8)) : (ctx.moveTo(ax - sign * 8, ay - 6), ctx.lineTo(ax, ay), ctx.lineTo(ax - sign * 8, ay + 6)); ctx.stroke();
+    const fx = vert ? cx : cx - sign * len * 0.6 + sign * len * 1.6 * e, fy = vert ? cy - sign * len * 0.4 + sign * len * 0.9 * e : cy;
+    const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 16); g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.5, 'rgba(255,236,180,0.85)'); g.addColorStop(1, 'rgba(255,220,150,0)');
+    ctx.globalAlpha = a * (p < 0.85 ? 1 : (1 - p) / 0.15); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    text(HINT[dir], vert ? cx : cx, vert ? cy - len / 2 - 16 : cy - 22, 12, C.gold, { a, w: 600 });
+  }
+  function timerBar(frac, y = 116) {
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(W / 2 - 60, y, 120, 2);
+    ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 60, y, 120 * Math.max(0, 1 - frac), 2);
+  }
+  // 字幕:子どもの声は『』、心の声はそのまま
+  function drawSub() {
+    if (!sub) return;
+    const a = Math.min(1, sub.t * 4, (sub.dur - sub.t) * 3);
+    if (sub.voice) {
+      const s2 = LANG === 'ja' ? '『' + L(sub.text) + '』' : '“' + L(sub.text) + '”';
+      const jx = Math.random() < 0.15 ? (Math.random() - 0.5) * 4 : 0;
+      ctx.save(); ctx.globalAlpha = a * 0.5; ctx.fillStyle = '#000'; ctx.fillRect(0, 186, W, 40); ctx.restore();
+      text(s2, W / 2 + jx, 206, 20, '#f4e6ff', { a, ls: 3, glow: 'rgba(220,60,220,0.6)' });
+    } else text(sub.text, W / 2, 206, 18, '#d9d4cc', { a, ls: 5 });
+  }
+  // 虹色のうず(目を見てしまったとき)
+  function hypnoOverlay(t, k) {
+    if (k < 0.02) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const cx = W / 2 + Math.sin(t * 1.3) * 30, cy = H * 0.42 + Math.cos(t * 1.1) * 20;
+    for (let i = 0; i < 9; i++) {
+      const r = ((i * 52 + t * 90) % 470);
+      ctx.globalAlpha = k * 0.16 * (1 - r / 470);
+      ctx.strokeStyle = `hsl(${(i * 47 + t * 120) % 360},100%,60%)`; ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    // 左右の端が、にじんでゆれる
+    ctx.save(); ctx.globalAlpha = k * 0.25; ctx.fillStyle = `hsl(${(t * 140) % 360},90%,50%)`; ctx.fillRect(0, 0, 10, H); ctx.fillStyle = `hsl(${(t * 140 + 180) % 360},90%,50%)`; ctx.fillRect(W - 10, 0, 10, H); ctx.restore();
+  }
+  // 飛びついてくる子ども(輪が縮むほど大きくなる)と、投げたゲーム機
+  function drawLeap() {
+    if (leap && leapImg.complete && leapImg.naturalWidth) {
+      const k = Math.min(1.1, leap.k), w = 150 + k * k * 420, h = w * leapImg.naturalHeight / leapImg.naturalWidth;
+      const x = W / 2 - w / 2 + Math.sin(k * 9) * 6, y = 330 - h * 0.45 - (1 - k) * 40;
+      ctx.save(); ctx.globalAlpha = Math.min(1, k * 4 + 0.3); ctx.drawImage(leapImg, x, y, w, h); ctx.restore();
+    }
+    if (toss && consoleImg.complete && consoleImg.naturalWidth) {
+      const k = toss.t / 0.7, w = 130 * (1 - k * 0.75), h = w * consoleImg.naturalHeight / consoleImg.naturalWidth;
+      const x = W / 2 - w / 2 + Math.sin(k * 3) * 40, y = 600 - k * 330 - Math.sin(Math.PI * k) * 80 - h / 2;
+      ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.rotate(k * 9); ctx.globalAlpha = Math.min(1, (1 - k) * 5); ctx.drawImage(consoleImg, -w / 2, -h / 2, w, h); ctx.restore();
+    }
+  }
+  // 電源が切れた後:暗やみの中で、止まった子どもの目だけが、うっすら光る
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    // フィルム粒子
+    ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'overlay';
+    const ox = Math.random() * 128, oy = Math.random() * 128;
+    for (let y = -oy; y < H; y += 128) for (let x = -ox; x < W; x += 128) ctx.drawImage(grain, x, y);
+    ctx.restore();
+    hypnoOverlay(t, Math.max(hypnoK, hypnoFlash));
+    if (hypnoFlash > 0.3 && faceImg.complete && faceImg.naturalWidth) {   // 一瞬、目が画面いっぱいに
+      ctx.save(); ctx.globalAlpha = (hypnoFlash - 0.3) * 0.55; const sz = H * 1.2; ctx.drawImage(faceImg, W / 2 - sz / 2 + (Math.random() - 0.5) * 10, H * 0.4 - sz / 2, sz, sz); ctx.restore();
+    }
+    if (state === 'run') drawLeap();
+    vignette(0.72);
+    if (danger > 0.05) {
+      const pulse = 0.5 + 0.5 * Math.sin(t * (4 + danger * 8));
+      vignette(Math.min(0.75, danger * (0.35 + pulse * 0.35)), true);
+    }
+    if (warp > 0) { ctx.fillStyle = `rgba(255,255,255,${warp * 0.5})`; ctx.fillRect(0, 0, W, H); }
+    if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.35})`; ctx.fillRect(0, 0, W, H); }
+
+    if (state === 'title') {
+      const g = ctx.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // タイトル「逃げろ」:大きな赤文字。ときどきネオンのようにちらつく
+      const fl = Math.sin(t * 17) + Math.sin(t * 5.3) > 1.6 ? 0.35 : 1;
+      const jx = fl < 1 ? (Math.random() - 0.5) * 6 : 0;
+      text('逃げろ', W / 2 + jx, 165, 96, '#e02a22', { ls: 6, a: fl, glow: 'rgba(224,42,34,0.75)' });
+      text('逃げろ', W / 2 + jx, 165, 96, '#e02a22', { ls: 6, a: fl * 0.9 });
+      ctx.fillStyle = C.red; ctx.fillRect(W / 2 - 30, 232, 60, 1.5);
+      text('深夜モール', W / 2, 262, 22, C.ink, { ls: 8 });
+      text('― 第五夜 ―', W / 2, 292, 12, C.ink, { w: 600, a: 0.75, ls: 4 });
+      text('解禁ステージ。いちばん、むずかしい。', W / 2, 340, 13, '#ff6ad8', { w: 600, ls: 2, a: 0.95 });
+      text('一度でもミスしたら、終わり。', W / 2, 364, 12, C.red, { w: 600, ls: 3, a: 0.85 });
+      text('タップでスタート', W / 2, 500, 17, C.ink, { a: 0.55 + Math.sin(t * 3) * 0.4, ls: 3 });
+      text('音が出ます。イヤホン推奨', W / 2, 532, 11, C.ink, { w: 600, a: 0.6 });
+      if (best) text(best.time ? (LANG === 'ja' ? 'ベストタイム ' + best.time.toFixed(1) + '秒' : 'Best time ' + best.time.toFixed(1) + 's') : (LANG === 'ja' ? '最高到達 ' : 'Best: ') + best.prog + '%', W / 2, 560, 11, C.gold, { w: 600, a: 0.8 });
+      return;
+    }
+    if (state === 'intro' && stateT < PRE_T) {   // 予兆:深夜3時、閉店後のモール
+      const k = Math.min(1, stateT / PRE_T);
+      ctx.fillStyle = `rgba(0,0,0,${0.1 + k * 0.3})`; ctx.fillRect(0, 0, W, H);
+      const a1 = Math.min(1, Math.max(0, stateT * 1.5)) * Math.min(1, Math.max(0, (PRE_T - 0.15 - stateT) * 3));
+      text('深夜3時、閉店後のモール', W / 2, 120, 15, '#d9d4cc', { a: a1 * 0.85, ls: 5, w: 600 });
+      drawSub();
+      return;
+    }
+    if (state === 'intro' && stateT < PRE_T + 2.8) {
+      const ut = stateT - PRE_T;
+      const a = Math.min(1, ut * 4) * (ut > 2.55 ? (2.8 - ut) * 4 : 1);
+      // 警告灯のように点滅(警告音と同じ間隔)
+      const on = (ut % ALARM_T) < ALARM_T * 0.6;
+      if (on) { ctx.fillStyle = `rgba(190,0,0,${0.3 * a})`; ctx.fillRect(0, 0, W, H); }
+      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.35);
+      ctx.strokeStyle = on ? 'rgba(255,40,30,0.95)' : 'rgba(120,20,16,0.8)'; ctx.lineWidth = on ? 18 : 12; ctx.shadowColor = '#ff2a1f'; ctx.shadowBlur = on ? 40 : 10; ctx.strokeRect(0, 0, W, H);
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = a * (on ? 1 : 0.55); stripes(70, ut); stripes(424, -ut); ctx.restore();
+      text('▲  WARNING  ▲', W / 2, 118, 10, on ? '#ffd2cc' : C.ink, { a: a * (on ? 1 : 0.5), w: 600, ls: 4 });
+      text('DANGER', W / 2, 150, on ? 48 : 44, on ? '#ff3b2f' : '#6a1410', { a, ls: 6, glow: on ? 'rgba(255,40,30,1)' : null });
+      if (on) text('DANGER', W / 2, 150, 48, '#ff3b2f', { a: a * 0.8, ls: 6, glow: 'rgba(255,90,60,0.9)' });
+      text('あの子の目を、見るな', W / 2, 186, 14, C.ink, { a: a * Math.min(1, ut * 2), w: 600, ls: 2 });
+      text('指を動かして、回避しろ！', W / 2, 342, 19, C.gold, { a: a * Math.min(1, Math.max(0, ut - 0.5) * 3) });
+      text('跳ぶ・しゃがむ・よける・連打・投げる・なぞる', W / 2, 372, 11, C.ink, { a: a * Math.min(1, Math.max(0, ut - 0.8) * 3) * 0.8, w: 600, ls: 1 });
+      return;
+    }
+    if (state === 'run' || state === 'intro') drawEvent(t);
+    if (state === 'run' && (!cur || cur.type === 'mash')) {   // 走っている間:いつも連打
+      const g = Math.max(0, gauge), low = g < 0.3;
+      text('タップして、早く', W / 2, 440, 15, low ? C.red : C.ink, { w: 600, ls: 4 });
+      tapIcon(W / 2, 498, t * (1 + paceLvl * 0.6), 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
+      ctx.fillStyle = low ? C.red : C.ink; ctx.fillRect(70, 590, (W - 140) * g, 4);
+      text('距離', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.7 });
+      text(L('ペース') + ' ' + '▮'.repeat(paceLvl + 1) + '▯'.repeat(3 - paceLvl), W - 70, 577, 10, paceLvl >= 2 ? C.red : C.ink, { w: 600, align: 'right', a: 0.8 });
+    }
+    if (state === 'run' && hypnoK > 0.3) {   // 操作が逆になっている印
+      const a = Math.min(1, (hypnoK - 0.3) * 2);
+      text('逆', W - 34, 62, 30, '#ff6ad8', { a: a * (0.75 + Math.sin(t * 8) * 0.25), glow: 'rgba(255,80,220,0.9)' });
+      text('操作が逆', W - 34, 88, 9, C.ink, { a: a * 0.8, w: 600 });
+    }
+    if (popup) {
+      const a = popup.t < 0.6 ? 1 : (0.9 - popup.t) / 0.3, yy = 300 - popup.t * 18;
+      text(popup.text, W / 2, yy, 22, popup.color, { a, ls: 3 });
+    }
+    if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
+    if (state === 'run' || state === 'ending') drawSub();
+    if (state === 'run' && runTime > 0.5) text(LANG === 'ja' ? runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km' : runTime.toFixed(1) + 's   ' + Math.round(v * 3.6) + ' km/h', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
+
+    if (state === 'dead') {
+      if (stateT < 1.25) faceScare(stateT, 1);
+      else {
+        const a = Math.min(1, (stateT - 1.25) * 4);
+        ctx.fillStyle = `rgba(0,0,0,${0.94 * a})`; ctx.fillRect(0, 0, W, H);
+        text('DEAD', W / 2, 300, 50, C.red, { a, ls: 12, glow: 'rgba(216,49,44,0.6)' });
+        text(DEATH_MSG[deadWhy] || '', W / 2, 342, 13, C.ink, { a: a * 0.85, w: 600, ls: 2 });
+      }
+    }
+    if (state === 'over' && result) {
+      ctx.fillStyle = 'rgba(0,0,0,0.94)'; ctx.fillRect(0, 0, W, H);
+      text('GAME OVER', W / 2, 150, 34, C.red, { ls: 6, glow: 'rgba(216,49,44,0.6)' });
+      text(result.why, W / 2, 190, 13, C.ink, { w: 600, a: 0.8, ls: 2 });
+      if (result.fin) text('あと少しで、逃げ切れた……', W / 2, 220, 12, C.gold, { w: 600, a: 0.85, ls: 2 });
+      if (result.trap) text('左は、罠だった。', W / 2, 220, 12, '#ff6ad8', { w: 600, a: 0.9, ls: 2 });
+      text('到達', W / 2, 262, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.prog + '%', W / 2, 310, 56, C.ink);
+      if (newBest) text('最高到達を更新', W / 2, 388, 11, C.gold, { w: 600 });
+      ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 356, W - 140, 3);
+      ctx.fillStyle = C.red; ctx.fillRect(70, 356, (W - 140) * result.prog / 100, 3);
+      text('ミスは1回まで。もう一度、最初から。', W / 2, reviveBtn.hidden ? 470 : 420, 12, C.ink, { w: 600, a: 0.75 });
+      if (stateT > 1.2 && reviveBtn.hidden) text('画面をタップで、すぐにもう一度', W / 2, 500, 11, C.gold, { w: 600, a: 0.5 + Math.sin(t * 3) * 0.35 });
+    }
+    if (state === 'ending') {   // 電源が落ちて、真っ暗に
+      const T = stateT;
+      ctx.fillStyle = `rgba(0,0,0,${Math.min(0.55, T * 0.5)})`; ctx.fillRect(0, 0, W, H);
+      if (T > 0.1 && T < 0.5) { ctx.fillStyle = `rgba(255,255,255,${(0.5 - T) * 0.6})`; ctx.fillRect(0, 0, W, H); }
+      if (T > 3.4) {
+        ctx.fillStyle = `rgba(0,0,0,${Math.min(0.88, (T - 3.4) * 1.2)})`; ctx.fillRect(0, 0, W, H);
+        text('SURVIVED', W / 2, 280, 40, C.green, { a: Math.min(1, Math.max(0, T - 3.6) * 2), ls: 8, glow: 'rgba(116,224,168,0.7)' });
+        text('電源が切れて、動かなくなった。', W / 2, 322, 14, C.ink, { a: Math.min(1, Math.max(0, T - 3.9) * 2) * 0.9, w: 600, ls: 2 });
+      }
+    }
+    if (state === 'result' && result) {
+      ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fillRect(0, 0, W, H);
+      text('SURVIVED', W / 2, 130, 34, C.green, { ls: 6, glow: 'rgba(116,224,168,0.7)' });
+      text('深夜モールから、逃げ切った。', W / 2, 168, 12, C.ink, { w: 600, a: 0.8, ls: 2 });
+      text('クリアタイム', W / 2, 250, 12, C.ink, { w: 600, a: 0.7 });
+      text(result.time.toFixed(1) + (LANG === 'ja' ? '秒' : 's'), W / 2, 300, 48, C.ink, { ls: 2 });
+      text(newBest ? 'ベストタイム更新' : (LANG === 'ja' ? 'ベスト ' + best.time.toFixed(1) + '秒' : 'Best ' + best.time.toFixed(1) + 's'), W / 2, 346, 12, newBest ? C.gold : C.ink, { w: 600, a: 0.85 });
+      text('全五夜、制覇。', W / 2, 420, 15, '#ff6ad8', { w: 800, a: 0.95, ls: 4, glow: 'rgba(255,80,220,0.6)' });
+      text('……あの子は、まだ、あそびたがっている。', W / 2, 470, 12, C.gold, { w: 600, a: 0.85, ls: 1 });
+    }
+  }
+
+  // 実写の顔が画面いっぱいに迫る(つかまったとき)
+  function faceScare(T, strength) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    if (faceImg.complete && faceImg.naturalWidth) {
+      const z = 1.05 + Math.min(1, T * 3) * 0.35 + T * 0.1;
+      const sz = H * z, jx = (Math.random() - 0.5) * 14 * strength, jy = (Math.random() - 0.5) * 14 * strength;
+      const x = W / 2 - sz / 2 + jx, y = H * 0.42 - sz / 2 + jy;
+      ctx.drawImage(faceImg, x, y, sz, sz);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 * strength;   // 色ずれ
+      ctx.drawImage(faceImg, x + 8, y, sz, sz); ctx.restore();
+      ctx.fillStyle = `rgba(110,0,90,${0.16 + Math.random() * 0.12})`; ctx.fillRect(0, 0, W, H);
+      if (Math.random() < 0.25) { ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, Math.random() * H, W, 10 + Math.random() * 40); }
+    } else { ctx.fillStyle = `rgba(160,0,0,${0.3 + Math.random() * 0.2})`; ctx.fillRect(0, 0, W, H); }
+    if (T < 0.1) { ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(0, 0, W, H); }
+  }
+  function mashUi(title, sub2, prog, label, t, color = C.gold) {
+    heading(title, 1, 92, 30, color);
+    text(sub2, W / 2, 440, 15, C.ink, { w: 600, ls: 3 });
+    tapIcon(W / 2, 498, t * 1.6, 1);
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(70, 590, W - 140, 4);
+    ctx.fillStyle = color; ctx.fillRect(70, 590, (W - 140) * prog, 4);
+    text(L(label) + ' ' + Math.round(prog * 100) + '%', 70, 577, 10, C.ink, { w: 600, align: 'left', a: 0.85 });
+  }
+  function drawEvent(t) {
+    const e = cur;
+    if (!e) return;
+    const a = Math.min(1, e.t * 5);
+    if (e.type === 'mash') heading(e.title, a);
+    if (OBST[e.type]) {
+      const rv = e.rev;
+      text(e.title, W / 2, 520, e.type === 'turn' ? 40 : 48, e.type === 'turn' ? C.gold : rv ? '#ff9ae8' : C.ink, { a: a * (0.85 + Math.sin(t * 10) * 0.15), ls: 4, glow: rv ? 'rgba(255,80,220,0.8)' : null });
+      // 障害物までの距離:白い点が金色の帯に入った瞬間に指を動かす
+      const d = e.s - s, [far, near] = e.zone, X = dd => W / 2 - 100 + (1 - dd / PRE[e.type]) * 200, by = 560;
+      const inZone = d <= far && d >= near;
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(W / 2 - 100, by, 200, 3);
+      ctx.fillStyle = inZone ? C.gold : 'rgba(242,193,78,0.45)'; ctx.fillRect(X(far), by - 3, X(near) - X(far), 9);
+      ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), by + 1.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+      if (inZone) text('今', W / 2, by + 26, 12, C.gold, { w: 800 });
+      if (rv) text('逆に、動け', W / 2, 445, 16, '#ff9ae8', { a, w: 800, ls: 3, glow: 'rgba(255,80,220,0.7)' });   // 目を見た間は見本を出さない
+      else slideIcon(need(e), t, a);
+    }
+    if (e.type === 'throw') {   // 縮む輪が、金色の輪に重なった瞬間にタップ
+      const T = e.t, cx = W / 2, cy = 330;
+      if (T > THROW.t0 - 0.6) heading(e.title, Math.min(1, (T - THROW.t0 + 0.6) * 4), 92, 28, C.gold);
+      const dots = Array.from({ length: THROW.n }, (_, i) => i < e.ring ? '●' : '○').join(' ');
+      text(dots, W / 2, 128, 12, C.gold, { w: 600, a: 0.8, ls: 2 });
+      const rg = throwRing(e);
+      if (rg) {
+        const inBand = rg.r >= THROW.band[0] && rg.r <= THROW.band[1];
+        ring(cx, cy, THROW.R, inBand ? 1 : 0.7, C.gold, inBand ? 7 : 4);
+        ring(cx, cy, Math.max(1, rg.r), 1, inBand ? '#fff6d8' : C.red, 3);
+        text(inBand ? 'タップ！' : '重なった瞬間に、タップ', cx, cy + 112, inBand ? 18 : 13, inBand ? C.gold : C.ink, { w: 700, ls: 2 });
+      } else if (e.ring < THROW.n && T > THROW.t0 - 0.6) text('重なった瞬間に、タップ', cx, cy + 112, 13, C.ink, { w: 700, ls: 2, a: 0.8 });
+    }
+    if (e.type === 'cable' && e.t > 0.2) {   // 画面の線を、指でなぞる
+      heading(e.title, Math.min(1, (e.t - 0.2) * 4), 92, 28, C.gold);
+      ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const pathLine = (u0, u1) => { ctx.beginPath(); for (let u = u0; u <= u1 + 1e-6; u += 0.01) { const p = cablePt(Math.min(u, u1)); u === u0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); } ctx.stroke(); };
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = CABLE.tol * 2; pathLine(0, 1);   // なぞってよい幅
+      ctx.strokeStyle = '#0b0b0e'; ctx.lineWidth = 9; pathLine(0, 1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; pathLine(0, 1);
+      if (e.prog > 0) { ctx.strokeStyle = C.gold; ctx.lineWidth = 7; ctx.shadowColor = C.gold; ctx.shadowBlur = 14; pathLine(0, e.prog); }
+      ctx.restore();
+      const p0 = cablePt(0), p1 = cablePt(1), pc = cablePt(e.prog);
+      text('⚡', p1.x, p1.y - 4, 26, C.gold, { glow: 'rgba(242,193,78,0.9)' });
+      if (!e.on) {
+        const pul = 0.5 + 0.5 * Math.sin(t * 8);
+        ring(p0.x, p0.y, 22 + pul * 8, 0.9, C.gold, 3);
+        text(e.go ? 'ここに指を置いて' : '……', p0.x, p0.y + 40, 12, C.gold, { w: 700 });
+      } else { ctx.save(); ctx.fillStyle = '#fff6d8'; ctx.shadowColor = C.gold; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(pc.x, pc.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+      text('指を離さずに、線をなぞれ', W / 2, 128, 12, C.ink, { w: 600, a: 0.85, ls: 2 });
+      if (e.go) { const left = Math.max(0, CABLE.wait + CABLE.time - e.t); text(left.toFixed(1), W - 40, 140, 20, left < 1 ? C.red : C.ink, { w: 600 }); }
+    }
+    if (e.type === 'plug' && e.t > 0) {
+      const left = Math.max(0, PLUG.time + 0.25 - e.t);
+      mashUi(e.title, '限界まで、連打', e.prog || 0, '電源', t, C.red);
+      text(left.toFixed(1), W / 2, 150, 22, left < 1 ? C.red : C.ink, { w: 600 });
+    }
+    if (e.type === 'choice') {
+      heading(e.title, a);
+      text('行きたい方のボタンを押せ', W / 2, 118, 11, C.ink, { a: a * 0.8, w: 600, ls: 2 });
+      for (const [k, b, label] of [['L', CHOICE_BTN.L, '← 家電売り場'], ['R', CHOICE_BTN.R, '服屋の奥 →']]) {
+        const on = e.pick === k, dim = e.pick && !on;
+        ctx.save(); ctx.globalAlpha = a * (dim ? 0.3 : 1);
+        ctx.fillStyle = on ? 'rgba(242,193,78,0.9)' : 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 8) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill();
+        ctx.strokeStyle = on ? C.gold : 'rgba(241,239,233,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+        text(label, b.x + b.w / 2, b.y + b.h / 2, 15, on ? '#111' : C.ink, { a: a * (dim ? 0.3 : 1) });
+      }
+      const n = Math.max(1, 3 - Math.floor(e.t)), fr = e.t % 1;
+      ring(W / 2, 400, 40, a * 0.5, C.ink, 1.5);
+      ring(W / 2, 400, 40, a, C.red, 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - fr));
+      text(String(n), W / 2, 402, 42, C.ink, { a, w: 600 });
+    }
+  }
+
+  let last = performance.now();
+  let manualMode = false, manualT = 0;   // 動画の書き出し用:時間を自分で進める
+  function frame(now) {
+    if (manualMode) { requestAnimationFrame(frame); return; }
+    const dt = Math.min((now - last) / 1000, 1 / 20);
+    last = now;
+    update(dt);
+    render3D(now / 1000, dt);
+    draw(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ptrs.clear(); inp.key = false; } });
+  // テスト・撮影用(URL に ?capture を付けたときだけ)
+  if (/[?&]capture\b/.test(location.search)) {
+    window.__capture = {
+      state: () => state,
+      info: () => ({ why: deadWhy, snd: Object.keys(SND).join(','), state, stateT: +stateT.toFixed(2), curT: cur ? +cur.t.toFixed(2) : null, s: +s.toFixed(2), route, cur: cur && cur.type, prog: cur && (cur.type === 'cable' || cur.type === 'plug') ? +(cur.prog || 0).toFixed(2) : null, ring: cur && cur.type === 'throw' ? cur.ring : null, hypno, deaths, runTime: +runTime.toFixed(2), gauge: +gauge.toFixed(2), result, evs: evs.map(e => e.type + ':' + e.st).join(' ') }),
+      start(autoMode) { audio(); resetRun(); setState('intro'); auto = autoMode || false; },
+      auto(m) { auto = m; },
+      manual(on) { manualMode = on; manualT = performance.now() / 1000; },
+      step(dt) { manualT += dt; update(dt); render3D(manualT, dt); draw(manualT); },
+      frames(w, h, n, dt, ns) {
+        manualMode = true; if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        const out = [];
+        for (let i = 0; i < n; i++) { manualT += dt; update(dt); render3D(manualT, dt); out.push(gl.toDataURL('image/jpeg', 0.9)); }
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize(); manualMode = false;
+        return out;
+      },
+      // カバー画像用:好きな大きさで3D画面だけを描いて画像にする(店員の距離 ns)
+      shot(w, h, ns) {
+        if (ns != null) { NU.s = ns; NU.mode = 'stand'; }
+        update(0.016); render3D(performance.now() / 1000, 0.5);
+        renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+        render3D(performance.now() / 1000, 0.5);
+        const url = gl.toDataURL('image/jpeg', 0.92);
+        camera.aspect = W / H; camera.updateProjectionMatrix(); resize();
+        return url;
+      },
+      skip(toS) { s = toS; for (const e of evs) if (e.s < toS - 0.5 && e.st === 'wait') { e.st = 'ok'; if (e.type === 'hypno') hypno = true; if (e.type === 'unhypno') hypno = false; } },
+    };
+  }
+  setLang(LANG); setMute(muted);
+  if (YT_URL) ytBtn.href = YT_URL;
+  if (PLATFORM === 'crazygames') { shareBtn.hidden = true; copyBtn.hidden = true; }
+  cgInit();
+  resetRun();
+  revived = false;
+  setState('title');
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>

@@ -170,3 +170,5 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 - floor 24ae28f2-9be8-432f-90cf-e1158f11fd81 / shutter 040d98ab-96c3-48db-a2b5-b4004c113653 / ceil 9696b0de-d7fa-43f1-8e8a-fea219f03803
 - screenwall 4823c462-a4cb-4638-9df7-385523d95902 / console 2b619462-e76e-4a5d-9ab6-9840ba003080 / toys d0e8211a-ab0e-47fe-bfe2-a4c73af002db
 - outlet 89888796-1669-4802-ac2d-322ced62eafd / denki 72bb9119-a540-4f67-a7d1-d929427033bf / fuku a256091c-5568-499e-842e-2dd9d344d628
+- 走る動き(seedance_2_5, 720p, 5秒, 35クレジット) 3540d80f-6c5a-42cf-bf0a-d27be6dbb2cd(開始画像 dopa_green 7d08d012…)
+- 効果音(mirelo, 各1): giggle 476b95fb / glitch 0cb502a9 / powerdown 52eea5bd / suck ab6007f8 / mall c9dc5517

@@ -177,3 +177,13 @@ a.stage:hover .stage-img img { transform: scale(1.05); filter: brightness(1); }
 .hero-stars { color: #ffd0c8; letter-spacing: 0.1em; font-weight: 500; }
 .btn-run-sub b { font-weight: 800; }
 @media (max-width: 600px) { .sub { letter-spacing: 0.08em; font-size: 13px; } .locked .level dt { width: auto; } }
+
+/* 解禁ステージ(全クリアで開く) */
+.stage[hidden] { display: none !important; }
+.chip.pink { border-color: rgba(255, 90, 220, 0.7); color: #fff; background: rgba(200, 40, 170, 0.35); }
+.stage.secret { box-shadow: 0 0 0 1px rgba(255, 90, 220, 0.45), 0 0 28px rgba(200, 40, 170, 0.25); }
+.stage.secret .stage-night { color: #ff6ad8; }
+@media (min-width: 601px) {
+  .stages > .secret { grid-column: span 4; display: grid; grid-template-columns: 1fr 1.4fr; }
+  .secret .stage-img { aspect-ratio: auto; min-height: 260px; }
+}
