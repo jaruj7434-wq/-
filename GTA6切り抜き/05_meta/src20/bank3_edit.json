@@ -1,0 +1,162 @@
+{
+ "name": "20261206_gta6_bank3",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_6925.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "銀行強盗してみた"
+ ],
+ "hook": [
+  "GTA6で",
+  "銀行強盗!"
+ ],
+ "hook_big": "銀行強盗",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/bank3/line1.mp3",
+   "clips": [
+    [
+     148,
+     156
+    ]
+   ],
+   "game_audio": false,
+   "l2": "5万ドル近くを/持ち逃げ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line2.mp3",
+   "clips": [
+    [
+     24,
+     33
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ターゲット",
+   "l2": "ダウンタウンの/銀行"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line3.mp3",
+   "clips": [
+    [
+     38,
+     48
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "車で/裏の路地へ"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line4.mp3",
+   "clips": [
+    [
+     58,
+     64
+    ],
+    [
+     82,
+     88
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "暗証番号は/パソコンで"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line5.mp3",
+   "clips": [
+    [
+     118,
+     126
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "金庫を/オープン"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line6.mp3",
+   "clips": [
+    [
+     128,
+     136
+    ],
+    [
+     150,
+     158
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 4",
+   "l2": "現金を/詰め放題!"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line7.mp3",
+   "clips": [
+    [
+     181,
+     187
+    ],
+    [
+     200,
+     206
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "車に戻って/服を着替える"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line8.mp3",
+   "clips": [
+    [
+     220,
+     236
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "警官には/近づきすぎない"
+  },
+  {
+   "narr": "../../03_edit/narr20/bank3/line9.mp3",
+   "clips": [
+    [
+     244,
+     252
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "4万6千ドル/ゲット!"
+  }
+ ]
+}

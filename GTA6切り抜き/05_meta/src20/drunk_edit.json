@@ -1,0 +1,166 @@
+{
+ "name": "20261206_gta6_drunk",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_7775.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "酔っぱらい検証"
+ ],
+ "hook": [
+  "ビールを飲みまくったら",
+  "車が勝手にスピン!?"
+ ],
+ "hook_big": "車が暴走",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/drunk/line1.mp3",
+   "clips": [
+    [
+     194.0,
+     200.0
+    ]
+   ],
+   "game_audio": false,
+   "l2": "車が勝手に/スピン!?"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line2.mp3",
+   "clips": [
+    [
+     2.0,
+     8.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "検証",
+   "l2": "お酒を飲むと/どうなる?"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line3.mp3",
+   "clips": [
+    [
+     9.0,
+     19.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "ボタンひとつで/ゴクゴク"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line4.mp3",
+   "clips": [
+    [
+     62.0,
+     68.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "ルシアと/乾杯!"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line5.mp3",
+   "clips": [
+    [
+     57.0,
+     62.0
+    ],
+    [
+     84.0,
+     90.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "6本パックを/買い足し"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line6.mp3",
+   "clips": [
+    [
+     138.0,
+     146.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "変化1",
+   "l2": "画面が/ぼやけてきた"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line7.mp3",
+   "clips": [
+    [
+     159.0,
+     172.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "変化2",
+   "l2": "まともに/走れない!"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line8.mp3",
+   "clips": [
+    [
+     172.0,
+     178.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "酔ったまま/運転すると…"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line9.mp3",
+   "clips": [
+    [
+     184.0,
+     196.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "車が勝手に/フラフラ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/drunk/line10.mp3",
+   "clips": [
+    [
+     205.0,
+     210.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "飲んだら/乗るな!"
+  }
+ ]
+}

@@ -1,0 +1,190 @@
+{
+ "name": "20261206_gta6_bankhow",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_18890.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "銀行強盗のコツ"
+ ],
+ "hook": [
+  "バレずに大金ゲット",
+  "銀行強盗の手順"
+ ],
+ "hook_big": "銀行強盗",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/bankhow/line1.mp3",
+   "clips": [
+    [
+     155,
+     161
+    ]
+   ],
+   "game_audio": false,
+   "l2": "銀行強盗の/完全手順"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line2.mp3",
+   "clips": [
+    [
+     17,
+     22
+    ],
+    [
+     28,
+     34
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "正面ではなく/裏口から侵入"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line3.mp3",
+   "clips": [
+    [
+     36,
+     42
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "マスクや帽子で/変装"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line4.mp3",
+   "clips": [
+    [
+     44,
+     51
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "防弾ベストを/装備"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line5.mp3",
+   "clips": [
+    [
+     86,
+     92
+    ],
+    [
+     66,
+     71
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "警備員は足を/暗証番号はメモ"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line6.mp3",
+   "clips": [
+    [
+     127,
+     135
+    ],
+    [
+     139,
+     145
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 4",
+   "l2": "窓口の札束も/回収"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line7.mp3",
+   "clips": [
+    [
+     150,
+     155
+    ],
+    [
+     171,
+     175
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "金庫室に入ると/アラーム確定"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line8.mp3",
+   "clips": [
+    [
+     175,
+     178
+    ],
+    [
+     181,
+     187
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "3万7千ドル超え/ルシアも物色"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line9.mp3",
+   "clips": [
+    [
+     196,
+     202
+    ],
+    [
+     205,
+     212
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 5",
+   "l2": "逃げるのも/裏口から"
+  },
+  {
+   "narr": "../../03_edit/narr20/bankhow/line10.mp3",
+   "clips": [
+    [
+     225,
+     232
+    ],
+    [
+     239,
+     246
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "最大の敵は/検問"
+  }
+ ]
+}

@@ -1,0 +1,155 @@
+{
+ "name": "20261206_gta6_crash",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_13605.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "車外へ発射!?"
+ ],
+ "hook": [
+  "スーパーカーで事故ったら",
+  "人が外まで吹っ飛んだ!?"
+ ],
+ "hook_big": "人が飛んだ",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/crash/line1.mp3",
+   "clips": [
+    [
+     35.0,
+     36.8,
+     0.4
+    ]
+   ],
+   "game_audio": false,
+   "l2": "人が車外へ/吹っ飛んだ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line2.mp3",
+   "clips": [
+    [
+     0.3,
+     7.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "状況",
+   "l2": "フル改造の/スーパーカー"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line3.mp3",
+   "clips": [
+    [
+     22.0,
+     30.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "爆速",
+   "l2": "車の間を/すり抜け!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line4.mp3",
+   "clips": [
+    [
+     30.3,
+     33.6,
+     0.75
+    ]
+   ],
+   "game_audio": false,
+   "l1": "1回目",
+   "l2": "ポールに/激突!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line5.mp3",
+   "clips": [
+    [
+     33.7,
+     35.4,
+     0.4
+    ]
+   ],
+   "game_audio": false,
+   "l1": "2回目",
+   "l2": "今度は/ガードレール!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line6.mp3",
+   "clips": [
+    [
+     35.0,
+     37.4,
+     0.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "2人そろって/車外へ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line7.mp3",
+   "clips": [
+    [
+     35.2,
+     36.4,
+     0.25
+    ]
+   ],
+   "game_audio": false,
+   "l1": "スロー",
+   "l2": "きれいな/放物線!"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line8.mp3",
+   "clips": [
+    [
+     36.5,
+     41.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "なつかしの/吹っ飛び演出"
+  },
+  {
+   "narr": "../../03_edit/narr20/crash/line9.mp3",
+   "clips": [
+    [
+     44.0,
+     48.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "車の前は/ぐしゃぐしゃ"
+  }
+ ]
+}

@@ -1,0 +1,174 @@
+{
+ "name": "20261206_gta6_fence",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_1470.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "換金所の裏ワザ"
+ ],
+ "hook": [
+  "換金所に",
+  "車ごと入れる!?"
+ ],
+ "hook_big": "車ごと!?",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/fence/line1.mp3",
+   "clips": [
+    [
+     40,
+     44.5
+    ],
+    [
+     46,
+     49
+    ]
+   ],
+   "game_audio": false,
+   "l2": "換金所に/車ごと入れる!"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line2.mp3",
+   "clips": [
+    [
+     2,
+     9
+    ]
+   ],
+   "game_audio": false,
+   "l1": "換金へ",
+   "l2": "札束を/ヤスマニの店へ"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line3.mp3",
+   "clips": [
+    [
+     11,
+     18
+    ],
+    [
+     20,
+     24
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "正面じゃなく/建物の裏へ"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line4.mp3",
+   "clips": [
+    [
+     34,
+     40
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "裏の路地に/ガレージ"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line5.mp3",
+   "clips": [
+    [
+     40,
+     44.6
+    ],
+    [
+     45.5,
+     49
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "車ごと入って/停めるだけ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line6.mp3",
+   "clips": [
+    [
+     49,
+     57
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "粘着爆弾も/ここで補充!"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line7.mp3",
+   "clips": [
+    [
+     59,
+     67
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "買い取り額/164,700ドル!"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line8.mp3",
+   "clips": [
+    [
+     71,
+     77
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "即入金は/62,280ドル"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line9.mp3",
+   "clips": [
+    [
+     78,
+     84
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "残り10万ドルは/保留に!"
+  },
+  {
+   "narr": "../../03_edit/narr20/fence/line10.mp3",
+   "clips": [
+    [
+     87,
+     94
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "裏口+補充で/換金がラク!"
+  }
+ ]
+}

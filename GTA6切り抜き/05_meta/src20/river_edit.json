@@ -1,0 +1,178 @@
+{
+ "name": "20261206_gta6_river",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_8990.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "水中で逃げきり"
+ ],
+ "hook": [
+  "手配レベル最大から",
+  "川に飛び込んで逃走!"
+ ],
+ "hook_big": "川へダイブ",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/river/line1.mp3",
+   "clips": [
+    [
+     209.9,
+     216.0
+    ]
+   ],
+   "game_audio": false,
+   "l2": "橋から/川へダイブ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line2.mp3",
+   "clips": [
+    [
+     110.0,
+     121.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "車を/乗り換え!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line3.mp3",
+   "clips": [
+    [
+     133.5,
+     142.0
+    ],
+    [
+     144.0,
+     150.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "状況",
+   "l2": "手配レベルは/最大のまま"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line4.mp3",
+   "clips": [
+    [
+     154.0,
+     163.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ピンチ",
+   "l2": "ホイールから/火花!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line5.mp3",
+   "clips": [
+    [
+     199.0,
+     207.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "大ピンチ",
+   "l2": "左右から/挟まれた!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line6.mp3",
+   "clips": [
+    [
+     207.5,
+     208.9
+    ],
+    [
+     209.9,
+     214.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "手すりを越えて/川へ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line7.mp3",
+   "clips": [
+    [
+     214.0,
+     228.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "水中に隠れると/星がグレーに"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line8.mp3",
+   "clips": [
+    [
+     231.0,
+     240.0
+    ],
+    [
+     249.0,
+     258.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "2人で/水中を逃走"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line9.mp3",
+   "clips": [
+    [
+     264.0,
+     276.0
+    ],
+    [
+     343.0,
+     352.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "追跡を/振り切った!"
+  },
+  {
+   "narr": "../../03_edit/narr20/river/line10.mp3",
+   "clips": [
+    [
+     240.0,
+     248.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "水中に隠れて/逃げきり!"
+  }
+ ]
+}

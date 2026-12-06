@@ -1,0 +1,174 @@
+{
+ "name": "20261206_gta6_goldcar",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_14325.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "ビーチで高級車"
+ ],
+ "hook": [
+  "ビーチに行ったら",
+  "金ピカの車が落ちてた"
+ ],
+ "hook_big": "金ピカ!?",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/goldcar/line1.mp3",
+   "clips": [
+    [
+     81,
+     87
+    ]
+   ],
+   "game_audio": false,
+   "l2": "金ピカの/スーパーカー"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line2.mp3",
+   "clips": [
+    [
+     8,
+     14
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発端",
+   "l2": "ビーチを/自転車でお散歩"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line3.mp3",
+   "clips": [
+    [
+     14,
+     20
+    ]
+   ],
+   "game_audio": false,
+   "l1": "事件",
+   "l2": "警察官に/正面衝突!"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line4.mp3",
+   "clips": [
+    [
+     19,
+     23
+    ],
+    [
+     29,
+     34
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ピンチ",
+   "l2": "いきなり手配/相棒ともはぐれる"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line5.mp3",
+   "clips": [
+    [
+     55,
+     61
+    ],
+    [
+     64,
+     70
+    ]
+   ],
+   "game_audio": false,
+   "l1": "脱出",
+   "l2": "赤い車で/街へ逃走"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line6.mp3",
+   "clips": [
+    [
+     74,
+     81
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発見",
+   "l2": "路肩に/ゴールドの車!"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line7.mp3",
+   "clips": [
+    [
+     89,
+     96
+    ]
+   ],
+   "game_audio": false,
+   "l1": "乗り換え",
+   "l2": "即乗り換え/眩しすぎる"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line8.mp3",
+   "clips": [
+    [
+     96,
+     105
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "高級車が/ゴロゴロ"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line9.mp3",
+   "clips": [
+    [
+     227,
+     234
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "欲しいなら/ビーチへGO"
+  },
+  {
+   "narr": "../../03_edit/narr20/goldcar/line10.mp3",
+   "clips": [
+    [
+     248,
+     253
+    ],
+    [
+     256,
+     263
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "登録して/自分の愛車に"
+  }
+ ]
+}

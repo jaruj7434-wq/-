@@ -1,0 +1,174 @@
+{
+ "name": "20261206_gta6_breakout",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_12930.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "パトカー包囲脱出"
+ ],
+ "hook": [
+  "パトカーだらけの店前から",
+  "スーパーカーで強行突破!"
+ ],
+ "hook_big": "強行突破",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/breakout/line1.mp3",
+   "clips": [
+    [
+     217.5,
+     222
+    ]
+   ],
+   "game_audio": false,
+   "l2": "パトカーだらけから/強行突破!"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line2.mp3",
+   "clips": [
+    [
+     214,
+     217.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "状況",
+   "l2": "手配度★4で/店の外へ"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line3.mp3",
+   "clips": [
+    [
+     222,
+     224.8
+    ],
+    [
+     238,
+     241
+    ]
+   ],
+   "game_audio": false,
+   "l1": "脱出",
+   "l2": "愛車に乗って/一気に発進"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line4.mp3",
+   "clips": [
+    [
+     241,
+     245.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "逃走",
+   "l2": "応援が来ても/アクセル全開"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line5.mp3",
+   "clips": [
+    [
+     245.5,
+     247.5
+    ],
+    [
+     249,
+     255
+    ]
+   ],
+   "game_audio": false,
+   "l1": "逃走",
+   "l2": "バス停に激突/でも逃げ切り!"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line6.mp3",
+   "clips": [
+    [
+     284.5,
+     290
+    ]
+   ],
+   "game_audio": false,
+   "l1": "代償",
+   "l2": "愛車は/ボロボロ…"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line7.mp3",
+   "clips": [
+    [
+     290,
+     295
+    ]
+   ],
+   "game_audio": false,
+   "l1": "到着",
+   "l2": "買い取り店の/ガレージへ"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line8.mp3",
+   "clips": [
+    [
+     308,
+     312
+    ],
+    [
+     317,
+     321
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "買い取り額/$12,610"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line9.mp3",
+   "clips": [
+    [
+     323.5,
+     328.2
+    ]
+   ],
+   "game_audio": false,
+   "l1": "オチ",
+   "l2": "口座がいっぱいで/全額受け取れず"
+  },
+  {
+   "narr": "../../03_edit/narr20/breakout/line10.mp3",
+   "clips": [
+    [
+     328.2,
+     333
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "稼ぎすぎたら/口座の空きに注意"
+  }
+ ]
+}

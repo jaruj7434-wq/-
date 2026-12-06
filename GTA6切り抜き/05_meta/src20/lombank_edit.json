@@ -1,0 +1,190 @@
+{
+ "name": "20261206_gta6_lombank",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_1165.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "銀行強盗してみた"
+ ],
+ "hook": [
+  "銀行の大金庫を",
+  "丸ごと強奪!?"
+ ],
+ "hook_big": "16万ドル",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/lombank/line1.mp3",
+   "clips": [
+    [
+     162,
+     169
+    ]
+   ],
+   "game_audio": false,
+   "l2": "銀行強盗で/16万ドル超え!"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line2.mp3",
+   "clips": [
+    [
+     20.5,
+     24.5
+    ],
+    [
+     33,
+     35.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ターゲット",
+   "l2": "大型銀行/ロムバンク"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line3.mp3",
+   "clips": [
+    [
+     12,
+     16
+    ],
+    [
+     42,
+     47.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "裏から侵入/警備員を制圧"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line4.mp3",
+   "clips": [
+    [
+     59.5,
+     66
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "暗証番号は/「2935」"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line5.mp3",
+   "clips": [
+    [
+     66,
+     70
+    ],
+    [
+     134,
+     140
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "窓口のお金も/根こそぎ!"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line6.mp3",
+   "clips": [
+    [
+     122,
+     128
+    ],
+    [
+     148,
+     151
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "2人で/バッグを分担"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line7.mp3",
+   "clips": [
+    [
+     141,
+     147
+    ],
+    [
+     170,
+     176
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 4",
+   "l2": "大金庫の札束を/詰め放題!"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line8.mp3",
+   "clips": [
+    [
+     182,
+     188
+    ],
+    [
+     202,
+     205.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "脱出",
+   "l2": "警察に包囲!/裏口から脱出"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line9.mp3",
+   "clips": [
+    [
+     209,
+     213.5
+    ],
+    [
+     223,
+     229
+    ]
+   ],
+   "game_audio": false,
+   "l1": "逃走",
+   "l2": "車に乗って/そのまま逃走!"
+  },
+  {
+   "narr": "../../03_edit/narr20/lombank/line10.mp3",
+   "clips": [
+    [
+     229,
+     237
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "合計16万ドル超え/大成功!"
+  }
+ ]
+}

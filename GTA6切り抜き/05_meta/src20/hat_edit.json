@@ -1,0 +1,142 @@
+{
+ "name": "20261206_gta6_hat",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_12125.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "帽子が保存不可"
+ ],
+ "hook": [
+  "お気に入りの帽子が",
+  "コーデ保存できない!?"
+ ],
+ "hook_big": "保存不可!?",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/hat/line1.mp3",
+   "clips": [
+    [
+     22,
+     26.5
+    ],
+    [
+     60,
+     61
+    ]
+   ],
+   "game_audio": false,
+   "l2": "帽子だけ/保存できない!?"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line2.mp3",
+   "clips": [
+    [
+     7.5,
+     13.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "検証",
+   "l2": "コーデを/保存してみた"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line3.mp3",
+   "clips": [
+    [
+     26.5,
+     31.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "問題",
+   "l2": "バケットハット/だけ保存されず"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line4.mp3",
+   "clips": [
+    [
+     31.5,
+     37.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "表示",
+   "l2": "制限付き帽子は/保存不可"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line5.mp3",
+   "clips": [
+    [
+     37.5,
+     44
+    ]
+   ],
+   "game_audio": false,
+   "l1": "理由",
+   "l2": "ファウンド枠の/特別アイテム"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line6.mp3",
+   "clips": [
+    [
+     44,
+     50
+    ]
+   ],
+   "game_audio": false,
+   "l1": "本人",
+   "l2": "なんで!?/納得いかない"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line7.mp3",
+   "clips": [
+    [
+     50,
+     57
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結論",
+   "l2": "絶対に/外さない宣言"
+  },
+  {
+   "narr": "../../03_edit/narr20/hat/line8.mp3",
+   "clips": [
+    [
+     57,
+     64
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "特別枠の帽子は/保存できない"
+  }
+ ]
+}

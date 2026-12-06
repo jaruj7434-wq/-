@@ -1,0 +1,190 @@
+{
+ "name": "20261206_gta6_atm",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_3200.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "まさかの臨時収入"
+ ],
+ "hook": [
+  "レッカー車が",
+  "ATMを引っこ抜く!?"
+ ],
+ "hook_big": "ATM強奪",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/atm/line1.mp3",
+   "clips": [
+    [
+     20.5,
+     24
+    ],
+    [
+     42,
+     45
+    ]
+   ],
+   "game_audio": false,
+   "l2": "ATMを/壁ごと強奪!?"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line2.mp3",
+   "clips": [
+    [
+     3,
+     7.5
+    ],
+    [
+     9,
+     13
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発端",
+   "l2": "お店へ/ドライブ中…"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line3.mp3",
+   "clips": [
+    [
+     18,
+     22.8
+    ],
+    [
+     23,
+     26
+    ]
+   ],
+   "game_audio": false,
+   "l1": "事件",
+   "l2": "レッカー車で/ATMを強奪!"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line4.mp3",
+   "clips": [
+    [
+     26,
+     30.5
+    ],
+    [
+     33,
+     35.4
+    ]
+   ],
+   "game_audio": false,
+   "l1": "事件",
+   "l2": "路上で/ATMを破壊中"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line5.mp3",
+   "clips": [
+    [
+     30.5,
+     33
+    ],
+    [
+     37,
+     40.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "チャンス",
+   "l2": "中身の箱が/散らばってる!"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line6.mp3",
+   "clips": [
+    [
+     38.5,
+     42
+    ],
+    [
+     47.5,
+     49.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "箱を撃って/壊すと札束!"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line7.mp3",
+   "clips": [
+    [
+     51,
+     57
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ヒント",
+   "l2": "箱は壊さないと/取り出せない"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line8.mp3",
+   "clips": [
+    [
+     42,
+     47.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "合計/約1万ドル!"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line9.mp3",
+   "clips": [
+    [
+     57,
+     60
+    ],
+    [
+     74,
+     78
+    ]
+   ],
+   "game_audio": false,
+   "l1": "その後",
+   "l2": "何事もなく/お店へ"
+  },
+  {
+   "narr": "../../03_edit/narr20/atm/line10.mp3",
+   "clips": [
+    [
+     60,
+     67
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "ランダムイベントは/チャンス!"
+  }
+ ]
+}

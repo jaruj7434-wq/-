@@ -1,0 +1,186 @@
+{
+ "name": "20261206_gta6_custom",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_15875.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "フルカスタム全部見せ"
+ ],
+ "hook": [
+  "炎の色まで",
+  "カスタムできる!?"
+ ],
+ "hook_big": "全部盛り",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/custom/line1.mp3",
+   "clips": [
+    [
+     516,
+     523
+    ]
+   ],
+   "game_audio": false,
+   "l2": "見た目も中身も/フルカスタム"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line2.mp3",
+   "clips": [
+    [
+     320,
+     334
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "ボンネットは/素材まで選択"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line3.mp3",
+   "clips": [
+    [
+     352,
+     358
+    ],
+    [
+     396,
+     404
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "ウイングで/レース仕様"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line4.mp3",
+   "clips": [
+    [
+     438,
+     444
+    ],
+    [
+     480,
+     487
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "ライトの色も/変えられる"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line5.mp3",
+   "clips": [
+    [
+     506,
+     515
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 4",
+   "l2": "マフラーの/炎の色まで!"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line6.mp3",
+   "clips": [
+    [
+     525,
+     533
+    ]
+   ],
+   "game_audio": false,
+   "l1": "性能",
+   "l2": "ナイトロ/ブースト搭載"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line7.mp3",
+   "clips": [
+    [
+     552,
+     560
+    ],
+    [
+     570,
+     578
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 5",
+   "l2": "黒ホイール/赤キャリパー"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line8.mp3",
+   "clips": [
+    [
+     585,
+     592
+    ],
+    [
+     606,
+     614
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 6",
+   "l2": "内装は/真っ白に一新"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line9.mp3",
+   "clips": [
+    [
+     446,
+     452
+    ],
+    [
+     460,
+     466
+    ]
+   ],
+   "game_audio": false,
+   "l1": "完成",
+   "l2": "黒×白×赤の/完成形"
+  },
+  {
+   "narr": "../../03_edit/narr20/custom/line10.mp3",
+   "clips": [
+    [
+     642,
+     650
+    ],
+    [
+     651,
+     659
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "フル強化で/音がヤバい"
+  }
+ ]
+}

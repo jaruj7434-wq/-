@@ -1,0 +1,178 @@
+{
+ "name": "20261206_gta6_chase",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_8990.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "パトカーで逃走"
+ ],
+ "hook": [
+  "奪ったパトカーで",
+  "高架から落下!?"
+ ],
+ "hook_big": "高架ダイブ",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/chase/line1.mp3",
+   "clips": [
+    [
+     48.5,
+     56.0
+    ]
+   ],
+   "game_audio": false,
+   "l2": "高架から/真っ逆さま!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line2.mp3",
+   "clips": [
+    [
+     5.5,
+     11.8
+    ],
+    [
+     13.0,
+     16.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "状況",
+   "l2": "警察から/逃走中!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line3.mp3",
+   "clips": [
+    [
+     13.0,
+     24.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "高速道路を/全開で爆走"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line4.mp3",
+   "clips": [
+    [
+     44.0,
+     51.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まさかの",
+   "l2": "カーブを/曲がりきれず…"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line5.mp3",
+   "clips": [
+    [
+     53.5,
+     60.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "着地",
+   "l2": "まだ/走れる!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line6.mp3",
+   "clips": [
+    [
+     60.0,
+     66.0
+    ],
+    [
+     67.0,
+     72.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "手配度",
+   "l2": "手配レベル/最大!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line7.mp3",
+   "clips": [
+    [
+     72.0,
+     81.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "前の車に/激突!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line8.mp3",
+   "clips": [
+    [
+     89.5,
+     95.5
+    ],
+    [
+     98.0,
+     101.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "限界",
+   "l2": "煙と火花で/限界寸前"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line9.mp3",
+   "clips": [
+    [
+     103.3,
+     109.2
+    ],
+    [
+     109.9,
+     112.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "車を捨てて/走って逃走!"
+  },
+  {
+   "narr": "../../03_edit/narr20/chase/line10.mp3",
+   "clips": [
+    [
+     34.0,
+     43.0
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まとめ",
+   "l2": "逃げきれた?/コメントで!"
+  }
+ ]
+}

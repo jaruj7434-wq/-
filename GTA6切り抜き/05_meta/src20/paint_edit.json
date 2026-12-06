@@ -1,0 +1,182 @@
+{
+ "name": "20261206_gta6_paint",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_15875.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "金色塗装の裏ワザ"
+ ],
+ "hook": [
+  "この金ピカ塗装",
+  "どこにあるか知ってる?"
+ ],
+ "hook_big": "神塗装",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/paint/line1.mp3",
+   "clips": [
+    [
+     46,
+     53
+    ]
+   ],
+   "game_audio": false,
+   "l2": "金ピカ塗装の/作り方"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line2.mp3",
+   "clips": [
+    [
+     20,
+     27
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "ゴールドは/イエローの中"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line3.mp3",
+   "clips": [
+    [
+     27,
+     33
+    ],
+    [
+     44,
+     46
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "塗装タイプを/メタルに!"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line4.mp3",
+   "clips": [
+    [
+     62,
+     70
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "キットを/まるごと装着"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line5.mp3",
+   "clips": [
+    [
+     80,
+     84
+    ],
+    [
+     96,
+     100
+    ],
+    [
+     150,
+     156
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "色選びで/大迷走"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line6.mp3",
+   "clips": [
+    [
+     186,
+     194
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発見",
+   "l2": "光るネオン柄/サイバーライン"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line7.mp3",
+   "clips": [
+    [
+     100,
+     104
+    ],
+    [
+     224,
+     232
+    ]
+   ],
+   "game_audio": false,
+   "l1": "決定",
+   "l2": "白か黒か/結局ブラック"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line8.mp3",
+   "clips": [
+    [
+     244,
+     247
+    ],
+    [
+     276,
+     284
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "グラフィティ柄/赤いライン"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line9.mp3",
+   "clips": [
+    [
+     299,
+     306
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 4",
+   "l2": "アンダーグロウで/足元も光る"
+  },
+  {
+   "narr": "../../03_edit/narr20/paint/line10.mp3",
+   "clips": [
+    [
+     384,
+     390
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "世界に一台の/オリジナル車"
+  }
+ ]
+}

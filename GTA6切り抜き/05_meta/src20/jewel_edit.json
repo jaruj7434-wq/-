@@ -1,0 +1,182 @@
+{
+ "name": "20261206_gta6_jewel",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_12930.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "宝石店強盗"
+ ],
+ "hook": [
+  "宝石店強盗で",
+  "まさかの大失敗…!"
+ ],
+ "hook_big": "大失敗",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/jewel/line1.mp3",
+   "clips": [
+    [
+     208.5,
+     213.5
+    ]
+   ],
+   "game_audio": false,
+   "l2": "気づけば/手配度★4"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line2.mp3",
+   "clips": [
+    [
+     0,
+     4
+    ],
+    [
+     9,
+     13.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "侵入",
+   "l2": "高級宝石店に/裏口から侵入"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line3.mp3",
+   "clips": [
+    [
+     20.5,
+     23
+    ],
+    [
+     24,
+     29
+    ]
+   ],
+   "game_audio": false,
+   "l1": "強盗",
+   "l2": "ショーケースを/割って回収"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line4.mp3",
+   "clips": [
+    [
+     41,
+     47.5
+    ],
+    [
+     48,
+     53
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "警報装置が/見つからない!"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line5.mp3",
+   "clips": [
+    [
+     70.5,
+     75.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "失敗",
+   "l2": "通報されて/手配度★3"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line6.mp3",
+   "clips": [
+    [
+     100,
+     106
+    ],
+    [
+     112,
+     117
+    ]
+   ],
+   "game_audio": false,
+   "l1": "強行",
+   "l2": "まだ★3だから/荒らし続ける"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line7.mp3",
+   "clips": [
+    [
+     175,
+     181.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "正解",
+   "l2": "警報装置は/金庫そばのドア裏"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line8.mp3",
+   "clips": [
+    [
+     160,
+     164
+    ],
+    [
+     207,
+     210
+    ]
+   ],
+   "game_audio": false,
+   "l1": "到着",
+   "l2": "警察が/ついに到着"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line9.mp3",
+   "clips": [
+    [
+     118,
+     124
+    ]
+   ],
+   "game_audio": false,
+   "l1": "次回",
+   "l2": "ガラスは/撃てば時短"
+  },
+  {
+   "narr": "../../03_edit/narr20/jewel/line10.mp3",
+   "clips": [
+    [
+     213,
+     217
+    ]
+   ],
+   "game_audio": false,
+   "l1": "脱出",
+   "l2": "逃げ切れるのか!?"
+  }
+ ]
+}

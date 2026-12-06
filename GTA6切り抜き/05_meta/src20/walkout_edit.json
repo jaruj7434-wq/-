@@ -1,0 +1,182 @@
+{
+ "name": "20261206_gta6_walkout",
+ "source": "https://www.youtube.com/watch?v=lksR8mphkE8",
+ "source_clip": "01_download/src20/clip_10015.mp4",
+ "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
+ "style": "pro",
+ "narr_speed": 1.12,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "強盗後の逃げ方"
+ ],
+ "hook": [
+  "変装して歩いて逃げたら",
+  "まさかの即バレ!?"
+ ],
+ "hook_big": "即バレ!?",
+ "hook_big_size": 200,
+ "hook_big_y": 1380,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY)",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr20/walkout/line1.mp3",
+   "clips": [
+    [
+     36,
+     42
+    ]
+   ],
+   "game_audio": false,
+   "l2": "歩いて逃げたら/即バレ!?"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line2.mp3",
+   "clips": [
+    [
+     0,
+     1.8
+    ],
+    [
+     3.4,
+     5.9
+    ],
+    [
+     11,
+     13.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "作戦",
+   "l2": "トランクで着替え/相棒に陽動を指示"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line3.mp3",
+   "clips": [
+    [
+     16,
+     24
+    ]
+   ],
+   "game_audio": false,
+   "l1": "作戦",
+   "l2": "通行人に/まぎれて歩く"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line4.mp3",
+   "clips": [
+    [
+     25,
+     32.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "失敗",
+   "l2": "30秒で発覚/手配度★3"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line5.mp3",
+   "clips": [
+    [
+     64,
+     72
+    ],
+    [
+     75,
+     79.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "撤退",
+   "l2": "スーパーカーまで/全力ダッシュ"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line6.mp3",
+   "clips": [
+    [
+     102.5,
+     108.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "逃走車は/スーパーカー"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line7.mp3",
+   "clips": [
+    [
+     110,
+     115
+    ],
+    [
+     128,
+     132
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ポイント",
+   "l2": "速いから/警察をまきやすい"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line8.mp3",
+   "clips": [
+    [
+     196,
+     204
+    ]
+   ],
+   "game_audio": false,
+   "l1": "合流",
+   "l2": "相棒も/警察をまいた!"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line9.mp3",
+   "clips": [
+    [
+     278,
+     285
+    ],
+    [
+     286,
+     289.5
+    ]
+   ],
+   "game_audio": false,
+   "l1": "合流",
+   "l2": "お宝を/売りに行く"
+  },
+  {
+   "narr": "../../03_edit/narr20/walkout/line10.mp3",
+   "clips": [
+    [
+     299.5,
+     306
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "札束$64,800/宝石$4,200"
+  }
+ ]
+}
