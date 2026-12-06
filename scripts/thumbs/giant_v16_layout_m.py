@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops
 bg_out, bg, title, runner, out = sys.argv[1:6]
 RX = int(sys.argv[6]) if len(sys.argv) > 6 else 0
 RH = int(sys.argv[7]) if len(sys.argv) > 7 else 640
+RY = int(sys.argv[10]) if len(sys.argv) > 10 else 80
 W, H = 1920, 1080
 def layer(): return Image.new('RGBA', (W, H), (0, 0, 0, 0))
 def comp(a, b): return Image.alpha_composite(a, b)
@@ -35,7 +36,7 @@ m = ImageChops.invert(m.filter(ImageFilter.GaussianBlur(150)))
 im = Image.composite(Image.new('RGBA', (W, H), (40, 4, 8, 255)), im, m.point(lambda v: int(v * 0.5)))
 # 中央：走る人影
 R = load(runner); R = R.resize((int(R.width * RH / R.height), RH), Image.LANCZOS)
-im = paste(im, R, W // 2 - R.width // 2 + RX, H - RH + 80, shadow=0, glow=(255, 110, 30, 255), gblur=40)
+im = paste(im, R, W // 2 - R.width // 2 + RX, H - RH + RY, shadow=0, glow=(255, 110, 30, 255), gblur=40)
 # 上：割れた岩のタイトル（横いっぱい）
 TW = int(sys.argv[8]) if len(sys.argv) > 8 else 1880
 TY = int(sys.argv[9]) if len(sys.argv) > 9 else -55
