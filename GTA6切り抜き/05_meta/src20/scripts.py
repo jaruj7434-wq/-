@@ -203,7 +203,7 @@ def write_configs():
         for i, (narr, clips, l1, l2) in enumerate(s["lines"]):
             seg = {"narr": f"../../03_edit/narr20/{key}/line{i+1}.mp3", "clips": clips, "game_audio": False}
             if l1: seg["l1"] = l1
-            if l2: seg["l2"] = l2
+            if l2 and i > 0: seg["l2"] = l2  # 1文目はフック(hook / hook_big)と重なるのでテロップなし
             segs.append(seg)
         cfg = {"name": f"20261206_gta6_{key}", "source": SRC, "source_clip": f"01_download/src20/clip_{s['clip']}.mp4",
                "narration": "Higgsfield text2speech_v2 / ElevenLabs / preset voice Hana (c25f78a0-714e-42af-8da3-a399cef94968)",
