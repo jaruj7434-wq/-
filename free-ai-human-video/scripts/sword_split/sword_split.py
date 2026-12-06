@@ -1,7 +1,7 @@
 """「回る刀にふれると2つに分かれるボール、○個いける?」(67本目・参考動画あり)
 画面の上のほうに丸いわく(すき間なし)。まん中の金色の軸から刀が1本、ぐるぐる回る(最後までずっと1本)。
 わくの中のボールは重力で下にたまり、回ってきた刀に切られると真っ二つになって2個に増える(次の色になる)。
-ボールが増えると、全員そろって少しずつ小さくなる(わくからあふれない)。
+ボールは分かれても小さくならない。5000個でちょうどわくがいっぱいになる大きさ。
 TIME_LIMIT 秒以内に TARGET 個になれば成功(虹イルミ → 大当たり)、ならなければ失敗(幽霊 → 「Failed...」)。
 
 - 物理エンジン pymunk。ねらい・補正なし。刀の回り方は決まっていて、シードで変わるのは、はじめのボールの位置と向きだけ。
@@ -19,7 +19,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-os.environ.setdefault("BR", "9")
+os.environ.setdefault("BR", "6.4")   # 5000個でちょうど枠いっぱいになる大きさ
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "press_one"))
 import press_one as P  # noqa: E402
@@ -45,19 +45,15 @@ OMEGA = env("OMEGA", 2.0)                   # 刀の回る速さ(ラジアン/�
 GRAV = env("GRAV", 1000.0)
 CD = env("CD", 0.45)                       # 分かれたボールが次に分かれられるまでの時間
 TARGET = int(env("TARGET", 5000))
-TIME_LIMIT = env("TIME_LIMIT", 39.4)
+TIME_LIMIT = env("TIME_LIMIT", 38.85)
 START = int(env("START", 1))
 KICK = env("KICK", 1.45)                    # 切られたボールがはじかれる速さ(刀の速さに対する倍率)
 SEP = env("SEP", 180.0)                     # 分かれた2個がはなれる速さ
-FILL = env("FILL", 0.42)                   # ボールが多くなったら、全部の面積がわくのこの割合になるように全員を小さくする
 FLOOR_Y = H - 4.0
 
 PRE = 3.0
 
 
-def ball_r(n):
-    """ボールの半径:はじめは BR。数が増えたら、全部の面積がわくの FILL になるように全員そろって小さくなる。"""
-    return min(BR, (R - 4) * math.sqrt(FILL / max(n, 1)))
 WIN_DUR = P.WIN_DUR
 OUTRO = P.OUTRO
 SCARE_DUR = P.SCARE_DUR
@@ -68,8 +64,8 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         sp = pymunk.Space()
         sp.gravity = (0, GRAV)
-        sp.iterations = int(env("ITER", 10))
-        sp.collision_bias = pow(1 - env("BIAS", 0.1), 60)   # 重なりをどれだけ早くもどすか(大きいほどかたい)
+        sp.iterations = int(env("ITER", 20))
+        sp.collision_bias = pow(1 - env("BIAS", 0.3), 60)   # 重なりをどれだけ早くもどすか(大きいほどかたい)
         sp.use_spatial_hash(BR * 2.2, 8000)
         self.space = sp
         st = sp.static_body
@@ -176,12 +172,6 @@ class Game:
             self.add(fx, fy, tx * (vb + SEP) + ex * self.rng.normal(0, 60), ty * (vb + SEP) + ey * self.rng.normal(0, 60), o["g"], self.t)
             b.velocity = (tx * max(0.0, vb - SEP), ty * max(0.0, vb - SEP))
             self.frame_split.append((x, y, o["g"], math.atan2(ey, ex), rr))
-        # 数が増えたら全員そろって小さくなる
-        nr = ball_r(len(self.balls))
-        if nr < self.r - 0.02:
-            self.r = nr
-            for sh in self.balls:
-                sh.unsafe_set_radius(nr)
 
     def check(self):
         if self.result is not None:
