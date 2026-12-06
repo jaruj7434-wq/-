@@ -58,6 +58,21 @@ def aim(loc, target, lens, fstop, focus=None):
         cam.data.dof.aperture_fstop = fstop
 
 
+def _hide_blockers(who, cam_loc, subj):
+    """寄りのとき、カメラと主役の間に立っている人を消す。"""
+    a = Vector((cam_loc.x, cam_loc.y))
+    b = Vector((subj.x, subj.y))
+    ab = b - a
+    for name, d in S.H.items():
+        if name == who or d["rig"].hide_render:
+            continue
+        p = Vector(d["rig"].location[:2])
+        u = max(0.0, min(1.0, (p - a).dot(ab) / ab.length_squared))
+        if u < 0.92 and (a + ab * u - p).length < 0.55:
+            for o in d["objs"]:
+                o.hide_render = True
+
+
 for i, sh in enumerate(todo):
     t = time.time()
     if sh.get("board"):
@@ -74,7 +89,7 @@ for i, sh in enumerate(todo):
         S.set_pose(name, p.get("pose", "relaxed"), p.get("head_turn", 0), p.get("head_tilt", 0), p.get("eyes"))
         if p.get("booth"):
             S.booth_hands(name, p["booth"])
-        S.set_expr(name, p.get("expr", "normal"), p.get("mouth", 0.0))
+        S.set_expr(name, p.get("expr", "normal"), p.get("mouth"))
     c = sh["cam"]
     if "close" in c:
         hp = S.head_point(c["close"]) + Vector((0, 0, c.get("dz", 0.0)))
@@ -82,6 +97,7 @@ for i, sh in enumerate(todo):
         side = Vector((-f.y, f.x, 0)) * c.get("side", 0.15)
         loc = hp + f * c.get("dist", 1.3) + side + Vector((0, 0, c.get("cam_dz", 0.0)))
         aim(loc, hp + Vector((0, 0, c.get("aim_dz", -0.04))), c.get("lens", 85), c.get("fstop", 2.8))
+        _hide_blockers(c["close"], loc, hp)
     elif "pov" in c:
         S.hide_head(c["pov"])
         hp = S.head_point(c["pov"])

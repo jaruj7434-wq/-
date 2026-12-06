@@ -119,7 +119,7 @@ def close(who, dist=1.9, side=0.2, lens=85, fstop=2.8, dz=0.0, aim_dz=-0.09):
 
 
 def medium(who):
-    return close(who, dist=2.4, side=0.3, lens=60, fstop=4.0, dz=-0.15, aim_dz=-0.25)
+    return close(who, dist=2.6, side=0.3, lens=50, fstop=4.0, dz=-0.15, aim_dz=-0.22)
 
 
 # ---- カットごとの静止画 --------------------------------------------------------------------
@@ -163,8 +163,8 @@ def define():
     lie = {n: dict(lie=True, pose="lie", expr="closed", rot=r) for n, r in
            (("Jin", 70), ("Reika", -20), ("Goto", 100), ("Haruki", 160), ("Yuki", -70), ("Sawada", 30), ("Mako", -120))}
     S("a01_a", (0, shot(group(lie, kaito=False), W_LOW, board=B_DOTS), None), cam=((1.15, 960, 600), (1.0, 960, 540)))
-    S("a01_b", (0, one("Kaito", close("Kaito", dist=0.9, lens=50, dz=-0.28, aim_dz=-0.02, side=0.05), expr="down",
-                       eyes="down", head_tilt=12), None), cam=((1.0, 960, 540), (1.08, 960, 600)), drop=["fx_tag"])
+    S("a01_b", (0, one("Kaito", close("Kaito", dist=0.9, lens=50, dz=-0.40, aim_dz=0.0, side=0.05), expr="down",
+                       eyes="down", head_tilt=12), None), cam=((1.0, 960, 500), (1.08, 960, 470)), drop=["fx_tag"])
     S("a01_c", (0, one("Kaito", close("Kaito", dist=1.5, lens=60), pose="cards", expr="down", eyes="down",
                        head_tilt=15), None))
 
@@ -276,7 +276,9 @@ def _jobs():
             if talk:
                 alt = STILLS / f"{cut}_{k}_m.png"
                 sh2 = json.loads(json.dumps(sh))
-                sh2["people"][talk]["mouth"] = 0.4
+                # 口を大きく開けた表情(叫ぶ・驚く)なら、口を閉じ気味の絵と交互にする
+                open_expr = sh2["people"][talk].get("expr") in ("shout", "wide", "grin", "fear")
+                sh2["people"][talk]["mouth"] = 0.12 if open_expr else 0.4
                 jobs.append(dict(out=str(alt), **sh2))
             rows.append((t, str(base), str(alt) if alt else None, talk))
         table[cut] = rows
@@ -306,10 +308,10 @@ def apply(cuts):
         if not spec:
             continue
         rows = table[c.name]
-        for _, p, alt, _ in rows:
-            for x in (p, alt):
-                if x and not Path(x).exists():
-                    missing.append(x)
+        lack = [x for _, p, alt, _ in rows for x in (p, alt) if x and not Path(x).exists()]
+        if lack:   # まだ描けていないカットは 2D のまま
+            missing += lack
+            continue
         # 口パクの話者は日本語名で照合する
         c.stills = [(t, p, alt, jp_en.get(talk) if talk else None) for t, p, alt, talk in rows]
         c.actors = {}
@@ -319,7 +321,7 @@ def apply(cuts):
         c.cam = spec["cam"]
         c.vignette = 0.35
     if missing:
-        raise SystemExit(f"3D の静止画が {len(missing)} 枚ありません(先に shoot.py を実行): {missing[:3]} ...")
+        print(f"注意: 3D の静止画が {len(missing)} 枚ありません。そのカットは 2D のままです(先に shoot.py を実行)")
     return cuts
 
 

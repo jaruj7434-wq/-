@@ -59,8 +59,8 @@ POSES = {
     "slump": (None, None),
     "shout": ((0.30, -0.12, "hip", 0.10), (-0.30, -0.12, "hip", 0.10)),
     "hands_up": ((0.20, -0.30, "head", -0.22), (-0.20, -0.30, "head", -0.22)),
-    "arms_cross": ((-0.10, -0.24, "chest", -0.06), (0.12, -0.27, "chest", -0.02)),
-    "point": (None, (-0.02, -0.62, "shoulder", 0.02)),
+    "arms_cross": ((0.02, -0.22, "hip", 0.10), (-0.02, -0.25, "hip", 0.13)),   # 腕組みの代わりに、体の前で手を組む
+    "point": (None, (-0.22, -0.62, "shoulder", 0.0)),
     "shrug": ((0.42, -0.22, "hip", 0.20), (-0.42, -0.22, "hip", 0.20)),
     "cards": ((0.10, -0.36, "hip", 0.22), (-0.10, -0.36, "hip", 0.22)),
     "fist": ((0.06, -0.30, "chest", -0.02), (None)),
@@ -258,12 +258,15 @@ def _front_uv(obj):
     """直方体の正面(-Y 向きの面)に札の絵全体が入るよう UV を設定する。"""
     me = obj.data
     uv = me.uv_layers.active.data
+    xs = [v.co.x for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
     for poly in me.polygons:
         n = poly.normal
         for li in poly.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
             if n.y < -0.9:
-                uv[li].uv = ((v.x + 0.036) / 0.072, (v.z + 0.052) / 0.104)
+                uv[li].uv = ((v.x - x0) / (x1 - x0), (v.z - z0) / (z1 - z0))
             else:
                 uv[li].uv = (0.02, 0.02)   # 側面・裏は札の縁の木目
 
@@ -332,6 +335,17 @@ def set_pose(name, pose="relaxed", head_turn=0.0, head_tilt=0.0, eyes=None):
         if spec is None:
             _lower_arm(rig, side)
     pb = rig.pose.bones
+    # 指を軽く曲げる(開いたままの手は不自然なので)。腕を組む・叫ぶときは強く握る
+    curl = {"arms_cross": 40, "shout": 70, "fist": 75, "point": 0}.get(pose, 22)
+    for b in pb:
+        if b.name.startswith("finger1-1"):
+            continue
+        if b.name.startswith("finger"):
+            if pose == "point" and b.name.startswith("finger2") and b.name.endswith(".R"):
+                continue   # 人差し指は伸ばす
+            k = curl if pose != "point" else 70
+            b.rotation_mode = "XYZ"
+            b.rotation_euler = (math.radians(k), 0, 0)
     if pose == "slump":
         _rot(rig, "neck01", 28, "X")
         _rot(rig, "head", 18, "X")
@@ -375,12 +389,12 @@ def _lower_arm(rig, side, down=40.0):
     bpy.context.view_layer.update()
 
 
-def set_expr(name, expr="normal", mouth=0.0):
+def set_expr(name, expr="normal", mouth=None):
     d = H[name]
     keys = d["body"].data.shape_keys.key_blocks
     w = dict(EXPR.get(expr, {}))
-    if mouth:
-        w["mouth-open"] = max(w.get("mouth-open", 0.0), mouth)
+    if mouth is not None:   # 口の開きを指定する(口パクの絵)
+        w["mouth-open"] = mouth
     for u in EXPR_UNITS:
         keys["x_" + u].value = w.get(u, 0.0)
     # 眉・まつ毛を顔の形に合わせ直す
