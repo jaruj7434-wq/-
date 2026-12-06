@@ -1,0 +1,328 @@
+"""「押せば、3億。」前編の3D 化: カットごとに、どの3D 静止画を何秒目に出すかを決める。
+
+方式: カットごとに Blender で静止画を描き(1〜3枚)、2D のカメラワーク(ゆっくりズーム・パン)で動かす。
+話している人の寄りは、口を開けた絵も描いて交互に出す(簡易の口パク)。
+ルール説明・ボードの拡大・並び順などの図(ins)は、これまでどおり2D の図のまま使う。
+
+使い方(リポジトリのルートで):
+    python3 -m src.episodes.oseba_ichioku.shots3d export        # ボードの絵と shots.json を作る
+    blender -b --python src/three_d/shoot.py -- assets/output/oseba_ichioku/3d/shots.json
+    python3 -m src.episodes.oseba_ichioku.episode --3d --no-voice  # 3D 版の前編を書き出す
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from src.stickman.text import font
+
+from . import fx
+from .fx import Board
+
+ROOT = Path(__file__).resolve().parents[3]
+D3 = ROOT / "assets" / "output" / "oseba_ichioku" / "3d"
+STILLS = D3 / "stills"
+BOARDS = D3 / "boards"
+TEX = ROOT / "assets" / "output" / "three_d" / "tex"
+BX = 40.0                 # ブースの中のセットの x(src/three_d/stage3d.py の BOOTH_X)
+KAITO = (-0.9, -1.4)      # ロビーでのカイトの立ち位置(カメラの手前、背中を見せる)
+
+JP = {"ジン": "Jin", "レイカ": "Reika", "カイト": "Kaito", "ゴトウ": "Goto", "マコ": "Mako",
+      "サワダ": "Sawada", "ハルキ": "Haruki", "ユキ": "Yuki"}
+
+
+# ---- ボードの絵 -------------------------------------------------------------------------------
+def board_png(key, b: Board | None = None, lines=None) -> str:
+    BOARDS.mkdir(parents=True, exist_ok=True)
+    path = BOARDS / f"board_{key}.png"
+    im = Image.new("RGB", (2048, 1024), (8, 8, 12))
+    d = ImageDraw.Draw(im)
+    if b is not None:
+        fx.draw_board(d, (30, 30, 2018, 994), b, k=1.0)
+    else:
+        lines = lines or ["……"]
+        size = 150 if max(len(x) for x in lines) <= 8 else 110
+        n = len(lines)
+        for i, ln in enumerate(lines):
+            y = 512 + (i - (n - 1) / 2) * size * 1.5
+            d.text((1024, y), ln, font=font(size), fill=(230, 230, 240), anchor="mm")
+    im.save(path)
+    return str(path)
+
+
+# ---- 立ち位置 -------------------------------------------------------------------------------
+def face_to(x, y, tx, ty):
+    """(x, y) の人が (tx, ty) を向く回転角(度)。rot=0 は -Y(カメラ側)向き。"""
+    return math.degrees(math.atan2(tx - x, -(ty - y)))
+
+
+def _toward(x, y, tx, ty, k=0.6):
+    """相手の方を k の割合で向き、残りはカメラ側を向く。"""
+    return face_to(x, y, tx, ty) * k
+
+
+GROUP_POS = {"Jin": (-3.3, 2.0), "Reika": (-1.7, 2.7), "Goto": (0.6, 1.35), "Haruki": (2.1, 2.5),
+             "Yuki": (3.4, 1.3), "Sawada": (-2.6, 0.5), "Mako": (2.2, 0.2)}
+
+
+def group(mods=None, kaito=True):
+    """ロビーに8人。カイトは手前で背中を見せ、他の7人はカイトの方を向く。mods[名前] で上書き。"""
+    mods = mods or {}
+    ppl = {}
+    for n, (x, y) in GROUP_POS.items():
+        ppl[n] = dict(pos=[x, y], rot=_toward(x, y, *KAITO, k=0.75))
+    if kaito:
+        ppl["Kaito"] = dict(pos=list(KAITO), rot=180 + face_to(*KAITO, 0.4, 1.6) * 0.0 - 8)
+    for n, m in mods.items():
+        if m is None:
+            ppl.pop(n, None)
+        else:
+            ppl.setdefault(n, dict(pos=[0, 0], rot=0)).update(m)
+    return ppl
+
+
+LINE_ORDER0 = ["Jin", "Reika", "Kaito", "Goto", "Mako", "Sawada", "Haruki"]
+LINE_ORDER = ["Jin", "Reika", "Kaito", "Goto", "Sawada", "Haruki", "Mako"]
+
+
+def queue(order, mods=None):
+    """封筒を受け取る列。先頭はユキ(右)の前。"""
+    ppl = {"Yuki": dict(pos=[3.3, 1.3], rot=face_to(3.3, 1.3, 0, 1.3) * 0.7, pose="cards", expr="smile")}
+    for i, n in enumerate(order):
+        x = 2.4 - i * 0.78
+        ppl[n] = dict(pos=[x, 1.3], rot=face_to(x, 1.3, 3.3, 1.3) * 0.75)
+    for n, m in (mods or {}).items():
+        ppl[n].update(m)
+    return ppl
+
+
+def mods_all(keys, **kw):
+    return {k: dict(kw) for k in keys}
+
+
+# ---- カメラ -------------------------------------------------------------------------------
+W_FRONT = dict(loc=[0.5, -5.3, 1.75], target=[0.1, 1.8, 1.35], lens=24, fstop=5.6)
+W_LOW = dict(loc=[-0.6, -3.2, 0.32], target=[0.4, 1.6, 0.25], lens=22, fstop=4.0)        # 床で目覚める
+W_OVER = dict(loc=[-1.25, -2.55, 1.78], target=[0.0, 5.8, 2.45], lens=30, fstop=5.6)    # カイトの背中越しにボード
+W_LINE = dict(loc=[0.2, -4.0, 1.55], target=[0.4, 1.3, 1.15], lens=26, fstop=5.6)
+POV_BOOTH = dict(pov="Kaito", target=[BX, 0.42, 1.0], lens=22)
+BOOTH_EMPTY = dict(loc=[BX, -0.55, 1.75], target=[BX, 0.42, 1.0], lens=28, fstop=None)
+DOOR = dict(loc=[3.4, -1.6, 1.6], target=[6.2, 2.7, 1.25], lens=32, fstop=5.6)
+
+
+def close(who, dist=1.9, side=0.2, lens=85, fstop=2.8, dz=0.0, aim_dz=-0.09):
+    return dict(close=who, dist=dist, side=side, lens=lens, fstop=fstop, dz=dz, aim_dz=aim_dz)
+
+
+def medium(who):
+    return close(who, dist=2.4, side=0.3, lens=60, fstop=4.0, dz=-0.15, aim_dz=-0.25)
+
+
+# ---- カットごとの静止画 --------------------------------------------------------------------
+SHOTS: dict[str, dict] = {}   # カット名 -> dict(stills=[(t, shot, 話者 or None)], cam=..., drop=[...])
+GENTLE = ((1.0, 960, 540), (1.05, 960, 540))
+
+
+def S(cut, *stills, cam=GENTLE, drop=()):
+    """stills: (t, shot dict, 口パクする人(英名) or None)。"""
+    SHOTS[cut] = dict(stills=list(stills), cam=cam, drop=list(drop))
+
+
+def shot(people, cam, board=None, lit=False, trap=False):
+    return dict(people=people, cam=cam, board=board, lit=lit, trap=trap)
+
+
+def one(who, cam, pose="relaxed", expr="normal", extra=None, board=None, **kw):
+    """寄り: 主役 who の表情・ポーズを変え、まわりは group の配置のまま。"""
+    p = group({who: dict(pose=pose, expr=expr, **kw)} | (extra or {}))
+    return shot(p, cam, board=board)
+
+
+def booth(hand="rest", lit=False, expr="tense"):
+    return shot({"Kaito": dict(pos=[BX, -0.12], rot=180, booth=hand, expr=expr)}, POV_BOOTH, lit=lit)
+
+
+def define():
+    SHOTS.clear()
+    b = Board()
+    B_DOTS = board_png("dots", lines=["……"])
+    b1 = b.copy().red(1, "A").add("A", 3)
+    b2 = b1.copy().red(2, "B").add("B", 3)
+    b3 = b2.copy().red(3, "C").black(3, "D").add("D", 3)
+    B1, B2, B3 = board_png("b1", b1), board_png("b2", b2), board_png("b3", b3)
+
+    # A00 フック(ブースの中。赤が光っている)
+    S("a00_a", (0, booth("rest", True), None), (3.0, booth("hover_black", True), None), cam=((1.12, 960, 600), (1.0, 960, 560)))
+    S("a00_b", (0, booth("hover_black", True, "fear"), None), cam=((1.0, 1100, 600), (1.2, 1180, 640)))
+
+    # A01 目覚め(床に倒れている)
+    lie = {n: dict(lie=True, pose="lie", expr="closed", rot=r) for n, r in
+           (("Jin", 70), ("Reika", -20), ("Goto", 100), ("Haruki", 160), ("Yuki", -70), ("Sawada", 30), ("Mako", -120))}
+    S("a01_a", (0, shot(group(lie, kaito=False), W_LOW, board=B_DOTS), None), cam=((1.15, 960, 600), (1.0, 960, 540)))
+    S("a01_b", (0, one("Kaito", close("Kaito", dist=0.9, lens=50, dz=-0.28, aim_dz=-0.02, side=0.05), expr="down",
+                       eyes="down", head_tilt=12), None), cam=((1.0, 960, 540), (1.08, 960, 600)), drop=["fx_tag"])
+    S("a01_c", (0, one("Kaito", close("Kaito", dist=1.5, lens=60), pose="cards", expr="down", eyes="down",
+                       head_tilt=15), None))
+
+    # A02 8人(ひとりずつの寄り)
+    for cut, who, pose, expr, kw in (("a02_a", "Goto", "shout", "shout", {}), ("a02_b", "Haruki", "hands_up", "grin", {}),
+                                     ("a02_c", "Reika", "arms_cross", "stern", {}), ("a02_d", "Jin", "shrug", "smile", {}),
+                                     ("a02_e", "Yuki", "relaxed", "smile", {}), ("a02_f", "Sawada", "slump", "sad", {}),
+                                     ("a02_g", "Mako", "hands_up", "fear", {})):
+        cam = medium(who) if pose in ("hands_up", "shrug", "arms_cross") else close(who)
+        S(cut, (0, one(who, cam, pose, expr, board=B_DOTS, **kw), who))
+    S("a02_h", (0, shot(group(), W_FRONT, board=B_DOTS), None))
+
+    # A03 声
+    S("a03_a", (0, shot(group(), W_FRONT, board=board_png("welcome", lines=["HOTEL LAST BET"])), None),
+      cam=((1.0, 960, 420), (1.35, 960, 260)))
+    S("a03_b", (0, shot(group(), W_FRONT, board=board_png("inochi", lines=["命札 = 命"])), None))
+    S("a03_c", (0, one("Goto", close("Goto"), "point", "angry", board=B_DOTS), "Goto"))
+    trap_cam = dict(loc=[0.7, -2.4, 1.25], target=[0.6, 1.0, 0.75], lens=30, fstop=4.5)
+    g0 = group({"Goto": dict(expr="normal")})
+    g1 = group({"Goto": dict(expr="wide", pos=[0.6, 1.45])})
+    g2 = group({"Goto": dict(expr="fear", pose="hands_up", pos=[0.6, 1.6])})
+    S("a03_d", (0, shot(g0, trap_cam, B_DOTS), None), (0.4, shot(g1, trap_cam, B_DOTS, trap=True), None),
+      (2.2, shot(g2, trap_cam, B_DOTS, trap=True), None), cam=((1.0, 960, 560), (1.06, 960, 600)))
+    scream = mods_all(GROUP_POS, pose="hands_up", expr="fear")
+    scream["Mako"] = dict(pose="hands_up", expr="fear", mouth=0.8)
+    scream["Goto"] = dict(pose="hands_up", expr="wide", pos=[0.6, 1.6])
+    S("a03_e", (0, shot(group(scream), W_FRONT, B_DOTS, trap=True), None))
+
+    # A04 ルール(2D の図のまま)。見本のブース
+    S("a04_0", (0, shot(group(), W_FRONT, board=board_png("game1", lines=["第1ゲーム", "押せば、3億"])), None),
+      cam=((1.0, 960, 420), (1.4, 960, 300)))
+    S("a04_9", (0, shot({}, BOOTH_EMPTY), None), (1.2, shot({}, BOOTH_EMPTY, lit=True), None))
+
+    # A05 封筒の列
+    S("a05_a", (0, shot(queue(LINE_ORDER0), W_LINE, B_DOTS), None))
+    S("a05_c", (0, shot(queue(LINE_ORDER0, {"Reika": dict(expr="stern")}), close("Reika"), B_DOTS), "Reika"))
+    q = queue(LINE_ORDER0, {"Mako": dict(expr="down", eyes="down", head_tilt=10, rot=0)})
+    S("a05_d", (0, shot(q, close("Mako", dist=2.2, side=0.35, lens=70), B_DOTS), "Mako"))
+    S("a05_g", (0, shot(queue(LINE_ORDER), W_LINE, board_png("order", lines=["順番 = 並び順"])), None))
+
+    # A06 レイカの約束
+    S("a06_a", (0, one("Reika", medium("Reika"), "point", "stern", board=B_DOTS), "Reika"))
+    happy = {"Sawada": dict(pose="hands_up", expr="smile"), "Yuki": dict(pose="hands_up", expr="smile"),
+             "Jin": dict(expr="smile"), "Mako": dict(expr="sad"), "Haruki": dict(expr="smile"),
+             "Goto": dict(pose="arms_cross", expr="stern")}
+    S("a06_c", (0, shot(group(happy), W_FRONT, B_DOTS), None))
+    S("a06_d", (0, one("Goto", close("Goto"), "arms_cross", "stern", board=B_DOTS), "Goto"))
+    kclose = dict(rot=170)
+    S("a06_e", (0, one("Kaito", close("Kaito"), "relaxed", "tense", board=B_DOTS, **kclose), "Kaito"))
+    S("a06_f", (0, one("Goto", close("Goto"), "point", "angry", board=B_DOTS, eyes="down"), "Goto"))
+    S("a06_g", (0, one("Kaito", close("Kaito"), "relaxed", "angry", board=B_DOTS, **kclose), "Kaito"))
+    S("a06_h", (0, one("Goto", close("Goto"), "shout", "shout", board=B_DOTS), "Goto"))
+    S("a06_i", (0, shot(group(), W_OVER, B_DOTS), None), cam=((1.0, 960, 540), (1.1, 960, 520)))
+
+    # A07 1ターン目
+    S("a07_a", (0, shot(group(), W_FRONT, board_png("turn1", lines=["TURN 1"])), None))
+    S("a07_c", (0, booth("rest", True, "wide"), None), cam=((1.0, 960, 560), (1.15, 760, 640)))
+    S("a07_d", (0, booth("rest", True, "tense"), None))
+    S("a07_e", (0, booth("rest", True, "tense"), None), (1.3, booth("hover_black", True, "tense"), None))
+    S("a07_f", (0, booth("hover_black", True, "fear"), None), cam=((1.05, 1100, 600), (1.2, 1160, 640)))
+    S("a07_g", (0, booth("hover_black", True, "sad"), None), (0.7, booth("rest", True, "sad"), None))
+    joy = {"Haruki": dict(pose="hands_up", expr="grin", mouth=0.6), "Sawada": dict(pose="hands_up", expr="smile"),
+           "Yuki": dict(pose="hands_up", expr="smile"), "Mako": dict(pose="hands_up", expr="smile"), "Jin": dict(expr="smile")}
+    S("a07_i", (0, shot(group(joy), W_FRONT, B1), None))
+    S("a07_j", (0, shot(group(), W_OVER, B1), None), cam=((1.0, 960, 540), (1.1, 960, 560)))
+
+    # A08 2ターン目
+    S("a08_b", (0, one("Reika", close("Reika"), "arms_cross", "stern", board=B2), "Reika"))
+    S("a08_c", (0, one("Sawada", close("Sawada"), "relaxed", "sad", board=B2), "Sawada"))
+    S("a08_d", (0, one("Mako", close("Mako"), "cards", "sad", board=B2, eyes="down", head_tilt=10), "Mako"))
+    stare = {"Goto": dict(pose="arms_cross", expr="angry", head_turn=0)}
+    S("a08_f", (0, shot(group(stare), W_FRONT, B2), None),
+      (1.4, one("Goto", close("Goto", dist=2.3, lens=100), "arms_cross", "angry", board=B2), None), cam=((1.0, 960, 540), (1.1, 960, 540)))
+
+    # A09 3ターン目(カイトの番)
+    S("a09_b0", (0, booth("rest", False, "tense"), None))
+    S("a09_b", (0, booth("rest", False, "tense"), None), (2.1, booth("hover_red", False, "tense"), None))
+    S("a09_c", (0, booth("hover_red", False, "tense"), None), (0.4, booth("press_red", True, "tense"), None))
+    door0 = {"Goto": dict(pos=[5.3, 1.6], rot=face_to(5.3, 1.6, 6.6, 3.2), expr="stern"),
+             "Kaito": dict(pos=[6.3, 2.5], rot=face_to(6.3, 2.5, 3.4, -1.6), expr="tense")}
+    door1 = {"Goto": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6) * 0.5 + 180 * 0.5, expr="smirk"),
+             "Kaito": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 3.4, -1.6), expr="tense")}
+    S("a09_d", (0, shot(door0, DOOR, B2), None), (2.2, shot(door1, close("Goto", dist=2.0, lens=70), B2), None),
+      cam=((1.0, 960, 540), (1.06, 1000, 540)))
+
+    # A10 3ターン目の結果
+    shock = mods_all([n for n in GROUP_POS if n != "Goto"], expr="wide")
+    shock["Sawada"] = dict(pose="hands_up", expr="fear")
+    shock["Yuki"] = dict(pose="hands_up", expr="fear")
+    shock["Goto"] = dict(expr="stern")
+    S("a10_b", (0, shot(group(shock), W_FRONT, B3), None))
+    S("a10_d", (0, one("Goto", close("Goto"), "relaxed", "down", board=B3, eyes="down"), None),
+      (1.0, one("Goto", close("Goto"), "arms_cross", "smirk", board=B3), None), cam=((1.0, 960, 540), (1.2, 960, 470)))
+    S("a10_e", (0, shot(group(), W_OVER, B3), None), cam=((1.0, 960, 600), (1.15, 960, 640)))
+    return SHOTS
+
+
+# ---- 書き出し ----------------------------------------------------------------------------------
+def _jobs():
+    """SHOTS から Blender の撮影リストを作る。口パクの人がいれば、口を開けた版も足す。"""
+    define()
+    jobs, table = [], {}
+    for cut, spec in SHOTS.items():
+        rows = []
+        for k, (t, sh, talk) in enumerate(spec["stills"]):
+            base = STILLS / f"{cut}_{k}.png"
+            jobs.append(dict(out=str(base), **sh))
+            alt = None
+            if talk:
+                alt = STILLS / f"{cut}_{k}_m.png"
+                sh2 = json.loads(json.dumps(sh))
+                sh2["people"][talk]["mouth"] = 0.4
+                jobs.append(dict(out=str(alt), **sh2))
+            rows.append((t, str(base), str(alt) if alt else None, talk))
+        table[cut] = rows
+    return jobs, table
+
+
+def export():
+    import subprocess
+    subprocess.run([sys.executable, str(ROOT / "src" / "three_d" / "props_tex.py"), str(TEX)], check=True)
+    jobs, _ = _jobs()
+    D3.mkdir(parents=True, exist_ok=True)
+    cfg = dict(tex_dir=str(TEX), board0=board_png("dots", lines=["……"]), shots=jobs)
+    (D3 / "shots.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
+    print(f"{len(jobs)} 枚 -> {D3 / 'shots.json'}")
+
+
+DROP_ALWAYS = ("fx_hands", "fx_wall_board", "fx_wall_text", "fx_buttons", "fx_trap")
+
+
+def apply(cuts):
+    """3D の静止画をカットに割り当てる。人物の2D 描画と、3D に描いてあるもの(手・ボード・ボタン・穴)は消す。"""
+    _, table = _jobs()
+    jp_en = {v: k for k, v in JP.items()}
+    missing = []
+    for c in cuts:
+        spec = SHOTS.get(c.name)
+        if not spec:
+            continue
+        rows = table[c.name]
+        for _, p, alt, _ in rows:
+            for x in (p, alt):
+                if x and not Path(x).exists():
+                    missing.append(x)
+        # 口パクの話者は日本語名で照合する
+        c.stills = [(t, p, alt, jp_en.get(talk) if talk else None) for t, p, alt, talk in rows]
+        c.actors = {}
+        drop = DROP_ALWAYS + tuple(spec["drop"])
+        c.stage_fx = [f for f in c.stage_fx if f.__qualname__.split(".")[0] not in drop]
+        c.post_fx = [f for f in c.post_fx if f.__qualname__.split(".")[0] not in drop]
+        c.cam = spec["cam"]
+        c.vignette = 0.35
+    if missing:
+        raise SystemExit(f"3D の静止画が {len(missing)} 枚ありません(先に shoot.py を実行): {missing[:3]} ...")
+    return cuts
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "export":
+        export()

@@ -4,6 +4,7 @@ POV(画面=主人公カイトの目)。カイトの体は描かず、手(紺の�
 使い方(リポジトリのルートで):
     python3 -m src.episodes.oseba_ichioku.episode --no-voice              # 前編(声なし)
     python3 -m src.episodes.oseba_ichioku.episode --no-voice --preview    # 静止画
+    python3 -m src.episodes.oseba_ichioku.episode --3d --no-voice         # 3D 版(shots3d.py を参照)
 出力: assets/output/oseba_ichioku/part1/
 """
 from __future__ import annotations
@@ -321,6 +322,9 @@ def build():
 
 
 def main():
+    global OUT
+    if "--3d" in sys.argv:   # 3D の静止画+カメラワーク版(shots3d.py)
+        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / "part1_3d"
     if "--no-voice" in sys.argv:
         render.VOICE = False
     if "--aivis" in sys.argv:   # AivisSpeech で声を入れる(エンジンを 127.0.0.1:10101 で起動しておく)
@@ -331,14 +335,20 @@ def main():
         words = [tuple(l.split("\t")) for l in (ROOT / "prompts" / "oseba_ichioku" / "yomi_words.tsv").read_text().splitlines()
                  if l.strip() and not l.startswith("#")]
         voice.AIVIS_YOMI = lambda t: tts_text(t, words)
+    _build = build
+    if "--3d" in sys.argv:
+        from . import shots3d
+        build_ = lambda: shots3d.apply(_build())  # noqa: E731
+    else:
+        build_ = _build
     sample = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--sample=")]
     if sample:   # 指定したカットだけで短い試聴用動画を作る
-        cuts = [c for c in build() if c.name in sample[0]]
+        cuts = [c for c in build_() if c.name in sample[0]]
         out_dir = OUT / "sample"
         mp4s = [render_cut(c, CAST, out_dir / "cuts") for c in cuts]
         print("sample ->", concat(mp4s, out_dir / "sample.mp4"))
         return
-    cuts = build()
+    cuts = build_()
     print(f"カット数 {len(cuts)} / 合計 {sum(c.dur for c in cuts) / 60:.1f} 分")
     only = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")]
     only = only[0] if only else None

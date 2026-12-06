@@ -21,6 +21,7 @@ HumanService = _imp("mpfb.services.humanservice", "HumanService")
 TargetService = _imp("mpfb.services.targetservice", "TargetService")
 AssetService = _imp("mpfb.services.assetservice", "AssetService")
 HumanObjectProperties = _imp("mpfb.entities.objectproperties", "HumanObjectProperties")
+ClothesService = _imp("mpfb.services.clothesservice", "ClothesService")
 LocationService = _imp("mpfb.services.locationservice", "LocationService")
 TEX_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "output", "three_d", "tex")
 
@@ -71,7 +72,8 @@ def make_human(name, *, gender=0.0, age=0.5, muscle=0.5, weight=0.5, height=0.5,
     HumanService.set_character_skin(asset(f"{skin}.mhmat", "skins"), h, skin_type=skin_type)
     for sub, fn, typ in [("eyes", "high-poly.mhclo", "Eyes"),
                          ("eyebrows", f"{eyebrows}.mhclo", "Eyebrows"),
-                         ("eyelashes", "eyelashes01.mhclo", "Eyelashes")]:
+                         ("eyelashes", "eyelashes01.mhclo", "Eyelashes"),
+                         ("teeth", "teeth_base.mhclo", "Teeth"), ("tongue", "tongue01.mhclo", "Tongue")]:
         HumanService.add_mhclo_asset(asset(fn, sub), h, asset_type=typ)
     if hair:
         HumanService.add_mhclo_asset(asset(f"{hair}.mhclo", "hair"), h, asset_type="Hair")

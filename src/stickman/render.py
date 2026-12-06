@@ -106,6 +106,9 @@ class Cut:
     offset: float = 0.0          # 回想(再生し直し)用: 元カットの何秒目から再生するか
     cam_dur: float | None = None # 回想用: カメラの動きは元カットの尺で計算する
     memory: bool = False         # 回想フィルター(少し色を抜き、白い枠)
+    # 3D の静止画: [(開始秒, 画像パス, 口を開けた画像パス or None, 話者 or None), ...]
+    # 話者のセリフ中は、口の開いた絵と閉じた絵を交互に出す(簡易の口パク)
+    stills: list = field(default_factory=list)
 
     def layout(self):
         # 読み上げ音声を合成し、その長さをセリフの尺にする。
@@ -209,7 +212,10 @@ def render_frame(i: int) -> bytes:
     cast: dict[str, CharacterDesign] = _CTX["cast"]
     t_local = i / FPS
     t = t_local + cut.offset
-    stage = _CTX["bg2x"].copy()
+    if cut.stills:
+        stage = _still_at(cut, t).copy()
+    else:
+        stage = _CTX["bg2x"].copy()
     d = ImageDraw.Draw(stage)
 
     if cut.snow and cut.snow.get("back"):
@@ -296,6 +302,22 @@ def render_frame(i: int) -> bytes:
     return img.tobytes()
 
 
+def _still_at(cut, t):
+    cur = cut.stills[0]
+    for st in cut.stills:
+        if st[0] <= t:
+            cur = st
+    _, path, alt, spk = cur
+    if alt and spk:
+        line = cut.line_at(t)
+        if line and line.speaker and line.speaker.split("(")[0] == spk and line.voiced is not None \
+                and line.start <= t < line.end:
+            ph = int(t * 11 + sum(map(ord, spk)) % 5)
+            if [0.9, 0.3, 0.7, 0.0, 1.0, 0.4][ph % 6] > 0.5:
+                path = alt
+    return _CTX["stills"][path]
+
+
 def to_screen(cut, x, y):
     """ステージ座標 → 現在のフレームの画面座標(post_fx 用)。"""
     ox, oy, z = cut._cam
@@ -333,6 +355,11 @@ def _init(cut, cast):
     _CTX["cast"] = cast
     bg = load_background(cut.bg, cut.tone)
     _CTX["bg2x"] = bg.resize((W * SS, H * SS), Image.BICUBIC)
+    _CTX["stills"] = {}
+    for _, path, alt, _ in cut.stills:
+        for p in (path, alt):
+            if p and p not in _CTX["stills"]:
+                _CTX["stills"][p] = Image.open(p).convert("RGB").resize((W * SS, H * SS), Image.LANCZOS)
     _CTX["vig"] = _vignette_mask(cut.vignette)
 
 
