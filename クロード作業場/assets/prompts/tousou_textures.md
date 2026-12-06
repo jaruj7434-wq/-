@@ -163,3 +163,10 @@ src/tousou/tex/ に縮小して配置。元画像は assets/source/tousou/(git �
 | stage2.jpg | 7193a8c6-85c3-4a32-990c-af86da5c3193(gpt_image_2_6) | 霧の杉並木で目の前に迫る大岩 |
 | stage3.jpg | src/stage3/tex/face.jpg 系 | 店員の顔 |
 | stage4.jpg | src/stage4/tex/face.jpg | 雪男の顔 |
+
+## 第五夜「深夜モール」(ドパガキ)素材(2026-12-06)
+参照: 逃走POV 第4話のコマ(ref_body / ref_face, media 1b3b3d11…, 6f76c6fd…)。gpt_image_2_6、各0.75クレジット、合計9。
+- dopa 5bb2dceb-c1d4-4b4d-a74e-e4c61477d420 / face d162fc10-dd3c-472b-bd3c-889ed419582a / leap 7e09b4c4-3678-4e70-96ab-63cf5781e599
+- floor 24ae28f2-9be8-432f-90cf-e1158f11fd81 / shutter 040d98ab-96c3-48db-a2b5-b4004c113653 / ceil 9696b0de-d7fa-43f1-8e8a-fea219f03803
+- screenwall 4823c462-a4cb-4638-9df7-385523d95902 / console 2b619462-e76e-4a5d-9ab6-9840ba003080 / toys d0e8211a-ab0e-47fe-bfe2-a4c73af002db
+- outlet 89888796-1669-4802-ac2d-322ced62eafd / denki 72bb9119-a540-4f67-a7d1-d929427033bf / fuku a256091c-5568-499e-842e-2dd9d344d628
