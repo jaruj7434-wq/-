@@ -216,6 +216,14 @@ def pose_person(name, a, b, u, t, extra):
         ia, ib = (0.0 if ta is None else 1.0), (0.0 if tb is None else 1.0)
         ta = ta if ta is not None else tb
         tb = tb if tb is not None else ta
+        g = extra.get("gest", {}).get(side)
+        if ta is None and g is not None and g[1] > 0.01:
+            # 話しながらの手ぶり(腕を下ろしているときだけ)
+            gx, gy, gz = g[0]
+            tgt.location = Vector((s * gx, gy, lm["hip"] + gz))
+            pole.location = (s * (lm["sx"] + 0.30), 0.55, lm["shoulder"] - 0.65)
+            c.influence = g[1]
+            continue
         if ta is None:
             c.influence = 0.0
             continue
@@ -277,6 +285,45 @@ def pose_person(name, a, b, u, t, extra):
     for s in ("L", "R"):
         rot_local(rig, f"eye.{s}", ex, "X")
         rot_local(rig, f"eye.{s}", ez, "Z")
+
+
+GEST_POS = [   # 手ぶりの手の位置(人物のローカル: x=外側, y=前(-), z=腰からの高さ)
+    (0.16, -0.30, 0.22), (0.10, -0.34, 0.30), (0.20, -0.26, 0.16), (0.06, -0.32, 0.36), (0.22, -0.20, 0.10)]
+
+
+def gesture(name, line, t, amp):
+    """話している人の手ぶり。1.2〜1.8秒ごとに手の位置を変える(片手が多く、ときどき両手)。"""
+    seed = sum(map(ord, name))
+    st, en = line["start"], line["end"]
+    w = smooth((t - st) / 0.5) * (1 - smooth((t - en + 0.1) / 0.6))
+    if w <= 0:
+        return {}
+    beat = 1.5
+    k = int((t - st) / beat)
+    frac = (t - st) / beat - k
+
+    def pick(i):
+        r = random.Random(seed * 131 + int(st * 10) * 7 + i)
+        mode = r.random()
+        sides = ("R",) if mode < 0.45 else ("L",) if mode < 0.75 else ("L", "R")
+        pos = {sd: GEST_POS[r.randrange(len(GEST_POS))] for sd in sides}
+        return pos
+
+    p0, p1 = pick(k), pick(k + 1)
+    u = smooth((frac - 0.6) / 0.4)
+    out = {}
+    for sd in ("L", "R"):
+        a, b = p0.get(sd), p1.get(sd)
+        wa, wb = (1.0 if a else 0.0), (1.0 if b else 0.0)
+        a = a or b
+        b = b or a
+        if a is None:
+            continue
+        pos = tuple(lerp(x, y, u) for x, y in zip(a, b))
+        # 声の強さで少し上下する
+        pos = (pos[0], pos[1], pos[2] + 0.04 * amp)
+        out[sd] = (pos, w * lerp(wa, wb, u) * 0.85)
+    return out
 
 
 def blink_amount(name, t):
@@ -407,6 +454,7 @@ def render_cut(cut, cam, cfg):
                 seed = sum(map(ord, name))
                 extra["nod"] = 2.2 * amp * (0.5 + 0.5 * math.sin(t * 5.3 + seed)) + 1.2 * noise(t * 1.7, seed + 61)
                 lift = max(0.0, noise(t * 0.9, seed + 67)) * 0.35
+                extra["gest"] = gesture(name, line, t, amp)
                 for s in ("left", "right"):
                     w[f"eyebrows-{s}-up"] = w.get(f"eyebrows-{s}-up", 0.0) + lift
             bl = blink_amount(name, t)
