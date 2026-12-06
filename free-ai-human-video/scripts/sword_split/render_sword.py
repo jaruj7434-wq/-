@@ -61,16 +61,16 @@ def sprite(r, h):
 
 
 def draw_cut(ctx, x, y, ang, rr, h, age):
-    """切られた瞬間:刀の線で真っ二つ → 半分ずつ左右に分かれて飛ぶ+白い斬撃の線。"""
+    """切られた瞬間:真っ二つ → 半分ずつ内側と外側に分かれる+刀にそった白い斬撃の線。"""
     D = 0.2
     k = age / D
     col = hsv(h / P.N_HUE, 0.85, 1.0)
-    tx, ty = -math.sin(ang), math.cos(ang)
+    tx, ty = math.cos(ang), math.sin(ang)       # 外向き
     sep = rr * (0.15 + 1.6 * k)
     for sg in (1, -1):
         ctx.save()
         ctx.translate(x + sg * tx * sep, y + sg * ty * sep)
-        ctx.rotate(ang + sg * 0.5 * k)
+        ctx.rotate(ang - math.pi / 2 + sg * 0.5 * k)
         ctx.new_path()
         if sg > 0:
             ctx.arc(0, 0, rr * 1.15, 0, math.pi)

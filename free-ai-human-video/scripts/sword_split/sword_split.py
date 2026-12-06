@@ -1,10 +1,10 @@
 """「回る刀にふれると2つに分かれるボール、○個いける?」(67本目・参考動画あり)
 画面の上のほうに丸いわく(すき間なし)。まん中の金色の軸から刀が1本、ぐるぐる回る(最後までずっと1本)。
-わくの中のボールは重力で下にたまり、回ってきた刀に切られると真っ二つになって2個に増える(次の色になる)。
+わくの中のボールは重力で下にたまり、回ってきた刀に切られると真っ二つになって2個に増える(増えた1個は外側=わくのほうへ飛び出す・次の色になる)。
 ボールは分かれても小さくならない。5000個でちょうどわくがいっぱいになる大きさ。
 TIME_LIMIT 秒以内に TARGET 個になれば成功(虹イルミ → 大当たり)、ならなければ失敗(幽霊 → 「Failed...」)。
 
-- 物理エンジン pymunk。ねらい・補正なし。刀の回り方は決まっていて、シードで変わるのは、はじめのボールの位置と向きだけ。
+- 物理エンジン pymunk。ねらい・補正なし。刀の回る速さは一定。シードで変わるのは、刀のはじめの向き・はじめのボールの位置と向き・増えたボールが少し散る向きだけ。
 
 使い方:
     python sword_split.py search [-n 40]
@@ -45,10 +45,9 @@ OMEGA = env("OMEGA", 2.0)                   # 刀の回る速さ(ラジアン/�
 GRAV = env("GRAV", 1000.0)
 CD = env("CD", 0.45)                       # 分かれたボールが次に分かれられるまでの時間
 TARGET = int(env("TARGET", 5000))
-TIME_LIMIT = env("TIME_LIMIT", 38.85)
+TIME_LIMIT = env("TIME_LIMIT", 38.39)
 START = int(env("START", 1))
-KICK = env("KICK", 1.45)                    # 切られたボールがはじかれる速さ(刀の速さに対する倍率)
-SEP = env("SEP", 180.0)                     # 分かれた2個がはなれる速さ
+OUT = env("OUT", 260.0)                     # 増えた1個が外側へ飛び出す速さ
 FLOOR_Y = H - 4.0
 
 PRE = 3.0
@@ -91,6 +90,7 @@ class Game:
         self.rotor = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         self.rotor.position = (CX, CY)
         self.rotor.angular_velocity = OMEGA
+        self.rotor.angle = rng.uniform(0, 2 * math.pi)   # 刀のはじめの向きはシードで決まる
         sp.add(self.rotor)
         self.blades = []
         self.add_blade()
@@ -157,20 +157,21 @@ class Game:
             x, y = b.position
             o["last"] = self.t
             o["g"] += 1
-            # 刀が通った所で、刀の線にそって真っ二つ → 2個になる(刀の前と後ろに半分ずつ)。
-            # 前の半分は刀におされて速く、後ろの半分はおそく、どちらも刀の動く向きへ「スパッ」と飛ぶ
+            # 刀が通った所で真っ二つ → 2個になる。増えた1個は外側(わくのほう)へ「ポン」と飛び出す。
+            # もとの1個はその場(外側に場所がなければ、もとの1個が内側へずれる)
             dx, dy = x - CX, y - CY
             r = math.hypot(dx, dy) or 1.0
-            ex, ey = dx / r, dy / r                  # 刀にそった向き(外向き)
+            ex, ey = dx / r, dy / r                  # 外向き(刀にそった向き)
             tx, ty = -ey, ex                         # 刀の動く向き(時計まわり)
-            vb = OMEGA * r * KICK                    # 刀のその場所の速さ × KICK
             rr = self.r
-            fx, fy = x + tx * rr * 1.02, y + ty * rr * 1.02
-            if (fx - CX) ** 2 + (fy - CY) ** 2 > (R - rr - 2) ** 2:
-                fx, fy = x, y
-            b.position = (x - tx * rr * 1.02, y - ty * rr * 1.02)
-            self.add(fx, fy, tx * (vb + SEP) + ex * self.rng.normal(0, 60), ty * (vb + SEP) + ey * self.rng.normal(0, 60), o["g"], self.t)
-            b.velocity = (tx * max(0.0, vb - SEP), ty * max(0.0, vb - SEP))
+            fx, fy = x + ex * rr * 1.02, y + ey * rr * 1.02
+            lim = R - rr - 2
+            if math.hypot(fx - CX, fy - CY) > lim:   # わくにつかえる → 2個とも内側に並べる
+                fx, fy = CX + ex * lim, CY + ey * lim
+                b.position = (fx - ex * rr * 2.04, fy - ey * rr * 2.04)
+            vx, vy = b.velocity
+            nt = self.rng.normal(0, 40)
+            self.add(fx, fy, vx + ex * OUT + tx * nt, vy + ey * OUT + ty * nt, o["g"], self.t)
             self.frame_split.append((x, y, o["g"], math.atan2(ey, ex), rr))
 
     def check(self):
