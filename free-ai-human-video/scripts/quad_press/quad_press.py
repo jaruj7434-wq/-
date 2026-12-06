@@ -1,6 +1,6 @@
 """「4枚の花びらブロックにはさまれると2つに増えるボール、○個いける?」(68本目・参考動画あり)
 画面の上のほうに丸いわく。中に扇形のブロックが4枚(上・右・下・左)。4枚はずっと同じリズムで
-まん中へ集まる(外側に輪の通り道ができる)→ 外へ広がる(まん中に X の通り道ができる)をくり返す。
+まん中へ集まってすき間なくくっつく(外側に輪の通り道ができる)→ 外へ広がる(まん中に X の通り道ができる)をくり返す。
 ブロックとかべ(またはブロックどうし・ボールのかたまり)のあいだで強く押しつぶされたボールは、
 2個に増える(次の色になる)。ボールは分かれても小さくならない。TARGET 個でわくのすき間がほぼいっぱいになる大きさ。
 TIME_LIMIT 秒以内に TARGET 個になれば成功(虹イルミ → 大当たり)、ならなければ失敗(幽霊 → 「Failed...」)。
@@ -40,8 +40,8 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 BR = P.BR                                   # ボールの半径(最後まで同じ)
 CX, CY, R = 540.0, 940.0, 420.0             # 丸いわく
 RB = env("RB", 305.0)                       # ブロック(扇形)の半径
-HALF = math.radians(env("HALF", 43.0))      # ブロックの開き(片側・45°より少しせまい)
-D_IN = env("D_IN", 4.0)                     # 集まったときのずれ(まん中のすき間)
+HALF = math.radians(env("HALF", 45.0))      # ブロックの開き(片側・45° = 集まると4枚ですき間なくくっつく)
+D_IN = env("D_IN", 0.0)                     # 集まったときのずれ(0 = ぴったりくっつく)
 D_OUT = R - RB - 3.0                        # 広がったとき(外のかべにほぼつく)
 PERIOD = env("PERIOD", 2.6)                 # 1回の「集まる → 広がる」の時間
 GRAV = env("GRAV", 500.0)
@@ -49,8 +49,10 @@ BEL = env("BEL", 0.55)                      # ボールのはね返りやすさ
 IMP = env("IMP", 260.0)                     # これより強く押しつぶされたら分かれる(1フレームの力積)
 CD = env("CD", 0.35)                        # 分かれたボールが次に分かれられるまでの時間
 POP = env("POP", 160.0)                     # 増えた1個が飛び出す速さ
+JET = env("JET", 1500.0)                    # ブロックがくっつくときに、すき間のボールが外へはじき出される速さ
+BLOCK_CAT = 0b100
 TARGET = int(env("TARGET", 3000))
-TIME_LIMIT = env("TIME_LIMIT", 29.6)
+TIME_LIMIT = env("TIME_LIMIT", 25.4)
 START = int(env("START", 1))
 FLOOR_Y = H - 4.0
 PRE = 3.0
@@ -107,6 +109,7 @@ class Game:
             s = pymunk.Poly(b, loc)
             s.elasticity, s.friction = 0.3, 0.4
             s.collision_type = 3
+            s.filter = pymunk.ShapeFilter(categories=BLOCK_CAT)
             sp.add(s)
             self.blocks.append((b, a))
         self.t = 0.0
@@ -143,7 +146,7 @@ class Game:
         s.elasticity, s.friction = BEL, 0.1
         s.collision_type = 1
         self.space.add(b, s)
-        self.balls[s] = {"b": b, "g": g, "last": last}
+        self.balls[s] = {"b": b, "g": g, "last": last, "jet": False}
         return s
 
     def remove(self, s):
@@ -154,6 +157,46 @@ class Game:
         self.t += dt
         self.place_blocks()
         self.space.step(dt)
+        self.squeeze_gaps()
+
+    def squeeze_gaps(self):
+        """ブロックが集まってすき間がボールより細くなったら、すき間にいるボールは
+        すき間の通り道にそって外へ勢いよくはじき出され、2個に増える。"""
+        d, _v = offset(self.t)
+        half_gap = d * math.sqrt(2) / 2
+        for sh, o in list(self.balls.items()):
+            b = o["b"]
+            dx, dy = b.position.x - CX, b.position.y - CY
+            rho = math.hypot(dx, dy)
+            if o["jet"]:
+                if rho > RB + d + BR + 1:          # すき間をぬけたら、またブロックに当たるようにもどす
+                    o["jet"] = False
+                    sh.filter = pymunk.ShapeFilter()
+                continue
+            if self.result is not None or half_gap >= BR * 0.95 or rho > RB + d:
+                continue
+            # いちばん近い斜めのすき間(45°・135°・225°・315°)
+            ang = math.atan2(dy, dx)
+            ga = math.pi / 4 + math.pi / 2 * round((ang - math.pi / 4) / (math.pi / 2))
+            ux, uy = math.cos(ga), math.sin(ga)
+            along = dx * ux + dy * uy
+            perp = -dx * uy + dy * ux
+            if abs(perp) > half_gap + BR or along < 0:
+                continue
+            along = max(along, BR)
+            sp_ = JET * self.rng.uniform(0.8, 1.15)
+            b.position = (CX + ux * along, CY + uy * along)
+            b.velocity = (ux * sp_, uy * sp_)
+            o["jet"] = True
+            sh.filter = pymunk.ShapeFilter(mask=pymunk.ShapeFilter.ALL_MASKS() ^ BLOCK_CAT)
+            if self.result is None and self.t - o["last"] >= CD:
+                o["last"] = self.t
+                o["g"] += 1
+                s2 = self.add(CX + ux * (along + BR * 2.05), CY + uy * (along + BR * 2.05),
+                              ux * sp_ * 1.08, uy * sp_ * 1.08, o["g"], self.t)
+                self.balls[s2]["jet"] = True
+                s2.filter = pymunk.ShapeFilter(mask=pymunk.ShapeFilter.ALL_MASKS() ^ BLOCK_CAT)
+                self.frame_split.append((b.position.x, b.position.y, o["g"]))
 
     def split_pressed(self):
         """1フレーム分の押しつぶす力がつよいボールを2個にする。"""
