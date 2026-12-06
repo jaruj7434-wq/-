@@ -16,7 +16,7 @@ def load(name):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert']
+         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can']
 S = {n: load(n) for n in NAMES}
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
 for n in ['drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
@@ -64,7 +64,8 @@ OFF = -95
 
 # ===================== 環境音 =====================
 # 店内（入店〜足踏み〜外へ / 戻ってくる / 巻き戻し後 / 最後）
-bed('store', [(0, -40), (0.8, -21), (28, -21), (30.2, -26), (31.5, OFF)])
+bed('store', [(0, OFF), (11.5, -36), (14.2, -21), (25.4, -21), (26.0, -27), (30.2, -26), (31.5, OFF)])
+bed('street', [(0, -30), (11.5, -28), (14.5, -38), (15, OFF)], start=40)      # 冒頭：夜の外（説明の間）
 bed('store', [(209.6, OFF), (210.6, -19), (224.6, -20), (225.1, OFF)], start=10)
 bed('store', [(253, OFF), (253.4, -23), (254.6, -25), (255.1, OFF)], start=20)
 # 夜の街（ドアを抜けたら外の音へ。店に戻るまで）
@@ -78,13 +79,13 @@ bed('roof', [(305, OFF), (305.6, -24), (334, -20), (336, -15), (450, -16), (456,
 bed('dawn', [(452, OFF), (456, -30), (462, -21), (493, -21), (495, OFF)])
 
 # ===================== 音楽 =====================
-bed('drone', [(0, OFF), (3, -30), (14, -28), (26.4, -20), (29, -24), (31, -28), (209, -28), (210, -24), (225, -22), (247, -18), (248.9, -18), (249.05, OFF)])
+bed('drone', [(0, OFF), (2, -32), (11.5, -30), (19, -28), (23.5, -21), (25.9, -15), (26.0, -18), (29, -22), (31, -28), (209, -28), (210, -24), (225, -22), (247, -18), (248.9, -18), (249.05, OFF)])
 bed('drone', [(253.2, OFF), (254, -26), (282, -22), (305, -26), (335, -26), (450, -26), (452, -30), (455, OFF)], start=20)
 # 追われている間の脈打つ緊張
 bed('tension', [(29, OFF), (29.3, -17), (33, -21), (169, -21), (170, -15), (209, -15), (210.5, OFF)])
 bed('tension', [(282.6, OFF), (283, -15), (304.5, -15), (305, -17), (334, -17), (335, -20), (365, -18), (424, -18), (425, -14), (447.5, -14), (450, OFF)], start=4)
 # 心臓の音（見られている・隠れている間）
-bed('heart', [(18.5, OFF), (20, -26), (26.4, -18), (29.2, OFF)])
+bed('heart', [(23.2, OFF), (24, -22), (25.9, -12), (26.0, OFF)])
 bed('heart', [(228, OFF), (229, -18), (243, -12), (247.4, -8), (248.9, OFF)], start=5)
 bed('heart', [(258.5, OFF), (259.5, -20), (275, -14), (282.4, -9), (282.7, OFF)], start=15)
 bed('heart', [(448, -14), (450, -16), (454, -26), (457, OFF)], start=25)   # 落ち着いていく
@@ -93,11 +94,17 @@ x = loop('ending', int(40 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR
 
 # ===================== ドア・チャイム =====================
 def door_in(t, g=-12): place(cut('door', 0, 2.2), t - 0.3, g - 4); place(cut('chime', 0, 3.2), t, g)
-door_in(0.6, -11)       # 入店
+door_in(13.9, -11)      # 入店
 door_in(29.8, -12)      # 外へ飛び出す
 door_in(210.3, -13)     # 戻ってきてしまった
 door_in(253.4, -15)
-place(cut('bell', 0, 6), 8.4, -14)          # 『……いらっしゃいませ』
+place(cut('bell', 0, 6), 25.0, -13)         # 『イ……ラッシャイ……マセ……』
+# 振り向くとバケモノ：照明がチカチカ → 叫び＋衝撃 → 缶が床に落ちる
+place(cut('flicker', 0, 4.5), 25.05, -14)
+place(cut('flicker', 10, 13), 26.2, -16)
+place(cut('sting', 0, 6), 25.97, -4)
+place(cut('failhit', 0, 3), 25.98, -7)
+place(cut('growl', 0, 3), 26.05, -3)
 
 # ===================== 足音 =====================
 def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
@@ -106,7 +113,8 @@ def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
     x = x[:int((t1 - t0) * SR)]
     env = np.interp(np.arange(len(x)) / SR, [0, 0.3, t1 - t0 - 0.3, t1 - t0], [0, 1, 1, 0]).astype(np.float32)
     place(x * env[:, None], t0, g)
-run_steps('steps', 14.2, 28.8, -24, 0.8)      # 店内の足踏み（小さく）
+run_steps('clerk', 13.4, 18.0, -17, 1.0)      # 店内を歩く（床の足音）
+run_steps('clerk', 19.9, 23.4, -17, 1.0)
 run_steps('steps', 29.4, 31.2, -12, 1.1)
 run_steps('steps', 31.2, 80, -14)
 run_steps('steps', 80, 100, -11, 1.18)        # 全力ダッシュ
@@ -175,7 +183,7 @@ place(cut('slam', 0, 2.0), 447.5, -4)
 for k, t in enumerate([448.3, 449.0, 449.9, 450.9]): place(resample(cut('slam', 0, 1.0), 0.9), t, -12 - 3 * k, 0.4)
 
 # ===================== 怖い瞬間（スティンガー） =====================
-STING_SKIP = {'猫！？'}
+STING_SKIP = {'猫！？', 'バケモノ！？'}
 for cc in CUES:
     if cc['kind'] == 'danger' and cc['big'] not in STING_SKIP: place(cut('sting', 0, 6), cc['t0'] - 0.05, -9)
 # DANGER 画面：警報（巨大生物版と同じ）＋低い衝撃
@@ -194,6 +202,7 @@ for a, d in [(51.4, 3), (91, 3), (175, 3), (410, 3)]:
 place(cut('bell', 0, 6), 244.6, -12)        # 倉庫『いらっしゃいませ』
 place(cut('sting', 0, 5), 246.6, -8)        # つかまれる
 place(cut('success', 0, 6), 461.1, -8)     # 逃走成功！
+place(cut('can', 0, 1.2), 26.75, -10, 0.2)  # 落とした缶
 
 # ===================== 仕上げ =====================
 out = np.tanh(out * 1.1) / 1.1

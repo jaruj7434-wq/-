@@ -2,7 +2,7 @@
 // ・明朝体（しっぽり明朝）。白＝状況、黄＝やること、赤＝危険
 // ・連打 → ゲージ％＋波紋の丸ボタン ／ 長押し → キープの丸（進む弧）
 // ・分かれ道 →「どっちに逃げる」「コメントで答えて」＋カウントダウン ／ REWIND
-import { DUR, SEGS, seg1, repTimes, BRANCH, REWIND, segAt } from './timeline.js';
+import { DUR, SEGS, seg1, repTimes, BRANCH, REWIND, segAt, STORY, GUIDE_MOVES } from './timeline.js';
 import { ss, clamp, lerp, frac, PI } from './lib.js';
 import { KCAL_TOTAL, BODY_KG, stats, poseFor, joints, POSE, kcalAt } from './coach.js';
 import { gaugeShown, fearAt } from './player.js';
@@ -92,7 +92,7 @@ export const sideDir = (i) => (i % 2 === 0 ? -1 : 1);
 
 // タイトルなどのカード
 export const CARDS = [
-  { t0: 0.4, t1: 4.6, top: '逃走POV', big: '深夜2時、コンビニ', sub: '8分15秒 逃走エクササイズ ― 合図に合わせて、体を動かして逃げろ' },
+  { t0: 12.0, t1: 15.2, top: '逃走POV', big: '深夜2時、コンビニ', sub: '夜食を買いに、いつものコンビニへ……' },
 ];
 const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 
@@ -102,16 +102,18 @@ const cue = (t0, t1, big, sub, kind = 'seg', extra = {}) => CUES.push({ t0, t1, 
 const say = (t0, t1, s) => cue(t0, t1, '', '', 'say', { line: s });         // セリフ（『』）
 const danger = (t0, t1, big, sub = '') => cue(t0, t1, big, sub, 'danger');
 const alarm = (t0, t1, sub, sub2 = '') => cue(t0, t1, '', sub, 'alarm', { sub2 });   // 巨大生物版と同じ DANGER 画面
-// --- 店内 ---
-say(8.6, 12.8, '『……いらっしゃいませ』');
-cue(14, 18.5, '体を動かして、逃げろ', '走る・跳ぶ・しゃがむ・左右・キック', 'tut');
-cue(18.5, 26.4, '足踏みで、ウォームアップ', '……店員に、ずっと見られている', 'seg', { remain: 29 });
-cue(26.4, 27.5, '……動いた', '', 'rv');
-alarm(27.5, 30.2, '店員が、追ってくる', '外へ、逃げろ');
+// --- 店内（物語） ---
+say(15.4, 17.4, '『……いらっしゃいませ』');
+say(18.0, 19.8, '……缶コーヒーを、ひとつ');
+say(21.4, 23.4, '『すみません、お会計を……』');
+cue(23.5, 25.0, '……様子が、おかしい', '', 'rv');
+say(25.0, 26.0, '『イ……ラッシャイ……マセ……』');
+danger(26.35, 27.5, 'バケモノ！？');
+alarm(27.5, 30.2, 'バケモノが、追ってくる', '外へ、逃げろ');
 cue(30.2, 31.3, '逃げろ', '', 'rv');
 // --- 住宅街 ---
 cue(31.3, 33, '走れ', '障害物が来たら、横にステップでよけろ', 'rv');
-alarm(48.9, 51.4, '店員が、迫ってくる', '止まるな、走れ');
+alarm(48.9, 51.4, 'バケモノが、迫ってくる', '止まるな、走れ');
 cue(51.6, 53.3, '……すぐ後ろだ', '', 'rv');
 seg1('skater').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 cue(60, 61.1, '工事中だ', 'バリケードを、跳び越えろ', 'rv');
@@ -132,7 +134,7 @@ seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e 
 cue(145, 148, '急な、上り坂', '膝を高く、駆け上がれ', 'rv');
 cue(148, 170, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 170 });
 cue(170, 172.4, '全力ダッシュ', '腕を大きく、最速で振れ', 'seg', { remain: 190 });
-alarm(172.4, 175, '店員が、迫ってくる', '全力で、走れ！');
+alarm(172.4, 175, 'バケモノが、迫ってくる', '全力で、走れ！');
 cue(175, 178, '……すぐ後ろだ', '', 'rv');
 cue(178, 182, '全力ダッシュ', '止まるな', 'seg', { remain: 190 });
 cue(182.8, 185.6, '……いない？', '', 'rv');
@@ -167,10 +169,10 @@ cue(365, 367.5, 'ビルの隙間だ', '深くしゃがんで、跳べ', 'rv');
 seg1('gap').ev.forEach((e) => { cue(e - 1.4, e - 0.4, 'しゃがんで…', '', 'ev'); cue(e - 0.4, e + 0.4, '跳べ！', '', 'ev'); });
 cue(395, 396.8, '室外機だ', '走りながら、横にステップ', 'rv');
 seg1('dodge').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
-alarm(407.9, 410.3, '店員が、迫ってくる', '横にステップで、振り切れ');
+alarm(407.9, 410.3, 'バケモノが、迫ってくる', '横にステップで、振り切れ');
 cue(410.6, 412.6, '……すぐ後ろだ', '', 'rv');
 cue(412.9, 414.1, '振り切れ！', '', 'ev');
-alarm(425, 428, '店員が、階段から来る', '扉を、蹴り閉めろ');
+alarm(425, 428, 'バケモノが、階段から来る', '扉を、蹴り閉めろ');
 cue(447.5, 450, '閉まった', '', 'rv');
 say(448.2, 450.6, '……ドン、ドン');
 cue(451, 455, '……静かになった', '', 'rv');
@@ -386,6 +388,52 @@ function card(ctx, t, c, a, W, H, u) {
   txt(ctx, c.sub, W / 2, H * 0.56, 32 * u, { sp: 0.14, alpha: ss((age - 0.4) / 0.6), maxW: W * 0.86 });
   ctx.restore();
 }
+
+// ---------- 冒頭：これは体を動かすエクササイズ。こんな動きをします ----------
+const GUIDE_DESC = { sprint: 'その場で、腕を速く振る', skater: '合図の方へ、横に一歩', hurdle: '両足で、前へ跳ぶ', weave: 'お尻を引いて、しゃがむ', highknee: '膝を腰まで、交互に',
+  punch: '左右交互に、速く', combo: 'ジャブ・ストレート・蹴り', airchair: '膝90度で、止まる' };
+const GUIDE_NAME = { combo: 'パンチ＋キック' };
+function guideUI(ctx, t, W, H, u) {
+  const end = ss((11.9 - t) / 0.6); if (end <= 0) return;
+  ctx.save(); ctx.globalAlpha = end;
+  ctx.fillStyle = 'rgba(6,6,8,0.84)'; ctx.fillRect(0, 0, W, H);
+  const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.7); vg.addColorStop(0, 'rgba(120,0,0,0)'); vg.addColorStop(1, 'rgba(140,0,0,0.45)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // 1) この動画は、見るだけじゃない
+  const a1 = Math.min(ss((t - 0.3) / 0.5), 1 - ss((t - 4.0) / 0.4));
+  if (a1 > 0) {
+    ctx.save(); ctx.globalAlpha *= a1;
+    txt(ctx, '逃走POV　エクササイズ', W / 2, H * 0.22, 34 * u, { sp: 0.4, alpha: 0.85 });
+    accent(ctx, W / 2, H * 0.27, u * 1.6);
+    head(ctx, '見るだけ、じゃない。', W / 2, H * 0.39, 120 * u, t - 0.3, { sp: 0.06 });
+    head(ctx, '体を動かして、逃げる動画です', W / 2, H * 0.55, 100 * u, t - 0.9, { fill: GOLD, sp: 0.04 });
+    txt(ctx, '画面の合図に合わせて、その場で同じ動きをしよう', W / 2, H * 0.7, 44 * u, { w: 800, sp: 0.08, alpha: ss((t - 1.6) / 0.6) });
+    txt(ctx, '約8分　／　まわりに物のない場所で', W / 2, H * 0.79, 34 * u, { sp: 0.12, alpha: 0.85 * ss((t - 2.2) / 0.6) });
+    ctx.restore();
+  }
+  // 2) こんな動きをします（お手本が動く）
+  const a2 = ss((t - 4.1) / 0.4);
+  if (a2 > 0) {
+    ctx.save(); ctx.globalAlpha *= a2;
+    accent(ctx, W / 2, H * 0.06, u * 1.4);
+    head(ctx, 'こんな動きを、します', W / 2, H * 0.13, 92 * u, t - 4.1, { sp: 0.06 });
+    const cols = 4, cw = W * 0.225, ch = H * 0.335, x0 = W / 2 - (cols * cw) / 2, y0 = H * 0.215;
+    GUIDE_MOVES.forEach((ty, i) => {
+      const c = i % cols, r = Math.floor(i / cols), x = x0 + c * cw, y = y0 + r * (ch + H * 0.018), ap = ss((t - 4.4 - i * 0.18) / 0.35); if (ap <= 0) return;
+      const col = ACC[ty] || WHITE, sg = seg1(ty);
+      ctx.save(); ctx.globalAlpha *= ap;
+      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10 * u, y, cw - 20 * u, ch);
+      ctx.fillStyle = col; ctx.fillRect(x + 10 * u, y, cw - 20 * u, 4 * u);
+      const tf = sg.t0 + 3 + ((t - 4) % 4);
+      lineFigure(ctx, poseFor(ty, sg, tf, sideDir), x + cw / 2, y + ch * 0.62, 128 * u, col, 3.8 * u);
+      txt(ctx, GUIDE_NAME[ty] || LABEL[ty][0], x + cw / 2, y + ch * 0.75, 44 * u, { w: 800, fill: col, sp: 0.06, maxW: cw - 40 * u });
+      txt(ctx, GUIDE_DESC[ty], x + cw / 2, y + ch * 0.88, 27 * u, { sp: 0.06, alpha: 0.9, maxW: cw - 40 * u });
+      ctx.restore();
+    });
+    txt(ctx, '合図が出たら、すぐ動け。止まったら、つかまる。', W / 2, H * 0.955, 38 * u, { w: 800, fill: GOLD, sp: 0.1, alpha: ss((t - 6.2) / 0.6) });
+    ctx.restore();
+  }
+  ctx.restore();
+}
 // 逃走成功！
 function successUI(ctx, t, W, H, u) {
   const a = Math.min(ss((t - 461.2) / 0.8), 1 - ss((t - 465.4) / 0.6));
@@ -430,10 +478,12 @@ export function drawUI(ctx, t, cam, W, H) {
   if (s.type === 'rewind' && t < REWIND.b) { rewindUI(ctx, t, W, H, u); return; }
   const ck = inCard(t), ca = ck ? Math.min(ss((t - ck.t0) / 0.3), ss((ck.t1 - t) / 0.5)) : 0;
   if (s.type === 'cooldown' && t > 476) { result(ctx, t, s, 476, W, H, u); coach(ctx, t, s, u, H); return; }
+  if (t < 12.6) guideUI(ctx, t, W, H, u);
+  if (t < 11.9) return;
   if (ca < 1) {
     ctx.save(); ctx.globalAlpha = 1 - ca;
     fearUI(ctx, t, W, H, u);
-    if (t > 5) hud(ctx, t, cam, W, u);
+    if (t > 15) hud(ctx, t, cam, W, u);
     const c = cueAt(t);
     if (!(c && (c.kind === 'danger' || c.kind === 'alarm'))) coach(ctx, t, s, u, H);
     const inChoice = (t >= BRANCH.t0 && t < BRANCH.pick + 1.5) || (s.type === 'rewind' && t >= REWIND.b);

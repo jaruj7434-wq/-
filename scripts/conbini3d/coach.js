@@ -5,7 +5,7 @@ import { ss, frac, clamp, lerp } from './lib.js';
 
 export const BODY_KG = 60;
 const METS = {
-  intro: 2.0, march: 3.5, escape: 7, skater: 7.0, tuck: 8.0, weave: 5.0, dash: 9.0, interval: 8.0, hurdle: 8.0, highknee: 8.0,
+  guide: 1.3, intro: 2.0, march: 3.5, escape: 7, skater: 7.0, tuck: 8.0, weave: 5.0, dash: 9.0, interval: 8.0, hurdle: 8.0, highknee: 8.0,
   sprint: 10.0, punch: 7.0, jog: 7.0, calf: 2.8, rewind: 0, airchair: 4.0, combo: 7.5, stairs: 8.5, star: 6.0, gap: 8.0, dodge: 7.0,
   sidekick: 6.5, safe: 2.5, success: 1.8, cooldown: 2.3,
 };
@@ -19,7 +19,7 @@ const sec = (type) => Math.round(SEGS.filter((s) => s.type === type).reduce((a, 
 const DIST = Math.round((zAtB(0) - zAtB(DUR)) + STAIR.n * Math.hypot(STAIR.run, STAIR.rise) * 1.2 + (zAtG(335) - zAtG(DUR)) + 40);
 export function stats() {
   return [
-    ['その場足踏み', `${sec('march')} 秒`], ['サイドステップ', `${cnt('skater') + cnt('dodge')} 回`], ['タックジャンプ', `${cnt('tuck')} 回`],
+    ['逃げ続けた時間', `${Math.floor(430 / 60)}分${430 % 60}秒`], ['サイドステップ', `${cnt('skater') + cnt('dodge')} 回`], ['タックジャンプ', `${cnt('tuck')} 回`],
     ['スクワット', `${cnt('weave')} 回`], ['全力ダッシュ', `${sec('dash') + sec('sprint')} 秒`], ['インターバル走', `${sec('interval')} 秒`],
     ['ジャンプ', `${cnt('hurdle')} 回`], ['もも上げ', `${sec('highknee') + sec('stairs')} 秒`], ['逃げ切った距離', `${DIST} m`],
     ['パンチ連打', `${sec('punch')} 秒`], ['その場ランニング', `${sec('jog')} 秒`], ['カーフレイズ', `${sec('calf')} 秒`],

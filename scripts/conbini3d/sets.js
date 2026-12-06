@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar } from './lib.js';
 import { facade2, shopfront, vending } from './textures.js';
 import { ORIGIN, ROT, GROUP, toWorld, STORE, zAtB, groundB, Z_ALLEY, Z_MAIN, Z_HILL, HILL_H, Z_D2, OBST, STAIR, BLDGS, G_DOOR, G_EDGE, zAtG, doorKick, clerkState, cameraState, FREEZER } from './player.js';
-import { seg1, comboHitTimes } from './timeline.js';
+import { seg1, comboHitTimes, STORY } from './timeline.js';
 import { makeClerk, poseClerk } from './clerk.js';
 
 // ---------------- 写真テクスチャ ----------------
@@ -278,7 +278,7 @@ export function buildWorld(scene, photos) {
   const upd = [], lights = {}, roots = {};
   const mk = (k) => { const g = new THREE.Group(); g.position.set(...ORIGIN[k]); g.rotation.y = ROT[k] || 0; scene.add(g); roots[k] = g; lights[k] = []; return g; };
   const lamp = (k, x, y, z, col, I, dist) => { const [wx, wy, wz] = toWorld(k, x, y, z); lights[k].push({ p: new THREE.Vector3(wx, wy, wz), col: new THREE.Color(col), I, dist }); };
-  const clerk = makeClerk(); scene.add(clerk);
+  const clerk = makeClerk('human'), monster = makeClerk('monster'); scene.add(clerk, monster);
   const white = STD({ color: 0xf2f2ee, roughness: 0.6 }), metal = STD({ color: 0xb8bcc2, roughness: 0.35, metalness: 0.8 }), darkMetal = STD({ color: 0x2a2c30, roughness: 0.5, metalness: 0.6 }), black = STD({ color: 0x111214, roughness: 0.6 });
 
   // ====================== A / A2：コンビニ（最初の店・戻ってきた店） ======================
@@ -647,7 +647,9 @@ export function buildWorld(scene, photos) {
 
   // ====================== 毎フレームの更新 ======================
   const clerkW = { x: 0, z: 0, visible: false };
-  upd.unshift((t, cam) => { const s = clerkWorld(t); Object.assign(clerkW, s); poseClerk(clerk, s, t); });
+  upd.unshift((t, cam) => { const s = clerkWorld(t); Object.assign(clerkW, s);
+    // 振り向く直前（背中を向けている間）に、人間の店員 → バケモノへ入れかわる
+    const m = t >= STORY.monster; poseClerk(m ? monster : clerk, s, t); (m ? clerk : monster).visible = false; });
   upd.push((t, cam) => {
     for (const k of Object.keys(roots)) roots[k].visible = GROUP[k] === GROUP[cam.set];
     // 冷蔵室の扉：入る時に閉まる → 揺れる → 開けられる

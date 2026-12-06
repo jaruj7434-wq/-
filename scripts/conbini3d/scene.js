@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { DUR, REWIND, segAt, seg1, repTimes, COMBO_HITS } from './timeline.js';
+import { DUR, REWIND, segAt, seg1, repTimes, COMBO_HITS, STORY } from './timeline.js';
 import { PI, ss, lerp, frac, clamp } from './lib.js';
 import { cameraState, toWorld, GROUP, zAtB, Z_MAIN, STAIR } from './player.js';
 import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbModels } from './sets.js';
@@ -17,6 +17,7 @@ import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
 
 const W = window.RW || 960, H = window.RH || 540;
+const DBG = new URLSearchParams(location.search).get('dbg') || '';
 const glCanvas = document.createElement('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false); renderer.setPixelRatio(1);
@@ -36,7 +37,17 @@ const pool = makeLightPool(scene);
 const fpScene = new THREE.Scene(), fpRoot = new THREE.Group(); fpScene.add(fpRoot);
 const fpHemi = new THREE.HemisphereLight(0xffffff, 0x303030, 1); fpScene.add(fpHemi);
 const fpKey = new THREE.DirectionalLight(0xffffff, 1); fpKey.position.set(0.3, 1, 0.4); fpRoot.add(fpKey); fpRoot.add(fpKey.target); fpKey.target.position.set(0, 0, -1);
-let fists, leg;
+let fists, leg, held;
+// 手に取った商品（缶コーヒー）
+function makeHeld() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#2a1a12'); gr.addColorStop(1, '#4a2a18'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#d9a441'; g.fillRect(0, 18, 256, 6); g.fillRect(0, 104, 256, 6);
+  g.fillStyle = '#f4ead8'; g.font = '900 34px sans-serif'; g.textAlign = 'center'; g.fillText('BLACK', 70, 62); g.font = '700 22px sans-serif'; g.fillText('COFFEE', 70, 90); g.fillText('BLACK', 198, 62);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const side = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.5 }), top = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.25, metalness: 0.9 });
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.125, 32), [side, top, top]); const grp = new THREE.Group(); grp.add(m); return grp;
+}
 
 // ---------- ポストエフェクト ----------
 const rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(W, H) });
@@ -80,6 +91,9 @@ if (AO) composer.addPass(gtao);
 class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
 composer.addPass(new ClearDepthPass());
 const fpPass = new RenderPass(fpScene, camera); fpPass.clear = false; composer.addPass(fpPass);
+// NaN／無限大の画素を消す（1 画素でも残るとブルームで画面全体が黒くなる）
+composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = !(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b) || c.r > 6e4 || c.g > 6e4 || c.b > 6e4; gl_FragColor = bad ? vec4(0., 0., 0., 1.) : vec4(min(c.rgb, vec3(64.)), c.a); }' }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.6, 0.5, 0.85); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
@@ -181,6 +195,11 @@ function atmosphere(t, cam) {
   applyAtmo(e, cam);
   scene.environment = envFor(cam); scene.environmentIntensity = e.env; fpScene.environment = scene.environment; fpScene.environmentIntensity = e.env;
   const L = placeLights(GROUP[cam.set], cam.wx, cam.wy, cam.wz);
+  // バケモノが振り向く前後：店の照明がチカチカする
+  if (!DBG.includes('nofl') && GROUP[cam.set] === 'AB' && t > STORY.monster - 0.6 && t < 30) {
+    const k = Math.floor(t * 15), r = frac(Math.sin(k * 91.7) * 4375.5), on = t > STORY.turn - 0.06 && t < STORY.turn + 0.08 ? 0.08 : t > STORY.turn + 0.08 && t < STORY.turn + 0.6 ? 1.15 : r < 0.18 ? 0.3 : r < 0.35 ? 0.6 : 1;
+    const f = lerp(1, on, cam.inside ?? 1); pool.forEach((p) => { p.intensity *= f; }); hemi.intensity *= lerp(1, 0.35 + 0.65 * on, cam.inside ?? 1);
+  }
   // 一人称の手足を照らす：いちばん近い明かりの色
   if (L[0]) { fpKey.color.copy(L[0][0].col); fpKey.intensity = clamp(L[0][0].I / (1 + L[0][1] * 0.5), 0.2, 2.2); }
 }
@@ -189,7 +208,14 @@ function atmosphere(t, cam) {
 const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
 function firstPerson(t, cam) {
   fpRoot.position.copy(camera.position); fpRoot.quaternion.copy(camera.quaternion);
-  fists.visible = !!cam.fists;
+  fists.visible = !!cam.fists || (cam.hold > 0.01);
+  held.visible = !DBG.includes('nohold') && (cam.hold > 0.01 || (cam.drop > 0 && cam.drop < 1));
+  if (held.visible) { // 右手で缶を持つ（下から持ち上げる）→ 驚いて落とす
+    const h = cam.hold || 0, d = cam.drop || 0, R = fists.userData.arms[1], Lf = fists.userData.arms[0];
+    Lf.visible = !!cam.fists; R.visible = h > 0.01;
+    R.position.set(0.2, lerp(-0.55, -0.23, h), lerp(-0.3, -0.4, h)); R.rotation.set(0.35, 0.25, -0.5);
+    held.position.set(0.2 - 0.02, lerp(-0.55, -0.17, h) - 1.2 * d * d, lerp(-0.3, -0.42, h)); held.rotation.set(0.15 + 3 * d, 0.6, -0.2 - 2 * d);
+  } else if (fists.userData.arms) fists.userData.arms.forEach((a) => { a.visible = true; });
   if (cam.fists) {
     const [L, R] = fists.userData.arms;
     for (const [i, a] of [[0, L], [1, R]]) {
@@ -247,7 +273,7 @@ function renderAt(t, withHud = true) {
   const s = segAt(t);
   const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 493.6) / 1.4));
   grade.uniforms.uBlack.value = clamp(fade); 
-  grade.uniforms.uRed.value = s.type === 'punch' && t > 190.3 && t < 207.5 ? 0.55 : 0;
+  grade.uniforms.uRed.value = s.type === 'punch' && t > 190.3 && t < 207.5 ? 0.55 : (DBG.includes('nored') ? 0 : 0.45) * ss((t - STORY.turn) / 0.15) * (1 - ss((t - STORY.chase) / 1.5)) * (t < 31 ? 1 : 0);
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
   if (withHud) drawUI(ctx, t, cam, W, H);
@@ -260,7 +286,7 @@ await loadEnv();
 const photos = await loadPhotos();
 await Promise.all([loadClerkModel(), loadLimbModels()]);
 world = buildWorld(scene, photos);
-fists = makeFists(); fpRoot.add(fists); leg = makeLeg(); fpRoot.add(leg); fists.visible = leg.visible = false;
+fists = makeFists(); fpRoot.add(fists); held = makeHeld(); fpRoot.add(held); held.visible = false; leg = makeLeg(); fpRoot.add(leg); fists.visible = leg.visible = false;
 for (const [k, list] of Object.entries(world.lights)) (GLIGHTS[GROUP[k]] ||= []).push(...list);
 captureEnvs(world);
 renderAt(0.01);

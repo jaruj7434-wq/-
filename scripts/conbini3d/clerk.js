@@ -4,19 +4,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI } from './lib.js';
 
-let GLTF = null;
-export async function loadClerkModel() { GLTF = await new GLTFLoader().loadAsync('./assets/models/clerk.glb'); }
+const GLTFS = {};
+// human：人間の店員 ／ monster：バケモノになった店員（同じ制服・同じ骨）
+export async function loadClerkModel() {
+  const ld = new GLTFLoader();
+  [GLTFS.human, GLTFS.monster] = await Promise.all([ld.loadAsync('./assets/models/clerk.glb'), ld.loadAsync('./assets/models/clerk_monster.glb')]);
+}
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
 const E = new THREE.Euler(0, 0, 0, 'XYZ');
 
-export function makeClerk() {
+export function makeClerk(kind = 'human') {
+  const GLTF = GLTFS[kind];
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const m = GLTF.scene; body.add(m);
   m.traverse((o) => {
     if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-      const mt = o.material; mt.emissive = new THREE.Color(0x2a2624); mt.emissiveMap = mt.map; mt.emissiveIntensity = 0.12; }    // 暗がりでも顔がわずかに浮く
+      const mt = o.material; mt.emissive = new THREE.Color(0x2a2624); mt.emissiveMap = mt.map; mt.emissiveIntensity = kind === 'monster' ? 0.2 : 0.12; }    // 暗がりでも顔がわずかに浮く
   });
   m.updateMatrixWorld(true);
   const bones = {}; m.traverse((o) => { if (o.isBone) bones[o.name] = o; });

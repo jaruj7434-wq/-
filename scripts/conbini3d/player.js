@@ -1,6 +1,6 @@
 // カメラ＝視聴者の体の動き と 店員の動き（v4：走るのが基本）
 // 店（A：最初の店／A2：戻ってきた店）は外の道（B）と同じ空間に置き、ドアをそのまま抜ける。
-import { DUR, SEGS, segAt, seg1, repTimes, BRANCH, REWIND, COMBO_HITS } from './timeline.js';
+import { DUR, SEGS, segAt, seg1, repTimes, BRANCH, REWIND, COMBO_HITS, STORY } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const ORIGIN = { B: [1000, 0, 0], C: [2000, 0, 0], D: [3000, 0, 0], G: [6000, 0, 0], Z: [7000, 0, 0], A: [1000, 0, 1.5] };
@@ -37,8 +37,9 @@ const angLerp = (a, b, u) => { let d = ((b - a + PI) % (2 * PI) + 2 * PI) % (2 *
 
 // ================= 店の中の位置 =================
 export const STORE = { counter: { x: 6.6, z: -3.2 }, staff: { x: -5.5, z: -14 }, fridge: { x: 5.5, z: -14 }, door: { x: 0, z: 0 } };
-const INTRO_PATH = [[0.25, 2.8], [0.25, -2.0], [3.6, -4.4]];
-const INTRO_T0 = 0.8, INTRO_V = 1.3;
+const INTRO_P1 = [[0.25, 4.4], [0.25, -1.6], [0.95, -5.3]];          // 外 → 店内 → 右の棚の前
+const INTRO_P2 = [[0.95, -5.3], [0.95, -3.4], [4.95, -3.4]];         // 棚 → レジの前
+const INTRO_V = 1.5;
 
 // インターバル走：加速の区間（0〜1）
 export const burstAt = (s, t) => (s.bursts || []).reduce((m, [a, b]) => Math.max(m, ss((t - a) / 0.6) * (1 - ss((t - b) / 0.8))), 0);
@@ -164,35 +165,39 @@ function gait(c, t, hz, amp, sway = 0.6) {
 function storeCam(t, s, c) {
   const k = STORE.counter;
   if (s.set === 'A') {
-    const L = pathLen(INTRO_PATH), T = L / INTRO_V;
-    const u = clamp((t - INTRO_T0) / T), [x, z, hd] = pathAt(INTRO_PATH, L * easeArrive(u));
-    c.x = x; c.z = z;
-    const walking = u > 0 && u < 1 ? 1 : 0;
-    if (walking || t < INTRO_T0) gait(c, t, 1.9, 0.035 * (walking || 0.3), 0.8);
-    const yClerk = yawTo(k.x + 0.5 - c.x, k.z - c.z), yShelf = 0.7;
-    // 歩きながら店内を見回す → 棚を見る → 店員と目が合う
-    let yaw = t < INTRO_T0 ? 0 : hd;
-    if (t > 2.6 && t < 5.5) yaw = hd + 0.35 * Math.sin((t - 2.6) * 0.9);
-    yaw = angLerp(yaw, yShelf, ss((t - 7.2) / 1.6));
-    yaw = angLerp(yaw, yClerk, ss((t - 10.2) / 1.0) * (1 - ss((t - 12.6) / 0.8)));
-    c.pitch = -0.04 - 0.08 * ss((t - 7.6) / 1) * (1 - ss((t - 10) / 0.8));
-    c.fov = 70;
-    if (s.type === 'march' || s.type === 'escape' || t > 13.4) {
-      // その場足踏み：棚を見るふり → ちらっと店員 → また棚 → 目を離せなくなる
-      const glance = Math.max(bell((t - 16.5) / 2.6), bell((t - 21.5) / 2.2));
-      yaw = angLerp(yShelf, yClerk, Math.max(glance, ss((t - 25.4) / 1.2)));
-      if (s.type === 'march') gait(c, t, 1.7, 0.05, 0.5);
-      c.pitch = -0.03 + 0.03 * ss((t - 25.4) / 1.2);
-      c.fov = 70 - 12 * ss((t - 25.8) / 3);
-      c.act = 0.3;
+    const S = STORY, yReg = -PI / 2;
+    // 1) 外から店へ → 棚の前で止まる
+    const L1 = pathLen(INTRO_P1), u1 = clamp((t - S.enter) / (L1 / INTRO_V)), [x1, z1, h1] = pathAt(INTRO_P1, L1 * easeArrive(u1));
+    c.x = x1; c.z = z1; c.yaw = t < S.enter ? 0 : h1; c.fov = 70; c.pitch = -0.03;
+    if (u1 > 0 && u1 < 1) gait(c, t, 1.9, 0.035, 0.8); else gait(c, t, 0.5, 0.01);
+    if (t > S.enter + 1.2 && t < S.enter + 4) c.yaw += 0.3 * Math.sin((t - S.enter - 1.2) * 1.1);     // 店内を見回す
+    // 2) 棚の商品を手に取る（右の棚）
+    const look = ss((t - (S.grab - 0.9)) / 0.8) * (1 - ss((t - S.toReg) / 0.6));
+    c.yaw = angLerp(c.yaw, -PI / 2, look); c.pitch = lerp(c.pitch, -0.2, look);
+    c.hold = ss((t - S.grab - 0.3) / 0.7);
+    // 3) レジへ
+    if (t > S.toReg) {
+      const L2 = pathLen(INTRO_P2), u2 = clamp((t - S.toReg) / (L2 / INTRO_V)), [x2, z2, h2] = pathAt(INTRO_P2, L2 * easeArrive(u2));
+      c.x = x2; c.z = z2; c.yaw = angLerp(-PI / 2, h2, ss((t - S.toReg) / 0.6)); c.pitch = -0.03;
+      if (u2 > 0 && u2 < 1) gait(c, t, 1.9, 0.035, 0.8);
+      c.yaw = angLerp(c.yaw, yReg, ss((t - S.toReg - 2.0) / 1.2));
     }
-    c.yaw = yaw;
+    // 4) 店員の様子がおかしい：背中を向けたまま震えている（じわじわ寄る）
+    if (t > S.odd) { const k = ss((t - S.odd) / 2.4); c.fov = 70 - 10 * k; c.pitch = -0.03 + 0.06 * k; c.act = 0.2; }
+    // 5) 振り向く → バケモノ：のけぞる・揺れる・顔に寄る
+    if (t > S.turn) {
+      const hit = ss((t - S.turn) / 0.25);
+      c.x -= 0.2 * ss((t - S.turn) / 0.5); c.fov = lerp(60, 40, hit) + 8 * ss((t - S.lunge - 0.7) / 0.8);
+      c.shake = 1.5 * bell((t - S.turn) / 0.9) + 0.6 * ss((t - S.lunge) / 0.3) * (1 - ss((t - 29.2) / 0.3));
+      c.pitch = lerp(0.03, -0.07, hit); c.act = 0.8; c.hold = Math.max(0, c.hold - ss((t - S.turn) / 0.35));   // 商品を落とす
+      c.drop = ss((t - S.turn) / 0.6);
+    }
     if (s.type === 'escape') { // くるっと出口へ → 自動ドアを抜けて、そのまま外へ
-      const P = [[3.6, -4.4], [2.6, -2.6], [0.35, -0.8], [0, 0], [0, ESC_Z + 0.05]];
+      const P = [[4.6, -3.4], [3.2, -2.4], [0.35, -0.8], [0, 0], [0, ESC_Z + 0.05]];
       const tau = t - 29.25, Lp = pathLen(P), v = Lp / (1.75 - 0.2);
       const [x2, z2, hd2] = pathAt(P, sprint(tau, v)), go = ss((t - 29.0) / 0.35);
-      c.x = x2; c.z = z2; c.yaw = angLerp(yClerk, hd2, go); c.fov = lerp(58, 74, go); c.pitch = -0.02;
-      c.y = 1.62; gait(c, t, 2.8, 0.06 * go); c.act = 1;
+      c.x = x2; c.z = z2; c.yaw = angLerp(yReg, hd2, go); c.fov = lerp(c.fov, 74, go); c.pitch = -0.02;
+      c.y = 1.62; gait(c, t, 2.8, 0.06 * go); c.act = 1; c.shake *= 1 - go;
     }
     return;
   }
@@ -372,11 +377,11 @@ function roofCam(t, s, c) {
 
 // ================= 店員の動き =================
 // mode: stand / walk / run / reach / peek / grab / fallen
-const CLERK_A = [[7.1, -3.2], [7.0, -6.5], [5.0, -6.6], [3.6, -4.4], [2.6, -2.6], [0.35, -0.8], [0, 0], [0, 0.4]];
+const CLERK_A = [[6.5, -3.35], [6.95, -6.5], [5.0, -6.6], [3.6, -4.4], [2.6, -2.6], [0.35, -0.8], [0, 0], [0, 0.4]];
 const LCA = pathLen(CLERK_A), CL_V = 4.4;
-const clerkDist = (t) => 1.2 * clamp(t - 26.8, 0, 1.8) + sprint(t - 29.6, CL_V);
-function clerkPathA(t) { return pathAt(CLERK_A, clerkDist(t)); }       // 26.8 から歩き出し、29.6 から走る
-export const T_CL_DOOR = (() => { let t = 26.8; while (clerkDist(t) < LCA && t < 40) t += 0.005; return t; })();
+const clerkDist = (t) => 1.5 * clamp(t - STORY.chase, 0, 2.1) + sprint(t - 29.6, CL_V);
+function clerkPathA(t) { return pathAt(CLERK_A, clerkDist(t)); }       // 27.5 から回りこみ、29.6 から走る
+export const T_CL_DOOR = (() => { let t = STORY.chase; while (clerkDist(t) < LCA && t < 40) t += 0.005; return t; })();
 const clerkRunZ = (t) => 1.1 - CL_V * (t - T_CL_DOOR);                 // ドアを出てからの z（道の座標）
 // 道の上の店員：前を走る視聴者との距離
 const GAPB = [[37, clerkRunZ(37) - zAtB(37)], [40, 11], [48, 12], [51.2, 8], [52.6, 2.6], [53.8, 1.9], [55.6, 5], [58, 12], [60, 16], [80, 18], [88, 12], [90.8, 7], [92.2, 2.4], [93.4, 1.8], [95.4, 5], [100, 10], [115, 14], [118, 12], [130, 22], [145, 30]];
@@ -385,11 +390,22 @@ export function clerkState(t) {
   const o = { visible: false, set: s.set, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', ph: 0, reach: 0, lean: 0, headTilt: 0, fall: 0 };
   const face = (dx, dz) => Math.atan2(dx, dz);    // 店員の正面（+z）をその方向へ
   if (t < T_CL_DOOR) {
-    o.set = 'A'; o.visible = true; const k = STORE.counter; o.x = k.x + 0.5; o.z = k.z;
+    o.set = 'A'; o.visible = true; const k = STORE.counter, S = STORY; o.x = k.x + 0.2; o.z = k.z - 0.15;
     const cx = cam.set === 'A' ? cam.x : -cam.x, cz = cam.set === 'A' ? cam.z : 1.5 - cam.z;
-    o.yaw = face(cx - o.x, cz - o.z);
-    o.headTilt = 0.25 * ss((t - 15) / 6) + 0.1 * Math.sin(t * 0.7) * ss(t - 15); o.lean = 0.2 * ss((t - 18) / 8);
-    if (t > 26.8) { const [x, z, hd] = clerkPathA(t); o.x = x; o.z = z; o.yaw = hd + PI; o.mode = t < 29.6 ? 'walk' : 'run'; o.ph = t * (o.mode === 'run' ? 2.5 : 1.0); o.lean = 0.12; o.headTilt = 0.25; }
+    const toCam = face(cx - o.x, cz - o.z);
+    // 最初は普通にレジに立つ → 客が棚にいる間に背を向ける → 背中を丸めて小刻みに震える
+    const away = ss((t - (S.grab + 1.0)) / 1.2);
+    o.yaw = angLerp(toCam, PI / 2, away);
+    const odd = ss((t - S.odd + 1.5) / 2.5);
+    const jerk = Math.max(0, Math.sin(t * 7.3)) ** 6 * Math.sign(Math.sin(t * 2.1));          // ときどき首がカクッと動く
+    o.headTilt = odd * (0.35 + 0.35 * jerk + 0.04 * Math.sin(t * 41)); o.lean = 0.28 * odd + 0.02 * Math.sin(t * 37) * odd;
+    // 振り向く：首だけ先にゆっくり → 体ごと一気にこちらへ
+    if (t > S.turn - 0.9) { const h = ss((t - S.turn + 0.9) / 0.9); o.headTilt = lerp(o.headTilt, -0.5, h); }
+    const snap = ss((t - S.turn) / 0.22); o.yaw = angLerp(o.yaw, toCam, snap);
+    if (t > S.turn) { o.headTilt = lerp(-0.5, 0.35 + 0.15 * Math.sin(t * 9), snap); o.lean = lerp(o.lean, 0.1, snap); }
+    // 身を乗り出して、つかみかかる
+    if (t > S.lunge) { const g = ss((t - S.lunge) / 0.35); o.x = lerp(o.x, k.x - 0.4, g); o.lean = 0.5 * g; o.reach = g; o.mode = 'grab'; o.headTilt = 0.25 + 0.2 * Math.sin(t * 11); }
+    if (t > S.chase) { const [x, z, hd] = clerkPathA(t); o.x = x; o.z = z; o.yaw = hd + PI; o.mode = t < 29.6 ? 'walk' : 'run'; o.ph = t * (o.mode === 'run' ? 2.5 : 1.2); o.lean = 0.25; o.headTilt = 0.3; o.reach = t < 29.6 ? 0.6 : 0; }
     return o;
   }
   if (s.set === 'B' || s.set === 'A') {

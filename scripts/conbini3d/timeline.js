@@ -1,4 +1,4 @@
-// 深夜2時のコンビニから逃げろ v4：全体タイムライン（8:15・横型）
+// 深夜2時のコンビニから逃げろ v6：全体タイムライン（8:15・横型）
 // 走るのが基本。店→外→店は映像を切らずにドアを抜ける。
 // set = 舞台（A 店内（最初の店）/ A2 店内（戻ってきた店）/ B 外の道 / C 倉庫 / D 冷蔵室 / G 非常階段〜屋上 / Z 黒）
 // A・A2・B は同じ空間につながっている（店のガラスごしに外が見え、ドアをそのまま抜けられる）。
@@ -7,8 +7,8 @@ export const DUR = 495;
 const ev = (a, b, step) => { const r = []; for (let t = a; t <= b + 1e-6; t += step) r.push(+t.toFixed(2)); return r; };
 
 export const SEGS = [
-  { t0: 0,     t1: 14,    type: 'intro',     set: 'A' },                                     // 深夜2時、店に入る
-  { t0: 14,    t1: 29,    type: 'march',     set: 'A', label: 'その場足踏み' },               // 店員に見られながら、ウォームアップ
+  { t0: 0,     t1: 12,    type: 'guide',     set: 'A' },                                     // 冒頭：これは体を動かすエクササイズ。こんな動きをする
+  { t0: 12,    t1: 29,    type: 'intro',     set: 'A' },                                     // 店に入る → 商品を取る → レジ → 店員の様子がおかしい → バケモノ
   { t0: 29,    t1: 31,    type: 'escape',    set: 'A' },                                     // 自動ドアを抜けて、そのまま外へ
   { t0: 31,    t1: 60,    type: 'skater',    set: 'B', label: 'サイドステップ', ev: ev(33.5, 58.5, 2.5) },  // 走りながら、近づいた障害物を横によける
   { t0: 60,    t1: 70,    type: 'tuck',      set: 'B', label: 'タックジャンプ', ev: [62, 64.5, 67, 69.4] },
@@ -47,3 +47,8 @@ export const comboHitTimes = () => { const s = seg1('combo'); const r = []; repT
 export const BRANCH = { t0: 212, t1: 223.5, pick: 223.5, left: 'STAFF ONLY', right: '冷蔵室' };
 // 巻き戻し：249〜253 の間に 247.6 → 213 まで戻る
 export const REWIND = { a: 249, b: 253, from: 247.6, to: 213 };
+
+// 導入の物語（v6）：店に入る → 棚の商品を取る → レジへ → 店員は背を向けたまま震えている → 振り向くとバケモノ
+export const STORY = { enter: 11.6, grab: 18.1, toReg: 19.8, odd: 23.5, monster: 25.6, turn: 26.0, lunge: 26.3, chase: 27.5 };
+// 冒頭で見せる動き（種目の type）
+export const GUIDE_MOVES = ['sprint', 'skater', 'hurdle', 'weave', 'highknee', 'punch', 'combo', 'airchair'];
