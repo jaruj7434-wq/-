@@ -54,3 +54,22 @@
 - 読みの置き換え表は `prompts/sannin_no_juppun/yomi_words.tsv`。文の途中で字幕を分けたセリフは1文にまとめて生成している。
 - 生成後、`tools/check_voices.py`(faster-whisper medium、MIT ライセンス。モデルは Hugging Face から取得)で文字に起こし、
   台本の読みと比べて確認した(平均一致度 0.966)。結果は `assets/source/voices_hf_ep2/check.json`。
+
+## AivisSpeech(「命札」ゲーム1〜、2026-12-06 試作開始)
+- エンジン: AivisSpeech Engine(LGPL v3。ソフト本体はクレジット表記不要・商用可)。ソースから導入し `127.0.0.1:10101` で起動。
+  導入: `git clone https://github.com/Aivis-Project/aivisspeech-engine` → `uv sync --no-dev --no-group build` → `uv pip install setuptools`
+  → `HF_HUB_DISABLE_XET=1 .venv/bin/python run.py --host 127.0.0.1 --port 10101`
+- 声のモデル: AivisHub(api.aivis-project.com)から取得。すべて **ACML 1.0**(商用利用可・クレジット表記は任意。
+  禁止事項: 話者本人/公式と誤解させる利用、実在の人物・団体への攻撃、詐欺など)。
+  | 役 | モデル(AivisHub) | 制作者 |
+  |---|---|---|
+  | カイト | kokuren_voice | AivisHub 公開者 |
+  | ゴトウ | 阿井田 茂(CV: 古山キリヲ) | 古山キリヲ |
+  | ハルキ | 澤原 玄二郎 | AivisHub 公開者 |
+  | レイカ | morioki | AivisHub 公開者 |
+  | ジン | ろてじん(長老ボイス) | AivisHub 公開者 |
+  | ユキ | コハク(©Oz Chat/Trippy) | AivisSpeech 既定モデル |
+  | サワダ | fumifumi | AivisHub 公開者 |
+  | マコ | まお(©Oz Chat/Trippy、CV: ねゆたろ。表記するなら「AivisSpeech: まお」) | AivisSpeech 既定モデル |
+  | 声(運営) | 観測症 | AivisHub 公開者 |
+- 概要欄の表記(任意だが推奨): 「音声: AivisSpeech(まお、コハク、阿井田 茂 ほか)」

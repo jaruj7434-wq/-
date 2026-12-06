@@ -117,7 +117,7 @@ class Cut:
                 if first.audio is not None or not first.voiced:
                     continue
                 spk = first.speaker.split("(")[0] if first.speaker else None
-                first.audio = voice.synth(text, spk, first.emotion)
+                first.audio = voice.synth(text, spk, first.emotion, full_speaker=first.speaker)
                 total = len(first.audio) / voice.SR + 0.15
                 n = sum(len(self.lines[i].text) for i in idx)
                 for k, i in enumerate(idx):

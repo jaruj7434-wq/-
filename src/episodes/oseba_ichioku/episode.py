@@ -323,6 +323,21 @@ def build():
 def main():
     if "--no-voice" in sys.argv:
         render.VOICE = False
+    if "--aivis" in sys.argv:   # AivisSpeech で声を入れる(エンジンを 127.0.0.1:10101 で起動しておく)
+        from src.stickman import voice
+        from .cast import AIVIS
+        voice.AIVIS_CAST = AIVIS
+        from src.stickman.yomi import tts_text
+        words = [tuple(l.split("\t")) for l in (ROOT / "prompts" / "oseba_ichioku" / "yomi_words.tsv").read_text().splitlines()
+                 if l.strip() and not l.startswith("#")]
+        voice.AIVIS_YOMI = lambda t: tts_text(t, words)
+    sample = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--sample=")]
+    if sample:   # 指定したカットだけで短い試聴用動画を作る
+        cuts = [c for c in build() if c.name in sample[0]]
+        out_dir = OUT / "sample"
+        mp4s = [render_cut(c, CAST, out_dir / "cuts") for c in cuts]
+        print("sample ->", concat(mp4s, out_dir / "sample.mp4"))
+        return
     cuts = build()
     print(f"カット数 {len(cuts)} / 合計 {sum(c.dur for c in cuts) / 60:.1f} 分")
     only = [a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")]

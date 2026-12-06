@@ -127,9 +127,60 @@ def hf_voice(text: str, speaker: str | None) -> np.ndarray | None:
     return np.clip(x / peak * 0.85, -1, 1)
 
 
-def synth(text: str, speaker: str | None, emotion: str | None = None) -> np.ndarray:
+# ---- AivisSpeech(無料・ローカル。Style-Bert-VITS2 ベースの日本語音声合成) ------------------
+# エンジン: AivisSpeech Engine を http://127.0.0.1:10101 で起動しておく(docs/credits.md 参照)。
+# 作品側で AIVIS_CAST を設定すると、その話者は AivisSpeech で合成する。
+# AIVIS_CAST[話者] = {"style": 既定のスタイルID, "emotion": {感情: スタイルID}, その他 audio_query の上書き}
+# 話者は Line.speaker そのもの(「カイト(心)」のような括弧つきも区別できる)。
+AIVIS_URL = "http://127.0.0.1:10101"
+AIVIS_CAST: dict[str, dict] = {}
+AIVIS_YOMI = None   # text -> 送る文(読み違い対策の置き換え関数)。None なら置き換えない
+
+
+def aivis_voice(text: str, speaker: str | None, emotion: str | None = None) -> np.ndarray | None:
+    conf = AIVIS_CAST.get(speaker or "")
+    if conf is None:
+        return None
+    import json
+    import urllib.parse
+    import urllib.request
+    style = conf.get("emotion", {}).get(emotion, conf["style"])
+    params = {k: v for k, v in conf.items() if k not in ("style", "emotion", "gain")}
+    params.update(conf.get("emotion_params", {}).get(emotion, {}))
+    params.pop("emotion_params", None)
+    send = AIVIS_YOMI(text) if AIVIS_YOMI else text
+    key = hashlib.sha1(f"aivis|{send}|{style}|{sorted(params.items())}".encode()).hexdigest()[:16]
+    path = CACHE / f"aivis_{key}.wav"
+    if not path.exists():
+        q = urllib.request.urlopen(urllib.request.Request(
+            f"{AIVIS_URL}/audio_query?" + urllib.parse.urlencode({"text": send, "speaker": style}), method="POST"), timeout=120)
+        query = json.load(q)
+        query.update(params)
+        query["outputSamplingRate"] = SR
+        query["outputStereo"] = False
+        req = urllib.request.Request(f"{AIVIS_URL}/synthesis?speaker={style}", data=json.dumps(query).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        wav = urllib.request.urlopen(req, timeout=600).read()
+        CACHE.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(wav)
+    with wave.open(str(path)) as w:
+        sr, ch = w.getframerate(), w.getnchannels()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float64) / 32767
+    if ch == 2:
+        x = x.reshape(-1, 2).mean(axis=1)
+    if sr != SR:
+        x = _resample(x, SR / sr)
+    x = _trim(x, 0.05, 0.12)
+    peak = np.max(np.abs(x)) or 1
+    return np.clip(x / peak * 0.85 * conf.get("gain", 1.0), -1, 1)
+
+
+def synth(text: str, speaker: str | None, emotion: str | None = None, full_speaker: str | None = None) -> np.ndarray:
     """-1〜1 の float 波形(48kHz モノラル)を返す。
-    Higgs Field で生成済みの声があればそれを使い、無ければ無料の読み上げ(pyopenjtalk)で合成する。"""
+    AivisSpeech の配役があればそれ、Higgs Field で生成済みの声があればそれ、無ければ pyopenjtalk で合成する。"""
+    for spk in (full_speaker, speaker):
+        if spk and spk in AIVIS_CAST:
+            return aivis_voice(text, spk, emotion)
     hv = hf_voice(text, speaker)
     if hv is not None:
         return hv
