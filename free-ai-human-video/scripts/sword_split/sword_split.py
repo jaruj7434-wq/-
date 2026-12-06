@@ -1,6 +1,6 @@
 """「回る刀にふれると2つに分かれるボール、○個いける?」(67本目・参考動画あり)
 画面の上のほうに丸いわく(すき間なし)。まん中の金色の軸から刀が1本、ぐるぐる回る(最後までずっと1本)。
-わくの中のボールは重力で下にたまり、回ってきた刀に切られると真っ二つになって2個に増える(増えた1個は外側=わくのほうへ飛び出す・次の色になる)。
+わくの中は重力が弱く、ボールはふわふわ動く。回ってきた刀に切られると真っ二つになって2個に増える(増えた1個は外側=わくのほうへ飛び出す・次の色になる)。
 ボールは分かれても小さくならない。5000個でちょうどわくがいっぱいになる大きさ。
 TIME_LIMIT 秒以内に TARGET 個になれば成功(虹イルミ → 大当たり)、ならなければ失敗(幽霊 → 「Failed...」)。
 
@@ -42,12 +42,14 @@ HUB = 30.0                                  # まん中の金色の軸
 BLADE_L = R - 6.0                           # 刀の長さ(軸の中心から先まで)
 BLADE_W = 9.0                               # 刀のはばの半分
 OMEGA = env("OMEGA", 2.0)                   # 刀の回る速さ(ラジアン/秒・時計まわり)
-GRAV = env("GRAV", 1000.0)
+GRAV = env("GRAV", 80.0)                    # 重力は弱め(切られたボールがふわふわ動く)
 CD = env("CD", 0.45)                       # 分かれたボールが次に分かれられるまでの時間
 TARGET = int(env("TARGET", 5000))
-TIME_LIMIT = env("TIME_LIMIT", 38.39)
+TIME_LIMIT = env("TIME_LIMIT", 38.87)
 START = int(env("START", 1))
 OUT = env("OUT", 260.0)                     # 増えた1個が外側へ飛び出す速さ
+BACK = env("BACK", 140.0)                   # もとの1個が内側へはね返る速さ
+BEL = env("BEL", 0.7)                       # ボールのはね返りやすさ
 FLOOR_Y = H - 4.0
 
 PRE = 3.0
@@ -136,7 +138,7 @@ class Game:
         b.position = (x, y)
         b.velocity = (vx, vy)
         s = pymunk.Circle(b, self.r)
-        s.elasticity, s.friction = 0.35, 0.2
+        s.elasticity, s.friction = BEL, 0.1
         s.collision_type = 1
         self.space.add(b, s)
         self.n_born += 1
@@ -172,6 +174,8 @@ class Game:
             vx, vy = b.velocity
             nt = self.rng.normal(0, 40)
             self.add(fx, fy, vx + ex * OUT + tx * nt, vy + ey * OUT + ty * nt, o["g"], self.t)
+            nb = self.rng.normal(0, 40)
+            b.velocity = (vx - ex * BACK + tx * nb, vy - ey * BACK + ty * nb)
             self.frame_split.append((x, y, o["g"], math.atan2(ey, ex), rr))
 
     def check(self):
