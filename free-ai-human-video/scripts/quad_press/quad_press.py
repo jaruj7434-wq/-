@@ -21,7 +21,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-os.environ.setdefault("BR", "7.5")
+os.environ.setdefault("BR", "4.4")   # 3000個でわくのすき間がほぼいっぱいになる大きさ
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "press_one"))
 import press_one as P  # noqa: E402
@@ -49,8 +49,8 @@ BEL = env("BEL", 0.55)                      # ボールのはね返りやすさ
 IMP = env("IMP", 260.0)                     # これより強く押しつぶされたら分かれる(1フレームの力積)
 CD = env("CD", 0.35)                        # 分かれたボールが次に分かれられるまでの時間
 POP = env("POP", 160.0)                     # 増えた1個が飛び出す速さ
-TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 20.65)
+TARGET = int(env("TARGET", 3000))
+TIME_LIMIT = env("TIME_LIMIT", 29.6)
 START = int(env("START", 1))
 FLOOR_Y = H - 4.0
 PRE = 3.0
