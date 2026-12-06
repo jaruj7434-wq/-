@@ -37,7 +37,9 @@ im = Image.composite(Image.new('RGBA', (W, H), (40, 4, 8, 255)), im, m.point(lam
 R = load(runner); R = R.resize((int(R.width * RH / R.height), RH), Image.LANCZOS)
 im = paste(im, R, W // 2 - R.width // 2 + RX, H - RH + 80, shadow=0, glow=(255, 110, 30, 255), gblur=40)
 # 上：割れた岩のタイトル（横いっぱい）
-T = load(title); T = T.resize((1880, int(T.height * 1880 / T.width * 0.8)), Image.LANCZOS)
-im = paste(im, T, 20, -55)
+TW = int(sys.argv[8]) if len(sys.argv) > 8 else 1880
+TY = int(sys.argv[9]) if len(sys.argv) > 9 else -55
+T = load(title); T = T.resize((TW, int(T.height * TW / T.width * 0.8)), Image.LANCZOS)
+im = paste(im, T, (W - TW) // 2, TY)
 im.convert('RGB').save(out, quality=93)
 print('saved', out, 'offset', off)
