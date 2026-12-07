@@ -132,7 +132,7 @@
     ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     text('TAP', x, y + 38, 9, C.ink, { a: a * 0.7, w: 600, ls: 3 });
   }
-  function slideIcon(dir, t, a) {   // 指の動きの見本(電球のような指先が線に沿って動く)
+  function slideIcon(dir, t, a, label) {   // 指の動きの見本(電球のような指先が線に沿って動く)
     const vert = dir === 'up' || dir === 'down', sign = dir === 'up' || dir === 'left' ? -1 : 1;
     const cx = vert ? 300 : W / 2, cy = vert ? 400 : 445, len = 70;
     const p = (t * 1.4) % 1, e = p < 0.7 ? p / 0.7 : 1;
@@ -144,7 +144,7 @@
     const g = ctx.createRadialGradient(fx, fy, 1, fx, fy, 16); g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.5, 'rgba(255,236,180,0.85)'); g.addColorStop(1, 'rgba(255,220,150,0)');
     ctx.globalAlpha = a * (p < 0.85 ? 1 : (1 - p) / 0.15); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 16, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-    text(HINT[dir], vert ? cx : cx, vert ? cy - len / 2 - 16 : cy - 22, 12, C.gold, { a, w: 600 });
+    text(label || HINT[dir], vert ? cx : cx, vert ? cy - len / 2 - 16 : cy - 22, 12, label ? '#ff9ae8' : C.gold, { a: label ? Math.min(1, a * 1.8) : a, w: label ? 800 : 600 });
   }
   function timerBar(frac, y = 116) {
     ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(W / 2 - 60, y, 120, 2);
@@ -361,7 +361,7 @@
       ctx.fillStyle = inZone ? C.gold : 'rgba(242,193,78,0.45)'; ctx.fillRect(X(far), by - 3, X(near) - X(far), 9);
       ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), by + 1.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
       if (inZone) text('今', W / 2, by + 26, 12, C.gold, { w: 800 });
-      if (rv) text('逆に、動け', W / 2, 445, 16, '#ff9ae8', { a, w: 800, ls: 3, glow: 'rgba(255,80,220,0.7)' });   // 目を見た間は見本を出さない
+      if (rv) { slideIcon(e.type, t, a * 0.45, '× この、逆へ'); text('逆に、動け', W / 2, 482, 14, '#ff9ae8', { a, w: 800, ls: 3, glow: 'rgba(255,80,220,0.7)' }); }   // 目を見た間は、ふだんの向きを薄く出す
       else slideIcon(need(e), t, a);
     }
     if (e.type === 'throw') {   // 縮む輪が、金色の輪に重なった瞬間にタップ
@@ -396,6 +396,23 @@
       } else { ctx.save(); ctx.fillStyle = '#fff6d8'; ctx.shadowColor = C.gold; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(pc.x, pc.y, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
       text('指を離さずに、線をなぞれ', W / 2, 128, 12, C.ink, { w: 600, a: 0.85, ls: 2 });
       if (e.go) { const left = Math.max(0, CABLE.wait + CABLE.time - e.t); text(left.toFixed(1), W - 40, 140, 20, left < 1 ? C.red : C.ink, { w: 600 }); }
+    }
+    if (e.type === 'hypno') {   // 操作が逆になる説明
+      const k = Math.min(1, e.t * 3), out = Math.min(1, (e.dur - e.t) * 4);
+      ctx.save(); ctx.globalAlpha = 0.55 * k * out; ctx.fillStyle = '#0a0410'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      const al = k * out;
+      heading(e.title, al, 120, e.title.length > 10 ? 21 : 26, '#ff9ae8');
+      text('ここから、操作が逆になる', W / 2, 172, 16, C.ink, { a: al, w: 700, ls: 2 });
+      const rows = [['「跳べ」', '指を下へ ↓'], ['「しゃがめ」', '指を上へ ↑'], ['「よけろ」', '矢印と反対へ ⇄'], ['「曲がれ」', 'いつも通り']];
+      rows.forEach(([a1, b1], i) => {
+        const y = 250 + i * 46, ai = al * Math.min(1, Math.max(0, (e.t - 0.3 - i * 0.25) * 4));
+        ctx.save(); ctx.globalAlpha = ai * 0.6; ctx.fillStyle = '#000'; ctx.fillRect(40, y - 18, W - 80, 36); ctx.restore();
+        text(a1, 120, y, 15, C.ink, { a: ai, w: 700 });
+        text(b1, 240, y, 15, i === 3 ? C.gold : '#ff9ae8', { a: ai, w: 800 });
+      });
+      const left = Math.max(0, e.dur - e.t);
+      text(String(Math.ceil(left)), W / 2, 470, 40, C.ink, { a: al, w: 600 });
+      timerBar(e.t / e.dur, 500);
     }
     if (e.type === 'plug' && e.t > 0) {
       const left = Math.max(0, PLUG.time + 0.25 - e.t);

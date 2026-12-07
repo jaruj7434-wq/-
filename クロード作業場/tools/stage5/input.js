@@ -6,8 +6,7 @@
       hypno = true; hypnoFlash = 1; shake = 0.6;
       if (!playBuf('glitch', { vol: 1.2 })) sfx.rewind();
       playBuf('giggle', { vol: 0.8, offset: 0.4, dur: 1.4 });
-      banner = { text: '目を、見るな', t: 0 }; say('……操作が、逆になる', 2.0);
-      succeed(e); return;
+      return;   // 3秒ほど立ち止まって、逆になることを説明する(update で終える)
     }
     if (e.type === 'unhypno') { hypno = false; flash = 0.3; sfx.good(); banner = { text: '元に戻った', t: 0 }; succeed(e); return; }
     if (e.type === 'screen') { e.stage = 0; }

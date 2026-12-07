@@ -102,6 +102,9 @@
           if (rg) leap = { k: rg.u };   // 飛びついてくる姿(画面)
           if (rg && rg.u > 1) die(e, 'throw');
           else if (e.ring >= THROW.n && !toss) { say('……ゲームに、夢中', 1.6); NU.s = s - 9; chain(e); }
+        } else if (e.type === 'hypno') {   // 目を見て、立ちすくむ。操作が逆になる説明(約3秒)
+          vTarget = 0; v *= Math.exp(-rdt * 8); look = 0; danger = 0.5;
+          if (e.t >= e.dur) { succeed(e); gauge = Math.max(gauge, 0.85); tapTimes.length = 0; banner = { text: '逆に、動け', t: 0 }; }
         } else if (e.type === 'choice') {
           vTarget = 1.6; nurse.visible = false;   // 迷っている間は足がゆるむ(スローではない)
           const tickNow = Math.max(1, 3 - Math.floor(e.t));
