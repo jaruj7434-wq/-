@@ -58,3 +58,4 @@ S1 左 / S2 右 / S3 左 / S4 右 / S5 左 / S6 右 / S7 左 / S8 右 / S9 左
 - 奇数カット(S1, S3, S5, S7, S9)は右向きの横顔を ffmpeg の hflip で左右反転(無料)
 - 注意: 反転で額当ての渦巻きマークが鏡写しになる(S1, S7 で目立つ)。気になる場合は左向きで再生成(1枚 1.75)
 - ローカル: assets/output/b01/side_alternating/
+- S4 はドアップ版: side_S4.png を crop=1344:756:640:300 → 1920x1080 に切り出し(無料)。side_alternating/S4_right_closeup.png
