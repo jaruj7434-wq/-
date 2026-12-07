@@ -27,8 +27,17 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 | 2026-12-07 | Week01 Day6 カフェ ブラウス | gpt_image_2_6 | 3:4 | 4efa849e-596c-4f87-bf09-9628e46e0ae9 | — | **NSFW判定で失敗** |
 | 2026-12-07 | Week01 Day7 サンタドレス | gpt_image_2_6 | 3:4 | a480e8a7-ecf5-45c7-96de-e3bc2963f438 | 0.75 | |
 
+| 2026-12-07 | Week01 v2 Day2 眠そう | gpt_image_2_6 | 3:4 | 0a12fc42-2b3b-4d9a-815c-db7a3fb2ffbb | 0.75 | 表情差分版 |
+| 2026-12-07 | Week01 v2 Day3 照れ笑い(膝丈ニット) | gpt_image_2_6 | 3:4 | 7c7bb214-f42c-4ddc-befa-f4714d9a09e8 | 0.75 | 控えめ衣装でNSFW回避成功 |
+| 2026-12-07 | Week01 v2 Day4 ドヤ顔(ロゴなし) | gpt_image_2_6 | 3:4 | acf0c4b8-2931-437d-85a4-71ce402c509a | 0.75 | ロゴ消えた |
+| 2026-12-07 | Week01 v2 Day5 流し目 | gpt_image_2_6 | 3:4 | 952d5c05-c1b2-43e1-9339-c8cc36fde97d | 0.75 | |
+| 2026-12-07 | Week01 v2 Day6 満面の笑み(オフショル) | gpt_image_2_6 | 3:4 | 7e608c80-a3c2-4a76-8bef-bb24331d3304 | 0.75 | NSFW回避成功 |
+| 2026-12-07 | Week01 v2 Day7 驚き喜び | gpt_image_2_6 | 3:4 | ad423593-2353-4935-8b2f-b35666210114 | 0.75 | |
+
 ### 学び
 - 参照画像(job_id を `image_references` に渡す)で顔の一貫性は十分取れた。
 - 「mini dress」「low-neck」「mini skirt」など露出を足す語が重なると NSFW 判定されやすい。
   参照画像自体の露出が多いことも影響している可能性 → 顔アップの参照画像を別に作ると安定しそう。
 - 実在ブランドのロゴが入ることがある → プロンプトに `no logos, no brand names` を入れる。
+- 参照画像の表情(ウインク)まで真似される → `same face identity ... but a different facial expression` + 具体的な表情 + `NOT winking` で解決。
+- 表情は日ごとに変える(眠そう/照れ/ドヤ/流し目/満面の笑み/驚き)。
