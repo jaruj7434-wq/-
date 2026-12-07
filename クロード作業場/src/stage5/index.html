@@ -2,7 +2,7 @@
 <title>逃げろ 深夜モール</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Dela+Gothic+One&display=swap">
 <style>
 /* 閉店後のショッピングモールで、虹色の目の子どもに追われて一人称で逃げる(解禁ステージ)。3D(下の canvas)の上に、文字や操作の合図(上の canvas)を重ねる縦長 9:16 の1画面構成 */
 :root {
@@ -116,7 +116,7 @@ import * as THREE from 'three';
     '深夜モール': 'Midnight Mall', '― 第五夜 ―': '— Night Five —', '解禁ステージ。いちばん、むずかしい。': 'Unlocked stage. The hardest one.', '深夜3時、閉店後のモール': '3 a.m. The mall is closed.',
     '……あそぼ？': '...wanna play?', 'あの子の目を、見るな': 'Do not look into its eyes.', '跳ぶ・しゃがむ・よける・連打・投げる・なぞる': 'Jump · Duck · Dodge · Tap · Throw · Trace',
     'ゲームを、投げろ': 'THROW THE GAME', '……飛びついてくる': '...it is going to jump', '……ゲームに、夢中': '...it is hooked on the game', '重なった瞬間に、タップ': 'Tap when the rings meet', 'タップ！': 'TAP!',
-    '目を、見るな': 'DO NOT LOOK', '……操作が、逆になる': '...controls are reversed', '元に戻った': 'BACK TO NORMAL', '逆': 'REV', '操作が逆': 'Reversed', '逆に、動け': 'Move the OPPOSITE way', '目を、見てしまった': 'YOU LOOKED INTO ITS EYES', '解禁': 'UNLOCKED', '全ステージ制覇、おめでとう': 'All stages cleared. Congratulations.', '超激熱': 'MAX HEAT', 'ドパガキ': 'DOPAGAKI', '降臨': 'HAS COME', 'タップで、逃げろ': 'Tap to run', 'タップでスキップ': 'Tap to skip', '……また、目を見てしまった': '...you looked again', 'ここから、操作が逆になる': 'From here, controls are REVERSED', '「跳べ」': '"JUMP"', '「しゃがめ」': '"DUCK"', '「よけろ」': '"DODGE"', '「曲がれ」': '"TURN"', '指を下へ ↓': 'swipe DOWN ↓', '指を上へ ↑': 'swipe UP ↑', '矢印と反対へ ⇄': 'opposite of the arrow ⇄', 'いつも通り': 'as usual', '× この、逆へ': '× the OPPOSITE of this',
+    '目を、見るな': 'DO NOT LOOK', '……操作が、逆になる': '...controls are reversed', '元に戻った': 'BACK TO NORMAL', '逆': 'REV', '操作が逆': 'Reversed', '逆に、動け': 'Move the OPPOSITE way', '目を、見てしまった': 'YOU LOOKED INTO ITS EYES', '解禁': 'UNLOCKED', '全ステージ制覇': 'ALL CLEAR', '第五夜': 'NIGHT 5', '超激熱': 'MAX HEAT', 'ドパガキ': 'DOPAGAKI', '降臨': 'HAS COME', 'タップで、逃げろ': 'Tap to run', 'タップでスキップ': 'Tap to skip', '……また、目を見てしまった': '...you looked again', 'ここから、操作が逆になる': 'From here, controls are REVERSED', '「跳べ」': '"JUMP"', '「しゃがめ」': '"DUCK"', '「よけろ」': '"DODGE"', '「曲がれ」': '"TURN"', '指を下へ ↓': 'swipe DOWN ↓', '指を上へ ↑': 'swipe UP ↑', '矢印と反対へ ⇄': 'opposite of the arrow ⇄', 'いつも通り': 'as usual', '× この、逆へ': '× the OPPOSITE of this',
     'モールの奥へ、走れ': 'DEEPER INTO THE MALL', '家電売り場へ': 'To the electronics', '服屋の奥へ': 'Through the clothes shop', '← 家電売り場': '← Electronics', '服屋の奥 →': 'Clothes shop →',
     '……画面が、全部ついた': '...every screen turned on', '……画面の中に、いる': '...it is inside the screens', '左は、罠だった。': 'Left was a trap.',
     'ケーブルを、たどれ': 'FOLLOW THE CABLE', '指を離さずに、線をなぞれ': 'Trace the line. Do not lift your finger.', 'ここに指を置いて': 'Put your finger here', '……コンセントに、つながってる': '...it leads to the outlet',
@@ -143,6 +143,7 @@ import * as THREE from 'three';
   const FS = '"Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif';
   try {
     document.fonts.load('800 20px "Shippori Mincho B1"', '第五夜モール家電売り場服屋奥罠画面吸い込ゲーム投夢中逆元戻見降臨超激熱ドパガキおめでとうスキップ矢印反対向また操作ケーブルたどなぞ線指離電源抜止解禁制覇全あそぼ子飛びつ店員の目が笑っていない迫跳ぶしゃがむよける連打長押し自転車左右曲がれ逃げろ走れ込め隠れ棚裏息止鍵扉閉開飛び出突き飛ばせ来る合図先動くつかまれた振りほどけ外夜明切失敗ごまたのご来店をお待ちしておりますいらっしゃいませありがとうございました客様音止んだ目前レジ誰もいないコン猫どっちトイレSURVIVEDDEADWARNINGDANGERSTAFFONLY0123456789%');
+    document.fonts.load('400 40px "Dela Gothic One"', 'STAGEUNLOCK解禁第五夜全ステージ制覇超激熱ドパガキ降臨タップで、逃げろスキップ');
     document.fonts.load('600 14px "Shippori Mincho B1"', 'タップでスタート音が出ますイヤホン推奨ハイスコアリトライクリアタイム秒判定');
   } catch (e) {}
 
@@ -1749,6 +1750,7 @@ import * as THREE from 'three';
   // ---------- 解禁演出「ドパガキ降臨」(タイトル → この演出 → DANGER) ----------
   // 虹色の後光・金の巨大文字・カットイン・紙吹雪。タップで飛ばせる(1.2秒後から)
   const KOURIN_T = 7.2;
+  const FK = '"Dela Gothic One", ' + FS;   // 演出だけ、極太の見出し書体
   let confetti = [];
   function burst(n, x, y, sp) {
     for (let i = 0; i < n; i++) {
@@ -1762,15 +1764,15 @@ import * as THREE from 'three';
     ctx.save();
     ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.sc) ctx.scale(o.sc, o.sc);
     ctx.globalAlpha = o.a == null ? 1 : Math.max(0, Math.min(1, o.a));
-    ctx.font = `800 ${size}px ${FS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `400 ${size}px ${FK}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if ('letterSpacing' in ctx) ctx.letterSpacing = (o.ls || 0) + 'px';
     const g = ctx.createLinearGradient(0, -size / 2, 0, size / 2);
     if (o.rainbow) { for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 55 + o.rainbow * 200) % 360},100%,62%)`); }
     else { g.addColorStop(0, '#fffbe0'); g.addColorStop(0.35, '#ffd84a'); g.addColorStop(0.55, '#c88a10'); g.addColorStop(0.75, '#ffe680'); g.addColorStop(1, '#b06a00'); }
     ctx.lineJoin = 'round';
     ctx.shadowColor = o.glow || 'rgba(255,200,60,0.95)'; ctx.shadowBlur = size * 0.5;
-    ctx.strokeStyle = o.edge || '#3a0a00'; ctx.lineWidth = size * 0.16; ctx.strokeText(str, 0, 0);
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = size * 0.04; ctx.strokeText(str, 0, 0);
+    ctx.strokeStyle = o.edge || '#3a0a00'; ctx.lineWidth = size * (size < 40 ? 0.1 : 0.16); ctx.strokeText(str, 0, 0);
+    ctx.shadowBlur = 0; if (size >= 40) { ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = size * 0.04; ctx.strokeText(str, 0, 0); }
     ctx.fillStyle = g; ctx.fillText(str, 0, 0);
     ctx.restore();
   }
@@ -1806,15 +1808,15 @@ import * as THREE from 'three';
       rays(W / 2, H * 0.42, t, Math.min(1, (T - 0.9) * 4) * 0.85);
       const g = ctx.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, 420); g.addColorStop(0, 'rgba(255,255,255,0.65)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.7)');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const s1 = slam(T, 0.95); if (s1) goldText('STAGE UNLOCK', W / 2, 150, 30, { sc: s1, ls: 3 });
-      const s2 = slam(T, 1.25, 0.25); if (s2) goldText('解禁', W / 2, 280, 120, { sc: s2, rot: -0.06 });
-      const s3 = slam(T, 1.8); if (s3) goldText('― 第五夜 ―', W / 2, 400, 34, { sc: s3, ls: 6 });
-      if (T > 2.1) goldText('全ステージ制覇、おめでとう', W / 2, 452, 17, { a: Math.min(1, (T - 2.1) * 4), ls: 2, glow: 'rgba(255,255,255,0.8)' });
+      const s1 = slam(T, 0.95); if (s1) goldText('STAGE UNLOCK', W / 2, 140, 29, { sc: s1, ls: 0 });
+      const s2 = slam(T, 1.25, 0.25); if (s2) goldText('解禁', W / 2, 280, 150, { sc: s2, rot: -0.06 });
+      const s3 = slam(T, 1.8); if (s3) goldText('第五夜', W / 2, 410, 60, { sc: s3, ls: 6 });
+      if (T > 2.1) goldText('全ステージ制覇', W / 2, 478, 32, { a: Math.min(1, (T - 2.1) * 4), ls: 2, glow: 'rgba(255,255,255,0.8)' });
     } else if (T < 3.6) {   // ③ 警告:赤い画面に「超激熱」
       const on = Math.floor(T * 12) % 2 === 0;
       ctx.fillStyle = on ? '#c4000c' : '#3a0004'; ctx.fillRect(0, 0, W, H);
       stripes(120, T * 3); stripes(H - 136, -T * 3);
-      const s = slam(T, 3.02, 0.16); if (s) goldText('超激熱', W / 2, H / 2, 86, { sc: s, rot: 0.05, edge: '#000', glow: 'rgba(255,40,30,1)' });
+      const s = slam(T, 3.02, 0.16); if (s) goldText('超激熱', W / 2, H / 2, 112, { sc: s, rot: 0.05, edge: '#000', glow: 'rgba(255,40,30,1)' });
     } else {   // ④ カットイン:虹の目の顔 → 「ドパガキ」「降臨」
       rays(W / 2, H * 0.4, t * 1.6, 0.9, 30);
       speedLines(W / 2, H * 0.4, 0.55);
@@ -1828,9 +1830,9 @@ import * as THREE from 'three';
         ctx.save(); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 5; ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = 16;
         ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(W, 20); ctx.moveTo(W, 470); ctx.lineTo(0, 510); ctx.stroke(); ctx.restore();
       }
-      const s1 = slam(T, 4.15, 0.2); if (s1) goldText('ドパガキ', W / 2, 560, 50, { sc: s1, ls: 2, rainbow: t });
-      const s2 = slam(T, 4.75, 0.24); if (s2) goldText('降臨', W / 2, 300, 150, { sc: s2, rot: -0.08, glow: 'rgba(255,80,220,1)' });
-      if (T > 5.6) goldText('タップで、逃げろ', W / 2, 610, 14, { a: 0.5 + Math.sin(t * 6) * 0.4, glow: 'rgba(0,0,0,0)' });
+      const s1 = slam(T, 4.15, 0.2); if (s1) goldText('ドパガキ', W / 2, 565, 84, { sc: s1, ls: 0, rainbow: t, glow: 'rgba(255,60,200,1)' });
+      const s2 = slam(T, 4.75, 0.24); if (s2) goldText('降臨', W / 2, 300, 170, { sc: s2, rot: -0.08, glow: 'rgba(255,80,220,1)' });
+      if (T > 5.6) goldText('タップで、逃げろ', W / 2, 622, 16, { a: 0.5 + Math.sin(t * 6) * 0.4, glow: 'rgba(0,0,0,0)' });
     }
     // 紙吹雪
     for (const c of confetti) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.globalAlpha = Math.min(1, c.life); ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore(); }
@@ -1840,18 +1842,55 @@ import * as THREE from 'three';
     ctx.restore();
     if (T > 1.2 && T < KOURIN_T - 0.6) text('タップでスキップ', W - 12, H - 14, 10, '#fff', { w: 600, a: 0.45, align: 'right' });
   }
-  // 演出の音(実録の音+合成のファンファーレ)
+  // 演出の音:ゆがませた重低音・金属音・ノイズのうねり(かわいくならないよう、高い電子音は使わない)
+  let distCurve = null;
+  function dist(k = 6) {
+    if (!distCurve) { const n = 1024; distCurve = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; distCurve[i] = Math.tanh(x * k); } }
+    const ws = actx.createWaveShaper(); ws.curve = distCurve; ws.oversample = '2x'; return ws;
+  }
+  // ゆがんだ和音(低い音を、少しずつずらして重ねる)
+  function heavy(freqs, dur, v, bend = 1, delay = 0, cut = 2200) {
+    if (!actx) return;
+    const t = actx.currentTime + delay, ws = dist(), lp = actx.createBiquadFilter(), g = actx.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = cut;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.setValueAtTime(v, t + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    ws.connect(lp).connect(g).connect(master);
+    for (const f of freqs) for (const d of [1, 1.012, 0.988]) {
+      const o = actx.createOscillator(), og = actx.createGain(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * d, t); if (bend !== 1) o.frequency.exponentialRampToValueAtTime(f * d * bend, t + dur);
+      og.gain.value = 0.45; o.connect(og).connect(ws); o.start(t); o.stop(t + dur + 0.05);
+    }
+  }
+  // ドォン:沈みこむ重低音+破裂音
+  function boom(v = 1, delay = 0) {
+    if (!actx) return;
+    const t = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain(), ws = dist();
+    o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(26, t + 1.0);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    o.connect(ws).connect(g).connect(master); o.start(t); o.stop(t + 1.6);
+    noise(1.0, 0.95 * v, 2400, 'lowpass', delay, 80); noise(0.3, 0.7 * v, 4000, 'highpass', delay);
+  }
+  // ガキィン:鉄をたたいたような、耳ざわりな金属音
+  function clang(v = 1, delay = 0) {
+    [233, 587, 1123, 1667, 2389, 3301].forEach((f, i) => osc('square', f, 1.4 - i * 0.15, 0.07 * v, f * 0.985, delay));
+    noise(0.5, 0.6 * v, 3000, 'bandpass', delay, 1200, 3);
+  }
+  // ゴォォ:だんだん上がっていくノイズのうねり
+  function riser(dur, v = 1, delay = 0) {
+    noise(dur, 0.7 * v, 250, 'bandpass', delay, 7000, 2);
+    heavy([45, 47], dur, 0.35 * v, 6, delay, 3000);
+  }
   function kourinSfx(T, rdt) {
     const at = x => T > x && T - rdt <= x;
-    if (at(0.05)) { if (!playBuf('glitch', { vol: 1.0, dur: 0.9 })) sfx.rewind(); osc('sawtooth', 90, 0.85, 0.08, 1600); }
-    if (at(0.9)) { if (!playBuf('impact', { vol: 1.0 })) sfx.impact(); noise(0.6, 0.5, 6000, 'highpass'); }
-    if (at(1.25)) { osc('sine', 50, 0.8, 0.9, 30); [523, 659, 784, 1047].forEach((f, i) => osc('square', f, 0.5, 0.06, null, i * 0.07)); }
-    if (at(1.8)) [784, 988, 1175, 1568].forEach((f, i) => { osc('square', f, 0.35, 0.05, null, i * 0.06); osc('triangle', f / 2, 0.5, 0.06, null, i * 0.06); });
-    if (at(2.2)) [1047, 1319, 1568, 2093].forEach((f, i) => osc('sine', f, 0.9, 0.05, null, i * 0.05));
-    if (at(3.0)) { if (!playBuf('bigalarm', { vol: 1.2, dur: 0.6 })) sfx.alarm(true); osc('sawtooth', 220, 0.6, 0.1, 110); }
-    if (at(3.6)) { osc('sawtooth', 200, 0.5, 0.12, 2400); noise(0.5, 0.6, 800, 'bandpass', 0, 5000, 1); }
-    if (at(4.15)) { if (!playBuf('impact', { vol: 1.1 })) sfx.impact(); playBuf('giggle', { vol: 1.4, offset: 0.1, dur: 2.4, rate: 1.05 }); }
-    if (at(4.75)) { osc('sine', 45, 1.2, 1.0, 28); noise(0.8, 0.9, 2400, 'lowpass', 0, 200); [262, 330, 392, 523, 659, 784].forEach((f, i) => osc('sawtooth', f, 1.4, 0.035, f * 1.002, i * 0.02)); }
+    if (at(0.05)) { playBuf('glitch', { vol: 1.2, dur: 0.9, rate: 0.8 }); riser(0.85, 1); }
+    if (at(0.9)) { boom(1.0); clang(0.8); playBuf('impact', { vol: 1.2 }); }
+    if (at(1.25)) { boom(1.3); heavy([41.2, 61.7, 82.4], 1.7, 0.6); playBuf('doom', { vol: 1.2, dur: 1.8 }); }   // 解禁
+    if (at(1.8)) { boom(0.7); heavy([55, 82.4], 0.7, 0.4, 0.8); clang(0.5); }
+    if (at(2.3)) { riser(0.7, 0.8); }
+    if (at(3.0)) { boom(1.2); playBuf('bigalarm', { vol: 1.5, dur: 0.6 }); heavy([110, 116.5], 0.6, 0.5, 0.5); }   // 超激熱(わざとずらした不協和音)
+    if (at(3.6)) { riser(0.5, 1.2); noise(0.5, 0.8, 600, 'bandpass', 0, 6000, 1); }
+    if (at(4.15)) { boom(1.2); clang(0.7); playBuf('impact', { vol: 1.3 }); playBuf('giggle', { vol: 1.5, offset: 0.1, dur: 2.4, rate: 0.85 }); }   // ドパガキ(笑い声を低く)
+    if (at(4.75)) { boom(1.5); boom(1.0, 0.18); heavy([36.7, 55, 73.4, 77.8], 2.3, 0.65, 0.9); clang(0.9); playBuf('doom', { vol: 1.3 }); }   // 降臨
   }
   function updateKourin(rdt) {
     const T = stateT;

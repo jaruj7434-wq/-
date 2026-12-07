@@ -20,7 +20,7 @@ EN_ADD = """
     '深夜モール': 'Midnight Mall', '― 第五夜 ―': '— Night Five —', '解禁ステージ。いちばん、むずかしい。': 'Unlocked stage. The hardest one.', '深夜3時、閉店後のモール': '3 a.m. The mall is closed.',
     '……あそぼ？': '...wanna play?', 'あの子の目を、見るな': 'Do not look into its eyes.', '跳ぶ・しゃがむ・よける・連打・投げる・なぞる': 'Jump · Duck · Dodge · Tap · Throw · Trace',
     'ゲームを、投げろ': 'THROW THE GAME', '……飛びついてくる': '...it is going to jump', '……ゲームに、夢中': '...it is hooked on the game', '重なった瞬間に、タップ': 'Tap when the rings meet', 'タップ！': 'TAP!',
-    '目を、見るな': 'DO NOT LOOK', '……操作が、逆になる': '...controls are reversed', '元に戻った': 'BACK TO NORMAL', '逆': 'REV', '操作が逆': 'Reversed', '逆に、動け': 'Move the OPPOSITE way', '目を、見てしまった': 'YOU LOOKED INTO ITS EYES', '解禁': 'UNLOCKED', '全ステージ制覇、おめでとう': 'All stages cleared. Congratulations.', '超激熱': 'MAX HEAT', 'ドパガキ': 'DOPAGAKI', '降臨': 'HAS COME', 'タップで、逃げろ': 'Tap to run', 'タップでスキップ': 'Tap to skip', '……また、目を見てしまった': '...you looked again', 'ここから、操作が逆になる': 'From here, controls are REVERSED', '「跳べ」': '"JUMP"', '「しゃがめ」': '"DUCK"', '「よけろ」': '"DODGE"', '「曲がれ」': '"TURN"', '指を下へ ↓': 'swipe DOWN ↓', '指を上へ ↑': 'swipe UP ↑', '矢印と反対へ ⇄': 'opposite of the arrow ⇄', 'いつも通り': 'as usual', '× この、逆へ': '× the OPPOSITE of this',
+    '目を、見るな': 'DO NOT LOOK', '……操作が、逆になる': '...controls are reversed', '元に戻った': 'BACK TO NORMAL', '逆': 'REV', '操作が逆': 'Reversed', '逆に、動け': 'Move the OPPOSITE way', '目を、見てしまった': 'YOU LOOKED INTO ITS EYES', '解禁': 'UNLOCKED', '全ステージ制覇': 'ALL CLEAR', '第五夜': 'NIGHT 5', '超激熱': 'MAX HEAT', 'ドパガキ': 'DOPAGAKI', '降臨': 'HAS COME', 'タップで、逃げろ': 'Tap to run', 'タップでスキップ': 'Tap to skip', '……また、目を見てしまった': '...you looked again', 'ここから、操作が逆になる': 'From here, controls are REVERSED', '「跳べ」': '"JUMP"', '「しゃがめ」': '"DUCK"', '「よけろ」': '"DODGE"', '「曲がれ」': '"TURN"', '指を下へ ↓': 'swipe DOWN ↓', '指を上へ ↑': 'swipe UP ↑', '矢印と反対へ ⇄': 'opposite of the arrow ⇄', 'いつも通り': 'as usual', '× この、逆へ': '× the OPPOSITE of this',
     'モールの奥へ、走れ': 'DEEPER INTO THE MALL', '家電売り場へ': 'To the electronics', '服屋の奥へ': 'Through the clothes shop', '← 家電売り場': '← Electronics', '服屋の奥 →': 'Clothes shop →',
     '……画面が、全部ついた': '...every screen turned on', '……画面の中に、いる': '...it is inside the screens', '左は、罠だった。': 'Left was a trap.',
     'ケーブルを、たどれ': 'FOLLOW THE CABLE', '指を離さずに、線をなぞれ': 'Trace the line. Do not lift your finger.', 'ここに指を置いて': 'Put your finger here', '……コンセントに、つながってる': '...it leads to the outlet',
@@ -36,6 +36,9 @@ head = rep(head, "const SND_NAMES = ['doom', 'bigalarm', 'alarm', 'breath', 'bre
 head = rep(head, "const LOOPS = { steps: 'step', street: 'amb', store: 'store', pedal: 'pedal' };", "const LOOPS = { steps: 'step', mall: 'amb' };")
 head = rep(head, "if (n === 'steps') stepLoop = o; else if (n === 'street') ambLoop = o; else if (n === 'store') storeLoop = o; else pedalLoop = o;", "if (n === 'steps') stepLoop = o; else ambLoop = o;")
 head = rep(head, "// 森には蛍光灯の音はない", "// 館内の照明のジー音(大きさは update で決める)")
+
+head = rep(head, 'family=Shippori+Mincho+B1:wght@600;800&display=swap">', 'family=Shippori+Mincho+B1:wght@600;800&family=Dela+Gothic+One&display=swap">')
+head = rep(head, "    document.fonts.load('600 14px", "    document.fonts.load('400 40px \"Dela Gothic One\"', 'STAGEUNLOCK解禁第五夜全ステージ制覇超激熱ドパガキ降臨タップで、逃げろスキップ');\n    document.fonts.load('600 14px")
 
 # ---- CrazyGames SDK と「広告で再開」(第三夜 1028〜1092行目) ----
 cg = L(1028, 1092)
