@@ -61,3 +61,19 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 
 - 学び: 参照画像に「identity only; ignore pose/outfit/lighting/expression」と書くと、顔だけ引き継いで場面はプロンプト通りになる。
 - 質感プロンプト: `natural skin texture and pores, matte skin, no glossy or oily shine, no airbrushed look, subtle smartphone noise`
+
+### ポーズバリエーション(Nano Banana, 2026-12-07)
+
+参照: 41233bdb(Nano Banana版ベッド) + 787df7d6(アイコン)
+
+| # | ポーズ | Job ID | 消費 | 結果 |
+|---|---|---|---|---|
+| A | ベッドで四つん這い・後ろ姿 | c6a6d48e-58f6-4912-b59d-fa8b58084dd0 | ? | **NSFW判定で失敗** |
+| B | 前かがみでブーツの紐(正面・上目づかい) | 0fe32311-7029-4a39-9a32-37b7c934a966 | 2 | ◎ |
+| C | ソファで脚組み・ローアングル | 14cbc4fd-e685-448d-ab38-362cba50ce75 | 2 | ◎ 脚が長く見える |
+| D | 窓辺で背中開きニット・振り返り | b7987a0b-28d2-4c8a-b64e-3996426d0042 | 2 | ◎ 一番色っぽさと上品さのバランスが良い |
+| E | 床に座る・上から彼女目線 | 66772e36-aa17-408b-bf4d-5c9ac730cbae | 2 | ◎ |
+| F | 姿見で後ろ姿の全身自撮り | c45cc9bb-e4cb-454e-8f81-8dca91fe6b72 | 2 | △ 鏡の映り方が不自然(本人と鏡像の整合性)。壁に実在映画風のポスター |
+
+- 学び: 「hands and knees」は Nano Banana でも NSFW 判定される。
+- 鏡自撮りは物理的な整合性が崩れやすい → 鏡越しは前向き自撮りの方が安全。
