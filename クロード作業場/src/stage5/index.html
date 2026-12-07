@@ -1148,7 +1148,7 @@ import * as THREE from 'three';
           else if (e.ring >= THROW.n && !toss) { say('……ゲームに、夢中', 1.6); NU.s = s - 9; chain(e); }
         } else if (e.type === 'hypno') {   // 目を見て、立ちすくむ。操作が逆になる説明(約3秒)
           vTarget = 0; v *= Math.exp(-rdt * 8); look = 0; danger = 0.5;
-          if (e.t >= e.dur) { succeed(e); gauge = Math.max(gauge, 0.85); tapTimes.length = 0; banner = { text: '逆に、動け', t: 0 }; }
+          if (e.t >= e.dur) { succeed(e); gauge = Math.max(gauge, 0.9); v = Math.max(v, 7.5); banner = { text: '逆に、動け', t: 0 }; }   // すぐ全速で走り出す
         } else if (e.type === 'choice') {
           vTarget = 1.6; nurse.visible = false;   // 迷っている間は足がゆるむ(スローではない)
           const tickNow = Math.max(1, 3 - Math.floor(e.t));
@@ -1471,6 +1471,16 @@ import * as THREE from 'three';
     } else text(sub.text, W / 2, 206, 18, '#d9d4cc', { a, ls: 5 });
   }
   // 虹色のうず(目を見てしまったとき)
+  function revBadge(x, y, r, a, t) {   // 「逆」マーク(操作が逆の間ずっと出る)
+    if (a <= 0) return;
+    const pul = 1 + Math.sin(t * 8) * 0.06;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(60,0,50,0.75)'; ctx.strokeStyle = '#ff6ad8'; ctx.lineWidth = Math.max(2, r * 0.1);
+    ctx.shadowColor = 'rgba(255,80,220,0.9)'; ctx.shadowBlur = Math.min(14, r * 0.4);
+    ctx.beginPath(); ctx.arc(x, y, r * pul, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    text('逆', x, y + r * 0.04, r * 1.15, '#ff9ae8', { a, w: 800 });
+  }
   function hypnoOverlay(t, k) {
     if (k < 0.02) return;
     ctx.save();
@@ -1577,8 +1587,7 @@ import * as THREE from 'three';
     }
     if (state === 'run' && hypnoK > 0.3) {   // 操作が逆になっている印
       const a = Math.min(1, (hypnoK - 0.3) * 2);
-      text('逆', W - 34, 62, 30, '#ff6ad8', { a: a * (0.75 + Math.sin(t * 8) * 0.25), glow: 'rgba(255,80,220,0.9)' });
-      text('操作が逆', W - 34, 88, 9, C.ink, { a: a * 0.8, w: 600 });
+      revBadge(W - 36, 70, 24, a, t);
     }
     if (popup) {
       const a = popup.t < 0.6 ? 1 : (0.9 - popup.t) / 0.3, yy = 300 - popup.t * 18;
@@ -1671,7 +1680,7 @@ import * as THREE from 'three';
       ctx.fillStyle = inZone ? C.gold : 'rgba(242,193,78,0.45)'; ctx.fillRect(X(far), by - 3, X(near) - X(far), 9);
       ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(Math.max(0, d)), by + 1.5, inZone ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
       if (inZone) text('今', W / 2, by + 26, 12, C.gold, { w: 800 });
-      if (rv) { slideIcon(e.type, t, a * 0.45, '× この、逆へ'); text('逆に、動け', W / 2, 482, 14, '#ff9ae8', { a, w: 800, ls: 3, glow: 'rgba(255,80,220,0.7)' }); }   // 目を見た間は、ふだんの向きを薄く出す
+      if (rv) { revBadge(W / 2 - 122, 518, 21, a, t); }   // 目を見た間は、ふだんの向きを薄く出す
       else slideIcon(need(e), t, a);
     }
     if (e.type === 'throw') {   // 縮む輪が、金色の輪に重なった瞬間にタップ
@@ -1707,21 +1716,15 @@ import * as THREE from 'three';
       text('指を離さずに、線をなぞれ', W / 2, 128, 12, C.ink, { w: 600, a: 0.85, ls: 2 });
       if (e.go) { const left = Math.max(0, CABLE.wait + CABLE.time - e.t); text(left.toFixed(1), W - 40, 140, 20, left < 1 ? C.red : C.ink, { w: 600 }); }
     }
-    if (e.type === 'hypno') {   // 操作が逆になる説明
-      const k = Math.min(1, e.t * 3), out = Math.min(1, (e.dur - e.t) * 4);
-      ctx.save(); ctx.globalAlpha = 0.55 * k * out; ctx.fillStyle = '#0a0410'; ctx.fillRect(0, 0, W, H); ctx.restore();
-      const al = k * out;
-      heading(e.title, al, 120, e.title.length > 10 ? 21 : 26, '#ff9ae8');
-      text('ここから、操作が逆になる', W / 2, 172, 16, C.ink, { a: al, w: 700, ls: 2 });
-      const rows = [['「跳べ」', '指を下へ ↓'], ['「しゃがめ」', '指を上へ ↑'], ['「よけろ」', '矢印と反対へ ⇄'], ['「曲がれ」', 'いつも通り']];
-      rows.forEach(([a1, b1], i) => {
-        const y = 250 + i * 46, ai = al * Math.min(1, Math.max(0, (e.t - 0.3 - i * 0.25) * 4));
-        ctx.save(); ctx.globalAlpha = ai * 0.6; ctx.fillStyle = '#000'; ctx.fillRect(40, y - 18, W - 80, 36); ctx.restore();
-        text(a1, 120, y, 15, C.ink, { a: ai, w: 700 });
-        text(b1, 240, y, 15, i === 3 ? C.gold : '#ff9ae8', { a: ai, w: 800 });
-      });
-      const left = Math.max(0, e.dur - e.t);
-      text(String(Math.ceil(left)), W / 2, 470, 40, C.ink, { a: al, w: 600 });
+    if (e.type === 'hypno') {   // 操作が逆になる説明(シンプルに:マーク+ひとこと)
+      const k = Math.min(1, e.t * 3), out = Math.min(1, (e.dur - e.t) * 4), al = k * out;
+      ctx.save(); ctx.globalAlpha = 0.6 * al; ctx.fillStyle = '#0a0410'; ctx.fillRect(0, 0, W, H); ctx.restore();
+      heading(e.title, al, 130, e.title.length > 10 ? 21 : 26, '#ff9ae8');
+      const pop = Math.min(1, Math.max(0, (e.t - 0.25) * 5));
+      revBadge(W / 2, 270, 62 * (0.6 + 0.4 * pop), al * pop, t);
+      const a2 = al * Math.min(1, Math.max(0, (e.t - 0.6) * 4));
+      text('このマークの間は', W / 2, 372, 17, C.ink, { a: a2, w: 700, ls: 2 });
+      text('逆に、動け', W / 2, 420, 40, '#ff9ae8', { a: a2, ls: 4, glow: 'rgba(255,80,220,0.8)' });
       timerBar(e.t / e.dur, 500);
     }
     if (e.type === 'plug' && e.t > 0) {
