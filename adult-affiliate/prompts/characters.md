@@ -131,3 +131,20 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 | ② 赤サテンのキャミ+ショートパンツ、うつ伏せで脚パタパタ、振り返り | 32b53384-8f46-4edb-b071-369e2a17f67d | 4 | ◎ ホテル夕暮れ。お尻〜脚のラインが画面中央。3:1は上から300px |
 
 - 学び: 「下着(レースのブラ+ショーツ)」×「うつ伏せ後ろ姿」は通らない。サテンのルームウェア(キャミ+ショートパンツ)なら通る。
+
+### 4K アップスケール(2026-12-07)
+
+保存先: `assets/output/4k/`(3072×4096)。各2クレジット。
+
+| # | ファイル | 元Job | 4K Job | 結果 |
+|---|---|---|---|---|
+| 01 | camisole_selfie | 7058b87f | d2131a17-163b-4171-8fda-6330de1e6f22 | ◎ |
+| 02 | bed_knit | 41233bdb | a65b229c-fa78-41ef-b551-ad5a55b76285 | ◎ |
+| 03 | boots | 0fe32311 | 3899df80-c460-441d-811c-ebe6df64aa62 | ◎ |
+| 04 | sofa_legs | 14cbc4fd | 26220222-9620-4478-86bc-71823c034f6d | ◎ |
+| 05 | window_back | b7987a0b | b80c3ad3-f852-4e94-9d76-75725307de3e | ◎ |
+| 06 | floor_pov | 66772e36 | f9735a15-c9b1-4220-a6ac-6fe149a58bd5 | ◎ |
+| 07 | pool_bikini | 5114152d | 6afe0806-4a53-4dc6-af0c-7a9b35f8ea04 | ◎ |
+| 08 | kitchen_hips | af99a996 | 3ced3a10-edc4-436e-a0d9-34b85e10d566 | ◎ |
+| 09 | bed_black_bikini | f3e2d848 | 638346f7-5958-40e7-9095-0b1e37b2b893 | ◎ |
+| 10 | red_highcut | 8e72a863 | ad83b06c-3c7f-40ff-a49c-85cb453b1525 | ✕ 失敗(エラー) |
