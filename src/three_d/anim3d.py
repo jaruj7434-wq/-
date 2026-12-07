@@ -23,6 +23,7 @@ import sys
 import time
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -192,7 +193,7 @@ BY_EXPR = {"fear": "79_73-scared", "sad": "79_71-sad"}
 BY_POSE = {"hand_chin": "74_12-thinker", "shrug": "113_16-shrug"}
 LIE = "140_08-get-up-from-ground-laying-on-back"
 CLIPS = {}     # (人, クリップ) -> 焼き付けたデータ
-IK_POSES = ("hands_up", "arms_cross", "point", "cards", "fist", "shout")
+IK_POSES = ("hands_up", "arms_cross", "point", "cards", "fist", "shout", "hand_chin", "shrug")
 
 
 def clip_for(name, spec, talking=False):
@@ -215,8 +216,8 @@ def need_clips(cuts):
     for c in cuts:
         for sg in c["segments"]:
             for n, sp in sg["shot"].get("people", {}).items():
-                pairs.add((n, clip_for(n, sp)))
-                pairs.add((n, clip_for(n, sp, talking=True)))
+                if sp.get("lie"):
+                    pairs.add((n, LIE))
     for n, cl in sorted(pairs):
         if (n, cl) not in CLIPS:
             CLIPS[(n, cl)] = M.bake(cl, S.H[n]["rig"], n)
@@ -225,12 +226,36 @@ def need_clips(cuts):
     print(f"MOCAP {len(pairs)} クリップ", flush=True)
 
 
-def body_sample(name, clip_name, t, lie=False):
+def rest_frame(ck):
+    """クリップの中で「いちばん平均的な(落ち着いた)姿勢」のフレーム番号。止まって立つ姿勢に使う。"""
+    if "rest_i" not in ck:
+        q = np.array(ck["quat"])               # (F, B, 4)
+        ref = q[len(q) // 2]
+        sign = np.sign(np.sum(q * ref[None], axis=2, keepdims=True))
+        sign[sign == 0] = 1
+        q = q * sign
+        avg = q.mean(axis=0)
+        avg /= np.linalg.norm(avg, axis=1, keepdims=True)
+        dist = np.sum(1 - np.abs(np.sum(q * avg[None], axis=2)), axis=1)
+        ck["rest_i"] = int(np.argmin(dist))
+    return ck["rest_i"]
+
+
+def body_sample(name, clip_name, t, lie=False, still=True):
+    """still=True: 動き続けず、クリップの代表的な姿勢で止める(呼吸などは別に足す)。"""
     ck = CLIPS[(name, clip_name)]
+    if lie:   # 寝ている人は、起き上がる前の最初の姿勢のまま
+        return M.sample(ck, 0.05, loop=False), ck
+    if still:
+        i = rest_frame(ck)
+        return M.sample(ck, i / M.FPS, loop=False), ck
     off = random.Random(sum(map(ord, name + clip_name))).uniform(0, max(0.0, ck["n"] / M.FPS - 4))
-    if lie:   # 寝ている人は、起き上がる前の最初の姿勢のまま(呼吸だけ)
-        return M.sample(ck, 0.05 + 0.02 * math.sin(t * 1.6), loop=False), ck
     return M.sample(ck, t + off, loop=True), ck
+
+
+# 話すときに動かすのは腕と手だけ(体・脚は止めたまま)。動きの大きさは控えめに
+TALK_BONES = ("clavicle", "shoulder01", "upperarm", "lowerarm", "wrist", "finger")
+TALK_AMOUNT = 0.32
 
 
 def pose_person(name, a, b, u, t, extra):
@@ -249,36 +274,41 @@ def pose_person(name, a, b, u, t, extra):
     rig.rotation_euler = (0.0, 0.0, math.radians(rot))
     for o in d["objs"]:
         o.hide_render = False
-    for bn in rig.pose.bones:
-        bn.matrix_basis = Matrix.Identity(4)
-
-    # 体: 指示 a と b のクリップ、それぞれ「話している」クリップと混ぜてから、a→b を混ぜる
+    pbs = rig.pose.bones
     tw = extra.get("talk_w", 0.0)
-
-    def one(spec):
-        (q, loc), ck = body_sample(name, clip_for(name, spec), t, lie=spec.get("lie", False))
-        if tw > 0 and not spec.get("lie") and not spec.get("booth"):
-            (q2, loc2), ck2 = body_sample(name, clip_for(name, spec, talking=True), t)
-            q = [x.slerp(y, tw) for x, y in zip(q, q2)]
-            loc = loc.lerp(loc2 - ck2["mean"] + ck["mean"], tw)
-        return q, loc, ck
-
-    qb, lb, ckb = one(b)
-    if u < 1.0 and a is not b:
-        qa, la, _ = one(a)
-        qb = [x.slerp(y, u) for x, y in zip(qa, qb)]
-        lb = la.lerp(lb, u)
-    # 腰の水平の動きは、クリップの平均の位置からのずれだけ(その場から大きく離れない)
-    loc = lb.copy()
-    if not lie:
-        dxy = Vector((loc.x - ckb["mean"].x, loc.y - ckb["mean"].y))
-        lim = 0.03 if b.get("booth") else 0.22
-        if dxy.length > lim:
-            dxy = dxy.normalized() * lim
-        loc.x, loc.y = ckb["mean"].x + dxy.x, ckb["mean"].y + dxy.y
-    M.apply(rig, ckb, qb, loc, root_xy=1.0, loc0=ckb["mean"] if not lie else None)
-    bpy.context.view_layer.update()
-
+    if lie or a.get("lie", False):
+        # 寝ている人だけはモーションキャプチャの寝姿勢(止めたまま)
+        for bn in pbs:
+            bn.matrix_basis = Matrix.Identity(4)
+        (q, loc), ck = body_sample(name, LIE, t, lie=True)
+        M.apply(rig, ck, q, loc, root_xy=0.0)
+        bpy.context.view_layer.update()
+    else:
+        # 立ち姿: 静止画版と同じ自然な「力を抜いて立つ」姿勢。何もしていない人は動かさない
+        for bn in pbs:
+            bn.matrix_basis = d["rest"][bn.name].copy()
+        bpy.context.view_layer.update()
+        for side in ("L", "R"):
+            S._lower_arm(rig, side)
+        for bn in pbs:
+            if bn.name.startswith("finger") and not bn.name.startswith("finger1-1"):
+                bn.rotation_mode = "QUATERNION"
+                bn.rotation_quaternion = Quaternion(Vector((1, 0, 0)), math.radians(22))
+        bpy.context.view_layer.update()
+        # 気持ちの表れ(体の姿勢は少しだけ)
+        ex_a, ex_b = a.get("expr"), b.get("expr")
+        hunch = lerp(1.0 if ex_a in ("fear", "sad", "down") else 0.0, 1.0 if ex_b in ("fear", "sad", "down") else 0.0, u)
+        if hunch:
+            rot_local(rig, "spine02", 4 * hunch, "X")
+            rot_local(rig, "neck01", 6 * hunch, "X")
+        # 話すとき: 利き手(右)の前腕を、声の強さに合わせて軽く上げる。左手は少しだけ
+        if tw > 0 and not b.get("booth") and b.get("pose", "relaxed") not in IK_POSES:
+            amp = extra.get("speech_amp", 0.5)
+            g = tw * (0.55 + 0.45 * amp)
+            rot_local(rig, "upperarm01.R", -10 * g, "X")
+            rot_local(rig, "lowerarm01.R", -(38 + 10 * noise(t * 0.6, seed + 5)) * g, "X")
+            rot_local(rig, "wrist.R", -12 * g, "X")
+            rot_local(rig, "lowerarm01.L", -12 * g * (0.5 + 0.5 * noise(t * 0.4, seed + 9)), "X")
     # 腕(指示のポーズ・ブースの手だけ IK で上書き。ないときは IK を切ってモーションキャプチャのまま)
     pose_a, pose_b = a.get("pose", "relaxed"), b.get("pose", "relaxed")
     lm = S._landmarks(rig)
@@ -327,6 +357,10 @@ def pose_person(name, a, b, u, t, extra):
         tip = Vector(fa).lerp(Vector(fb), smooth(u))
         press_finger(rig, d["ik"]["R"], tip)
 
+    if not lie:
+        br = math.sin(t * 2 * math.pi / (3.8 + (seed % 7) * 0.15) + seed)
+        rot_local(rig, "spine03", -0.7 * br, "X")
+        rot_local(rig, "neck01", 0.5 * br, "X")
     slump = lerp(1.0 if pose_a == "slump" else 0.0, 1.0 if pose_b == "slump" else 0.0, u)
     if slump:
         rot_local(rig, "neck01", 20 * slump, "X")
@@ -563,6 +597,7 @@ def render_cut(cut, cam, cfg):
                     amp = env[max(0, min(len(env) - 1, i))]
                 # 言葉に合わせた小さなうなずき・眉の上下
                 seed = sum(map(ord, name))
+                extra["speech_amp"] = amp
                 extra["nod"] = 2.2 * amp * (0.5 + 0.5 * math.sin(t * 5.3 + seed)) + 1.2 * noise(t * 1.7, seed + 61)
                 lift = max(0.0, noise(t * 0.9, seed + 67)) * 0.35
 
