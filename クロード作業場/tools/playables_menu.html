@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>逃げろ</title>
+<!-- YouTube Playables SDK(ゲームのコードより先に読む) -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+<style>
+/*FONT_FACE*/
+/* 「逃げろ」YouTube Playables 版のステージ選択。ステージは下の iframe で開く */
+:root {
+  --bg: #050607;
+  --ink: #f1efe9;
+  --dim: rgba(241, 239, 233, 0.62);
+  --red: #d8312c;
+  --gold: #f2c14e;
+  --line: rgba(241, 239, 233, 0.18);
+  --font: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); -webkit-user-select: none; user-select: none; overflow: hidden; }
+#menu { position: fixed; inset: 0; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); box-sizing: border-box;
+  background: radial-gradient(120% 70% at 50% 0%, #1a0d0d 0%, var(--bg) 60%); }
+#menu[hidden] { display: none; }
+.wrap { max-width: 980px; margin: 0 auto; }
+header { text-align: center; margin: 6px 0 14px; }
+h1 { font-weight: 800; font-size: clamp(44px, 12vmin, 88px); letter-spacing: 0.12em; margin: 0; line-height: 1.1; color: var(--ink); text-shadow: 0 0 24px rgba(216, 49, 44, 0.55); }
+.sub { font-weight: 600; font-size: 14px; color: var(--dim); letter-spacing: 0.2em; margin: 6px 0 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+.card { position: relative; display: flex; flex-direction: column; text-align: left; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0c0d0f; color: var(--ink); font: inherit; cursor: pointer; }
+.card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.card:not(:disabled):hover { border-color: rgba(241, 239, 233, 0.5); }
+.card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.card .txt { padding: 9px 11px 11px; display: flex; flex-direction: column; gap: 3px; }
+.night { font-weight: 600; font-size: 12px; color: var(--red); letter-spacing: 0.18em; }
+.name { font-weight: 800; font-size: 20px; letter-spacing: 0.06em; }
+.hint { font-weight: 600; font-size: 12px; color: var(--dim); }
+.best { font-weight: 600; font-size: 12px; color: var(--gold); min-height: 1.2em; }
+.card.locked { cursor: default; }
+.card.locked img { filter: grayscale(1) brightness(0.18) blur(3px); }
+.card.locked .lock { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 4 / 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-weight: 800; font-size: 15px; letter-spacing: 0.1em; }
+.card.locked .lock small { font-weight: 600; font-size: 12px; color: var(--gold); letter-spacing: 0.05em; }
+.notice { text-align: center; font-weight: 600; font-size: 12px; color: var(--dim); margin: 16px 0 4px; line-height: 1.7; }
+#play { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+#play[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main id="menu">
+  <div class="wrap">
+    <header>
+      <h1 id="title">逃げろ</h1>
+      <p class="sub" id="sub">指先で逃げるホラー・全五夜</p>
+    </header>
+    <div class="grid" id="grid"></div>
+    <p class="notice" id="notice"></p>
+  </div>
+</main>
+<iframe id="play" title="stage" hidden></iframe>
+<script>
+(() => {
+  const STAGES = /*STAGES*/[];
+  const SAVE_KEY = 'nigero-yt-save';   // YouTube の外(テスト時)だけ localStorage に保存する
+  const yt = window.ytgame && window.ytgame.IN_PLAYABLES_ENV ? window.ytgame : null;
+  const $ = id => document.getElementById(id);
+  const menu = $('menu'), grid = $('grid'), play = $('play');
+
+  // ---------- エラーを YouTube に知らせる ----------
+  addEventListener('error', e => { try { yt && yt.health.logError(); } catch (er) {} });
+  addEventListener('unhandledrejection', () => { try { yt && yt.health.logError(); } catch (er) {} });
+
+  // ---------- 言語 ----------
+  let lang = /[?&]lang=en\b/.test(location.search) ? 'en' : 'ja';
+  const T = {
+    ja: { title: '逃げろ', sub: '指先で逃げるホラー・全五夜', best: '自己ベスト {t}秒', prog: '最高到達 {p}%', locked: '未解放', unlock: '全ステージをクリアで解放', clear: 'クリア {n} / {m}',
+      notice: 'ホラー表現・急に驚かせる演出・大きな音が含まれます。音量にご注意ください。', doc: '逃げろ' },
+    en: { title: 'NIGERO', sub: 'Run for your life · five nights of horror', best: 'Best {t}s', prog: 'Best {p}%', locked: 'LOCKED', unlock: 'Clear every night to unlock', clear: 'Cleared {n} / {m}',
+      notice: 'Contains horror, jump scares and loud sounds. Mind your volume.', doc: 'NIGERO: Run' },
+  };
+  const t = (k, o = {}) => T[lang][k].replace(/\{(\w)\}/g, (_, x) => o[x]);
+
+  // ---------- セーブ(ベスト記録と消音)。SDK のセーブデータに JSON で入れる ----------
+  let data = {}, saveTimer = 0, loaded = false;
+  async function loadSave() {
+    try {
+      const s = yt ? await yt.game.loadData() : localStorage.getItem(SAVE_KEY);
+      if (s) data = JSON.parse(s) || {};
+    } catch (e) { data = {}; }
+    loaded = true;
+  }
+  function save() {
+    if (!loaded) return;   // loadData が終わる前には保存しない
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const s = JSON.stringify(data);
+      try { if (yt) yt.game.saveData(s).catch(() => {}); else localStorage.setItem(SAVE_KEY, s); } catch (e) {}
+    }, 300);
+  }
+
+  // ---------- 音・一時停止 ----------
+  let audioOn = true, pausedNow = false, stageApi = null;
+  if (yt) {
+    try { audioOn = yt.system.isAudioEnabled(); } catch (e) {}
+    try { yt.system.onAudioEnabledChange(on => { audioOn = on; if (stageApi) stageApi.audio(on); }); } catch (e) {}
+    try { yt.system.onPause(() => { pausedNow = true; if (stageApi) stageApi.pause(true); }); } catch (e) {}
+    try { yt.system.onResume(() => { pausedNow = false; if (stageApi) stageApi.pause(false); }); } catch (e) {}
+  }
+
+  // ---------- ステージ(iframe)とのやりとり ----------
+  window.NIGERO_HOST = {
+    get lang() { return lang; },
+    get(k, fb) { return k in data ? JSON.parse(JSON.stringify(data[k])) : fb; },
+    set(k, v) { data[k] = v; save(); },
+    attach(api) { stageApi = api; api.audio(audioOn); if (pausedNow) api.pause(true); },
+    exit() { closeStage(); },
+  };
+  function openStage(s) {
+    stageApi = null;
+    play.src = 'stages/' + s.id + '/index.html' + location.search;
+    play.hidden = false; menu.hidden = true;
+    play.focus();
+  }
+  function closeStage() {
+    stageApi = null;
+    play.hidden = true; play.removeAttribute('src');
+    try { play.contentWindow.location.replace('about:blank'); } catch (e) {}
+    render(); menu.hidden = false;
+    const b = grid.querySelector('button:not(:disabled)'); if (b) b.focus();
+  }
+
+  // ---------- ステージ選択 ----------
+  const cleared = s => { const b = data[s.best_key]; return !!(b && b.time); };
+  function render() {
+    document.documentElement.lang = lang;
+    document.title = t('doc');
+    $('title').textContent = t('title'); $('sub').textContent = t('sub'); $('notice').textContent = t('notice');
+    const base = STAGES.filter(s => !s.unlock), n = base.filter(cleared).length;
+    grid.textContent = '';
+    for (const s of STAGES) {
+      const locked = s.unlock && n < base.length;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'card' + (locked ? ' locked' : ''); b.disabled = locked; b.dataset.stage = s.id;
+      const best = data[s.best_key];
+      const bestTxt = !best ? '' : best.time ? t('best', { t: best.time.toFixed(1) }) : best.prog != null ? t('prog', { p: best.prog }) : '';
+      b.innerHTML = `<img alt="" src="img/${s.id}.jpg"><span class="txt"><span class="night"></span><span class="name"></span><span class="hint"></span><span class="best"></span></span>` + (locked ? '<span class="lock"><span></span><small></small></span>' : '');
+      b.querySelector('.night').textContent = lang === 'ja' ? s.night : s.en_night;
+      b.querySelector('.name').textContent = locked ? '？？？' : lang === 'ja' ? s.title : s.en;
+      b.querySelector('.hint').textContent = locked ? t('unlock') : lang === 'ja' ? s.hint : s.en_hint;
+      b.querySelector('.best').textContent = bestTxt;
+      if (locked) { b.querySelector('.lock span').textContent = t('locked'); b.querySelector('.lock small').textContent = t('clear', { n, m: base.length }); }
+      b.addEventListener('click', () => openStage(s));
+      grid.appendChild(b);
+    }
+  }
+
+  // ---------- 起動:最初の表示 → 言語とセーブを読む → 遊べる状態 ----------
+  render();
+  (async () => {
+    // 最初の表示が出てから firstFrameReady(必ず gameReady より先)
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try { yt && yt.game.firstFrameReady(); } catch (e) {}
+    if (yt) { try { const l = await yt.system.getLanguage(); lang = /^ja/i.test(l || '') ? 'ja' : 'en'; } catch (e) {} }
+    await loadSave();
+    render();
+    try { yt && yt.game.gameReady(); } catch (e) {}
+    window.__menuReady = true;
+  })();
+})();
+</script>
+</body>
+</html>

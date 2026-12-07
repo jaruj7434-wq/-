@@ -30,3 +30,6 @@ assets/source/
 !nigero-site/**/*.mp3
 !nigero-site/**/*.mp4
 !nigero-site/**/*.webm
+
+# YouTube Playables 提出用のビルド結果(tools/build_playables.py で作り直せる)
+playables-build/
