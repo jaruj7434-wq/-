@@ -104,3 +104,12 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 | 顔〜胸元アップ・黒レースキャミ・谷間・上目づかい・夜の寝室 | 8473ae2e-56f6-4078-8e18-5257cd9a91af | 2 | ◎ 小さい丸アイコンでも顔が分かる。採用候補 |
 
 元画像URL: https://d8j0ntlcm91z4.cloudfront.net/user_3IAIfINAmehvTGXEdm9EGpVegmO/hf_20261207_060925_8473ae2e-56f6-4078-8e18-5257cd9a91af.png
+
+### アイコン 4K / ヘッダー(2026-12-07)
+
+| 内容 | Job ID | 消費 | 結果 |
+|---|---|---|---|
+| アイコン v2 を 4K アップスケール(bytedance) | 836585aa-5afc-46ae-b254-b60998ce5414 | 2 | 4096×4096。`assets/output/yua_icon_4k.png`(X用 `yua_icon_400.jpg`) |
+| ヘッダー 21:9 4K(Nano Banana) | dc38c904-b236-4e8f-bb5b-fbdb19e6616b | 4 | 6336×2688 → 3:1 に切り抜き(上から60px)。ゆあ右寄り・黒レースキャミ・ベッドに寝そべり。`assets/output/yua_header_3x1.png`(X用 `yua_header_1500x500.jpg`) |
+
+- メモ: Nano Banana Pro を指定しても、実際は nano_banana_2 で生成されることが多い。
