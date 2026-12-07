@@ -34,6 +34,7 @@
     leap = null;
 
     if (state === 'title') { look = Math.PI; NU.mode = 'stand'; NU.s = -10.4; }
+    if (state === 'kourin') updateKourin(rdt);
     if (state === 'intro') {
       look = Math.PI;
       NU.route = 'C'; NU.lat = 0; nurse.visible = true;

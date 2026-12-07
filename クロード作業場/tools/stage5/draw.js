@@ -193,6 +193,7 @@
   // 電源が切れた後:暗やみの中で、止まった子どもの目だけが、うっすら光る
   function draw(t) {
     ctx.clearRect(0, 0, W, H);
+    if (state === 'kourin') { drawKourin(stateT, t); return; }
     // フィルム粒子
     ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'overlay';
     const ox = Math.random() * 128, oy = Math.random() * 128;

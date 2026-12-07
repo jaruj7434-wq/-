@@ -53,7 +53,8 @@
   // 入力(タップ・スワイプ・なぞる。指は何本でも)
   function press(x, y) {
     audio();
-    if (state === 'title') { resetRun(); setState('intro'); return; }
+    if (state === 'title') { resetRun(); setState('kourin'); return; }   // 解禁演出「ドパガキ降臨」から始まる
+    if (state === 'kourin') { if (stateT > 1.2) { confetti = []; setState('intro'); } return; }
     if (state === 'over' && stateT > 1.2 && y < 540 && reviveBtn.hidden) { resetRun(); setState('intro'); return; }
     if (state === 'run' && (!cur || cur.type === 'mash')) { gauge = Math.min(1, gauge + TAP_ADD); sfx.tap(); tapTimes.push(tapClock); }   // 走っている間はいつも連打(速く叩くほど速く走る)
     if (state !== 'run' || !cur) return;
