@@ -52,3 +52,12 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 
 - 学び: Soul 2.0 は質感が自然でかなり安い(0.12/枚)が、参照画像では顔を固定できない。
   同じ顔で量産するには **Soul ID のトレーニング**が必要。
+
+### Nano Banana Pro テスト(2026-12-07)
+
+| Job ID | 内容 | 消費 | 結果 |
+|---|---|---|---|
+| 41233bdb-daad-4c90-b25a-a2f2a0201099 | 参照2枚(アイコン + Week01 v2 Day6)・ベッド+ニット・眠そう | 2 | 顔の一貫性◎(ゆあと分かる)。テカリ減、部屋が生活感ありリアル。露出は控えめに。※ジョブ上のモデル表記は nano_banana_2 |
+
+- 学び: 参照画像に「identity only; ignore pose/outfit/lighting/expression」と書くと、顔だけ引き継いで場面はプロンプト通りになる。
+- 質感プロンプト: `natural skin texture and pores, matte skin, no glossy or oily shine, no airbrushed look, subtle smartphone noise`
