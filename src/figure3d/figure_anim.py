@@ -1,10 +1,10 @@
-"""フィギュア風3Dアニメ: 簡単な形の体(服の色の胴・丸い手足)に、顔写真の板を付けて動かす。
+"""フィギュア風3Dアニメ: 簡単な形の体(服の色の胴・丸い手足)に、コードで作った顔(目・眉・口・髪)を付けて動かす。
 
 blender -b --python src/figure3d/figure_anim.py -- <anim.json> [--only=cut,cut] [--every=N] [--force] [--out=dir]
 
 - 部屋・ボード・ブースは src/three_d/stage3d.py の 3D をそのまま使う(anim.json も 3D アニメと同じもの)。
-- 顔: assets/output/figure3d/faces/<名前>_<closed|open|blink>.png(src/figure3d/faces.py で作る)。
-  口パクは声の大きさで closed/open を切り替え、まばたきは blink に一瞬切り替える(無い人は closed のまま)。
+- 顔: 肌色の楕円体の頭に、点の目・眉・口・鼻・耳・髪をコードの形で付ける(写真は使わない)。
+  口パクは声の大きさで 口の形の高さを変え、まばたきは目を一瞬つぶす。
 - 動き: ふだんは止まって立つ(呼吸だけ)。話す人はうなずき+右手の手ぶり、聞く人は話す人に顔を向けて相づち。
   ブースではカイトの右手を IK でボタンまで伸ばし、人差し指で押す。
 """
@@ -24,7 +24,6 @@ sys.path.insert(0, os.path.join(ROOT, "src", "three_d"))
 import room3d  # noqa: E402
 import stage3d as S  # noqa: E402
 
-FACES = os.path.join(ROOT, "assets", "output", "figure3d", "faces")
 BLEND = 0.45
 HEAD = 1.3      # 頭を体より少し大きくして、フィギュアらしい比率にする
 
@@ -36,7 +35,7 @@ FIG = {
     "Goto": dict(h=1.80, w=1.25, top=(0.05, 0.17, 0.40), sleeve="long", bottom=(0.05, 0.17, 0.40), legs="pants",
                  shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.04, 0.04)),
     "Haruki": dict(h=1.80, w=1.08, top=(0.04, 0.04, 0.045), sleeve="long", bottom=(0.11, 0.11, 0.12), legs="pants",
-                   shoe=(0.6, 0.05, 0.05), hair=(0.10, 0.06, 0.04), skin=(0.45, 0.30, 0.22)),
+                   shoe=(0.6, 0.05, 0.05), hair=(0.03, 0.025, 0.02), skin=(0.45, 0.30, 0.22)),
     "Reika": dict(h=1.66, w=0.88, top=(0.36, 0.06, 0.09), sleeve="long", bottom=(0.04, 0.04, 0.05), legs="skirt",
                   shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.03, 0.03)),
     "Jin": dict(h=1.68, w=0.95, top=(0.05, 0.05, 0.06), sleeve="long", bottom=(0.05, 0.05, 0.06), legs="pants",
@@ -48,7 +47,19 @@ FIG = {
     "Mako": dict(h=1.55, w=0.85, top=(0.86, 0.42, 0.55), sleeve="short", bottom=(0.22, 0.32, 0.52), legs="shorts",
                  shoe=(0.9, 0.9, 0.9), hair=(0.04, 0.03, 0.03)),
 }
-H = {}   # 名前 -> dict(rig, objs, head_objs, face_mat, imgs, ik)
+# 髪の形: (中心(頭の半径 R 単位、z は頭の中心から), 半径(R 単位)) の楕円体の並び
+_CAP = ((0, 0.05, 0.28), (1.04, 1.04, 0.95))
+HAIR = {
+    "Kaito": [_CAP, ((0, 0.10, 0.55), (0.98, 0.98, 0.70))],
+    "Goto": [((0, 0.10, 0.36), (1.03, 1.03, 0.88))],
+    "Haruki": [((0, 0.40, 0.66), (1.45, 1.38, 1.30))],
+    "Reika": [_CAP, ((0, 0.45, -0.55), (1.02, 0.62, 1.25))],
+    "Jin": [((0, 0.12, 0.40), (1.02, 1.02, 0.85))],
+    "Yuki": [_CAP, ((0, 1.05, 0.35), (0.32, 0.32, 0.32)), ((0, 1.20, -0.15), (0.22, 0.22, 0.55))],
+    "Sawada": [((0.86, 0.25, -0.05), (0.22, 0.55, 0.38)), ((-0.86, 0.25, -0.05), (0.22, 0.55, 0.38))],
+    "Mako": [_CAP, ((0, 0.12, -0.05), (1.08, 1.05, 1.02))],
+}
+H = {}   # 名前 -> dict(rig, objs, head_objs, parts, ik)
 
 
 # ---- 形 --------------------------------------------------------------------------------------------
@@ -102,24 +113,21 @@ def _box(name, center, size, mat, rig, bone, bevel=0.05):
     return o
 
 
-def _face_mat(name, imgs):
-    m = bpy.data.materials.new(name + "_face")
-    m.use_nodes = True
-    nt = m.node_tree
-    b = nt.nodes["Principled BSDF"]
-    tex = nt.nodes.new("ShaderNodeTexImage")
-    tex.image = imgs["closed"]
-    tex.interpolation = "Cubic"
-    nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
-    nt.links.new(tex.outputs["Alpha"], b.inputs["Alpha"])
-    b.inputs["Roughness"].default_value = 0.65
-    # 写真の陰影がすでにあるので、少しだけ自分で光らせて部屋の暗さに沈みすぎないようにする
-    nt.links.new(tex.outputs["Color"], b.inputs["Emission Color"])
-    b.inputs["Emission Strength"].default_value = 0.25
-    return m, tex
+def _ell(name, center, radii, mat, rig, bone, apply=False):
+    """軸のそろった楕円体。apply=True なら大きさを形に焼き込む(あとで回すとき用)。"""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1.0, location=center)
+    o = bpy.context.object
+    o.name = name
+    o.scale = radii
+    if apply:
+        bpy.ops.object.transform_apply(scale=True)
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(mat)
+    _parent(o, rig, bone)
+    return o
 
 
-def build_figure(name, info):
+def build_figure(name):
     c = FIG[name]
     k = c["h"] / 1.70
     w = c["w"]
@@ -202,43 +210,51 @@ def build_figure(name, info):
                    "hand.R")
     finger.hide_render = True
     objs.append(finger)
-    # 頭: 顔写真の板(少し丸める)と、その後ろに一回り小さい髪の色の楕円体(横・後ろから見たとき用)
-    eye_z = 1.645 * k
-    chin_z = 1.50 * k
+    # 頭: 肌色の丸い頭に、点の目・眉・口・鼻・髪をコードの形で付ける(写真は使わない)
     hk = HEAD * k
-    back_col = skin if name == "Sawada" else hair
-    back = _blob(f"{name}_skull", (0, 0.03 * hk, chin_z + 0.04 * hk), (0, 0.03 * hk, chin_z + 0.17 * hk), 0.060 * hk,
-                 back_col, rig, "head", 0.062 * hk)
-    objs.append(back)
-    head_objs.append(back)
-    imgs = {}
-    for v in ("closed", "open", "blink"):
-        p = os.path.join(FACES, f"{name}_{v}.png")
-        if os.path.exists(p):
-            imgs[v] = bpy.data.images.load(p)
-    ppm = (info["chin"] - info["eye"]) / ((eye_z - chin_z) * HEAD)      # 写真の1m あたりの px
-    pw, ph = info["w"] / ppm, info["h"] / ppm
-    top_z = chin_z + info["chin"] / ppm
-    cz = top_z - ph / 2
-    cx = (info["w"] / 2 - info["cx"]) / ppm
-    bpy.ops.mesh.primitive_plane_add(size=1.0, location=(cx, -0.045 * hk, cz), rotation=(math.radians(90), 0, 0))
-    face = bpy.context.object
-    face.name = f"{name}_face"
-    face.scale = (pw, ph, 1)
-    bpy.ops.object.transform_apply(scale=True)
-    # 少し丸める(横から見たときに真っ平らに見えないように)
-    m = face.modifiers.new("sub", "SUBSURF")
-    m.subdivision_type = "SIMPLE"
-    m.levels = m.render_levels = 3
-    bend = face.modifiers.new("bend", "SIMPLE_DEFORM")
-    bend.deform_method = "BEND"
-    bend.angle = math.radians(-50)
-    bend.deform_axis = "Z"
-    fm, tex = _face_mat(name, imgs)
-    face.data.materials.append(fm)
-    _parent(face, rig, "head")
-    objs.append(face)
-    head_objs.append(face)
+    R = 0.095 * hk
+    cz = 1.50 * k + 1.1 * R
+    hrx, hry, hrz = 0.95 * R, 1.0 * R, 1.1 * R
+    head = _ell(f"{name}_head", (0, 0, cz), (hrx, hry, hrz), skin, rig, "head")
+    objs.append(head)
+    head_objs.append(head)
+
+    def surf(x, z):   # 頭の表面(前)の y
+        q = 1 - (x / hrx) ** 2 - ((z - cz) / hrz) ** 2
+        return -hry * math.sqrt(max(q, 0.0))
+
+    eye_m = _mat(f"{name}_eye", (0.02, 0.02, 0.025), 0.15)
+    eye_m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.8
+    mouth_m = _mat(f"{name}_mouth", (0.10, 0.015, 0.02), 0.5)
+    brow_m = _mat(f"{name}_brow", tuple(x * 0.7 for x in c["hair"]) if name != "Sawada" else (0.30, 0.22, 0.17))
+    parts = dict(eyes=[], brows=[], mouth=None)
+    for sg in (1, -1):
+        ex, ez = sg * 0.36 * R, cz + 0.02 * R
+        e = _ell(f"{name}_eye{sg}", (ex, surf(ex, ez) + 0.02 * R, ez), (0.085 * R, 0.06 * R, 0.13 * R), eye_m, rig, "head")
+        parts["eyes"].append((e, e.matrix_basis.copy()))
+        bx, bz = sg * 0.38 * R, cz + 0.30 * R
+        br = _ell(f"{name}_brow{sg}", (bx, surf(bx, bz) + 0.01 * R, bz), (0.17 * R, 0.05 * R, 0.035 * R), brow_m, rig,
+                  "head", apply=True)
+        parts["brows"].append((br, br.matrix_basis.copy(), sg))
+        head_objs += [e, br]
+        objs += [e, br]
+    mz = cz - 0.50 * R
+    mo = _ell(f"{name}_mouth", (0, surf(0, mz) + 0.018 * R, mz), (0.17 * R, 0.035 * R, 0.10 * R), mouth_m, rig, "head")
+    parts["mouth"] = (mo, mo.matrix_basis.copy())
+    nz = cz - 0.20 * R
+    nose = _ell(f"{name}_nose", (0, surf(0, nz) + 0.01 * R, nz), (0.07 * R, 0.07 * R, 0.09 * R), skin, rig, "head")
+    for sg in (1, -1):   # 耳
+        ear = _ell(f"{name}_ear{sg}", (sg * 0.93 * R, 0.05 * R, cz - 0.05 * R), (0.07 * R, 0.06 * R, 0.15 * R), skin,
+                   rig, "head")
+        objs.append(ear)
+        head_objs.append(ear)
+    objs += [mo, nose]
+    head_objs += [mo, nose]
+    for i, (ctr, rad) in enumerate(HAIR[name]):
+        h_ = _ell(f"{name}_hair{i}", (ctr[0] * R, ctr[1] * R, cz + ctr[2] * R), tuple(r * R for r in rad), hair, rig,
+                  "head")
+        objs.append(h_)
+        head_objs.append(h_)
     # IK(ブースの手)
     ik = {}
     for s in ("L", "R"):
@@ -251,7 +267,7 @@ def build_figure(name, info):
         ik[s] = (tgt, con)
     for pb in rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
-    H[name] = dict(rig=rig, objs=objs, head_objs=head_objs, tex=tex, imgs=imgs, ik=ik, finger=finger, k=k)
+    H[name] = dict(rig=rig, objs=objs, head_objs=head_objs, parts=parts, ik=ik, finger=finger, k=k)
 
 
 # ---- ポーズ --------------------------------------------------------------------------------------------
@@ -313,11 +329,29 @@ def facing(name):
     return (H[name]["rig"].matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
 
 
-def set_face(name, state):
-    d = H[name]
-    img = d["imgs"].get(state) or d["imgs"].get("closed")
-    if img is not None and d["tex"].image != img:
-        d["tex"].image = img
+BROW = {"angry": -20, "stern": -12, "tense": -10, "sad": 18, "fear": 20, "down": 14, "wide": 6, "shout": -16}
+EYE = {"wide": 1.35, "fear": 1.25, "shout": 1.15, "smirk": 0.8, "grin": 0.85, "smile": 0.85, "angry": 0.9}
+
+
+def set_face(name, state, expr=None):
+    """口(開け閉め)・まばたき・表情(眉の角度、目の大きさ)。形の大きさを変えるだけ。"""
+    p = H[name]["parts"]
+    es = 0.12 if state == "blink" else EYE.get(expr, 1.0)
+    for o, base in p["eyes"]:
+        o.matrix_basis = base @ Matrix.Diagonal((1.0, 1.0, es, 1.0))
+    ang = BROW.get(expr, 0.0)
+    for o, base, sg in p["brows"]:
+        lift = Matrix.Translation((0, 0, 0.004 if expr in ("wide", "fear") else 0.0))
+        o.matrix_basis = lift @ base @ Matrix.Rotation(math.radians(ang * sg), 4, "Y")
+    o, base = p["mouth"]
+    wide = 1.35 if expr in ("smile", "grin", "smirk") else 1.0
+    if state == "open":
+        sz = 1.8 if expr in ("shout", "wide") else 1.4
+        sx = 0.85
+    else:
+        sz = 0.30
+        sx = wide
+    o.matrix_basis = base @ Matrix.Diagonal((sx, 1.0, sz, 1.0))
 
 
 def blink(name, t):
@@ -539,7 +573,7 @@ def render_cut(cut, cam, cfg):
                     tw = max(tw, smooth((t - ln["start"] + 0.35) / 0.6) * (1 - smooth((t - ln["end"] - 0.1) / 0.8)))
             extra["talk_w"] = tw
             pose_person(name, a, b, u, t, extra)
-            set_face(name, state)
+            set_face(name, state, b.get("expr"))
         if kseg not in cam_cache:
             cam_cache[kseg] = cam_pose(cur["cam"])
         loc, target, lens, fstop, who, pov = cam_cache[kseg]
@@ -574,9 +608,8 @@ def main():
     cuts = [c for c in cfg["cuts"] if only is None or c["name"] in only]
     T0 = time.time()
     S.build_world(cfg["board0"], cfg["tex_dir"])
-    info = json.load(open(os.path.join(FACES, "faces.json")))
     for name in FIG:
-        build_figure(name, info[name])
+        build_figure(name)
     room3d.render_settings(cfg.get("samples", 4))
     sc = bpy.context.scene
     sc.render.use_persistent_data = True
