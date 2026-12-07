@@ -1786,7 +1786,7 @@ import * as THREE from 'three';
     if (o.rainbow) { for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(i * 55 + o.rainbow * 200) % 360},100%,62%)`); }
     else { g.addColorStop(0, '#fffbe0'); g.addColorStop(0.35, '#ffd84a'); g.addColorStop(0.55, '#c88a10'); g.addColorStop(0.75, '#ffe680'); g.addColorStop(1, '#b06a00'); }
     ctx.lineJoin = 'round';
-    ctx.shadowColor = o.glow || 'rgba(255,200,60,0.95)'; ctx.shadowBlur = size * 0.5;
+    ctx.shadowColor = o.glow || 'rgba(255,200,60,0.95)'; ctx.shadowBlur = Math.min(14, size * 0.12);   // 光は文字のふちだけ(広げすぎない)
     ctx.strokeStyle = o.edge || '#3a0a00'; ctx.lineWidth = size * (size < 40 ? 0.1 : 0.16); ctx.strokeText(str, 0, 0);
     ctx.shadowBlur = 0; if (size >= 40) { ctx.strokeStyle = '#fff6c8'; ctx.lineWidth = size * 0.04; ctx.strokeText(str, 0, 0); }
     ctx.fillStyle = g; ctx.fillText(str, 0, 0);
@@ -1834,21 +1834,20 @@ import * as THREE from 'three';
       stripes(120, T * 3); stripes(H - 136, -T * 3);
       const s = slam(T, 3.02, 0.16); if (s) goldText('超激熱', W / 2, H / 2, 112, { sc: s, rot: 0.05, edge: '#000', glow: 'rgba(255,40,30,1)' });
     } else {   // ④ カットイン:虹の目の顔 → 「ドパガキ」「降臨」
-      rays(W / 2, H * 0.4, t * 1.6, 0.9, 30);
-      speedLines(W / 2, H * 0.4, 0.55);
+      rays(W / 2, H * 0.3, t * 1.6, 0.9, 30);
+      speedLines(W / 2, H * 0.3, 0.55);
       if (faceImg.complete && faceImg.naturalWidth) {
         const u = Math.min(1, (T - 3.6) / 0.3), ez = 1 - Math.pow(1 - u, 3);
-        const sz = H * (0.9 + (T - 3.6) * 0.06), x = W / 2 - sz / 2 + (1 - ez) * W * 1.2, y = H * 0.38 - sz / 2;
-        ctx.save(); ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(W, 20); ctx.lineTo(W, 470); ctx.lineTo(0, 510); ctx.closePath(); ctx.clip();
+        const sz = 400 * (1 + (T - 3.6) * 0.05), x = W / 2 - sz / 2 + (1 - ez) * W * 1.2, y = 175 - sz / 2;   // 顔は画面の上半分
+        ctx.save(); ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(W, 6); ctx.lineTo(W, 330); ctx.lineTo(0, 364); ctx.closePath(); ctx.clip();
         ctx.drawImage(faceImg, x, y, sz, sz);
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 20); ctx.drawImage(faceImg, x + 6, y, sz, sz);
         ctx.restore();
         ctx.save(); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 5; ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = 16;
-        ctx.beginPath(); ctx.moveTo(0, 60); ctx.lineTo(W, 20); ctx.moveTo(W, 470); ctx.lineTo(0, 510); ctx.stroke(); ctx.restore();
+        ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(W, 6); ctx.moveTo(W, 330); ctx.lineTo(0, 364); ctx.stroke(); ctx.restore();
       }
-      const s1 = slam(T, 4.15, 0.2); if (s1) goldText('ドパガキ', W / 2, 565, 84, { sc: s1, ls: 0, rainbow: t, glow: 'rgba(255,60,200,1)' });
-      const s2 = slam(T, 4.75, 0.24); if (s2) goldText('降臨', W / 2, 300, 170, { sc: s2, rot: -0.08, glow: 'rgba(255,80,220,1)' });
-      if (T > 5.6) goldText('タップで、逃げろ', W / 2, 622, 16, { a: 0.5 + Math.sin(t * 6) * 0.4, glow: 'rgba(0,0,0,0)' });
+      const s1 = slam(T, 4.15, 0.2); if (s1) goldText('ドパガキ', W / 2, 430, 84, { sc: s1, ls: 0, rainbow: t, glow: 'rgba(255,60,200,1)' });
+      const s2 = slam(T, 4.75, 0.24); if (s2) goldText('降臨', W / 2, 548, 140, { sc: s2, rot: -0.05, glow: 'rgba(255,80,220,1)' });
     }
     // 紙吹雪
     for (const c of confetti) { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.globalAlpha = Math.min(1, c.life); ctx.fillStyle = c.c; ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h); ctx.restore(); }
