@@ -96,3 +96,11 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 | 内容 | Job ID | 消費 | 結果 |
 |---|---|---|---|
 | 仰向け自撮り・ゆるいシャンパン色キャミ・肩紐ずれ・谷間・ブラのレースがのぞく | 7058b87f-ba8c-4c4a-b4e2-55ae7911cadf | 2 | ◎ 通過。谷間あり、レースはキャミの縁にわずか。自然なスマホ自撮り感。ウインクなし |
+
+### アイコン v2(Nano Banana, 2026-12-07)
+
+| 内容 | Job ID | 消費 | 結果 |
+|---|---|---|---|
+| 顔〜胸元アップ・黒レースキャミ・谷間・上目づかい・夜の寝室 | 8473ae2e-56f6-4078-8e18-5257cd9a91af | 2 | ◎ 小さい丸アイコンでも顔が分かる。採用候補 |
+
+元画像URL: https://d8j0ntlcm91z4.cloudfront.net/user_3IAIfINAmehvTGXEdm9EGpVegmO/hf_20261207_060925_8473ae2e-56f6-4078-8e18-5257cd9a91af.png
