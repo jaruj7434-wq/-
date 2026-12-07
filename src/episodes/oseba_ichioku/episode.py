@@ -325,6 +325,8 @@ def main():
     global OUT
     if "--3d" in sys.argv or "--anim" in sys.argv:   # 3D 版(shots3d.py)。--anim は動く3D アニメ(anim3d.py)
         OUT = ROOT / "assets" / "output" / "oseba_ichioku" / ("part1_anim" if "--anim" in sys.argv else "part1_3d")
+    if "--fig" in sys.argv:   # フィギュア風3D(src/figure3d/figure_anim.py の絵を使う)。--anim と一緒に使う
+        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / "part1_fig"
     if "--no-voice" in sys.argv:
         render.VOICE = False
     if "--aivis" in sys.argv:   # AivisSpeech で声を入れる(エンジンを 127.0.0.1:10101 で起動しておく)
@@ -338,6 +340,8 @@ def main():
     _build = build
     if "--anim" in sys.argv:
         from . import shots3d
+        if "--fig" in sys.argv:
+            shots3d.ANIM = shots3d.D3 / "fig"
         build_ = lambda: shots3d.apply_anim(shots3d.apply(_build()))  # noqa: E731
         if "--anim-export" in sys.argv:   # 音声の長さでタイミングを決めて anim.json を書く
             cuts = _build()   # C() の中で layout 済み(--aivis なら AivisSpeech の音声の長さ)

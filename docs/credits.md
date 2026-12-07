@@ -97,3 +97,8 @@ Motion capture data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu)
 
 - 使っているクリップ: `src/three_d/anim3d.py` の IDLE / TALK / TALK_ANGRY / BY_EXPR / BY_POSE / LIE。
 - リターゲットは `src/three_d/mocap3d.py`(焼き付け結果は `assets/output/three_d/mocap/*.npz` にキャッシュ)。
+
+## フィギュア風3Dの顔写真(Higgs Field、2026-12-07)
+- 正面の顔 8枚: Higgsfield Soul 2.0(約1クレジット)。口パク・まばたきの差分: Seedream 5.5(マコ3枚、約3クレジット)。
+- プロンプトと job_id は `prompts/oseba_ichioku/faces.md`。画像は `assets/source/faces_hf/oseba/`(git 管理外)。
+- 生成物の利用条件は Higgs Field の規約に従う。実在の人物を模したものではない(文章だけから作った架空の人物)。
