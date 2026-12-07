@@ -23,9 +23,10 @@ import sys
 import time
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mocap3d as M  # noqa: E402
 import mpfb_util as U  # noqa: E402
 import room3d  # noqa: E402
 import stage3d as S  # noqa: E402
@@ -179,36 +180,115 @@ def rot_local(rig, bone, deg, axis):
     bpy.context.view_layer.update()
 
 
+# ---- 体の動き: モーションキャプチャ(mocap3d.py) ---------------------------------------------------
+# 人ごとの「立っているときの癖」(待つ姿勢)。性格に合わせて選ぶ
+IDLE = {"Jin": "137_32-old-man-wait", "Reika": "137_23-graceful-lady-wait", "Kaito": "111_28-standing-still",
+        "Goto": "137_41-strong-man-wait", "Mako": "113_21-standing-still", "Sawada": "139_03-looking-around",
+        "Haruki": "140_07-idle", "Yuki": "77_02-standing"}
+TALK = ["18_08-conversation-explain-with-hand-gestures-2-subjec", "19_08-conversation-explain-with-hand-gestures-2-subjec",
+        "80_48-arguing"]
+TALK_ANGRY = ["18_11-quarrel-angry-hand-gestures-2-subjects-subject-a", "80_48-arguing"]
+BY_EXPR = {"fear": "79_73-scared", "sad": "79_71-sad"}
+BY_POSE = {"hand_chin": "74_12-thinker", "shrug": "113_16-shrug"}
+LIE = "140_08-get-up-from-ground-laying-on-back"
+CLIPS = {}     # (人, クリップ) -> 焼き付けたデータ
+IK_POSES = ("hands_up", "arms_cross", "point", "cards", "fist", "shout")
+
+
+def clip_for(name, spec, talking=False):
+    if spec.get("lie"):
+        return LIE
+    if talking:
+        lst = TALK_ANGRY if spec.get("expr") in ("angry", "shout") else TALK
+        return lst[sum(map(ord, name)) % len(lst)]
+    pose = spec.get("pose", "relaxed")
+    if pose in BY_POSE:
+        return BY_POSE[pose]
+    if spec.get("expr") in BY_EXPR and pose not in IK_POSES and not spec.get("booth"):
+        return BY_EXPR[spec["expr"]]
+    return IDLE[name]
+
+
+def need_clips(cuts):
+    """使うクリップを前もって全部焼き付ける(人×クリップ)。"""
+    pairs = set()
+    for c in cuts:
+        for sg in c["segments"]:
+            for n, sp in sg["shot"].get("people", {}).items():
+                pairs.add((n, clip_for(n, sp)))
+                pairs.add((n, clip_for(n, sp, talking=True)))
+    for n, cl in sorted(pairs):
+        if (n, cl) not in CLIPS:
+            CLIPS[(n, cl)] = M.bake(cl, S.H[n]["rig"], n)
+            ck = CLIPS[(n, cl)]
+            ck["mean"] = Vector(ck["loc"][:, :2].mean(axis=0).tolist() + [0.0])
+    print(f"MOCAP {len(pairs)} クリップ", flush=True)
+
+
+def body_sample(name, clip_name, t, lie=False):
+    ck = CLIPS[(name, clip_name)]
+    off = random.Random(sum(map(ord, name + clip_name))).uniform(0, max(0.0, ck["n"] / M.FPS - 4))
+    if lie:   # 寝ている人は、起き上がる前の最初の姿勢のまま(呼吸だけ)
+        return M.sample(ck, 0.05 + 0.02 * math.sin(t * 1.6), loop=False), ck
+    return M.sample(ck, t + off, loop=True), ck
+
+
 def pose_person(name, a, b, u, t, extra):
-    """a→b の指示を u で混ぜ、呼吸などの動きを足してポーズを付ける。extra: 視線・うなずきなど。"""
+    """a→b の指示を u で混ぜてポーズを付ける。体はモーションキャプチャ、腕は指示があれば IK で上書き。"""
     d = S.H[name]
     rig = d["rig"]
     seed = sum(map(ord, name))
     lie = b.get("lie", False)
-    # 立ち位置(寝ている/立っている の切り替えは混ぜない)
     pa, pb_ = a.get("pos", b["pos"]), b["pos"]
     ra, rb = a.get("rot", b.get("rot", 0)), b.get("rot", 0)
     if a.get("lie", False) != lie:
         pa, ra = pb_, rb
     x, y = lerp(pa[0], pb_[0], u), lerp(pa[1], pb_[1], u)
     rot = lerp(ra, rb, u)
-    rig.location = (x, y, 0.13 if lie else 0.0)
-    rig.rotation_euler = (math.radians(-90) if lie else 0.0, 0.0, math.radians(rot))
+    rig.location = (x, y, 0.0)
+    rig.rotation_euler = (0.0, 0.0, math.radians(rot))
     for o in d["objs"]:
         o.hide_render = False
     for bn in rig.pose.bones:
         bn.matrix_basis = Matrix.Identity(4)
+
+    # 体: 指示 a と b のクリップ、それぞれ「話している」クリップと混ぜてから、a→b を混ぜる
+    tw = extra.get("talk_w", 0.0)
+
+    def one(spec):
+        (q, loc), ck = body_sample(name, clip_for(name, spec), t, lie=spec.get("lie", False))
+        if tw > 0 and not spec.get("lie") and not spec.get("booth"):
+            (q2, loc2), ck2 = body_sample(name, clip_for(name, spec, talking=True), t)
+            q = [x.slerp(y, tw) for x, y in zip(q, q2)]
+            loc = loc.lerp(loc2 - ck2["mean"] + ck["mean"], tw)
+        return q, loc, ck
+
+    qb, lb, ckb = one(b)
+    if u < 1.0 and a is not b:
+        qa, la, _ = one(a)
+        qb = [x.slerp(y, u) for x, y in zip(qa, qb)]
+        lb = la.lerp(lb, u)
+    # 腰の水平の動きは、クリップの平均の位置からのずれだけ(その場から大きく離れない)
+    loc = lb.copy()
+    if not lie:
+        dxy = Vector((loc.x - ckb["mean"].x, loc.y - ckb["mean"].y))
+        lim = 0.03 if b.get("booth") else 0.22
+        if dxy.length > lim:
+            dxy = dxy.normalized() * lim
+        loc.x, loc.y = ckb["mean"].x + dxy.x, ckb["mean"].y + dxy.y
+    M.apply(rig, ckb, qb, loc, root_xy=1.0, loc0=ckb["mean"] if not lie else None)
     bpy.context.view_layer.update()
 
-    # 腕(IK の目標を混ぜる。片方にしかなければ IK の効きを混ぜる)
+    # 腕(指示のポーズ・ブースの手だけ IK で上書き。ないときは IK を切ってモーションキャプチャのまま)
     pose_a, pose_b = a.get("pose", "relaxed"), b.get("pose", "relaxed")
     lm = S._landmarks(rig)
+    inv = rig.matrix_world.inverted()
     for side in ("L", "R"):
         tgt, pole, c = d["ik"][side]
         s = 1 if side == "L" else -1
-        ta, tb = ik_target(rig, pose_a, side), ik_target(rig, pose_b, side)
+        ta = ik_target(rig, pose_a, side) if pose_a in IK_POSES else None
+        tb = ik_target(rig, pose_b, side) if pose_b in IK_POSES else None
         ha, hb = a.get("hand_" + side), b.get("hand_" + side)   # ブースの手(ワールド座標)
-        inv = rig.matrix_world.inverted()
         if ha is not None:
             ta = inv @ Vector(ha)
         if hb is not None:
@@ -216,75 +296,87 @@ def pose_person(name, a, b, u, t, extra):
         ia, ib = (0.0 if ta is None else 1.0), (0.0 if tb is None else 1.0)
         ta = ta if ta is not None else tb
         tb = tb if tb is not None else ta
-        g = extra.get("gest", {}).get(side)
-        if ta is None and g is not None and g[1] > 0.01:
-            # 話しながらの手ぶり(腕を下ろしているときだけ)
-            gx, gy, gz = g[0]
-            tgt.location = Vector((s * gx, gy, lm["hip"] + gz))
-            pole.location = (s * (lm["sx"] + 0.30), 0.55, lm["shoulder"] - 0.65)
-            c.influence = g[1]
-            continue
         if ta is None:
             c.influence = 0.0
             continue
         tp = ta.lerp(tb, u)
-        # 身ぶりの小さな揺れ(手を上げているときだけ)
-        tp = tp + Vector((noise(t, seed + 3 + s) * 0.012, noise(t, seed + 7 + s) * 0.01, noise(t, seed + 11 + s) * 0.015))
+        tp = tp + Vector((noise(t, seed + 3 + s) * 0.008, noise(t, seed + 7 + s) * 0.006, noise(t, seed + 11 + s) * 0.01))
         tgt.location = tp
         pole.location = (s * (lm["sx"] + 0.30), 0.55, lm["shoulder"] - 0.65)
         c.influence = lerp(ia, ib, smooth(u))
     bpy.context.view_layer.update()
-    for side in ("L", "R"):
-        # 下ろした腕(IK が効いていない分)。呼吸にあわせてほんの少し動く
-        S._lower_arm(rig, side, down=40.0 + noise(t, seed + 21 + (side == "L")) * 1.5)
     pbs = rig.pose.bones
-    # 指
-    ca, cb = curl_of(pose_a), curl_of(pose_b)
-    for bn in pbs:
-        if not bn.name.startswith("finger") or bn.name.startswith("finger1-1"):
-            continue
-        k = lerp(ca, cb, u)
-        if bn.name.startswith("finger2") and bn.name.endswith(".R"):
-            k = lerp(0 if pose_a == "point" else ca, 0 if pose_b == "point" else cb, u)
-        bn.rotation_mode = "XYZ"
-        bn.rotation_euler = (math.radians(k + noise(t, seed + 31) * 3), 0, 0)
-    bpy.context.view_layer.update()
+    # 指: IK のポーズのときだけ握りを付ける(ほかはモーションキャプチャの指)
+    if pose_a in IK_POSES or pose_b in IK_POSES:
+        ca, cb = curl_of(pose_a), curl_of(pose_b)
+        wa, wb = (1.0 if pose_a in IK_POSES else 0.0), (1.0 if pose_b in IK_POSES else 0.0)
+        w = lerp(wa, wb, u)
+        for bn in pbs:
+            if not bn.name.startswith("finger") or bn.name.startswith("finger1-1"):
+                continue
+            k = lerp(ca, cb, u)
+            if bn.name.startswith("finger2") and bn.name.endswith(".R"):
+                k = lerp(0 if pose_a == "point" else ca, 0 if pose_b == "point" else cb, u)
+            qf = Quaternion(Vector((1, 0, 0)), math.radians(k))
+            bn.rotation_mode = "QUATERNION"
+            bn.rotation_quaternion = bn.rotation_quaternion.slerp(qf, w)
+        bpy.context.view_layer.update()
+    fa, fb = a.get("booth_finger"), b.get("booth_finger")
+    if fa or fb:
+        fa, fb = fa or fb, fb or fa
+        tip = Vector(fa).lerp(Vector(fb), smooth(u))
+        press_finger(rig, d["ik"]["R"], tip)
 
-    # 体の芯: 呼吸・重心のゆれ・うつむき
-    breath = math.sin(2 * math.pi * t / (3.6 + (seed % 7) * 0.15) + seed)
-    sway = noise(t * 0.5, seed + 41)
-    if not lie:
-        rot_local(rig, "spine03", 0.9 * breath, "X")
-        rot_local(rig, "spine01", 1.4 * sway, "Y")
-        rot_local(rig, "spine01", 1.2 * noise(t * 0.4, seed + 43), "Z")
-    else:
-        rot_local(rig, "spine03", 0.5 * breath, "X")
     slump = lerp(1.0 if pose_a == "slump" else 0.0, 1.0 if pose_b == "slump" else 0.0, u)
     if slump:
-        rot_local(rig, "neck01", 28 * slump, "X")
-        rot_local(rig, "head", 18 * slump, "X")
-    # 頭: 指示の向き+視線の先+小さな揺れ+話すときのうなずき
+        rot_local(rig, "neck01", 20 * slump, "X")
+        rot_local(rig, "head", 14 * slump, "X")
+    # 頭: 指示の向き+視線の先+話すときのうなずき(揺れはモーションキャプチャにある)
     turn = lerp(a.get("head_turn", 0), b.get("head_turn", 0), u) + extra.get("look_yaw", 0.0)
-    tilt = lerp(a.get("head_tilt", 0), b.get("head_tilt", 0), u) + extra.get("look_pitch", 0.0)
-    tilt += extra.get("nod", 0.0)
-    amp = 0.4 if lie else 1.0
-    tilt += 1.6 * amp * noise(t, seed + 51)
-    turn += 2.2 * amp * noise(t * 0.8, seed + 53)
-    roll = 1.5 * amp * noise(t * 0.6, seed + 57) + extra.get("roll", 0.0)
-    rot_local(rig, "neck02", turn * 0.5, "Z")
-    rot_local(rig, "head", turn * 0.5, "Z")
-    rot_local(rig, "head", tilt, "X")
-    rot_local(rig, "head", roll, "Y")
-    # 目: 指示+視線の残り+小さな動き(サッカード)
+    tilt = lerp(a.get("head_tilt", 0), b.get("head_tilt", 0), u) + extra.get("look_pitch", 0.0) + extra.get("nod", 0.0) * 0.5
+    if not lie:
+        rot_local(rig, "neck02", turn * 0.5, "Z")
+        rot_local(rig, "head", turn * 0.5, "Z")
+        rot_local(rig, "head", tilt, "X")
     ey = {"down": (14, 0), "side_l": (0, 18), "side_r": (0, -18)}
     ea, eb = ey.get(a.get("eyes"), (0, 0)), ey.get(b.get("eyes"), (0, 0))
     ex = lerp(ea[0], eb[0], u) + extra.get("eye_pitch", 0.0)
     ez = lerp(ea[1], eb[1], u) + extra.get("eye_yaw", 0.0)
-    sac = random.Random(seed * 1000 + int(t * 1.7)).uniform(-1, 1)   # 0.6秒ごとに少し動く
+    sac = random.Random(seed * 1000 + int(t * 1.7)).uniform(-1, 1)
     ez += sac * 2.5
     for s in ("L", "R"):
         rot_local(rig, f"eye.{s}", ex, "X")
         rot_local(rig, f"eye.{s}", ez, "Z")
+
+
+def press_finger(rig, ik, tip_world):
+    """人差し指を伸ばしてほかの指を握り、手首を下に向けて、人差し指の先を tip_world に合わせる(IK の目標を何度か補正)。"""
+    pbs = rig.pose.bones
+    for bn in pbs:
+        if not bn.name.endswith(".R") or not bn.name.startswith("finger"):
+            continue
+        k = 3 if bn.name.startswith("finger2") else (12 if bn.name.startswith("finger1") else 85)
+        bn.rotation_mode = "QUATERNION"
+        bn.rotation_quaternion = Quaternion(Vector((1, 0, 0)), math.radians(k))
+    tgt, pole, c = ik
+    c.influence = 1.0
+    mw = rig.matrix_world
+    inv = mw.inverted()
+    want = inv @ tip_world
+    for _ in range(4):
+        bpy.context.view_layer.update()
+        # 手首: 人差し指が前下を向くように(手のひらは下)
+        wr = pbs["wrist.R"]
+        m = wr.matrix.copy()
+        cur = m.to_3x3().col[1].normalized()
+        dirw = Vector((0.12, -0.32, -0.94)).normalized()   # 人物のローカル: 前(-Y)と下(指先を真下に近く)
+        r = cur.rotation_difference(dirw).to_matrix().to_4x4()
+        head = m.to_translation()
+        wr.matrix = Matrix.Translation(head) @ r @ Matrix.Translation(-head) @ m
+        bpy.context.view_layer.update()
+        tipnow = pbs["finger2-3.R"].tail
+        tgt.location = tgt.location + (want - tipnow)
+    bpy.context.view_layer.update()
 
 
 GEST_POS = [   # 手ぶりの手の位置(人物のローカル: x=外側, y=前(-), z=腰からの高さ)
@@ -375,6 +467,11 @@ def same_cam(c1, c2):
     return json.dumps(c1, sort_keys=True) == json.dumps(c2, sort_keys=True)
 
 
+# ブースで、人差し指の先を置く位置(ワールド)。ボタンの上面は中心 z+0.02、押すと 1.2cm 沈む
+FINGER_TIP = {"hover_red": S.RED_BTN + Vector((0.0, -0.02, 0.085)), "press_red": S.RED_BTN + Vector((0.0, -0.01, 0.009)),
+              "hover_black": S.BLACK_BTN + Vector((0.0, -0.02, 0.085)), "press_black": S.BLACK_BTN + Vector((0.0, -0.01, 0.009))}
+
+
 def person_spec(p):
     p = dict(p)
     if p.get("booth"):
@@ -382,6 +479,9 @@ def person_spec(p):
         x = S.BOOTH_X
         p["hand_L"] = [x - 0.42, 0.20, 1.05]
         p["hand_R"] = list(hand) if hand is not None else [x + 0.24, 0.24, 1.05]
+        tip = FINGER_TIP.get(p["booth"])
+        if tip is not None:
+            p["booth_finger"] = list(tip)
     return p
 
 
@@ -407,6 +507,17 @@ def render_cut(cut, cam, cfg):
             S.set_board(cur["board"])
         S.set_trap(cur.get("trap", False))
         S.set_red_lit(cur.get("lit", False))
+        # 押されたボタンは沈む(指が押している間)
+        for nm, key in (("red_btn", "press_red"), ("black_btn", "press_black")):
+            def pressed(sh):
+                return any(pp.get("booth") == key for pp in sh.get("people", {}).values())
+            pc = 1.0 if pressed(cur) else 0.0
+            pp_ = (1.0 if pressed(prev) else 0.0) if prev else pc
+            depth = lerp(pp_, pc, u) * 0.012
+            btn = bpy.data.objects[nm]
+            if "z0" not in btn:
+                btn["z0"] = btn.location.z
+            btn.location.z = btn["z0"] - depth
         line = next((ln for ln in cut["lines"] if ln["start"] <= t < ln["end"] + 0.12), None)
         speaker = line["speaker"] if line else None
         people = cur.get("people", {})
@@ -454,9 +565,15 @@ def render_cut(cut, cam, cfg):
                 seed = sum(map(ord, name))
                 extra["nod"] = 2.2 * amp * (0.5 + 0.5 * math.sin(t * 5.3 + seed)) + 1.2 * noise(t * 1.7, seed + 61)
                 lift = max(0.0, noise(t * 0.9, seed + 67)) * 0.35
-                extra["gest"] = gesture(name, line, t, amp)
+
                 for s in ("left", "right"):
                     w[f"eyebrows-{s}-up"] = w.get(f"eyebrows-{s}-up", 0.0) + lift
+            # 話している間は、会話の身ぶりのクリップへなめらかに移る
+            tw = 0.0
+            for ln in cut["lines"]:
+                if ln["speaker"] == name:
+                    tw = max(tw, smooth((t - ln["start"] + 0.35) / 0.6) * (1 - smooth((t - ln["end"] - 0.1) / 0.8)))
+            extra["talk_w"] = tw
             bl = blink_amount(name, t)
             if bl:
                 for s in ("left", "right"):
@@ -484,8 +601,13 @@ def render_cut(cut, cam, cfg):
             cam.data.dof.aperture_fstop = fstop
         if who:
             hide_blockers(who, cam.location, target)
+        if cur["cam"].get("hide_head"):
+            S.hide_head(cur["cam"]["hide_head"])
         if "pov" in cur["cam"]:
             S.hide_head(cur["cam"]["pov"])
+            for o in S.H[cur["cam"]["pov"]]["objs"]:
+                if ".tag" in o.name or ".cord" in o.name:
+                    o.hide_render = True
         sc.render.filepath = out
         t0 = time.time()
         bpy.ops.render.render(write_still=True)
@@ -506,6 +628,7 @@ def main():
     S.build_cast(cfg["tex_dir"])
     for name in S.H:
         bake_face_keys(name)
+    need_clips(cuts)
     room3d.render_settings(cfg.get("samples", 4))
     sc = bpy.context.scene
     sc.render.use_persistent_data = True

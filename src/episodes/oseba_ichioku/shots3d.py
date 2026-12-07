@@ -142,8 +142,13 @@ def one(who, cam, pose="relaxed", expr="normal", extra=None, board=None, **kw):
     return shot(p, cam, board=board)
 
 
+# ボタンに手を伸ばす・押すところは、右肩の斜め上から手元を撮る(本人の目線だと腕で指が隠れる)
+BOOTH_SIDE = dict(loc=[BX + 0.62, 0.02, 1.50], target=[BX - 0.06, 0.42, 1.07], lens=36, fstop=4.0)
+
+
 def booth(hand="rest", lit=False, expr="tense"):
-    return shot({"Kaito": dict(pos=[BX, -0.12], rot=180, booth=hand, expr=expr)}, POV_BOOTH, lit=lit)
+    cam = BOOTH_SIDE if hand != "rest" else POV_BOOTH
+    return shot({"Kaito": dict(pos=[BX, 0.02], rot=180, booth=hand, expr=expr)}, cam, lit=lit)
 
 
 def define():
