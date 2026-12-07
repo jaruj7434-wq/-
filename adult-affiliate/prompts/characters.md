@@ -90,3 +90,9 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 - 学び: 「hands and knees(四つん這い)」はNGだが、「leaning forward」「hips pushed back」「kneeling upright, arching back」は通る。
 - 水着・ショーパンなど「布で隠れている」ことを明記すると通りやすい。
 - 参照画像のウインク・ジャケットが混入することがある → `not winking` `no jacket` を明記する。
+
+### キャミソール自撮り(Nano Banana, 2026-12-07)
+
+| 内容 | Job ID | 消費 | 結果 |
+|---|---|---|---|
+| 仰向け自撮り・ゆるいシャンパン色キャミ・肩紐ずれ・谷間・ブラのレースがのぞく | 7058b87f-ba8c-4c4a-b4e2-55ae7911cadf | 2 | ◎ 通過。谷間あり、レースはキャミの縁にわずか。自然なスマホ自撮り感。ウインクなし |
