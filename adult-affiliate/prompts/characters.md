@@ -113,3 +113,12 @@ Photorealistic close-up portrait for a social media profile icon. A stunningly b
 | ヘッダー 21:9 4K(Nano Banana) | dc38c904-b236-4e8f-bb5b-fbdb19e6616b | 4 | 6336×2688 → 3:1 に切り抜き(上から60px)。ゆあ右寄り・黒レースキャミ・ベッドに寝そべり。`assets/output/yua_header_3x1.png`(X用 `yua_header_1500x500.jpg`) |
 
 - メモ: Nano Banana Pro を指定しても、実際は nano_banana_2 で生成されることが多い。
+
+### ヘッダー A/B(4K, 2026-12-07)— アイコンと差別化
+
+| 案 | Job ID | 消費 | 内容 |
+|---|---|---|---|
+| A 朝・白×ピンク | 03d72294-ba5e-41ac-8776-e9552baede3f | 4 | 白い寝室、ベッドに座る、淡ピンクのレースブラレット+白シャツ羽織り、明るい笑顔。3:1は上端から切り抜き |
+| B 夕暮れ・赤 | 8038c9de-8e1f-4670-95dd-0665e5a64b7c | 4 | ホテルのスイート窓際、深紅サテンのスリップドレス、振り返り笑顔、夕焼けの街。3:1は上から150px |
+
+ファイル: `assets/output/yua_header{A,B}_3x1.png`(X用 `yua_header{A,B}_1500x500.jpg`)
