@@ -165,7 +165,7 @@
   function drawTouchFx() {   // 自動操作の指(撮影用)
     for (const f of touchFx) {
       if (f.kind === 'tap') { const u = f.t / 0.35; ring(f.x, f.y, 10 + u * 26, (1 - u) * 0.8, '#7fe3ff', 3); continue; }
-      const u = Math.min(1, f.t / 0.35), a = f.t < 0.6 ? 1 : (0.9 - f.t) / 0.3;
+      const u = Math.min(1, f.t / 0.3), a = f.t < 0.4 ? 1 : (0.6 - f.t) / 0.2;
       const dx = f.dir === 'left' ? -1 : f.dir === 'right' ? 1 : 0, dy = f.dir === 'up' ? -1 : f.dir === 'down' ? 1 : 0;
       const x0 = f.x - dx * 60, y0 = f.y - dy * 60, x1 = x0 + dx * 120 * u, y1 = y0 + dy * 120 * u;
       ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 6; ctx.lineCap = 'round';

@@ -23,7 +23,7 @@
     stateT += rdt;
     const t = performance.now() / 1000;
     if (auto) autoplay(rdt);
-    for (const f of touchFx) f.t += rdt; touchFx = touchFx.filter(f => f.t < (f.kind === 'swipe' ? 0.9 : 0.35));
+    for (const f of touchFx) f.t += rdt; touchFx = touchFx.filter(f => f.t < (f.kind === 'swipe' ? 0.6 : 0.35));
     if (popup) { popup.t += rdt; if (popup.t > 0.9) popup = null; }
     if (banner) { banner.t += rdt; if (banner.t > 1.8) banner = null; }
     if (sub) { sub.t += rdt; if (sub.t > sub.dur) sub = null; }
