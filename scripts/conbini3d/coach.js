@@ -23,7 +23,7 @@ export function stats() {
     ['スクワット', `${cnt('weave')} 回`], ['全力ダッシュ', `${sec('dash') + sec('sprint')} 秒`], ['インターバル走', `${sec('interval')} 秒`],
     ['ジャンプ', `${cnt('hurdle')} 回`], ['もも上げ', `${sec('highknee') + sec('stairs')} 秒`], ['逃げ切った距離', `${DIST} m`],
     ['パンチ連打', `${sec('punch')} 秒`], ['その場ランニング', `${sec('jog')} 秒`], ['カーフレイズ', `${sec('calf')} 秒`],
-    ['空気椅子', `${sec('airchair')} 秒`], ['ワンツー＋ハイキック', `${cnt('combo')} セット`], ['またぎ越え', `${cnt('star')} 回`],
+    ['空気椅子', `${sec('airchair')} 秒`], ['ワンツー＋ハイキック', `${cnt('combo')} セット`], ['ランニング', `${sec('star')} 秒`],
     ['スクワットジャンプ', `${cnt('gap')} 回`], ['サイドキック', `${sec('sidekick')} 秒`], ['前屈ストレッチ', `${cnt('cooldown')} 回`],
   ];
 }
@@ -141,8 +141,7 @@ export function poseFor(type, s, t, sideDir = () => 1) {
     case 'airchair': return { ...POSE.wallsit, shift: 0.004 * Math.sin(t * 25) };
     case 'combo': { if (t < s.t0r) return POSE.guard; const p = (t - s.t0r) % s.period, k = Math.floor((t - s.t0r) / s.period), K = k % 2 ? mirror(POSE.hkick) : POSE.hkick;
       return keys(p, [[0.05, POSE.guard], [0.25, POSE.punchA], [0.45, POSE.guard], [0.7, POSE.punchB], [0.92, POSE.guard], [1.15, POSE.kickPrep], [1.38, K], [1.6, POSE.kickPrep], [1.85, POSE.guard]]); }
-    case 'star': { const e = nearEv(s, t), d = t - e, i = s.ev.indexOf(e), A = i % 2 ? (q) => mirror(q) : (q) => q; const st = { ...POSE.fStand, an: [40, 40], af: [40, 40] };
-      return { ...keys(d, [[-0.8, st], [-0.35, A(POSE.overUp)], [0, A(POSE.overOut)], [0.4, st]]), vArrow: d > -0.6 && d < 0 ? 1 : 0 }; }
+    case 'star': return cyc(t, 1.4, POSE.jogA, mirror(POSE.jogA));
     case 'gap': { const d = t - nearEv(s, t); if (Math.abs(d) > 1.2) return cyc(t, 1.4, POSE.jogA, mirror(POSE.jogA));
       return { ...keys(d, [[-1.0, POSE.stand], [-0.4, POSE.sjDown], [-0.1, POSE.sjump], [0.25, POSE.sjump], [0.5, POSE.sjDown], [1.0, POSE.stand]]), vArrow: d > -0.5 && d < 0.1 ? 1 : 0 }; }
     case 'sidekick': { const p = frac(t * 0.8), A = Math.floor(t * 0.8) % 2 ? POSE.skick : mirror(POSE.skick); return keys(p, [[0, POSE.fStand], [0.35, A], [0.6, A], [0.9, POSE.fStand]]); }

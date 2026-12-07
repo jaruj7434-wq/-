@@ -80,11 +80,11 @@ export const LABEL = {
   hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'], sprint: ['全力ダッシュ', '腕を大きく、最速で振る'],
   punch: ['パンチ連打', '左右交互に、まっすぐ速く'], jog: ['その場ランニング', '腕を振って、その場で走る'], calf: ['カーフレイズ', 'つま先立ちで、キープ'],
   airchair: ['空気椅子', '膝を90度に曲げて、動かない'], combo: ['ワンツー＋ハイキック', 'ジャブ、ストレート、ハイキック'], stairs: ['もも上げ', '階段を、膝を高く駆け上がる'],
-  star: ['またぎ越え', '膝を高く上げて、横から回す'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['サイドステップ', '走りながら、合図の方へ横に一歩'],
+  star: ['ランニング', '腕を振って、リズムよく走る'], gap: ['スクワットジャンプ', '深くしゃがんで、真上へ跳ぶ'], dodge: ['サイドステップ', '走りながら、合図の方へ横に一歩'],
   sidekick: ['サイドキック', '横へ、かかとで蹴り出す'], cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
 };
 const SIG = { march: 'marchA', skater: 'fStand', tuck: 'tuck', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', sprint: 'sprint', punch: 'punchA',
-  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'overUp', gap: 'sjump', dodge: 'fStand', sidekick: 'skick', cooldown: 'fold' };
+  jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'jogA', gap: 'sjump', dodge: 'fStand', sidekick: 'skick', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
 const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, sprint: RED, interval: GOLD, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
 const CHAPTER = { A: '深夜2時、コンビニ', A2: 'NIGHT MART', B: '夜の街', C: 'STAFF ONLY', D: '冷蔵室', G: '非常階段 ― 屋上', Z: '' };
@@ -163,7 +163,7 @@ cue(308.5, 320, 'もも上げ', '一段とばしで', 'seg', { remain: 335 });
 say(320, 323, '……カン、カン、カン');
 cue(323, 335, '上だ、急げ', '', 'seg', { remain: 335 });
 // --- 屋上 ---
-cue(335.2, 337.5, '屋上だ', '配管を、またいで進め', 'rv');
+cue(335.2, 337.5, '屋上だ', '腕を振って、走り抜けろ', 'rv');
 seg1('star').ev.forEach((e, i) => cue(e - 0.9, e + 0.3, 'またげ', i % 2 ? '左足で' : '右足で', 'ev'));
 cue(365, 367.5, 'ビルの隙間だ', '深くしゃがんで、跳べ', 'rv');
 seg1('gap').ev.forEach((e) => { cue(e - 1.4, e - 0.4, 'しゃがんで…', '', 'ev'); cue(e - 0.4, e + 0.4, '跳べ！', '', 'ev'); });
@@ -181,7 +181,7 @@ cue(466.5, 476, '朝日を見ながら、クールダウン', '前屈で、息�
 // 種目ごとのほめ言葉
 const PRAISE = ['いいぞ', 'その調子', 'よし', '完璧だ'];
 let pi = 0;
-for (const s of SEGS) if (['skater', 'tuck', 'weave', 'hurdle', 'star', 'gap', 'dodge'].includes(s.type)) cue(s.t1, s.t1 + 1.2, PRAISE[pi++ % PRAISE.length], '', 'praise');
+for (const s of SEGS) if (['skater', 'tuck', 'weave', 'hurdle', 'gap', 'dodge'].includes(s.type)) cue(s.t1, s.t1 + 1.2, PRAISE[pi++ % PRAISE.length], '', 'praise');
 const PRI = { alarm: 8, danger: 7, say: 6, rv: 5, tut: 5, praise: 4, ev: 3, side: 3, rep: 2, seg: 1 };
 function cueAt(t) {
   let best = null;

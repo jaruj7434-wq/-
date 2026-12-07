@@ -64,7 +64,7 @@ export function poseClerk(g, st, t) {
   // 胴・首・頭
   const lean = (run ? 0.3 : walk ? 0.06 : 0) + st.lean, twist = amp * 0.12 * Math.sin(ph);
   setJ(J.Spine, eul(lean * 0.35, twist * 0.5, 0)); setJ(J.Spine01, eul(lean * 0.35, twist * 0.3, 0)); setJ(J.Spine02, eul(lean * 0.3, 0, 0));
-  const hx = -0.15 * st.lean - (run ? 0.22 : 0) + (st.mode === 'peek' ? -0.25 : 0);
+  const hx = -0.15 * st.lean - (run ? 0.22 : 0) + (st.mode === 'peek' ? -0.25 : 0) - 1.25 * (st.faceUp || 0);   // faceUp：前かがみでも顔はこちら
   setJ(J.neck, eul(hx * 0.4, 0, st.headTilt * 0.4)); setJ(J.Head, eul(hx * 0.6, 0, st.headTilt * 0.6));
   setJ(J.Hips, eul(0, -twist * 0.6, 0));
   // 脚

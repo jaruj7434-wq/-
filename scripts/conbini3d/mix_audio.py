@@ -16,7 +16,7 @@ def load(name, af=None):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can', 'rain', 'splash', 'thunder']
+         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can', 'rain', 'splash', 'thunder', 'scream']
 S = {n: load(n) for n in NAMES}
 S['rain_in'] = load('rain', 'lowpass=f=700,lowpass=f=700')     # 店の中で聞こえる雨（こもった音）
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
@@ -113,7 +113,11 @@ place(cut('flicker', 3.6, 8.0), 25.05, -16)
 place(cut('flicker', 10, 13), 26.2, -16)
 place(cut('sting', 0, 6), 25.97, -4)
 place(cut('failhit', 0, 3), 25.98, -7)
-place(cut('growl', 0, 3), 26.05, -3)
+place(cut('growl', 0, 3), 26.05, 0)
+# 顔が目の前に迫る瞬間：ゾンビの絶叫（大音量）
+_sc = cut('scream', 7.75, 10.3); _sc = fade(_sc * (db(-8) / max(float(np.sqrt(np.mean(_sc ** 2))), 1e-6)), 0.005, 0.4)
+place(_sc, 26.3, 3)
+place(resample(cut('scream', 8.2, 9.6), 0.8), 26.32, -2, 0.0)   # 低く重ねて太く
 
 # ===================== 足音 =====================
 def run_steps(name, t0, t1, g, rate=1.0, start=0.0):

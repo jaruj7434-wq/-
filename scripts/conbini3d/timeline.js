@@ -25,7 +25,7 @@ export const SEGS = [
   { t0: 255,   t1: 285,   type: 'airchair',  set: 'D', label: '空気椅子', hold: [258.5, 282.5] },
   { t0: 285,   t1: 305,   type: 'combo',     set: 'D', label: 'ワンツー＋ハイキック', reps: 8, period: 2.0, t0r: 287 },
   { t0: 305,   t1: 335,   type: 'stairs',    set: 'G', label: 'もも上げ（階段）' },
-  { t0: 335,   t1: 365,   type: 'star',      set: 'G', label: 'またぎ越え', ev: ev(338, 363, 2.5) },
+  { t0: 335,   t1: 365,   type: 'star',      set: 'G', label: 'ランニング', ev: [] },      // 屋上をふつうに走る
   { t0: 365,   t1: 395,   type: 'gap',       set: 'G', label: 'スクワットジャンプ', ev: [369.5, 376.5, 383.5, 390.5] },
   { t0: 395,   t1: 425,   type: 'dodge',     set: 'G', label: 'サイドステップ', ev: ev(397.5, 422.5, 2.5) },
   { t0: 425,   t1: 450,   type: 'sidekick',  set: 'G', label: 'サイドキック', gauge: [428, 447.5] },
