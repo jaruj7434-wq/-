@@ -1060,25 +1060,29 @@ import * as THREE from 'three';
   // ---------- 更新 ----------
   function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
   let autoT = 0, warp = 0;
+  // 自動操作で指がどう動いたかを画面に出す(撮影・テスト用。自動操作のときだけ)
+  let touchFx = [];
+  const tfx = (kind, x, y, dir) => touchFx.push({ kind, x, y, dir, t: 0 });
   function autoplay(dt) {   // 撮影・テスト用の自動操作
     if (state !== 'run') return;
     const e = cur;
-    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
+    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); tfx('tap', W / 2, 400); } return; }
     const mashing = e.type === 'mash' || (e.type === 'plug' && e.go);
-    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
-    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(need(e));
-    if (e.type === 'throw') { const rg = throwRing(e); if (rg && rg.r <= THROW.R + 2) press(W / 2, 330); }
+    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); tfx('tap', W / 2, 400); } }
+    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) { const d = need(e); swipe(d); tfx('swipe', W / 2, 330, d); }
+    if (e.type === 'throw') { const rg = throwRing(e); if (rg && rg.r <= THROW.R + 2) { press(W / 2, 330); tfx('tap', W / 2, 330); } }
     if (e.type === 'cable' && e.go) {   // 線に沿って指を動かす
       if (!e.on) { const p = cablePt(0); press(p.x, p.y); }
       else { const p = cablePt(Math.min(1, e.prog + 0.03)); cableMove(p.x + 4, p.y - 3); }
     }
-    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') pick(auto === 'L' ? 'L' : 'R');
+    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') { const k = auto === 'L' ? 'L' : 'R', b = CHOICE_BTN[k]; pick(k); tfx('tap', b.x + b.w / 2, b.y + b.h / 2); }
   }
 
   function update(rdt) {
     stateT += rdt;
     const t = performance.now() / 1000;
     if (auto) autoplay(rdt);
+    for (const f of touchFx) f.t += rdt; touchFx = touchFx.filter(f => f.t < (f.kind === 'swipe' ? 0.9 : 0.35));
     if (popup) { popup.t += rdt; if (popup.t > 0.9) popup = null; }
     if (banner) { banner.t += rdt; if (banner.t > 1.8) banner = null; }
     if (sub) { sub.t += rdt; if (sub.t > sub.dur) sub = null; }
@@ -1487,6 +1491,22 @@ import * as THREE from 'three';
     } else text(sub.text, W / 2, 206, 18, '#d9d4cc', { a, ls: 5 });
   }
   // 虹色のうず(目を見てしまったとき)
+  function drawTouchFx() {   // 自動操作の指(撮影用)
+    for (const f of touchFx) {
+      if (f.kind === 'tap') { const u = f.t / 0.35; ring(f.x, f.y, 10 + u * 26, (1 - u) * 0.8, '#7fe3ff', 3); continue; }
+      const u = Math.min(1, f.t / 0.35), a = f.t < 0.6 ? 1 : (0.9 - f.t) / 0.3;
+      const dx = f.dir === 'left' ? -1 : f.dir === 'right' ? 1 : 0, dy = f.dir === 'up' ? -1 : f.dir === 'down' ? 1 : 0;
+      const x0 = f.x - dx * 60, y0 = f.y - dy * 60, x1 = x0 + dx * 120 * u, y1 = y0 + dy * 120 * u;
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(127,227,255,0.9)'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 - dx * 16 - dy * 12, y1 - dy * 16 - dx * 12); ctx.lineTo(x1, y1); ctx.lineTo(x1 - dx * 16 + dy * 12, y1 - dy * 16 + dx * 12); ctx.stroke();
+      ctx.fillStyle = '#e9fbff'; ctx.beginPath(); ctx.arc(x1, y1, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      const lab = { up: '指を上へ ↑', down: '指を下へ ↓', left: '← 指を左へ', right: '指を右へ →' }[f.dir];
+      text(lab, W / 2, f.y + (dy ? 92 : 44), 16, '#7fe3ff', { a, w: 800, glow: 'rgba(0,0,0,0.9)' });
+    }
+  }
   function revBadge(x, y, r, a, t) {   // 「逆」マーク(操作が逆の間ずっと出る)
     if (a <= 0) return;
     const pul = 1 + Math.sin(t * 8) * 0.06;
@@ -1611,6 +1631,7 @@ import * as THREE from 'three';
     }
     if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
     if (state === 'run' || state === 'ending') drawSub();
+    if (auto && touchFx.length) drawTouchFx();
     if (state === 'run' && runTime > 0.5) text(LANG === 'ja' ? runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km' : runTime.toFixed(1) + 's   ' + Math.round(v * 3.6) + ' km/h', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
 
     if (state === 'dead') {

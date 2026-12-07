@@ -162,6 +162,22 @@
     } else text(sub.text, W / 2, 206, 18, '#d9d4cc', { a, ls: 5 });
   }
   // 虹色のうず(目を見てしまったとき)
+  function drawTouchFx() {   // 自動操作の指(撮影用)
+    for (const f of touchFx) {
+      if (f.kind === 'tap') { const u = f.t / 0.35; ring(f.x, f.y, 10 + u * 26, (1 - u) * 0.8, '#7fe3ff', 3); continue; }
+      const u = Math.min(1, f.t / 0.35), a = f.t < 0.6 ? 1 : (0.9 - f.t) / 0.3;
+      const dx = f.dir === 'left' ? -1 : f.dir === 'right' ? 1 : 0, dy = f.dir === 'up' ? -1 : f.dir === 'down' ? 1 : 0;
+      const x0 = f.x - dx * 60, y0 = f.y - dy * 60, x1 = x0 + dx * 120 * u, y1 = y0 + dy * 120 * u;
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#7fe3ff'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.shadowColor = 'rgba(127,227,255,0.9)'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1 - dx * 16 - dy * 12, y1 - dy * 16 - dx * 12); ctx.lineTo(x1, y1); ctx.lineTo(x1 - dx * 16 + dy * 12, y1 - dy * 16 + dx * 12); ctx.stroke();
+      ctx.fillStyle = '#e9fbff'; ctx.beginPath(); ctx.arc(x1, y1, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      const lab = { up: '指を上へ ↑', down: '指を下へ ↓', left: '← 指を左へ', right: '指を右へ →' }[f.dir];
+      text(lab, W / 2, f.y + (dy ? 92 : 44), 16, '#7fe3ff', { a, w: 800, glow: 'rgba(0,0,0,0.9)' });
+    }
+  }
   function revBadge(x, y, r, a, t) {   // 「逆」マーク(操作が逆の間ずっと出る)
     if (a <= 0) return;
     const pul = 1 + Math.sin(t * 8) * 0.06;
@@ -286,6 +302,7 @@
     }
     if (banner) { const a = Math.min(1, banner.t * 4, (1.8 - banner.t) * 3); heading(banner.text, a, 160, 22); }
     if (state === 'run' || state === 'ending') drawSub();
+    if (auto && touchFx.length) drawTouchFx();
     if (state === 'run' && runTime > 0.5) text(LANG === 'ja' ? runTime.toFixed(1) + '秒   時速 ' + Math.round(v * 3.6) + 'km' : runTime.toFixed(1) + 's   ' + Math.round(v * 3.6) + ' km/h', 18, 22, 11, C.ink, { w: 600, a: 0.6, align: 'left' });
 
     if (state === 'dead') {

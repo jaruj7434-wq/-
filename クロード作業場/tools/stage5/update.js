@@ -1,25 +1,29 @@
   // ---------- 更新 ----------
   function angLerp(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * k; }
   let autoT = 0, warp = 0;
+  // 自動操作で指がどう動いたかを画面に出す(撮影・テスト用。自動操作のときだけ)
+  let touchFx = [];
+  const tfx = (kind, x, y, dir) => touchFx.push({ kind, x, y, dir, t: 0 });
   function autoplay(dt) {   // 撮影・テスト用の自動操作
     if (state !== 'run') return;
     const e = cur;
-    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); } return; }
+    if (!e) { autoT += dt; if (autoT > 0.08) { autoT = 0; press(W / 2, 400); tfx('tap', W / 2, 400); } return; }
     const mashing = e.type === 'mash' || (e.type === 'plug' && e.go);
-    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); } }
-    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) swipe(need(e));
-    if (e.type === 'throw') { const rg = throwRing(e); if (rg && rg.r <= THROW.R + 2) press(W / 2, 330); }
+    if (mashing) { e.autoT = (e.autoT || 0) + dt; if (e.autoT > 0.08) { e.autoT = 0; press(W / 2, 400); tfx('tap', W / 2, 400); } }
+    if (OBST[e.type] && e.s - s < (e.zone[0] + e.zone[1]) / 2 + 0.2) { const d = need(e); swipe(d); tfx('swipe', W / 2, 330, d); }
+    if (e.type === 'throw') { const rg = throwRing(e); if (rg && rg.r <= THROW.R + 2) { press(W / 2, 330); tfx('tap', W / 2, 330); } }
     if (e.type === 'cable' && e.go) {   // 線に沿って指を動かす
       if (!e.on) { const p = cablePt(0); press(p.x, p.y); }
       else { const p = cablePt(Math.min(1, e.prog + 0.03)); cableMove(p.x + 4, p.y - 3); }
     }
-    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') pick(auto === 'L' ? 'L' : 'R');
+    if (e.type === 'choice' && e.t > 1.2 && !e.pick && auto !== 'nochoice') { const k = auto === 'L' ? 'L' : 'R', b = CHOICE_BTN[k]; pick(k); tfx('tap', b.x + b.w / 2, b.y + b.h / 2); }
   }
 
   function update(rdt) {
     stateT += rdt;
     const t = performance.now() / 1000;
     if (auto) autoplay(rdt);
+    for (const f of touchFx) f.t += rdt; touchFx = touchFx.filter(f => f.t < (f.kind === 'swipe' ? 0.9 : 0.35));
     if (popup) { popup.t += rdt; if (popup.t > 0.9) popup = null; }
     if (banner) { banner.t += rdt; if (banner.t > 1.8) banner = null; }
     if (sub) { sub.t += rdt; if (sub.t > sub.dur) sub = null; }
