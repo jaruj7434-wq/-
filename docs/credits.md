@@ -13,6 +13,7 @@
 ```
 音声: HTS Voice "Mei" (c) Nagoya Institute of Technology, licensed under CC BY 3.0
 音声合成: Open JTalk / pyopenjtalk-plus
+Motion capture data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), funded by NSF EIA-0196217
 ```
 
 ## 第1話「白い声」の声(Higgs Field / ElevenLabs v4、2026-11-30 生成、245本・約55クレジット)
@@ -87,3 +88,12 @@
 - 導入手順: `src/mpfb` を zip にして `blender --command extension install-file -r user_default -e mpfb.zip`。
   素材は `~/.config/blender/4.5/extensions/.user/user_default/mpfb/data/<skins|hair|clothes…>` にシンボリックリンク。
 - 服のうち `female_casualsuit01/02`・`male_casualsuit02/04` は MakeHuman のロゴ入りTシャツなので使わない。
+
+## 3D アニメーションのモーションキャプチャ(2026-12-07)
+
+| 素材 | ライセンス | 備考 |
+|---|---|---|
+| CMU Graphics Lab Motion Capture Database(mocap.cs.cmu.edu)。Hugging Face `codepawl/cmu-mocap-glb` の glb 版(標準的な人型骨格に移したもの、24fps)を使用 | CMU の利用条件(mocap.cs.cmu.edu/faqs.php): 無料で利用可。作品・製品に含めてよい。データそのものの再配布・再販は不可 | クレジットは任意だが、概要欄に「Motion capture data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), funded by NSF EIA-0196217」と入れる。データは `/home/user/tools/cmu_glb/`(git に入れない) |
+
+- 使っているクリップ: `src/three_d/anim3d.py` の IDLE / TALK / TALK_ANGRY / BY_EXPR / BY_POSE / LIE。
+- リターゲットは `src/three_d/mocap3d.py`(焼き付け結果は `assets/output/three_d/mocap/*.npz` にキャッシュ)。
