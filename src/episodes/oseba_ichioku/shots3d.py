@@ -127,9 +127,30 @@ SHOTS: dict[str, dict] = {}   # カット名 -> dict(stills=[(t, shot, 話者 or
 GENTLE = ((1.0, 960, 540), (1.05, 960, 540))
 
 
-def S(cut, *stills, cam=GENTLE, drop=()):
-    """stills: (t, shot dict, 口パクする人(英名) or None)。"""
-    SHOTS[cut] = dict(stills=list(stills), cam=cam, drop=list(drop))
+def S(cut, *stills, cam=GENTLE, drop=(), coverage=False):
+    """stills: (t, shot dict, 口パクする人(英名) or None)。
+    coverage=True: 3D アニメでは、話す人が変わるたびにその人の寄り(胸から上)へ切り替える(映画の切り返し)。"""
+    SHOTS[cut] = dict(stills=list(stills), cam=cam, drop=list(drop), coverage=coverage)
+
+
+def talk_close(who, side=0.28):
+    """会話の寄り: 胸から上(手ぶりが入る)。少し斜めから。"""
+    return close(who, dist=1.95, side=side, lens=50, fstop=2.8, dz=-0.12, aim_dz=-0.10)
+
+
+def coverage_segments(base_shot, lines):
+    """セリフの話し手ごとに、寄りのカメラのセグメントを作る(同じ人が続くときは切らない)。"""
+    segs = []
+    last = None
+    for i, ln in enumerate(lines):
+        who = ln["speaker"]
+        if who == last or who not in base_shot.get("people", {}):
+            continue
+        t = 0.0 if not segs else max(0.0, ln["start"] - 0.08)
+        side = 0.28 if len(segs) % 2 == 0 else -0.28
+        segs.append(dict(t=round(t, 3), shot=dict(base_shot, cam=talk_close(who, side))))
+        last = who
+    return segs or [dict(t=0.0, shot=base_shot)]
 
 
 def shot(people, cam, board=None, lit=False, trap=False):
@@ -205,17 +226,17 @@ def define():
 
     # A05 封筒の列
     S("a05_a", (0, shot(queue(LINE_ORDER0), W_LINE, B_DOTS), None))
-    S("a05_c", (0, shot(queue(LINE_ORDER0, {"Reika": dict(expr="stern")}), close("Reika"), B_DOTS), "Reika"))
+    S("a05_c", (0, shot(queue(LINE_ORDER0, {"Reika": dict(expr="stern")}), close("Reika"), B_DOTS), "Reika"), coverage=True)
     q = queue(LINE_ORDER0, {"Mako": dict(expr="down", eyes="down", head_tilt=10, rot=0)})
-    S("a05_d", (0, shot(q, close("Mako", dist=2.2, side=0.35, lens=70), B_DOTS), "Mako"))
+    S("a05_d", (0, shot(q, close("Mako", dist=2.2, side=0.35, lens=70), B_DOTS), "Mako"), coverage=True)
     S("a05_g", (0, shot(queue(LINE_ORDER), W_LINE, board_png("order", lines=["順番 = 並び順"])), None))
 
     # A06 レイカの約束
     S("a06_a", (0, one("Reika", medium("Reika"), "point", "stern", board=B_DOTS), "Reika"))
-    happy = {"Sawada": dict(pose="hands_up", expr="smile"), "Yuki": dict(pose="hands_up", expr="smile"),
+    happy = {"Sawada": dict(expr="smile"), "Yuki": dict(expr="smile"),
              "Jin": dict(expr="smile"), "Mako": dict(expr="sad"), "Haruki": dict(expr="smile"),
              "Goto": dict(pose="arms_cross", expr="stern")}
-    S("a06_c", (0, shot(group(happy), W_FRONT, B_DOTS), None))
+    S("a06_c", (0, shot(group(happy), W_FRONT, B_DOTS), None), coverage=True)
     S("a06_d", (0, one("Goto", close("Goto"), "arms_cross", "stern", board=B_DOTS), "Goto"))
     kclose = dict(rot=170)
     S("a06_e", (0, one("Kaito", close("Kaito"), "relaxed", "tense", board=B_DOTS, **kclose), "Kaito"))
@@ -415,8 +436,13 @@ def export_anim(cuts, res=(1280, 720), samples=4):
         if not spec:
             continue
         segs = [dict(t=t, shot=sh) for t, sh, _ in spec["stills"]]
+        lines = _speech(c)
+        dolly = [spec["cam"][0][0], spec["cam"][1][0]]
+        if spec.get("coverage"):
+            segs = coverage_segments(spec["stills"][0][1], lines)
+            dolly = [1.0, 1.03]
         out.append(dict(name=c.name, dur=round(c.dur, 3), out_dir=str(ANIM / c.name),
-                        segments=segs, lines=_speech(c), dolly=[spec["cam"][0][0], spec["cam"][1][0]]))
+                        segments=segs, lines=lines, dolly=dolly))
     cfg = dict(tex_dir=str(TEX), board0=board_png("dots", lines=["……"]), fps=ANIM_FPS, res=list(res),
                samples=samples, cuts=out)
     D3.mkdir(parents=True, exist_ok=True)

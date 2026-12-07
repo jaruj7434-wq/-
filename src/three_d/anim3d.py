@@ -301,14 +301,10 @@ def pose_person(name, a, b, u, t, extra):
         if hunch:
             rot_local(rig, "spine02", 4 * hunch, "X")
             rot_local(rig, "neck01", 6 * hunch, "X")
-        # 話すとき: 利き手(右)の前腕を、声の強さに合わせて軽く上げる。左手は少しだけ
-        if tw > 0 and not b.get("booth") and b.get("pose", "relaxed") not in IK_POSES:
-            amp = extra.get("speech_amp", 0.5)
-            g = tw * (0.55 + 0.45 * amp)
-            rot_local(rig, "upperarm01.R", -10 * g, "X")
-            rot_local(rig, "lowerarm01.R", -(38 + 10 * noise(t * 0.6, seed + 5)) * g, "X")
-            rot_local(rig, "wrist.R", -12 * g, "X")
-            rot_local(rig, "lowerarm01.L", -12 * g * (0.5 + 0.5 * noise(t * 0.4, seed + 9)), "X")
+        # 話すとき: 体を少しひねる・前に乗り出す(手ぶりは下の IK)
+        if tw > 0 and not b.get("booth"):
+            rot_local(rig, "spine03", 4 * tw * noise(t * 0.5, seed + 21), "Z")
+            rot_local(rig, "spine03", 2.5 * tw, "X")
     # 腕(指示のポーズ・ブースの手だけ IK で上書き。ないときは IK を切ってモーションキャプチャのまま)
     pose_a, pose_b = a.get("pose", "relaxed"), b.get("pose", "relaxed")
     lm = S._landmarks(rig)
@@ -326,6 +322,14 @@ def pose_person(name, a, b, u, t, extra):
         ia, ib = (0.0 if ta is None else 1.0), (0.0 if tb is None else 1.0)
         ta = ta if ta is not None else tb
         tb = tb if tb is not None else ta
+        g = extra.get("gest", {}).get(side) if not b.get("booth") else None
+        if ta is None and g is not None:
+            (gx, gy, gz), gw = g
+            pole.location = (s * (lm["sx"] + 0.30), 0.55, lm["shoulder"] - 0.65)
+            tgt.location = Vector((s * gx, gy, lm["hip"] + gz)) + \
+                Vector((noise(t, seed + 3 + s) * 0.01, 0, noise(t, seed + 11 + s) * 0.015))
+            c.influence = gw
+            continue
         if ta is None:
             c.influence = 0.0
             continue
@@ -413,8 +417,8 @@ def press_finger(rig, ik, tip_world):
     bpy.context.view_layer.update()
 
 
-GEST_POS = [   # 手ぶりの手の位置(人物のローカル: x=外側, y=前(-), z=腰からの高さ)
-    (0.16, -0.30, 0.22), (0.10, -0.34, 0.30), (0.20, -0.26, 0.16), (0.06, -0.32, 0.36), (0.22, -0.20, 0.10)]
+GEST_POS = [   # 手ぶりの手の位置(人物のローカル: x=外側, y=前(-), z=腰からの高さ)。胸の前あたり
+    (0.14, -0.28, 0.30), (0.10, -0.32, 0.36), (0.18, -0.26, 0.26), (0.08, -0.30, 0.40), (0.20, -0.24, 0.22)]
 
 
 def gesture(name, line, t, amp):
@@ -581,6 +585,10 @@ def render_cut(cut, cam, cfg):
                     lag = smooth((t - line["start"]) / 0.6)
                     extra["look_yaw"] = ang * 0.55 * lag
                     extra["eye_yaw"] = max(-20, min(20, ang * 0.4)) * lag
+                    # 聞き手はときどき小さくうなずく(相づち)
+                    sd = sum(map(ord, name))
+                    ph = (t + sd * 0.37) % 2.9
+                    extra["nod"] = 8.0 * math.sin(math.pi * min(1.0, ph / 0.5)) if ph < 0.5 and (int((t + sd * 0.37) / 2.9) + sd) % 3 == 0 else 0.0
             w = mix(expr_weights(a), expr_weights(b), ue)
             if talking:
                 lt = t
@@ -598,6 +606,7 @@ def render_cut(cut, cam, cfg):
                 # 言葉に合わせた小さなうなずき・眉の上下
                 seed = sum(map(ord, name))
                 extra["speech_amp"] = amp
+                extra["gest"] = gesture(name, line, t, amp)
                 extra["nod"] = 2.2 * amp * (0.5 + 0.5 * math.sin(t * 5.3 + seed)) + 1.2 * noise(t * 1.7, seed + 61)
                 lift = max(0.0, noise(t * 0.9, seed + 67)) * 0.35
 
