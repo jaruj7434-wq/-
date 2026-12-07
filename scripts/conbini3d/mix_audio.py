@@ -1,4 +1,4 @@
-# 効果音ミックス（コンビニ逃走 v5）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（コンビニ逃走 v7：雨の夜）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、効果音フォルダの SOURCES.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import json, subprocess, sys
@@ -12,14 +12,15 @@ SEGS = d['SEGS']; CUES = d['CUES']
 rng = np.random.default_rng(11)
 seg = lambda tp: next(s for s in SEGS if s['type'] == tp)
 
-def load(name):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
+def load(name, af=None):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can']
+         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can', 'rain', 'splash', 'thunder']
 S = {n: load(n) for n in NAMES}
+S['rain_in'] = load('rain', 'lowpass=f=700,lowpass=f=700')     # 店の中で聞こえる雨（こもった音）
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
-for n in ['drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
+for n in ['rain', 'rain_in', 'splash', 'drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -68,6 +69,14 @@ bed('store', [(0, OFF), (11.5, -36), (14.2, -21), (25.4, -21), (26.0, -27), (30.
 bed('street', [(0, -30), (11.5, -28), (14.5, -38), (15, OFF)], start=40)      # 冒頭：夜の外（説明の間）
 bed('store', [(209.6, OFF), (210.6, -19), (224.6, -20), (225.1, OFF)], start=10)
 bed('store', [(253, OFF), (253.4, -23), (254.6, -25), (255.1, OFF)], start=20)
+# 雨（v7）：外は強い雨、店の中ではこもって聞こえる。屋上で夜が明けると止む
+bed('rain', [(0, -24), (11.6, -22), (13.6, -24), (14.2, OFF)], start=20)
+bed('rain_in', [(13.4, OFF), (14.2, -33), (29.0, -32), (29.8, OFF)], start=40)
+bed('rain', [(29.0, OFF), (30.6, -17), (209.4, -17), (210.6, OFF)], start=60)
+bed('rain_in', [(209.8, OFF), (210.8, -34), (224.6, -35), (225.0, -42), (248.8, -42), (249.2, -34), (254.8, -34), (255.2, OFF)], start=10)
+bed('rain', [(305, OFF), (305.8, -19), (334, -18), (440, -18), (452, -30), (457, OFF)], start=120)
+# 遠雷
+for t, g in [(31.8, -9), (99.5, -12), (168.8, -10), (304.2, -14), (366.5, -12), (424.0, -11)]: place(fade(S['thunder'][int(1.0 * SR):int(13 * SR)], 0.3, 2.0), t, g)
 # 夜の街（ドアを抜けたら外の音へ。店に戻るまで）
 bed('street', [(29.6, OFF), (31, -20), (209.5, -21), (210.6, OFF)])
 # 倉庫（低いうなり）・冷蔵室（コンプレッサー）
@@ -113,6 +122,11 @@ def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
     x = x[:int((t1 - t0) * SR)]
     env = np.interp(np.arange(len(x)) / SR, [0, 0.3, t1 - t0 - 0.3, t1 - t0], [0, 1, 1, 0]).astype(np.float32)
     place(x * env[:, None], t0, g)
+    # 雨の日：外を走る足音には水しぶきを重ねる
+    if name == 'steps' and (t0 < 209 or 335 <= t0 < 448):
+        w = loop('splash', int((t1 - t0) * SR / rate) + SR, start=0.5)
+        if rate != 1.0: w = resample(w, rate)
+        w = w[:len(env)]; place(w * env[:len(w), None], t0, g - 3)
 run_steps('clerk', 13.4, 18.0, -17, 1.0)      # 店内を歩く（床の足音）
 run_steps('clerk', 19.9, 23.4, -17, 1.0)
 run_steps('steps', 29.4, 31.2, -12, 1.1)

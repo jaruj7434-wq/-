@@ -15,6 +15,8 @@ import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbMode
 import { loadClerkModel } from './clerk.js';
 import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
+import { WX, makeRain, VOL, VOL_UNIFORMS, VOL_GLSL, RAIN_LIGHTS } from './weather.js';
+import { BLDGS, groundB } from './player.js';
 
 const W = window.RW || 960, H = window.RH || 540;
 const DBG = new URLSearchParams(location.search).get('dbg') || '';
@@ -32,6 +34,10 @@ Object.assign(moon.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, 
 scene.add(moon); scene.add(moon.target);
 scene.fog = new THREE.Fog(0x000000, 10, 100);
 const pool = makeLightPool(scene);
+// v7：雨・体積光・街灯の影（近い街灯 2 つだけ影を落とす）
+const rain = makeRain(scene); window.RAIN = rain; window.SCENE = scene; window.DBGR = () => ({ renderer, camera }); window.THREE_REV = THREE.REVISION;
+const spots = [0, 1].map(() => { const s = new THREE.SpotLight(0xffffff, 0, 20, 1.25, 0.8, 2); s.castShadow = true; s.shadow.mapSize.set(1024, 1024);
+  Object.assign(s.shadow.camera, { near: 0.3, far: 32 }); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.03; scene.add(s, s.target); s.visible = false; return s; });
 
 // 一人称の手足は別のシーンに置き、ブラーの後に重ねる（体についているのでブレない）
 const fpScene = new THREE.Scene(), fpRoot = new THREE.Group(); fpScene.add(fpRoot);
@@ -58,9 +64,10 @@ class MotionBlurPass extends Pass {
   constructor() {
     super();
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uAmt: { value: 0.5 } },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uAmt: { value: 0.5 }, ...VOL_UNIFORMS },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: `uniform sampler2D tColor, tDepth; uniform mat4 uInvVP, uPrevVP; uniform float uAmt; varying vec2 vUv;
+        ${VOL_GLSL}
         void main(){
           float d = texture2D(tDepth, vUv).x;
           vec4 ndc = vec4(vUv * 2. - 1., d * 2. - 1., 1.);
@@ -69,7 +76,9 @@ class MotionBlurPass extends Pass {
           vec2 v = (vUv - puv) * uAmt; float L = length(v); if (L > 0.045) v *= 0.045 / L;
           vec3 c = vec3(0.); float n = 0.;
           for (int i = 0; i < 12; i++) { float k = float(i) / 11. - .5; c += texture2D(tColor, vUv + v * k).rgb; n += 1.; }
-          gl_FragColor = vec4(c / n, 1.);
+          c /= n;
+          if (uVD > 0.) c += volLight(wp.xyz, d > 0.99999);   // ⑥ 霧の中の光
+          gl_FragColor = vec4(c, 1.);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -97,17 +106,37 @@ composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, verte
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.6, 0.5, 0.85); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.5 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.5 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 }, uDrops: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed,uCA; uniform vec3 uTint; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed,uCA,uDrops; uniform vec3 uTint; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    // ⑧ レンズについた雨粒：粒の中は景色が逆さに小さく映る（屈折）
+    vec3 drops(vec2 uv, out float m){
+      m = 0.; vec2 off = vec2(0.);
+      vec2 a = vec2(16./9., 1.);
+      for (int k = 0; k < 2; k++) {
+        float sc = k == 0 ? 7. : 13.;
+        vec2 q = uv * a * sc + float(k) * 3.7; vec2 i = floor(q), f = fract(q) - .5;
+        float r0 = h(i + float(k)), life = fract(uTime * (0.05 + 0.08 * r0) + h(i * 1.3));
+        if (r0 > 0.42) continue;
+        vec2 c = vec2(h(i + 5.1), h(i + 9.7)) - .5; c *= .6; c.y -= life * life * .5 * step(.75, h(i + 2.2));   // ときどき下へ流れる
+        float R = (.08 + .12 * h(i + 4.4)) * (k == 0 ? 1. : .7);
+        vec2 d = (f - c) / R; float l = length(d * vec2(1., .85));
+        float fade = smoothstep(0., .08, life) * (1. - smoothstep(.75, 1., life));
+        float inside = smoothstep(1., .85, l) * fade;
+        off += -d * .022 * inside / sc; m = max(m, inside);
+      }
+      return vec3(off, 0.);
+    }
     void main(){
       vec2 cc = vUv - .5; float r2 = dot(cc, cc);
       vec2 uv = .5 + cc * (1. - 0.045 * r2 - 0.02);                       // レンズのたる型ゆがみ
+      float dm = 0.; if (uDrops > 0.) { vec3 o = drops(vUv, dm); uv += o.xy * uDrops; dm *= uDrops; }
       if(uRew>0.){ float band=step(0.97,fract(uv.y*3.0+uTime*1.7)); uv.x+=uRew*(0.003*sin(uv.y*80.+uTime*40.)+0.03*band*(h(vec2(uTime,uv.y))-.5)); }
       float ca = (0.0018 + 0.004 * uRew) * uCA * (0.3 + 3. * r2);           // 色ずれ（周辺ほど強い）
       vec2 dir = normalize(cc + 1e-5);
       vec3 c = vec3(texture2D(tDiffuse, uv + dir * ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir * ca).b);
+      c = mix(c, c * 1.08 + vec3(.01, .012, .016), dm * .6);   // 雨粒のふち・ハイライト
       float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat*(1.-0.35*uRew)); c=(c-.5)*uCon+.5; c*=uTint;
       c=mix(c,c*vec3(.85,.95,1.15)+vec3(.02,.03,.05),uCold);
       c*=1.-uVig*smoothstep(.25,.9,length(cc*vec2(1.25,1.)));
@@ -200,8 +229,41 @@ function atmosphere(t, cam) {
     const k = Math.floor(t * 15), r = frac(Math.sin(k * 91.7) * 4375.5), on = t > STORY.turn - 0.06 && t < STORY.turn + 0.08 ? 0.08 : t > STORY.turn + 0.08 && t < STORY.turn + 0.6 ? 1.15 : r < 0.18 ? 0.3 : r < 0.35 ? 0.6 : 1;
     const f = lerp(1, on, cam.inside ?? 1); pool.forEach((p) => { p.intensity *= f; }); hemi.intensity *= lerp(1, 0.35 + 0.65 * on, cam.inside ?? 1);
   }
+  weatherFrame(t, cam);
   // 一人称の手足を照らす：いちばん近い明かりの色
   if (L[0]) { fpKey.color.copy(L[0][0].col); fpKey.intensity = clamp(L[0][0].I / (1 + L[0][1] * 0.5), 0.2, 2.2); }
+}
+
+// ---------- v7：雨・霧の光・街灯の影 ----------
+const VOLD = { AB: 0.0036, C: 0.004, D: 0.003, G: 0.0006, Z: 0 };
+const STORE_BOX = [[-9.05, -0.5, -14.05], [9.05, 3.15, 0.03]];
+const MASKS = {};
+const maskOf = (set) => MASKS[set] ||= (() => { const pts = []; for (const a of STORE_BOX) for (const b of STORE_BOX) for (const c of STORE_BOX) pts.push(toWorld(set, a[0], b[1], c[2]));
+  return [[0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]))), [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])))]; })();
+const gGround = (cam) => { if (cam.seg && cam.seg.type === 'stairs') return null; const b = BLDGS.find((b) => cam.wz <= b.z0 && cam.wz >= b.z1); return b ? b.y : null; };
+function weatherFrame(t, cam) {
+  const g = GROUP[cam.set], inside = cam.inside ?? 0;
+  WX.time.value = t;
+  let amt = 0, ground = null;
+  if (g === 'AB') { amt = 1; ground = 'B'; } else if (cam.set === 'G') { amt = 1 - ss((t - 440) / 16); ground = gGround(cam); }
+  if (DBG.includes('norain')) amt = 0;
+  WX.rain.value = amt; WX.wet.value = g === 'AB' || g === 'G' ? 1 : 0;
+  tmpV.set(cam.wx, cam.wy, cam.wz);
+  const act = pool.filter((p) => p.intensity > 0).map((p) => [p, p.intensity / (1 + p.position.distanceToSquared(tmpV))]).sort((a, b) => b[1] - a[1]).slice(0, 6).map((x) => x[0]);
+  for (let i = 0; i < 6; i++) { const p = act[i];
+    if (p) { VOL.pos[i].copy(p.position); VOL.col[i].set(p.color.r, p.color.g, p.color.b).multiplyScalar(Math.min(p.intensity, 28)); RAIN_LIGHTS.pos[i].copy(p.position); RAIN_LIGHTS.col[i].copy(VOL.col[i]).multiplyScalar(0.1); }
+    else { VOL.col[i].set(0, 0, 0); RAIN_LIGHTS.col[i].set(0, 0, 0); } }
+  VOL.dens.value = DBG.includes('novol') ? 0 : (VOLD[g] ?? 0) * (g === 'AB' ? lerp(1, 0.12, inside) : 1);
+  VOL.cam.value.copy(tmpV);
+  rain.update(cam, amt, ground, g === 'AB' ? [maskOf('A'), maskOf('A2')] : [], g === 'G' ? [0.05, 0.055, 0.07] : [0.035, 0.04, 0.05], 2 * Math.tan((cam.fov * PI) / 360) / H);
+  // 街灯の影：高い位置の明かり（街灯）のうち近い 2 つをスポットライトに置きかえる
+  spots.forEach((s) => { s.visible = false; });
+  if (g === 'AB' && inside < 0.95 && !DBG.includes('noshadow')) {
+    const c = pool.filter((p) => p.intensity > 0 && p.position.y - groundB(p.position.z) > 4).sort((a, b) => a.position.distanceToSquared(tmpV) - b.position.distanceToSquared(tmpV)).slice(0, 2);
+    c.forEach((p, i) => { const s = spots[i]; s.visible = true; s.position.copy(p.position); s.target.position.set(lerp(p.position.x, 1000, 0.35), p.position.y - 6, p.position.z); s.target.updateMatrixWorld();
+      s.color.copy(p.color); s.intensity = p.intensity * 0.95; s.distance = p.distance * 1.4; p.intensity *= 0.22; });
+    if (c.length) renderer.shadowMap.autoUpdate = true;
+  }
 }
 
 // ---------- 一人称の手足 ----------
@@ -270,13 +332,14 @@ function renderAt(t, withHud = true) {
   mblur.mat.uniforms.uPrevVP.value.multiplyMatrices(prevCam.projectionMatrix, prevCam.matrixWorldInverse);
   firstPerson(tv, cam);
   grade.uniforms.uTime.value = t; grade.uniforms.uRew.value = rewinding ? 1 : 0; grade.uniforms.uCold.value = cam.cold;
+  grade.uniforms.uDrops.value = DBG.includes('nodrops') ? 0 : WX.rain.value * (GROUP[cam.set] === 'AB' ? 1 - (cam.inside ?? 0) : cam.set === 'G' ? 1 : 0) * 0.85;
   const s = segAt(t);
   const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 493.6) / 1.4));
   grade.uniforms.uBlack.value = clamp(fade); 
   grade.uniforms.uRed.value = s.type === 'punch' && t > 190.3 && t < 207.5 ? 0.55 : (DBG.includes('nored') ? 0 : 0.45) * ss((t - STORY.turn) / 0.15) * (1 - ss((t - STORY.chase) / 1.5)) * (t < 31 ? 1 : 0);
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
-  if (withHud) drawUI(ctx, t, cam, W, H);
+  if (withHud && !DBG.includes('nohud')) drawUI(ctx, t, cam, W, H);
 }
 
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', 0.9); };
