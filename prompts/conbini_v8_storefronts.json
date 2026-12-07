@@ -1,0 +1,17 @@
+{
+  "common": "Photorealistic straight-on frontal photo of a single ground-floor shop in a Tokyo side street at night during rain, shot perpendicular to the facade like an architectural elevation, flat orthographic look, no perspective convergence. The shop facade fills the entire frame edge to edge: illuminated signboard band across the top quarter, shop entrance and windows below, wet tiled sidewalk strip at the very bottom. No sky, no road, no people, no cars. Realistic wear, rain-wet surfaces, warm practical lights, cinematic, 35mm photo.",
+  "shops": [
+    "a yakiniku barbecue restaurant with a red and black signboard reading 焼肉, red paper lanterns, smoky warm interior visible through glass, menu boards",
+    "a small ramen shop with a yellow signboard reading ラーメン, dark blue noren curtain over a sliding door, steam on the window, ticket vending machine",
+    "an izakaya with wooden lattice front, rows of red chochin lanterns, white signboard reading 居酒屋, handwritten menu boards",
+    "a small 24-hour mini mart (fictional brand, green and white stripes, sign reading 24H MART), bright white interior with shelves, magazine rack by the window",
+    "a drugstore with a bright yellow signboard reading ドラッグ, stacked discount products and price tags outside, very bright interior",
+    "a karaoke venue with purple and pink neon signboard reading カラオケ, glossy black tiles, glowing posters",
+    "a beef bowl chain restaurant with an orange signboard reading 牛丼, counter seats visible through the glass, bright interior",
+    "a closed shop with a lowered metal roller shutter covered in faded stickers and graffiti, two lit drink vending machines beside it, a small dim sign",
+    "a retro kissaten coffee shop with a brown signboard reading 喫茶, warm amber light, plastic food samples in a window display",
+    "a sushi restaurant with a white noren reading 寿司, clean wooden front, soft warm light, small plants",
+    "a game center arcade with a flashy blue and red signboard reading GAME, crane game machines glowing behind the glass",
+    "a real estate agency office with listing sheets taped all over the windows, a white and blue signboard reading 不動産, fluorescent interior light"
+  ]
+}

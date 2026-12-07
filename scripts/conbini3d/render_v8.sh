@@ -1,0 +1,37 @@
+#!/bin/bash
+# コンビニ逃走 v8（雨の夜・リアル化）：8:15 横型。
+# 20秒ごとのチャンクを複数のワーカーで並行して書き出す（mkdir でロック、途中から再開できる）→ 連結 → 効果音ミックス → 仕上げ
+#   使い方: ./render_v8.sh [ワーカー数=3]      /  ./render_v8.sh mux （映像ができたあと音だけ付け直す）
+set -e
+cd "$(dirname "$0")"
+DUR=495
+OUT=/home/user/-/assets/output/conbini_escape_v8_1080p.mp4
+DIR="$OUT.chunks"; mkdir -p "$DIR"
+CH=(); for ((a=0; a<DUR; a+=20)); do CH+=($a); done
+worker() {
+  for a in "$@"; do
+    local b=$((a+20)); [ $b -gt $DUR ] && b=$DUR
+    local f="$DIR/n$(printf %04d $a).mp4"
+    [ -s "$f" ] && continue
+    mkdir "$f.lock" 2>/dev/null || continue
+    echo "[w$W] render $a-$b $(date +%T)"; node render.mjs video "$f.tmp.mp4" $a $b 30 1920 1080 3 && mv "$f.tmp.mp4" "$f"; rmdir "$f.lock"
+  done
+}
+if [ "$1" != "mux" ]; then
+  rmdir "$DIR"/*.lock 2>/dev/null || true
+  NW=${1:-3}; pids=()
+  for ((W=0; W<NW; W++)); do
+    if (( W % 2 )); then ORDER=($(printf '%s\n' "${CH[@]}" | tac)); else ORDER=("${CH[@]}"); fi
+    W=$W worker "${ORDER[@]}" & pids+=($!)
+  done
+  wait "${pids[@]}"
+  for a in "${CH[@]}"; do [ -s "$DIR/n$(printf %04d $a).mp4" ] || { echo "missing chunk $a"; exit 1; }; done
+fi
+printf "file '%s'\n" $(for a in "${CH[@]}"; do echo "$DIR/n$(printf %04d $a).mp4"; done) > "$DIR/list.txt"
+ffmpeg -y -loglevel error -f concat -safe 0 -i "$DIR/list.txt" -c copy "$DIR/video.mp4"
+echo "VIDEO DONE $(date +%T)"
+S=/tmp/claude-0/-home-user--/e416eacb-7d20-5a07-abe4-0df791872272/scratchpad/conbini_sfx8; mkdir -p $S
+node dump_timeline.mjs $S/tl.json 2>/dev/null
+python3 mix_audio.py $S/tl.json /home/user/-/assets/source/sfx_conbini_v8 $S/sfx.wav
+ffmpeg -y -loglevel error -i "$DIR/video.mp4" -i $S/sfx.wav -map 0:v -map 1:a -c:v copy -af "loudnorm=I=-14:TP=-1.5:LRA=14" -c:a aac -b:a 192k -ar 48000 -shortest "$OUT"
+echo "ALL DONE $(date +%T)"

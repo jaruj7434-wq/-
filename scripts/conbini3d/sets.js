@@ -12,8 +12,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------------- 写真テクスチャ ----------------
 const PHOTOS = ['asphalt_diff', 'asphalt_nor', 'asphalt_rough', 'concfloor_diff', 'concfloor_nor', 'plaster_diff', 'plaster_nor', 'rust_diff', 'rust_nor', 'concwall_diff', 'concwall_nor', 'tiles_diff', 'tiles_nor', 'corr_diff', 'plate_diff', 'plate_nor'];
+// v8：大通りの店先（Higgsfield で生成した夜の店の正面写真）と、店先からこぼれる光の色
+const SHOP_N = 12, SHOP_COL = [0xff6a40, 0xffc070, 0xff8a50, 0xe8fff0, 0xfff0b0, 0xff60d0, 0xffa050, 0xffd8a0, 0xffb060, 0xffd8a8, 0xff7ab0, 0xe8f0ff];
+const SIDE_SIGNS = [['スナック', '#2a0a2a', '#ff7ae0'], ['歯科', '#f4f4f0', '#1a5ab0'], ['英会話', '#1a3a8a', '#fff'], ['麻雀', '#0a3a1a', '#8aff9a'], ['整体', '#f8f0e0', '#a02020'], ['バー', '#0a0a0a', '#ffb040'], ['塾', '#fff6d0', '#1a1a1a'], ['質屋', '#3a0a0a', '#ffd070'], ['ネイル', '#ffe0f0', '#c02a6a'], ['ホテル', '#101830', '#7ac8ff']];
 export async function loadPhotos() {
   const L = new THREE.TextureLoader(), P = {};
+  await Promise.all([...Array(SHOP_N).keys()].map(async (i) => { const t = await L.loadAsync(`./assets/shops/shop${i}.jpg`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; P[`shop${i}`] = t; }));
   await Promise.all(PHOTOS.map(async (n) => { const t = await L.loadAsync(`./assets/tex/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = n.endsWith('diff') ? THREE.SRGBColorSpace : THREE.NoColorSpace; P[n] = t; }));
   return P;
 }
@@ -502,14 +506,26 @@ export function buildWorld(scene, photos) {
     // ---- 大通り：店の並ぶビル・高い街灯（ナトリウム灯）・点滅信号 ----
     {
       const MR = rng(555), fm = [0, 1, 2, 3, 4, 5].map((k) => { const f = facade2(700 + k, k); return STD({ ...f, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.8 }); });
+      const shopOrder = [0, 3, 1, 5, 2, 6, 4, 8, 7, 10, 9, 11]; let shopK = 0;
       for (const s of [-1, 1]) {
         let z = ZM[0] + 4;
         while (z > ZM[1] - 8) {
-          const w = MR.r(9, 15), h = MR.r(10, 22), d = 12, zc = z - w / 2, x = s * (10.2 + d / 2);
-          const m = weathering(fm[Math.floor(MR() * 6)].clone(), { grime: 0.45, streak: 0.6, band: 0.5, crack: 0.15, wet: 0.5, ground: 0 }); for (const k of ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap']) if (m[k]) { m[k] = m[k].clone(); m[k].needsUpdate = true; m[k].repeat.set(w / 12, h / 24); m[k].offset.set(0, 0); }
+          const w = MR.r(8.7, 9.8), h = MR.r(10, 24), d = 12, zc = z - w / 2, x = s * (10.2 + d / 2);
+          const m = weathering(fm[Math.floor(MR() * 6)].clone(), { grime: 0.45, streak: 0.6, band: 0.5, crack: 0.15, wet: 0.5, ground: 0 }); for (const k of ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap']) if (m[k]) { m[k] = m[k].clone(); m[k].needsUpdate = true; m[k].repeat.set(w / 12, h / 24); m[k].offset.set(MR(), MR()); }
+          m.color = new THREE.Color().setHSL(MR.r(0.02, 0.6), MR.r(0.03, 0.18), MR.r(0.55, 0.95));   // ビルごとに外壁の色を変える
           add(B, box(d, h, w - 0.3, m, [x, h / 2, zc]));
-          const sf = shopfront(MR() * 1e4 | 0), sm = signMesh(w - 0.6, 4.0, sf.map); sm.material.emissive = new THREE.Color(0xffffff); sm.material.emissiveMap = sf.emissiveMap; sm.material.emissiveIntensity = 1.2; sm.position.set(s * 10.18, 2.0, zc); sm.rotation.y = -s * PI / 2; B.add(sm);
-          if (MR() < 0.5) lamp('B', s * 9.2, 2.2, zc, 0xffe0b0, 6, 9);
+          // 1階：店の正面写真（12 種類を順に・隣と重ならない）
+          const si = shopOrder[shopK++ % SHOP_N], pw = w - 0.4, ph = pw / 1.787;
+          const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), STD({ map: P[`shop${si}`], emissive: 0xffffff, emissiveMap: P[`shop${si}`], emissiveIntensity: 0.95, roughness: 0.55 }));
+          sm.position.set(s * 10.17, ph / 2 - 0.02, zc); sm.rotation.y = -s * PI / 2; B.add(sm);
+          lamp('B', s * 8.6, 1.8, zc, SHOP_COL[si], 9, 10);    // 店先からこぼれる光
+          // 2階より上：袖看板（縦・光る）
+          if (MR() < 0.75 && h > 9) { const [t, bg, fg] = SIDE_SIGNS[Math.floor(MR() * SIDE_SIGNS.length)], ch = [...t];
+            const sg = signMesh(0.7, 0.62 * ch.length + 0.3, signTex(ch, { w: 128, h: 112 * ch.length + 54, bg, fg, size: 84, font: '"Noto Sans CJK JP", sans-serif', weight: 900 }), 1.4);
+            const sz = zc + (s > 0 ? -1 : 1) * (w / 2 - 0.8), sy = ph + 1.2 + (0.62 * ch.length + 0.3) / 2;
+            sg.position.set(s * 9.75, sy, sz); sg.rotation.y = -s * PI / 2 + PI / 2; B.add(sg);
+            const sg2 = sg.clone(); sg2.rotation.y += PI; sg2.position.x -= s * 0.02; B.add(sg2);
+            add(B, box(0.1, 0.62 * ch.length + 0.5, 0.1, darkMetal, [s * 10.1, sy, sz])); }
           z -= w;
         }
         for (let zz = ZM[0] - 4; zz > ZM[1]; zz -= 22) {
@@ -517,7 +533,8 @@ export function buildWorld(scene, photos) {
           add(B, box(0.7, 0.12, 0.3, emis(0xffb060, 5), [s * 5.4, 9.3, zz]));
           const cone = lightCone(9.2, 3.4, 0xffb870, 0.045); cone.position.set(s * 5.4, 4.65, zz); B.add(cone);
           lamp('B', s * 5.4, 9.0, zz, 0xffb468, 55, 26);
-          add(B, box(0.06, 0.9, 30, STD({ color: 0xe0e0d8, roughness: 0.5, metalness: 0.4 }), [s * 7.15, 0.6, zz - 11]));      // ガードレール
+          { const gm = STD({ color: 0xd8dad4, roughness: 0.35, metalness: 0.6 }); add(B, box(0.05, 0.32, 20, gm, [s * 7.15, 0.68, zz - 11]));      // ガードレール（帯板＋支柱）
+            for (let k = 0; k < 11; k++) add(B, cyl(0.045, 0.045, 0.8, gm, [s * 7.22, 0.4, zz - 1 - k * 2], 8)); }
         }
       }
       // 点滅信号
@@ -532,9 +549,9 @@ export function buildWorld(scene, photos) {
     // ---- 障害物 ----
     const coneM = STD({ color: 0xff5a14, roughness: 0.5, emissive: 0x401000 }), stripeW = STD({ color: 0xf0f0f0, roughness: 0.5 });
     const cone = (x, z) => { const y = gB(z); add(B, cyl(0.03, 0.18, 0.7, coneM, [x, y + 0.35, z])); add(B, cyl(0.1, 0.12, 0.1, stripeW, [x, y + 0.42, z])); add(B, box(0.42, 0.04, 0.42, black, [x, y + 0.02, z])); };
-    const bagM = [STD({ color: 0x2a2c30, roughness: 0.25 }), STD({ color: 0xd8dce0, roughness: 0.25, transparent: true, opacity: 0.92 })];
+    const bagM = [STD({ color: 0xe8ecf0, roughness: 0.22, emissive: 0x1a1c20 }), STD({ color: 0xd8dce0, roughness: 0.25, transparent: true, opacity: 0.92, emissive: 0x1a1c20 })];
     const bag = (x, z, n = 3) => { const y = gB(z); const R2 = rng(Math.floor(-z)); for (let i = 0; i < n; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(R2.r(0.26, 0.38), 12, 9), bagM[R2() < 0.5 ? 0 : 1]); m.scale.y = 0.8; m.position.set(x + R2.r(-0.4, 0.4), y + 0.24, z + R2.r(-0.4, 0.4)); m.castShadow = true; B.add(m); } add(B, box(1.4, 0.04, 1.4, STD({ color: 0x2a7a4a, roughness: 0.9, transparent: true, opacity: 0.85 }), [x, y + 0.46, z])); };
-    const bin = (x, z, down = false) => { const y = gB(z), g = new THREE.Group(); g.position.set(x, y, z); B.add(g); add(g, cyl(0.32, 0.28, 0.9, STD({ color: 0x3a6ab0, roughness: 0.5 }), [0, 0.45, 0])); add(g, cyl(0.35, 0.35, 0.08, STD({ color: 0x2a4a80, roughness: 0.5 }), [0, 0.94, 0])); if (down) { g.rotation.z = PI / 2; g.position.y += 0.32; g.rotation.y = 0.3; } return g; };
+    const bin = (x, z, down = false) => { const y = gB(z), g = new THREE.Group(); g.position.set(x, y, z); B.add(g); add(g, cyl(0.32, 0.28, 0.9, STD({ color: 0x4a8ae0, roughness: 0.45, emissive: 0x0a1830 }), [0, 0.45, 0])); add(g, cyl(0.35, 0.35, 0.08, STD({ color: 0x2a4a80, roughness: 0.5 }), [0, 0.94, 0])); if (down) { g.rotation.z = PI / 2; g.position.y += 0.32; g.rotation.y = 0.3; } return g; };
     const parkedBike = (x, z) => { const y = gB(z); const g = bicycle(); g.position.set(x, y, z); g.rotation.y = PI / 2 + 0.3; B.add(g); };
     seg1('skater').ev.forEach((e, i) => { const target = i % 2 === 0 ? -1.3 : 1.3, z = OBST.skater[i], x = -target * 0.95; [cone, bag, bin, parkedBike][i % 4](x, z); if (i % 4 === 0) cone(x + 0.6, z - 0.8); });
     const barM = STD({ color: 0xffd000, roughness: 0.5, emissive: 0x332800 });
@@ -680,7 +697,7 @@ export function buildWorld(scene, photos) {
     // すき間の底（暗い路地・小さな明かり）
     BLDGS.slice(1).forEach((b) => { add(G, plane(30, 2, STD({ color: 0x1a1a1a, roughness: 0.9 }), [0, GROUND, b.z0 + 0.75], [-PI / 2, 0, 0])); lamp('G', -4, GROUND + 2.5, b.z0 + 0.75, 0xffc890, 4, 9); add(G, box(0.3, 0.12, 0.2, emis(0xffd8a0, 3), [-4, GROUND + 2.6, b.z0 + 0.75])); });
     // 跳び越える配管（ビル1）
-    const pipeM = STD({ color: 0x8a8e80, metalness: 0.4, roughness: 0.4 }), rustM = triM('rust', 1.2, { roughness: 0.7, metalness: 0.3 });
+    const pipeM = STD({ color: 0xf0c020, metalness: 0.2, roughness: 0.35, emissive: 0x2a1e00 }), rustM = weathering(STD({ color: 0xe8b818, metalness: 0.2, roughness: 0.4, emissive: 0x2a1e00 }), { grime: 0.5, streak: 0.4, band: 0, crack: 0, wet: 0.6 });  // ガス管は黄色（見やすく）
     seg1('star').ev.forEach((e, i) => { const z = zAtG(e + 0.05);
       add(G, cyl(0.13, 0.13, 22, i % 3 === 0 ? rustM : pipeM, [0, 0.36, z], 16).rotateZ(PI / 2)); for (const x of [-7, -3, 3, 7]) add(G, box(0.3, 0.23, 0.3, darkMetal, [x, 0.115, z])); });
     // よける室外機（最後のビル）
@@ -817,7 +834,7 @@ export function makeFists() {
 }
 // 脚（ハイキック・サイドキックで画面に入る）。モデル：つま先が -x、縦 1.9 → 0.95m
 export function makeLeg() {
-  const g = new THREE.Group(), m = prepLimb(LIMBS.leg.clone(true)), k = 0.5;
-  m.scale.setScalar(k); m.rotation.y = -PI / 2; m.position.y = -0.95 * k; g.add(m);
+  const g = new THREE.Group(), m = prepLimb(LIMBS.leg.clone(true)), k = 0.56;
+  m.scale.setScalar(k); m.rotation.y = -PI / 2; m.position.y = -0.95 * k; g.add(m);  // 原点＝腰（脚の上端）
   g.userData = { knee: new THREE.Group(), foot: new THREE.Group() }; return g;
 }

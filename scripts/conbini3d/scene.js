@@ -99,7 +99,7 @@ const gtao = new GTAOPass(scene, camera, W, H); gtao.updateGtaoMaterial({ radius
 if (AO) composer.addPass(gtao);
 class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
 composer.addPass(new ClearDepthPass());
-const fpPass = new RenderPass(fpScene, camera); fpPass.clear = false; composer.addPass(fpPass);
+const fpPass = new RenderPass(fpScene, camera); fpPass.clear = false; fpPass.clearDepth = true; composer.addPass(fpPass);
 // NaN／無限大の画素を消す（1 画素でも残るとブルームで画面全体が黒くなる）
 composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = !(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b) || c.r > 6e4 || c.g > 6e4 || c.b > 6e4; gl_FragColor = bad ? vec4(0., 0., 0., 1.) : vec4(min(c.rgb, vec3(64.)), c.a); }' }));
@@ -156,10 +156,10 @@ const ctx = out.getContext('2d');
 const sky = nightSky();
 const ENVS = {
   A: { bg: 0x05070c, fog: [0xd8dde4, 40, 160], hemi: [0xffffff, 0x8a8a84, 0.3], env: 0.7, exp: 0.72, bloom: [0.25, 0.95], moon: 0, tint: [0.98, 1.0, 1.03], sat: 0.95 },
-  B: { bg: 'sky', fog: [0x0b1019, 10, 130], hemi: [0x2a2e36, 0x101010, 0.18], env: 0.5, exp: 1.08, bloom: [0.45, 0.82], moon: 0.18, tint: [0.95, 0.98, 1.04], sat: 0.82 },
+  B: { bg: 'sky', fog: [0x121a28, 10, 140], hemi: [0x4a5468, 0x1c1c20, 0.5], env: 0.7, exp: 1.38, bloom: [0.45, 0.82], moon: 0.18, tint: [0.95, 0.98, 1.04], sat: 0.82 },
   C: { bg: 0x02040a, fog: [0x061230, 4, 20], hemi: [0x3a6aff, 0x0a0a20, 0.2], env: 0.5, exp: 1.05, bloom: [0.8, 0.7], moon: 0, tint: [0.8, 0.95, 1.25], sat: 1.1 },
   D: { bg: 0x000000, fog: [0xc8dcec, 6, 22], hemi: [0xe0f0ff, 0x6a7a88, 0.35], env: 0.7, exp: 0.9, bloom: [0.3, 0.92], moon: 0, tint: [0.9, 0.98, 1.1], sat: 0.85 },
-  G: { bg: 'sky', fog: [0x0c1220, 40, 600], hemi: [0x4a5470, 0x181818, 0.5], env: 0.6, exp: 1.15, bloom: [0.6, 0.8], moon: 0.9, tint: [0.92, 0.98, 1.1], sat: 0.9 },
+  G: { bg: 'sky', fog: [0x101828, 40, 600], hemi: [0x5a6688, 0x222226, 0.85], env: 0.75, exp: 1.38, bloom: [0.6, 0.8], moon: 0.9, tint: [0.92, 0.98, 1.1], sat: 0.9 },
   Z: { bg: 0x000000, fog: [0x000000, 1, 2], hemi: [0, 0, 0], env: 0, exp: 1, bloom: [0, 1], moon: 0, tint: [1, 1, 1], sat: 1 },
 };
 ENVS.A2 = ENVS.A;
@@ -241,6 +241,8 @@ const MASKS = {};
 const maskOf = (set) => MASKS[set] ||= (() => { const pts = []; for (const a of STORE_BOX) for (const b of STORE_BOX) for (const c of STORE_BOX) pts.push(toWorld(set, a[0], b[1], c[2]));
   return [[0, 1, 2].map((i) => Math.min(...pts.map((p) => p[i]))), [0, 1, 2].map((i) => Math.max(...pts.map((p) => p[i])))]; })();
 const gGround = (cam) => { if (cam.seg && cam.seg.type === 'stairs') return null; const b = BLDGS.find((b) => cam.wz <= b.z0 && cam.wz >= b.z1); return b ? b.y : null; };
+// v8：見やすさ用のやわらかい補助光（進む先の地面と障害物を照らす。屋外だけ）
+const fill = new THREE.PointLight(0xe4e8f4, 0, 16, 1.2); scene.add(fill); const fwd = new THREE.Vector3();
 function weatherFrame(t, cam) {
   const g = GROUP[cam.set], inside = cam.inside ?? 0;
   WX.time.value = t;
@@ -255,6 +257,9 @@ function weatherFrame(t, cam) {
     else { VOL.col[i].set(0, 0, 0); RAIN_LIGHTS.col[i].set(0, 0, 0); } }
   VOL.dens.value = DBG.includes('novol') ? 0 : (VOLD[g] ?? 0) * (g === 'AB' ? lerp(1, 0.12, inside) : 1);
   VOL.cam.value.copy(tmpV);
+  const out = g === 'AB' ? 1 - inside : cam.set === 'G' ? 1 - 0.7 * ss((t - 450) / 10) : 0;
+  camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  fill.position.set(camera.position.x + fwd.x * 3.5, camera.position.y - 0.5, camera.position.z + fwd.z * 3.5); fill.intensity = DBG.includes('nofill') ? 0 : 24 * out;
   rain.update(cam, amt, ground, g === 'AB' ? [maskOf('A'), maskOf('A2')] : [], g === 'G' ? [0.05, 0.055, 0.07] : [0.035, 0.04, 0.05], 2 * Math.tan((cam.fov * PI) / 360) / H);
   // 街灯の影：高い位置の明かり（街灯）のうち近い 2 つをスポットライトに置きかえる
   spots.forEach((s) => { s.visible = false; });
@@ -292,19 +297,20 @@ function firstPerson(t, cam) {
   }
   leg.visible = !!cam.leg;
   if (cam.leg) {
-    const { knee, foot } = leg.userData, L = cam.leg;
-    if (L.kind === 'front') { // 前へ蹴り出す：膝を上げる → 伸ばす → 戻す
-      const up = bell((L.p - 0.25) / 0.5), ext = bell((L.p - 0.38) / 0.22);
-      leg.position.set(0.12, -1.0 + 0.45 * up, -0.05); leg.rotation.set(1.2 * up + 0.2 * ext, 0, 0.05); knee.rotation.x = -1.6 * up * (1 - ext) - 0.1; foot.rotation.x = -0.4 * ext;
+    const L = cam.leg; leg.rotation.order = 'YXZ';
+    // 脚のつけ根（腰）をカメラの後ろ・下に置き、腰から振り上げる。切り口は常に画面の外。
+    if (L.kind === 'front') {
+      const up = bell((L.p - 0.25) / 0.5);
+      leg.position.set(0.14, -0.8, 0.12); leg.rotation.set(1.45 * up, 0, 0.04);
       leg.visible = up > 0.02;
-    } else if (L.kind === 'high') { // 回し蹴り（ハイキック）：横から顔の高さへ
+    } else if (L.kind === 'high') { // 回し蹴り：横下から顔の高さへ弧を描き、反対側へ抜ける
       const u = clamp(L.p), arc = bell(u), sd = L.side;
-      leg.position.set(sd * lerp(0.5, -0.05, ss(u)), -1.05 + 1.15 * arc, -0.25 - 0.25 * arc); leg.rotation.set(1.5 * arc, sd * (0.9 - 1.6 * u), sd * -1.3 * arc);
-      knee.rotation.x = -1.4 * (1 - arc) * (u < 0.5 ? 1 : 0.4) - 0.1; foot.rotation.x = -0.3;
-      leg.visible = arc > 0.05;
+      leg.position.set(sd * 0.15, -0.8 + 0.08 * arc, 0.12);
+      leg.rotation.set(0.35 + 1.65 * arc, sd * lerp(0.8, -0.5, ss(u)), sd * -0.3 * arc);
+      leg.visible = arc > 0.03;
     } else if (L.kind === 'side') { // 右へ、かかとで蹴り出す
-      const ext = bell(L.p / 0.6);
-      leg.position.set(0.35 + 0.15 * ext, -0.95 + 0.35 * ext, -0.15); leg.rotation.set(0.3 * ext, -1.4, 1.3 * ext); knee.rotation.x = -1.2 * (1 - ext) - 0.1; foot.rotation.x = 0.3;
+      const ext = ss(L.p / 0.2) * (1 - ss((L.p - 0.42) / 0.22));
+      leg.position.set(0.22, -0.8, 0.1); leg.rotation.set(0.3 + 1.8 * ext, 0.12 * ext, 0.45 * ext);  // 右腰から扉へ、かかとで押し出す
       leg.visible = ext > 0.05;
     }
   }

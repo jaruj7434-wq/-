@@ -131,7 +131,7 @@ bool wxMasked(vec3 p){ for (int k = 0; k < 2; k++) { vec3 a = uMaskA[k * 2], b =
   const off = new Float32Array(N * 4); for (let i = 0; i < N * 4; i++) off[i] = Math.random();
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = N;
   const streakMat = new THREE.ShaderMaterial({
-    uniforms: { ...common, uBox: { value: new THREE.Vector3(...S) }, uGain: { value: 0.27 }, uPix: { value: 0.0014 } },
+    uniforms: { ...common, uBox: { value: new THREE.Vector3(...S) }, uGain: { value: 0.21 }, uPix: { value: 0.0014 } },
     vertexShader: /* glsl */`uniform float uT, uPix; uniform vec3 uCam, uBox; attribute vec4 aOff; varying vec3 vP; varying vec2 vQ;
       void main(){
         float sp = 8.5 + aOff.w * 3.;
