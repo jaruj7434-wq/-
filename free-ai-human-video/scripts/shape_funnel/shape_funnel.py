@@ -1,6 +1,6 @@
 """「かべに当たるたびに角がふえて小さくなる図形、下の穴をすり抜けられる?」(69本目・参考動画あり)
-画面のまん中に V 字のろうと(下に小さな穴)。上から大きな三角形を落とす。
-図形はかべ(ろうと・左右のかべ)に強く当たるたびに、角が1つふえて(三角形 → 四角形 → 五角形 …)少し小さくなる。
+画面のまん中に V 字のろうと(下に小さな穴)。重力は弱く、大きな三角形がふわふわ飛び回る。
+図形はかべに強く当たるたびに、角が1つふえて(三角形 → 四角形 → 五角形 …)小さくなる(最後は細かく刻む)。
 穴より小さくなって、穴をすり抜けたら成功(虹イルミ → 大当たり)。
 TIME_LIMIT 秒たってもすり抜けられなければ失敗(幽霊 → 「Failed...」)。
 弱い当たり(ころがる・すべる・ひっかかって止まる)では形は変わらない。
@@ -38,19 +38,21 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 # ろうと
 TOP_Y = 640.0                      # ろうとの上のはし(左右のかべの下)
 HOLE_Y = 1380.0                    # 穴の高さ
-HOLE = env("HOLE", 46.0)           # 穴のはば
+HOLE = env("HOLE", 64.0)           # 穴のはば
 SIDE_X = 70.0                      # 左右のかべ
 CEIL_Y = 470.0                     # 天井(図形が上へ飛び出さないように)
 R0 = env("R0", 170.0)              # はじめの三角形の大きさ(外接円の半径)
-SHRINK = env("SHRINK", 0.95) 
-R_MIN = env("R_MIN", 15.0)         # これ以上は小さくならない(穴は通れる大きさ)      # 1回変わるごとの大きさの倍率
+SHRINK = env("SHRINK", 0.84)       # 1回変わるごとに「今の大きさ - R_FLOOR」がこの倍率になる(小さくなるほど細かく刻む)
+R_FLOOR = env("R_FLOOR", 14.0)
+R_MIN = env("R_MIN", 15.0)         # これ以上は小さくならない
 IMP = env("IMP", 260.0)            # これより強く当たったら形が変わる(1フレームの力積)
 CD = env("CD", 0.12)               # 形が変わってから次に変われるまで
-GRAV = env("GRAV", 1400.0)
-EL = env("EL", 0.94)               # かべのはね返りやすさ(図形は 1.0)
-FR = env("FR", 0.2)                # まさつ
+GRAV = env("GRAV", 400.0)          # 重力は弱め(無重力っぽくふわふわ)
+V0 = env("V0", 700.0)              # はじめの速さ
+EL = env("EL", 0.96)               # かべのはね返りやすさ(図形は 1.0)
+FR = env("FR", 0.0)                # まさつ
 STILL = env("STILL", 1.5)          # この秒数ほとんど動かなければ「止まった」→ 失敗
-TIME_LIMIT = env("TIME_LIMIT", 20.85)
+TIME_LIMIT = env("TIME_LIMIT", 36.88)
 PRE = 3.0
 
 WIN_DUR = P.WIN_DUR
@@ -93,7 +95,8 @@ class Game:
         self.body.position = (W / 2 + rng.uniform(-200, 200), CEIL_Y + R0 + 10)
         self.body.angle = rng.uniform(0, 2 * math.pi)
         self.body.angular_velocity = rng.uniform(-3, 3)
-        self.body.velocity = (rng.uniform(-250, 250), 0)
+        va = rng.uniform(0, 2 * math.pi)
+        self.body.velocity = (V0 * math.cos(va), V0 * math.sin(va))   # 好きな向きへふわっと飛び出す
         sp.add(self.body)
         self.shape = None
         self.make_shape()
@@ -132,7 +135,7 @@ class Game:
         if self.result is None and self.imp > IMP and self.t - self.last > CD:
             self.last = self.t
             self.n += 1
-            self.r = max(R_MIN, self.r * SHRINK)
+            self.r = max(R_MIN, R_FLOOR + (self.r - R_FLOOR) * SHRINK)
             self.make_shape()
             self.frame_morph = (self.n, self.imp)
             self.events.append(("morph", self.t, self.n))

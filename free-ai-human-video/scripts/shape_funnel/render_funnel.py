@@ -175,6 +175,7 @@ def render(seed):
     shake = 0.0
     last_morph = -9.0
     frozen = None
+    prev_r = S.R0
     for fi, fr in enumerate(frames):
         t = fr["t"]
         over = end_t is not None and t >= end_t
@@ -197,7 +198,7 @@ def render(seed):
         tt = min(t, end_t) if end_t is not None else t
         if fr["morph"] and not over:
             pn = fr["n"] - 1
-            ghosts.append((fr["x"], fr["y"], fr["a"], pn, fr["r"] / S.SHRINK if fr["r"] > S.R_MIN else fr["r"], t))
+            ghosts.append((fr["x"], fr["y"], fr["a"], pn, prev_r, t))
             gr = np.random.default_rng(fi)
             for _ in range(14):
                 ang = gr.uniform(0, 2 * math.pi)
@@ -205,6 +206,7 @@ def render(seed):
                 sparks.append([fr["x"], fr["y"], math.cos(ang) * sp_, math.sin(ang) * sp_, t, fr["n"]])
             shake = min(12.0, shake + 6.0)
             last_morph = t
+        prev_r = fr["r"]
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
         shake *= 0.86
