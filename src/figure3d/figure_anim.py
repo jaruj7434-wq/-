@@ -12,6 +12,7 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 import time
 
@@ -35,7 +36,7 @@ FIG = {
     "Goto": dict(h=1.80, w=1.25, top=(0.05, 0.17, 0.40), sleeve="long", bottom=(0.05, 0.17, 0.40), legs="pants",
                  shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.04, 0.04)),
     "Haruki": dict(h=1.80, w=1.08, top=(0.04, 0.04, 0.045), sleeve="long", bottom=(0.11, 0.11, 0.12), legs="pants",
-                   shoe=(0.6, 0.05, 0.05), hair=(0.03, 0.025, 0.02), skin=(0.45, 0.30, 0.22)),
+                   shoe=(0.6, 0.05, 0.05), hair=(0.012, 0.010, 0.009), skin=(0.45, 0.30, 0.22)),
     "Reika": dict(h=1.66, w=0.88, top=(0.36, 0.06, 0.09), sleeve="long", bottom=(0.04, 0.04, 0.05), legs="skirt",
                   shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.03, 0.03)),
     "Jin": dict(h=1.68, w=0.95, top=(0.05, 0.05, 0.06), sleeve="long", bottom=(0.05, 0.05, 0.06), legs="pants",
@@ -52,7 +53,7 @@ _CAP = ((0, 0.05, 0.28), (1.04, 1.04, 0.95))
 HAIR = {
     "Kaito": [_CAP, ((0, 0.10, 0.55), (0.98, 0.98, 0.70))],
     "Goto": [((0, 0.10, 0.36), (1.03, 1.03, 0.88))],
-    "Haruki": [((0, 0.40, 0.66), (1.45, 1.38, 1.30))],
+    "Haruki": [((0, 0.42, 0.70), (1.60, 1.50, 1.40))],
     "Reika": [_CAP, ((0, 0.45, -0.55), (1.02, 0.62, 1.25))],
     "Jin": [((0, 0.12, 0.40), (1.02, 1.02, 0.85))],
     "Yuki": [_CAP, ((0, 1.05, 0.35), (0.32, 0.32, 0.32)), ((0, 1.20, -0.15), (0.22, 0.22, 0.55))],
@@ -213,7 +214,7 @@ def build_figure(name):
     # 頭: 肌色の丸い頭に、点の目・眉・口・鼻・髪をコードの形で付ける(写真は使わない)
     hk = HEAD * k
     R = 0.095 * hk
-    cz = 1.50 * k + 1.1 * R
+    cz = 1.47 * k + 1.1 * R    # 首を短く見せるため少し下げる
     hrx, hry, hrz = 0.95 * R, 1.0 * R, 1.1 * R
     head = _ell(f"{name}_head", (0, 0, cz), (hrx, hry, hrz), skin, rig, "head")
     objs.append(head)
@@ -595,6 +596,8 @@ def render_cut(cut, cam, cfg):
                 o.hide_render = True
         sc.render.filepath = out
         bpy.ops.render.render(write_still=True)
+        for g in range(f + 1, min(n, f + cfg.get("every", 1))):   # 間引いたコマは同じ絵で埋める(コマ撮り風)
+            shutil.copyfile(out, os.path.join(out_dir, f"{g:05d}.png"))
 
 
 def main():
