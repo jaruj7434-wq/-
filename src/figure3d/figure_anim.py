@@ -30,35 +30,46 @@ HEAD = 1.3      # 頭を体より少し大きくして、フィギュアらし�
 
 # 体の作り(高さ m、肩幅の倍率、色)
 SKIN = (0.80, 0.60, 0.48)
-FIG = {
-    "Kaito": dict(h=1.74, w=1.0, top=(0.22, 0.24, 0.14), sleeve="long", bottom=(0.10, 0.16, 0.28), legs="pants",
-                  shoe=(0.15, 0.09, 0.05), hair=(0.12, 0.08, 0.05)),
-    "Goto": dict(h=1.80, w=1.25, top=(0.05, 0.17, 0.40), sleeve="long", bottom=(0.05, 0.17, 0.40), legs="pants",
-                 shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.04, 0.04)),
-    "Haruki": dict(h=1.80, w=1.08, top=(0.04, 0.04, 0.045), sleeve="long", bottom=(0.11, 0.11, 0.12), legs="pants",
-                   shoe=(0.6, 0.05, 0.05), hair=(0.012, 0.010, 0.009), skin=(0.45, 0.30, 0.22)),
-    "Reika": dict(h=1.66, w=0.88, top=(0.36, 0.06, 0.09), sleeve="long", bottom=(0.04, 0.04, 0.05), legs="skirt",
-                  shoe=(0.03, 0.03, 0.03), hair=(0.04, 0.03, 0.03)),
-    "Jin": dict(h=1.68, w=0.95, top=(0.05, 0.05, 0.06), sleeve="long", bottom=(0.05, 0.05, 0.06), legs="pants",
-                shoe=(0.03, 0.03, 0.03), hair=(0.35, 0.34, 0.32)),
-    "Yuki": dict(h=1.62, w=0.88, top=(0.85, 0.60, 0.12), sleeve="short", bottom=(0.12, 0.20, 0.36), legs="pants",
-                 shoe=(0.85, 0.85, 0.85), hair=(0.40, 0.24, 0.12)),
-    "Sawada": dict(h=1.72, w=0.88, top=(0.24, 0.40, 0.62), sleeve="long", bottom=(0.25, 0.25, 0.27), legs="pants",
-                   shoe=(0.20, 0.12, 0.07), hair=(0.70, 0.55, 0.45)),
-    "Mako": dict(h=1.55, w=0.85, top=(0.86, 0.42, 0.55), sleeve="short", bottom=(0.22, 0.32, 0.52), legs="shorts",
-                 shoe=(0.9, 0.9, 0.9), hair=(0.04, 0.03, 0.03)),
+FIG = {   # 服・髪の色は 2D 版(cast.py)の配色に合わせる
+    "Kaito": dict(h=1.74, w=1.0, top=(0.03, 0.04, 0.09), sleeve="long", bottom=(0.16, 0.14, 0.11), legs="pants",
+                  shoe=(0.15, 0.09, 0.05), hair=(0.015, 0.015, 0.018)),
+    "Goto": dict(h=1.82, w=1.30, top=(0.24, 0.025, 0.025), sleeve="long", bottom=(0.03, 0.03, 0.035), legs="pants",
+                 shoe=(0.02, 0.02, 0.02), hair=(0.02, 0.018, 0.018)),
+    "Haruki": dict(h=1.78, w=1.05, top=(0.90, 0.55, 0.03), sleeve="long", bottom=(0.06, 0.07, 0.10), legs="pants",
+                   shoe=(0.6, 0.05, 0.05), hair=(0.85, 0.62, 0.15)),
+    "Reika": dict(h=1.68, w=0.88, top=(0.025, 0.025, 0.035), sleeve="long", bottom=(0.025, 0.025, 0.035), legs="skirt",
+                  shoe=(0.02, 0.02, 0.02), hair=(0.008, 0.007, 0.008)),
+    "Jin": dict(h=1.62, w=0.95, top=(0.27, 0.15, 0.07), sleeve="long", bottom=(0.12, 0.09, 0.06), legs="pants",
+                shoe=(0.03, 0.03, 0.03), hair=(0.78, 0.78, 0.80)),
+    "Yuki": dict(h=1.62, w=0.88, top=(0.80, 0.82, 0.86), sleeve="short", bottom=(0.20, 0.42, 0.48), legs="pants",
+                 shoe=(0.85, 0.85, 0.85), hair=(0.12, 0.05, 0.025)),
+    "Sawada": dict(h=1.72, w=0.92, top=(0.17, 0.18, 0.22), sleeve="long", bottom=(0.17, 0.18, 0.22), legs="pants",
+                   shoe=(0.10, 0.06, 0.03), hair=(0.045, 0.045, 0.05)),
+    "Mako": dict(h=1.52, w=0.82, top=(0.87, 0.39, 0.51), sleeve="short", bottom=(0.22, 0.32, 0.52), legs="shorts",
+                 shoe=(0.9, 0.9, 0.9), hair=(0.010, 0.008, 0.010)),
 }
-# 髪の形: (中心(頭の半径 R 単位、z は頭の中心から), 半径(R 単位)) の楕円体の並び
+# 髪の形: (中心(頭の半径 R 単位、z は頭の中心から), 半径(R 単位)) の楕円体の並び。
+# 「とげ」は (根元, 先, 太さ) の細長い楕円体(ハルキのツンツン頭、カイトのはね毛)
 _CAP = ((0, 0.05, 0.28), (1.04, 1.04, 0.95))
 HAIR = {
     "Kaito": [_CAP, ((0, 0.10, 0.55), (0.98, 0.98, 0.70))],
-    "Goto": [((0, 0.10, 0.36), (1.03, 1.03, 0.88))],
-    "Haruki": [((0, 0.42, 0.70), (1.60, 1.50, 1.40))],
-    "Reika": [_CAP, ((0, 0.45, -0.55), (1.02, 0.62, 1.25))],
-    "Jin": [((0, 0.12, 0.40), (1.02, 1.02, 0.85))],
-    "Yuki": [_CAP, ((0, 1.05, 0.35), (0.32, 0.32, 0.32)), ((0, 1.20, -0.15), (0.22, 0.22, 0.55))],
-    "Sawada": [((0.86, 0.25, -0.05), (0.22, 0.55, 0.38)), ((-0.86, 0.25, -0.05), (0.22, 0.55, 0.38))],
-    "Mako": [_CAP, ((0, 0.12, -0.05), (1.08, 1.05, 1.02))],
+    "Goto": [((0, 0.20, 0.42), (1.04, 1.00, 0.84)), ((0, 0.55, 0.05), (0.98, 0.55, 0.80))],   # オールバック
+    "Haruki": [((0, 0.10, 0.40), (1.02, 1.00, 0.85))],
+    "Reika": [_CAP, ((0, 0.45, -0.55), (1.02, 0.62, 1.25))],               # 黒のロング
+    "Jin": [((0.80, 0.30, -0.05), (0.28, 0.60, 0.40)), ((-0.80, 0.30, -0.05), (0.28, 0.60, 0.40)),
+            ((0, 0.70, 0.0), (0.75, 0.40, 0.45))],                        # 白髪、横と後ろだけ
+    "Yuki": [_CAP, ((0, 1.05, 0.35), (0.32, 0.32, 0.32)), ((0, 1.20, -0.15), (0.22, 0.22, 0.55))],   # ポニーテール
+    "Sawada": [((0.10, 0.08, 0.40), (1.02, 1.0, 0.80))],                  # 短い七三
+    "Mako": [_CAP, ((0, 0.20, 0.0), (1.06, 1.0, 0.95))],
+}
+SPIKES = {
+    "Haruki": [((0, -0.3, 0.75), (0, -0.75, 1.35), 0.26), ((0.45, -0.1, 0.75), (0.85, -0.3, 1.30), 0.24),
+               ((-0.45, -0.1, 0.75), (-0.85, -0.3, 1.30), 0.24), ((0, 0.4, 0.85), (0, 0.5, 1.50), 0.26),
+               ((0.55, 0.4, 0.6), (1.10, 0.6, 1.05), 0.22), ((-0.55, 0.4, 0.6), (-1.10, 0.6, 1.05), 0.22),
+               ((0.25, 0.0, 0.9), (0.40, -0.1, 1.55), 0.22), ((-0.25, 0.0, 0.9), (-0.40, -0.1, 1.55), 0.22)],
+    "Kaito": [((0.2, 0.3, 0.9), (0.45, 0.45, 1.30), 0.14), ((-0.1, 0.4, 0.9), (-0.25, 0.75, 1.25), 0.14),
+              ((0.0, -0.4, 0.75), (0.25, -0.85, 0.80), 0.12)],
+    "Mako": [((0.75, 0.40, -0.2), (0.95, 0.55, -1.25), 0.20), ((-0.75, 0.40, -0.2), (-0.95, 0.55, -1.25), 0.20)],   # 低い二つ結び
 }
 H = {}   # 名前 -> dict(rig, objs, head_objs, parts, ik)
 
@@ -121,11 +132,94 @@ def _ell(name, center, radii, mat, rig, bone, apply=False):
     o.name = name
     o.scale = radii
     if apply:
-        bpy.ops.object.transform_apply(scale=True)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     bpy.ops.object.shade_smooth()
     o.data.materials.append(mat)
     _parent(o, rig, bone)
     return o
+
+
+def _torus(name, loc, major, minor, mat, rig, bone, rot=(90, 0, 0), scale=(1, 1, 1)):
+    bpy.ops.mesh.primitive_torus_add(major_radius=major, minor_radius=minor, major_segments=40, minor_segments=10,
+                                     location=loc, rotation=tuple(math.radians(a) for a in rot))
+    o = bpy.context.object
+    o.name = name
+    o.scale = scale
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(mat)
+    _parent(o, rig, bone)
+    return o
+
+
+def _accessories(name, c, k, R, cz, surf, rig):
+    """人物ごとの目印になる小物(メガネ・ひげ・ネクタイ・ヘッドホンなど)。"""
+    head, body = [], []
+    if name in ("Reika", "Sawada"):          # メガネ
+        fr = _mat(f"{name}_glass", (0.02, 0.02, 0.02) if name == "Reika" else (0.25, 0.20, 0.12), 0.3)
+        ez = cz + 0.02 * R
+        for sg in (1, -1):
+            ex = sg * 0.36 * R
+            head.append(_torus(f"{name}_lens{sg}", (ex, surf(ex, ez) - 0.06 * R, ez), 0.21 * R, 0.025 * R, fr, rig,
+                               "head", scale=(1.0, 0.85 if name == "Reika" else 1.0, 1.0)))
+        head.append(_blob(f"{name}_bridge", (-0.14 * R, surf(0, ez) - 0.05 * R, ez + 0.03 * R),
+                          (0.14 * R, surf(0, ez) - 0.05 * R, ez + 0.03 * R), 0.022 * R, fr, rig, "head"))
+    if name == "Jin":                        # 白いひげ+赤い蝶ネクタイ
+        wm = _mat(f"{name}_must", c["hair"])
+        mz = cz - 0.34 * R
+        for sg in (1, -1):
+            head.append(_blob(f"{name}_must{sg}", (sg * 0.04 * R, surf(0, mz) - 0.01 * R, mz),
+                              (sg * 0.36 * R, surf(0.3 * R, mz) + 0.02 * R, mz - 0.08 * R), 0.075 * R, wm, rig, "head"))
+        red = _mat(f"{name}_bow", (0.45, 0.02, 0.03), 0.5)
+        for sg in (1, -1):
+            body.append(_ell(f"{name}_bow{sg}", (sg * 0.035 * k, -0.075 * k, 1.405 * k), (0.035 * k, 0.015 * k, 0.025 * k),
+                             red, rig, "spine"))
+    if name == "Sawada":                     # ネクタイ
+        tie = _mat(f"{name}_tie", (0.03, 0.07, 0.30), 0.5)
+        body.append(_box(f"{name}_tie", (0, -0.093 * k, 1.27 * k), (0.045 * k, 0.012 * k, 0.26 * k), tie, rig, "spine",
+                         0.004 * k))
+        body.append(_ell(f"{name}_knot", (0, -0.095 * k, 1.405 * k), (0.028 * k, 0.015 * k, 0.025 * k), tie, rig, "spine"))
+    if name == "Goto":                       # 金のネックレス
+        gold = _mat(f"{name}_gold", (0.9, 0.62, 0.15), 0.25)
+        gold.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 1.0
+        body.append(_torus(f"{name}_chain", (0, -0.035 * k, 1.405 * k), 0.085 * k, 0.006 * k, gold, rig, "spine",
+                           rot=(-25, 0, 0)))
+    if name == "Haruki":                     # パーカーのフード
+        hood = _mat(f"{name}_hood", c["top"])
+        body.append(_ell(f"{name}_hood", (0, 0.10 * k, 1.42 * k), (0.14 * k, 0.06 * k, 0.07 * k), hood, rig, "spine"))
+    if name == "Yuki":                       # 胸ポケットのペン(看護師)
+        pen = _mat(f"{name}_pen", (0.5, 0.03, 0.03), 0.4)
+        body.append(_box(f"{name}_pen", (0.085 * k, -0.095 * k, 1.33 * k), (0.008 * k, 0.008 * k, 0.07 * k), pen, rig,
+                         "spine", 0.003 * k))
+    return dict(head=head, body=body)
+
+
+TEX = None   # 命札の絵(main で anim.json の tex_dir から決める)
+
+
+def _add_tag(name, k, rig):
+    """首から下げる木の札「命札」。胸の前に置き、ひもを首の後ろへ回す。"""
+    y = -0.098 * k
+    z = 1.25 * k
+    wood = S._img_mat(f"{name}_tagm", os.path.join(TEX, "tag.png"), rough=0.7)
+    bpy.ops.mesh.primitive_cube_add(location=(0, y - 0.006 * k, z))
+    tag = bpy.context.object
+    tag.name = f"{name}_tag"
+    tag.scale = (0.045 * k, 0.005 * k, 0.065 * k)
+    bpy.ops.object.transform_apply(scale=True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.cube_project(cube_size=0.13 * k, correct_aspect=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    S._front_uv(tag)
+    tag.data.materials.append(wood)
+    _parent(tag, rig, "spine")
+    cord = _mat(f"{name}_cord", (0.25, 0.18, 0.1), 0.8)
+    objs = [tag]
+    for sg in (1, -1):
+        a = (sg * 0.03 * k, y - 0.004 * k, z + 0.06 * k)
+        b = (sg * 0.065 * k, -0.01 * k, 1.44 * k)
+        objs.append(_blob(f"{name}_cord{sg}", a, b, 0.004 * k, cord, rig, "spine"))
+    return objs
 
 
 def build_figure(name):
@@ -233,8 +327,8 @@ def build_figure(name):
         ex, ez = sg * 0.36 * R, cz + 0.02 * R
         e = _ell(f"{name}_eye{sg}", (ex, surf(ex, ez) + 0.02 * R, ez), (0.085 * R, 0.06 * R, 0.13 * R), eye_m, rig, "head")
         parts["eyes"].append((e, e.matrix_basis.copy()))
-        bx, bz = sg * 0.38 * R, cz + 0.30 * R
-        br = _ell(f"{name}_brow{sg}", (bx, surf(bx, bz) + 0.01 * R, bz), (0.17 * R, 0.05 * R, 0.035 * R), brow_m, rig,
+        bx, bz = sg * 0.38 * R, cz + 0.24 * R
+        br = _ell(f"{name}_brow{sg}", (bx, surf(bx, bz) - 0.01 * R, bz), (0.17 * R, 0.05 * R, (0.05 if name == "Goto" else 0.035) * R), brow_m, rig,
                   "head", apply=True)
         parts["brows"].append((br, br.matrix_basis.copy(), sg))
         head_objs += [e, br]
@@ -256,6 +350,15 @@ def build_figure(name):
                   "head")
         objs.append(h_)
         head_objs.append(h_)
+    for i, (p0, p1, r_) in enumerate(SPIKES.get(name, [])):
+        sp = _blob(f"{name}_spike{i}", (p0[0] * R, p0[1] * R, cz + p0[2] * R), (p1[0] * R, p1[1] * R, cz + p1[2] * R),
+                   r_ * R, hair, rig, "head")
+        objs.append(sp)
+        head_objs.append(sp)
+    acc = _accessories(name, c, k, R, cz, surf, rig)
+    objs += acc["body"] + acc["head"]
+    head_objs += acc["head"]
+    objs += _add_tag(name, k, rig)
     # IK(ブースの手)
     ik = {}
     for s in ("L", "R"):
@@ -312,7 +415,42 @@ POSES = {
     "fist": [("upper.L", 6, "Y"), ("upper.R", -15, "X"), ("fore.R", -95, "X")],
     "shout": [("upper.L", 14, "Y"), ("upper.R", -14, "Y")],
     "slump": [("upper.L", 4, "Y"), ("upper.R", -4, "Y"), ("neck", 20, "X"), ("head", 12, "X")],
+    # 人物ごとのくせ(ふだんの立ち方)
+    "clasp": [("upper.L", -16, "X"), ("upper.R", -16, "X"), ("upper.L", -3, "Y"), ("upper.R", 3, "Y"),
+              ("fore.L", -60, "X"), ("fore.R", -60, "X"), ("fore.L", -32, "Z"), ("fore.R", 32, "Z")],
+    "behind": [("upper.L", 32, "X"), ("upper.R", 32, "X"), ("upper.L", -4, "Y"), ("upper.R", 4, "Y"),
+               ("fore.L", -22, "X"), ("fore.R", -22, "X"), ("fore.L", -50, "Z"), ("fore.R", 50, "Z")],
+    "hips": [("upper.L", 38, "Y"), ("upper.R", -38, "Y"), ("upper.L", 12, "X"), ("upper.R", 12, "X"),
+             ("fore.L", -80, "Y"), ("fore.R", 80, "Y")],
+    "pockets": [("upper.L", 10, "X"), ("upper.R", 10, "X"), ("upper.L", 9, "Y"), ("upper.R", -9, "Y"),
+                ("fore.L", -25, "X"), ("fore.R", -25, "X"), ("fore.L", -14, "Y"), ("fore.R", 14, "Y")],
+    # 気持ちの出る形
+    "guard": [("upper.L", -28, "X"), ("upper.R", -28, "X"), ("fore.L", -115, "X"), ("fore.R", -115, "X"),
+              ("fore.L", -30, "Z"), ("fore.R", 30, "Z"), ("spine", 5, "X")],
+    "fists": [("upper.L", 12, "Y"), ("upper.R", -12, "Y"), ("upper.L", -8, "X"), ("upper.R", -8, "X"),
+              ("fore.L", -45, "X"), ("fore.R", -45, "X")],
 }
+# ふだんの立ち方(台本でポーズの指定がないとき)
+HABIT = {"Kaito": "relaxed", "Goto": "pockets", "Haruki": "hips", "Reika": "arms_cross", "Jin": "behind",
+         "Yuki": "clasp", "Sawada": "clasp", "Mako": "clasp"}
+# 話すときの手ぶりの大きさ・両手を使うか
+GEST = {"Kaito": (1.0, False), "Goto": (1.25, False), "Haruki": (1.6, True), "Reika": (0.9, False),
+        "Jin": (0.7, False), "Yuki": (0.9, True), "Sawada": (0.8, True), "Mako": (0.5, True)}
+
+
+def eff_pose(name, sp):
+    """台本のポーズ。指定がなければ、表情に合う形 → その人のくせ。"""
+    p = sp.get("pose")
+    if p and p != "relaxed":
+        return p
+    e = sp.get("expr")
+    if e in ("fear", "wide"):
+        return "guard"
+    if e in ("angry", "shout"):
+        return "fists"
+    if e in ("sad", "down"):
+        return "clasp"
+    return HABIT.get(name, "relaxed")
 
 
 def apply_pose(rig, pose, w=1.0):
@@ -396,14 +534,28 @@ def pose_person(name, a, b, u, t, extra):
     for s in ("L", "R"):
         d["ik"][s][1].influence = 0.0
     bpy.context.view_layer.update()
-    pose_a, pose_b = a.get("pose", "relaxed"), b.get("pose", "relaxed")
+    pose_a, pose_b = eff_pose(name, a), eff_pose(name, b)
+    tw = extra.get("talk_w", 0.0)
+    gs, both = GEST.get(name, (1.0, False))
+    # 話すときは、くせの形(腕組み・腰に手など)をほどいて手ぶりをする
+    free = (pose_b == HABIT.get(name) or pose_b in ("relaxed", "fists", "clasp")) and not b.get("booth")
+    keep = 1.0 - (0.9 * tw if free and pose_b != "relaxed" else 0.0)
     if lie:
         apply_pose(rig, "relaxed")
     elif pose_a == pose_b or u >= 1:
-        apply_pose(rig, pose_b)
+        apply_pose(rig, pose_b, keep)
     else:
-        apply_pose(rig, pose_a, 1 - smooth(u))
-        apply_pose(rig, pose_b, smooth(u))
+        apply_pose(rig, pose_a, (1 - smooth(u)) * keep)
+        apply_pose(rig, pose_b, smooth(u) * keep)
+    # 表情が「驚き・恐怖・叫び」に変わった瞬間は、体がびくっと動く
+    since = extra.get("since", 9.0)
+    if not lie and b.get("expr") in ("wide", "fear", "shout") and a.get("expr") != b.get("expr") and since < 0.7:
+        j = math.sin(math.pi * since / 0.7)
+        back = -1 if b.get("expr") == "shout" else 1
+        f = facing(name)
+        rig.location = Vector(rig.location) - f * (0.06 * j * back)
+        rot(rig, "spine", 9 * j * back, "X")
+        rot(rig, "neck", 6 * j * back, "X")
     # 呼吸
     br = math.sin(t * 2 * math.pi / (3.8 + (seed % 7) * 0.15) + seed)
     rot(rig, "spine", -0.6 * br, "X")
@@ -414,17 +566,16 @@ def pose_person(name, a, b, u, t, extra):
         rot(rig, "spine", 4 * hunch, "X")
         rot(rig, "neck", 7 * hunch, "X")
     # 話すとき: 体を少し乗り出し、右手で手ぶり(声の強さに合わせて上下)
-    tw = extra.get("talk_w", 0.0)
-    if tw > 0 and not b.get("booth") and not lie and pose_b in ("relaxed", "shout", "slump"):
+    if tw > 0 and not b.get("booth") and not lie and (free or pose_b in ("shout", "slump")):
         amp = extra.get("amp", 0.5)
-        g = tw * (0.6 + 0.4 * amp)
+        g = tw * (0.6 + 0.4 * amp) * gs
         beat = 0.5 + 0.5 * math.sin(t * 2.3 + seed)
         rot(rig, "spine", -3 * tw, "X")
         rot(rig, "spine", 4 * tw * noise(t * 0.5, seed + 21), "Z")
         rot(rig, "upper.R", -(18 + 8 * beat) * g, "X")
         rot(rig, "fore.R", -(55 + 15 * noise(t * 0.7, seed + 5)) * g, "X")
         rot(rig, "fore.R", 18 * g, "Z")
-        lw = g * max(0.0, noise(t * 0.4, seed + 9))
+        lw = g * (0.8 + 0.2 * noise(t * 0.6, seed + 9)) if both else g * max(0.0, noise(t * 0.4, seed + 9))
         rot(rig, "upper.L", -10 * lw, "X")
         rot(rig, "fore.L", -45 * lw, "X")
         rot(rig, "fore.L", -15 * lw, "Z")
@@ -536,8 +687,16 @@ def render_cut(cut, cam, cfg):
             d["rig"].hide_render = False
             b = people[name]
             a = prev["people"][name] if prev and name in prev.get("people", {}) else b
-            extra = {}
+            extra = {"since": t - segs[kseg]["t"]}
             talking = line is not None and speaker == name
+            # 話す人がいないとき: ときどき隣の人をちらっと見る(数秒に1回、1秒ほど)
+            if spk is None and not b.get("lie") and not b.get("booth") and not b.get("head_turn") and len(people) > 1:
+                sd = sum(map(ord, name))
+                per = 4.5 + (sd % 5) * 0.6
+                ph = (t + sd * 0.53) % per
+                if ph < 1.4:
+                    side_ = 1 if (int((t + sd * 0.53) / per) + sd) % 2 else -1
+                    extra["look_yaw"] = 28 * side_ * math.sin(math.pi * ph / 1.4) ** 0.6
             if spk is not None and not talking and not b.get("lie") and not b.get("booth") \
                     and not b.get("head_turn") and not b.get("eyes"):
                 me = Vector(b["pos"])
@@ -611,6 +770,8 @@ def main():
     cuts = [c for c in cfg["cuts"] if only is None or c["name"] in only]
     T0 = time.time()
     S.build_world(cfg["board0"], cfg["tex_dir"])
+    global TEX
+    TEX = cfg["tex_dir"]
     for name in FIG:
         build_figure(name)
     room3d.render_settings(cfg.get("samples", 4))
