@@ -545,8 +545,7 @@ def render(seed):
                 keep.append(p)
         pops = keep
         ctx.restore()
-        # 上の文字(最小限)
-        chic(ctx, "PS5にできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
+        # 上の文字(最小限・ユーザー指定でタイトルは出さず、残り秒数だけ)
         left = max(0.0, TIME_LIMIT - min(t, end_t if end_t is not None else t))
         chic(ctx, f"{left:4.1f}", W / 2, 330, 48, rgb=(1, 0.45, 0.45) if left < 5 else (0.7, 0.75, 0.85), weight="Medium")
         if not over:
@@ -813,7 +812,6 @@ def synth_audio(res, duration, path):
             b[i:j] += gain * sig[: j - i]
     cache = {}
     k = 0
-    laugh_end, laugh_st = -1.0, -1
     for kind, t, data in events:
         if end_t is not None and t > end_t + 0.01:
             continue
@@ -822,12 +820,10 @@ def synth_audio(res, duration, path):
             k += 1
         elif kind == "merge":
             st = data[1]
-            # 進化するたびに同じ言葉の声(はじめは早送りで高く、段階が上がるほどおそく低く)。前の音が鳴っている間は、
-            # それより上の段階のときだけ重ねる(音がぐちゃぐちゃに重ならないように)
-            if t >= laugh_end or st > laugh_st:
-                vo = evolve_sfx(st)
-                add(vo, t + 0.03, 0.55 + 0.07 * st)
-                laugh_end, laugh_st = t + 0.03 + len(vo) / SR * 0.75, st
+            # 進化するたびに、必ず同じ言葉の声(はじめは早送りで高く、段階が上がるほどおそく低く)。
+            # ユーザー指定:合体したものは全部、その時に鳴らす(前の声が鳴っていても重ねる)
+            vo = evolve_sfx(st)
+            add(vo, t + 0.03, 0.55 + 0.07 * st)
     wet = out.copy()
     for dd, g in ((0.043, 0.2), (0.071, 0.13)):
         kk = int(dd * SR)
