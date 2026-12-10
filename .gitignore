@@ -16,3 +16,6 @@ assets/source/
 # Python
 __pycache__/
 *.pyc
+
+# 作業用の中間ファイル
+**/work/
