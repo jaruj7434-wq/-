@@ -15,12 +15,12 @@ import blockout_ep12 as B
 from blockout_ep12 import ease, win_env, simulate, first_reach, Path, box_faces, seg_faces, run_bob, hop, carve, perp, yaw_to, draw_layer, _n
 
 RW, RH = B.RW, B.RH
-F0 = (RW / 2) / math.tan(math.radians(66) / 2)
+F0 = (RW / 2) / math.tan(math.radians(74) / 2)    # 広角（参考動画のように足元が大きく伸びる）
 B.FAR = 150.0
 B.LIGHT = _n(np.array([-0.35, 0.55, 0.75]))
-SPEED = 6.5
+SPEED = 9.8                                      # v2：参考動画に合わせて約1.5倍
 HAZE = np.array([236, 150, 92], float)          # 地平線のもや（夕焼け）
-SUN_DIR = _n(np.array([-0.18, 0.11, 1.0]))      # 太陽：正面やや左、低い（逆光）
+SUN_DIR = _n(np.array([0.0, 0.06, 1.0]))         # 太陽：道の消える一点の真上（真正面の逆光）
 
 # ---------------- タイムライン ----------------
 T_WALK = 1.2                             # 歩いて止まる
@@ -128,6 +128,16 @@ for z in np.arange(-44, ZF - 2, 1.1):
 for x in np.arange(-30, 32, 1.3):
     if abs(x) < 1.6 or abs(x - XR) < 3 or x < XT - 1: continue
     j = hsh(x, 7); box(3, (x, 0.32, ZF + 1.6 + 0.2 * j), (0.3, 0.64, 0.32), GOLD * (0.9 + 0.15 * j))
+# ススキ：道のすぐ横に背の高い株（低いカメラの横をかすめて飛んでいく）
+for z in np.arange(-30, ZF - 3, 2.3):
+    j = hsh(z, 5)
+    if j < 0.45: continue
+    sd = -1 if hsh(z, 6) < 0.5 else 1
+    x = sd * (1.25 + 0.35 * hsh(z, 8)); h = 1.3 + 0.6 * j
+    for k in range(4):
+        a_ = (k - 1.5) * 0.25
+        for q in seg_faces([x, 0, z], [x + sd * 0.15 + a_ * 0.5, h, z + a_], 0.07, 0.07, (190, 160, 110)): add_face(3, q[0], q[1])
+        box(3, (x + sd * 0.15 + a_ * 0.5, h + 0.12, z + a_), (0.12, 0.35, 0.12), (245, 225, 190))
 # 電柱と電線（右側）
 POLES = list(np.arange(-40, ZF, 26.0))
 for z in POLES:
@@ -159,11 +169,11 @@ def ob(kind, c):
             box(3, (x + 2, 0.01, c[2]), (4.0, 0.02, 1.4), (92, 112, 160))
             for sd in (-1, 1): box(3, (x + 2, 0.05, c[2] + sd * 0.8), (4.0, 0.1, 0.22), (150, 150, 145))
     elif kind == "hazakake":  # はざかけ（稲を干す竿）の下をくぐる（しゃがむ）
-        for sd in (-1, 1): box(3, (sd * 3.5, 0.8, c[2]), (0.14, 1.6, 0.14), (110, 82, 52))
-        box(3, (0, 1.32, c[2]), (7.2, 0.1, 0.1), (110, 82, 52))
+        for sd in (-1, 1): box(3, (sd * 3.5, 0.8, c[2]), (0.14, 1.6, 0.14), (110, 82, 52)) if False else box(3, (sd * 3.5, 0.9, c[2]), (0.14, 1.8, 0.14), (110, 82, 52))
+        box(3, (0, 1.52, c[2]), (7.2, 0.1, 0.1), (110, 82, 52))
         for k in range(16):
             x = -3.3 + 0.44 * k
-            box(3, (x, 1.08, c[2]), (0.38, 0.46, 0.22), (206, 160, 70) if k % 2 else (190, 146, 62))
+            box(3, (x, 1.28, c[2]), (0.38, 0.46, 0.22), (206, 160, 70) if k % 2 else (190, 146, 62))
 for (t, k), nm in zip(EV1, EV1_KIND): ob(nm, np.array([0, 0, z_run(t)]))
 # 鎮守の森：鳥居・石段・杉・社
 for sd in (-1, 1): box(3, (XT, 1.9, ZF + sd * 1.7), (0.4, 3.8, 0.4), (200, 50, 36))
@@ -223,8 +233,8 @@ def runner_faces(pos, yaw, t, phase=0.0, run=True, crouch=0.0, head_yaw=0.0, lea
     for sd in (-1, 1):
         h = hip + rt * sd * 0.11
         if run:
-            knee = h + (-up * 0.44 + fw * 0.3 * sw * sd) + fw * 0.08
-            foot = knee - up * 0.4 - fw * 0.25 * max(0, -sw * sd)
+            knee = h + (-up * 0.4 + fw * 0.42 * sw * sd) + fw * 0.1
+            foot = knee - up * (0.38 - 0.16 * max(0, -sw * sd)) - fw * 0.24 * max(0, -sw * sd)     # 後ろへ蹴り上げる
         else:
             knee = h - up * (0.44 - 0.2 * crouch) + fw * 0.35 * crouch
             foot = pos + rt * sd * 0.13 + fw * 0.05
@@ -235,7 +245,7 @@ def runner_faces(pos, yaw, t, phase=0.0, run=True, crouch=0.0, head_yaw=0.0, lea
     sh = tc + ub * 0.24
     for sd in (-1, 1):
         s = sh + rt * sd * 0.25
-        if run: hand = s - up * 0.36 + fw * 0.32 * (-sw * sd) + rt * sd * 0.05
+        if run: hand = s - up * 0.25 + fw * 0.45 * (-sw * sd) + rt * sd * 0.05
         else: hand = s - up * 0.5 + fw * 0.08
         el = (s + hand) / 2 - fw * 0.06
         SG(s, el, 0.12, 0.12, SHIRT); SG(el, hand, 0.09, 0.09, SKIN); BX(hand, (0.09, 0.1, 0.09), SKIN, 0.02)
@@ -371,7 +381,7 @@ def crows(t, center, n=14, spread=12.0):
 def look(pos, tgt):
     d = np.asarray(tgt, float) - pos
     return math.atan2(d[0], d[2]), math.atan2(d[1], math.hypot(d[0], d[2]))
-def chase_cam(rp, ryaw, back=3.6, height=1.95, ahead=4.0, tgt_h=1.15):
+def chase_cam(rp, ryaw, back=1.35, height=1.0, ahead=9.0, tgt_h=0.75):
     fw = np.array([math.sin(ryaw), 0, math.cos(ryaw)])
     pos = rp - fw * back + np.array([0, height, 0])
     yaw, pitch = look(pos, rp + fw * ahead + np.array([0, tgt_h, 0]))
@@ -449,18 +459,27 @@ def camera(t):
         crouch = 0.0
         for et, kind in EV1:
             if kind == "duck": crouch = max(crouch, math.sin(math.pi * min(1, max(0, (t - (et - 0.3)) / 0.6))))
-        rp = np.array([lat * 1.2, max(0.0, dy * 0.9), z])
+        leap = 0.0
+        for et, kind in EV1:
+            if kind == "jump":
+                u = (t - (et - 0.4)) / 0.8
+                if 0 <= u <= 1: leap = max(leap, math.sin(math.pi * u))
+        rp = np.array([lat * 1.3, 1.05 * leap, z])
         ryaw = 0.0
-        phase = z / 2.6
+        phase = z / 3.4
         head_yaw = 0.0
         if LOOK1[0] <= t < LOOK1[1]: head_yaw = math.radians(110) * win_env(t, (LOOK1[0] + 0.25, LOOK1[1] - 0.3), 0.25)
-        rf = runner_faces(rp, ryaw, t, phase=phase, crouch=crouch * 0.8, head_yaw=head_yaw, lean=0.15 + 0.1 * hr)
-        # カメラ
-        pos, yaw, pitch = chase_cam(rp - np.array([lat * 0.6, rp[1] * 0.6, 0]), 0.0, back=3.6 - 0.5 * hr, height=1.95 - 0.25 * hr)
-        roll = droll * 0.5
+        rf = runner_faces(rp, ryaw, t, phase=phase, crouch=max(crouch, 0.55 * leap), head_yaw=head_yaw, lean=0.3 + 0.12 * hr + 0.25 * crouch)
+        # カメラ：すぐ後ろの低い位置。ゆったり左右に揺れて傾き、跳ぶときは低いまま見上げ、くぐるときは一緒に潜る
+        calm = 1 - max(win_env(t, (et - 0.9, et + 0.5), 0.3) for et, _ in EV1)      # 障害物の近くでは揺れを抑える
+        sway = (0.4 * math.sin(t * 0.95) + 0.12 * math.sin(t * 2.3)) * calm
+        cam_rp = np.array([lat * 1.0 + sway, 0.0, z])
+        pos, yaw, pitch = chase_cam(cam_rp, 0.0, back=1.35 + 0.5 * hr + 0.5 * leap, height=1.0 - 0.35 * crouch - 0.12 * hr + 0.1 * math.sin(t * 1.4), ahead=9.0, tgt_h=0.75 + 1.0 * leap)
+        yaw += -sway * 0.05
+        roll = droll * 0.9 + math.radians(2.5) * math.sin(t * 0.8) - sway * 0.06
         if LOOK1[0] <= t < LOOK1[1]:                           # 前へ回り込み、振り向く主人公と背後の案山子
             k = win_env(t, (LOOK1[0] + 0.35, LOOK1[1] - 0.35), 0.35)
-            p2, y2, pt2 = orbit_cam(rp, 0.0, math.radians(160) * k, radius=3.6 + 1.6 * k, height=1.6 - 0.6 * k, tgt_h=1.5 + 4.5 * k)
+            p2, y2, pt2 = orbit_cam(rp, 0.0, math.radians(165) * k, radius=1.7 + 2.2 * k, height=1.0 - 0.3 * k, tgt_h=0.6 + 5.0 * k)
             pos, yaw, pitch = p2, y2, pt2
         if CRANE[0] <= t < CRANE[1]:                           # 高い引き：横の高い位置から
             k = win_env(t, (CRANE[0] + 0.4, CRANE[1] - 0.4), 0.4)
@@ -468,8 +487,8 @@ def camera(t):
             pos = pos + (hi - pos) * k
             yaw2, pitch2 = look(pos, rp + np.array([-3.5 * k, 1.0 + 3.0 * k, 4.0 * (1 - k) - 7.0 * k]))
             yaw, pitch = yaw2, pitch2
-        by, broll = run_bob(t, 0.04 + 0.03 * hr, 2.6)
-        pos = pos + np.array([0, by, 0]); roll += broll * 0.4
+        by, broll = run_bob(t, 0.05 + 0.03 * hr, 3.2)
+        pos = pos + np.array([0, by, 0]); roll += broll * 0.5
         # 案山子
         gbase, gyaw, gkw = giant_main(t)
         hand_r = None
@@ -491,7 +510,7 @@ def camera(t):
         if 0.1 < u < 0.6: hy = -1.1 * math.sin(math.pi * (u - 0.1) / 0.5)
         elif 0.65 < u < 1.15: hy = 1.1 * math.sin(math.pi * (u - 0.65) / 0.5)
         rf = runner_faces(P0, 0.0, t, run=False, head_yaw=hy, lean=0.05)
-        pos, yaw, pitch = chase_cam(P0, 0.0, back=3.8, height=2.1, ahead=6.0)
+        pos, yaw, pitch = chase_cam(P0, 0.0, back=2.2, height=1.15, ahead=9.0, tgt_h=0.8)
         yaw += hy * 0.35
         gbase = np.array([G_X + 2.0, 0, ZF - 17 + 2.0 * u]); gf = scare_faces(gbase, 0.15, t, walk=gbase[2] / 6.4, bend=0.3)
         return pos, yaw, pitch, 0.0, rf + gf
@@ -499,7 +518,7 @@ def camera(t):
         s = s_left(t); rp = LEFT.at(s); ryaw = LEFT.yaw(s); moving = t < T_ARRW
         crouch = ease((t - T_HIDE[0]) / (T_HIDE[1] - T_HIDE[0]))
         hy = 0.0
-        rf = runner_faces(rp, ryaw if not crouch else ryaw, t, phase=s / 2.6, run=moving, crouch=crouch * 0.9, head_yaw=hy)
+        rf = runner_faces(rp, ryaw if not crouch else ryaw, t, phase=s / 3.4, run=moving, crouch=crouch * 0.9, head_yaw=hy)
         if t < T_ARRW:
             pos, yaw, pitch = chase_cam(rp, ryaw)
             by, broll = run_bob(t, 0.05, 2.6); pos = pos + np.array([0, by, 0]); roll = broll * 0.4
@@ -529,7 +548,7 @@ def camera(t):
         return pos, yaw, pitch, roll if t < T_ARRW else 0.0, figs
     if t < T_CORRECT:                                          # 巻き戻し（編集で効果を入れる）：分かれ道に戻る
         rf = runner_faces(P0, 0.0, t, run=False, lean=0.05)
-        pos, yaw, pitch = chase_cam(P0, 0.0, back=3.8, height=2.1, ahead=6.0)
+        pos, yaw, pitch = chase_cam(P0, 0.0, back=2.2, height=1.15, ahead=9.0, tgt_h=0.8)
         return pos, yaw, pitch, 0.0, rf
     # 右（正解）：踏切
     s = s_right(t); rp = RIGHT.at(s); ryaw = RIGHT.yaw(s); moving = t < T_ARRC
@@ -537,7 +556,7 @@ def camera(t):
     for et, kind in EVC:
         crouch = max(crouch, math.sin(math.pi * min(1, max(0, (t - (et - 0.35)) / 0.6))))
     kt = ease((t - T_TURNC[0]) / (T_TURNC[1] - T_TURNC[0]))
-    rf = runner_faces(rp, ryaw + math.pi * kt, t, phase=s / 2.6, run=moving, crouch=crouch * 0.8, lean=0.12 * (1 - kt))
+    rf = runner_faces(rp, ryaw + math.pi * kt, t, phase=s / 3.4, run=moving, crouch=crouch * 0.8, lean=0.12 * (1 - kt))
     if t < T_TURNC[0]:
         pos, yaw, pitch = chase_cam(rp, ryaw)
         by, broll = run_bob(t, 0.05, 2.6); pos = pos + np.array([0, by, 0]); roll = broll * 0.4
@@ -604,6 +623,25 @@ def mountains(d, cam, f):
         if max(p[0] for p in poly) < 0 or min(p[0] for p in poly) > RW: continue
         d.polygon(poly, fill=(150, 92, 110))
 
+_YY, _XX = np.mgrid[0:RH, 0:RW].astype(np.float32)
+_VIG = (1 - 0.45 * (((_XX - RW / 2) / (RW * 0.75)) ** 2 + ((_YY - RH / 2) / (RH * 0.7)) ** 2))[..., None].clip(0.35, 1)
+def lens(img, pos, yaw, pitch, roll, f, k=1.0):
+    """逆光の太陽のにじみ・光の筋・ゴースト、周辺を暗く"""
+    a = np.asarray(img).astype(np.float32)
+    V = B.to_view((pos + SUN_DIR * 1000)[None], pos, yaw, pitch, roll)[0]
+    if V[2] > 0:
+        sx = RW / 2 + f * V[0] / V[2]; sy = RH / 2 - f * V[1] / V[2]
+        r2 = (_XX - sx) ** 2 + (_YY - sy) ** 2
+        bloom = np.exp(-r2 / (2 * 45.0 ** 2)) * 0.55 + np.exp(-r2 / (2 * 220.0 ** 2)) * 0.16
+        streak = np.exp(-((_YY - sy) ** 2) / (2 * 3.0 ** 2)) * np.exp(-np.abs(_XX - sx) / 200.0) * 0.45
+        add = (bloom + streak)[..., None] * np.array([255, 196, 120], np.float32) * k
+        for g, rad, c in ((0.55, 18, (120, 200, 255)), (1.35, 34, (255, 150, 90)), (1.8, 12, (180, 255, 180))):
+            gx = sx + (RW / 2 - sx) * g; gy = sy + (RH / 2 - sy) * g
+            add += (np.exp(-((_XX - gx) ** 2 + (_YY - gy) ** 2) / (2 * rad ** 2)) * 0.25)[..., None] * np.array(c, np.float32) * k
+        a = a + add
+    a = a * _VIG * np.array([1.04, 0.98, 0.9], np.float32)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
 def render3d(t):
     pos, yaw, pitch, roll, figs = camera(t)
     figs = figs + train_faces(t) + barrier_faces(t)
@@ -619,18 +657,19 @@ def render3d(t):
     V3, C3, N3 = STATIC[3]; C3 = C3 * dim
     B3 = np.zeros(len(V3))
     if figs:
-        MV = np.array([np.array(e[0], float) for e in figs]); MC = np.array([e[1] for e in figs], float) * (0.85 if not forest else 0.6)
+        MV = np.array([np.array(e[0], float) for e in figs]); MC = np.array([e[1] for e in figs], float) * (0.72 if not forest else 0.6)
         MB = np.array([e[2] if len(e) > 2 else 0.0 for e in figs])
         n = np.cross(MV[:, 1] - MV[:, 0], MV[:, 2] - MV[:, 0]); nn = np.linalg.norm(n, axis=1); nn[nn == 0] = 1
         V3, C3, N3, B3 = np.concatenate([V3, MV]), np.concatenate([C3, MC]), np.concatenate([N3, n / nn[:, None]]), np.concatenate([B3, MB])
     draw_layer(d, V3, C3, N3, cam, f, fc, B3)
+    img = lens(img, pos, yaw, pitch, roll, f, 0.5 if forest else 1.0)
     if T_DEAD <= t < T_REW:                                    # DEAD（下書きでは暗転）
         a = np.asarray(img).astype(np.float32) * max(0.15, 1 - (t - T_DEAD) * 3)
         img = Image.fromarray(a.astype(np.uint8))
     return img
 
 # ---------------- 確認用の説明テロップ ----------------
-CAPS = [(0.0, T_STEP[0], "夕焼けのあぜ道。背後の案山子が首だけこちらへ"), (T_STEP[0], T_FACE + 0.1, "一歩 → 体を折り曲げ、顔が真上まで迫る（スロー）"),
+CAPS = [(0.0, T_STEP[0], "夕焼けのあぜ道。背後の案山子が首だけこちらへ"), (T_STEP[0], T_FACE + 0.1, "一歩 → 顔が真上まで迫る（スロー）"),
         (T_WHIP[0], RUN1 + 0.8, "カメラが背中側へ回り込む → 走り出す"),
         (EV1[0][0] - 0.8, EV1[0][0] + 0.4, "軽トラ：右へよけろ"), (LOOK1[0], LOOK1[1], "振り向く：背後に巨大な案山子"),
         (EV1[1][0] - 0.8, EV1[1][0] + 0.4, "用水路：跳べ"), (EV1[2][0] - 0.8, EV1[2][0] + 0.4, "はざかけ：しゃがめ"),
@@ -663,7 +702,8 @@ if __name__ == "__main__" and len(sys.argv) > 1:
         p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "720x1280", "-r", "30", "-i", "-",
                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
         for i in range(int(round((t1 - t0) * 30))):
-            t = t0 + i / 30; im = render3d(t)
+            t = t0 + i / 30
+            im = Image.fromarray(np.mean([np.asarray(render3d(t + k / 30 * 0.5 / 3), np.float32) for k in range(3)], axis=0).astype(np.uint8))   # 動きのブレ（シャッター180°）
             if sys.argv[1] == "--preview": im = caption(im, t)
             p.stdin.write(im.resize((720, 1280), Image.BILINEAR).tobytes())
         p.stdin.close(); p.wait()
