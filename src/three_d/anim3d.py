@@ -18,6 +18,7 @@ anim.json: {"tex_dir", "board0", "fps", "res", "samples", "cuts": [
 import json
 import math
 import os
+import shutil
 import random
 import sys
 import time
@@ -533,7 +534,11 @@ def render_cut(cut, cam, cfg):
     sc = bpy.context.scene
     for f in range(0, n, every):
         out = os.path.join(cut["out_dir"], f"{f:05d}.png")
+        fill = [os.path.join(cut["out_dir"], f"{g:05d}.png") for g in range(f + 1, min(n, f + every))]
         if os.path.exists(out) and not cfg.get("force"):
+            for g in fill:   # 間引いたコマは同じ絵で埋める(中断して埋め残したときも)
+                if not os.path.exists(g):
+                    shutil.copyfile(out, g)
             continue
         t = f / fps
         k = max(i for i, s in enumerate(segs) if s["t"] <= t + 1e-6)
@@ -655,6 +660,8 @@ def render_cut(cut, cam, cfg):
         sc.render.filepath = out
         t0 = time.time()
         bpy.ops.render.render(write_still=True)
+        for g in fill:   # 間引いたコマは同じ絵で埋める(コマ撮り風)
+            shutil.copyfile(out, g)
         print(f"  {cut['name']} {f + 1}/{n} {time.time() - t0:.1f}s", flush=True)
 
 
@@ -667,6 +674,9 @@ def main():
     cfg["every"] = ev[0] if ev else 1
     cfg["force"] = "--force" in argv
     cuts = [c for c in cfg["cuts"] if only is None or c["name"] in only]
+    out_root = os.path.join(os.path.dirname(os.path.abspath(argv[0])), "anim")   # 書き出し先は anim.json の隣の anim/
+    for c in cuts:
+        c["out_dir"] = os.path.join(out_root, c["name"])
     T0 = time.time()
     S.build_world(cfg["board0"], cfg["tex_dir"])
     S.build_cast(cfg["tex_dir"])
