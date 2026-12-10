@@ -109,15 +109,20 @@ GOLD = np.array([222, 168, 62], float)
 DIRT = (156, 118, 80)
 # 田んぼ（黄金の稲）：区画ごとに少しずつ色を変える
 for x in np.arange(-64, 64, 4.0):
-    for z in np.arange(-44, ZF + 70, 4.0):
+    for z in np.arange(-44, ZF + 70, 4.0 if abs(x) > 8 else 2.0):
         if XB - 1 < x + 2 < 30 and z > ZF - 3 and x > XR - 6: pass
         h = hsh(math.floor(x / 12), math.floor(z / 12)); j = hsh(x, z)
         col = GOLD * (0.86 + 0.2 * h) + np.array([0, -12, -20]) * j
         if (int(x / 4) + int(z / 4)) % 2: col = col * 0.96
-        quad(1, x, x + 4, z, z + 4, col)
+        quad(1, x, x + 4, z, z + (4 if abs(x) > 8 else 2), col * (1 if abs(x) > 8 else 0.88 + 0.24 * hsh(z, x * 7)))
 # あぜ道（主道）とT字の道
-for z in np.arange(-44, ZF - 1.2, 1.0):
-    quad(2, -1.2, 1.2, z, z + 1, tuple(c + 8 * (int(z) % 2) for c in DIRT), 0.01)
+for z in np.arange(-44, ZF - 1.2, 0.5):                     # 土の道：轍・小石・草のすじで流れる速さが見えるように細かく
+    for xi, x in enumerate((-1.2, -0.75, -0.25, 0.25, 0.75)):
+        w = 0.45 if xi == 0 else 0.5
+        j = hsh(x * 3.1, z * 1.7); rut = xi in (1, 3)
+        c = np.array(DIRT, float) * (0.78 + 0.4 * j) * (0.85 if rut else 1.0)
+        if hsh(z, x) > 0.93: c = np.array((120, 122, 70), float)     # 草のすじ
+        quad(2, x, x + w, z, z + 0.5, c, 0.01)
 for x in np.arange(-30, 32, 1.0):
     quad(2, x, x + 1, ZF - 1.2, ZF + 1.2, tuple(c + 8 * (int(x) % 2) for c in DIRT), 0.01)
 # 道ばたの稲（走るスピードが出るように、道の両側に株を並べる）
