@@ -1,11 +1,11 @@
-"""「初代プレステを、PS5 Pro まで進化させられる?」首のついた丸いフラスコに、初代プレステが上から落ちてきて、
-同じゲーム機どうしがぶつかると次の世代に進化(合体)する物理ショート(61本目のトラック・62本目の電話と同じしくみ)。
+"""「ファミコンを、PS5 まで進化させられる?」首のついた丸いフラスコに、ファミコンが上から落ちてきて、
+同じゲーム機どうしがぶつかると次の年代のゲーム機に進化(合体)する物理ショート(61本目のトラック・62本目の電話と同じしくみ)。
 
-- 進化の順番(7段階):初代PS → PS one → PS2 → PS3 → PS4 → PS5 → PS5 Pro(ゴール)
+- 進化の順番(8段階・その年代に流行ったゲーム機):ファミコン → 初代PS → ゲームキューブ → DS → PSP → Wii → Switch → PS5(ゴール)
   ゲーム機は本物そっくりの写真(Higgs Field の Seedream 5.5・背景透明)。ロゴ・文字は入れない。
 - ゲーム機の写真の形そのままの当たり判定(玉にはしない)。進化するほどぐんと大きくなり、最後はフラスコがうまるくらい。
 - グミのようにやさしくはずむ。重力・反発・摩擦のまま自然に落ちて転がる(ねらい・補正なし)。
-- PS5 Pro ができれば成功(1秒見せる → 虹イルミ → 大当たり)、時間切れなら失敗(幽霊・虹の光なし → 「Failed...」)。
+- PS5 ができれば成功(1秒見せる → 虹イルミ → 大当たり)、時間切れなら失敗(幽霊・虹の光なし → 「Failed...」)。
 - 進化するたびに同じ言葉「DOPA GAKI!」(61本目と同じ声)。最初は早送りで高く、進化するほどおそく低く。
 
 使い方:
@@ -44,12 +44,12 @@ SR = 48000
 GRAVITY = 1500.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-NAMES = ["初代PS", "PS one", "PS2", "PS3", "PS4", "PS5", "PS5 Pro"]
+NAMES = ["ファミコン", "初代PS", "ゲームキューブ", "DS", "PSP", "Wii", "Switch", "PS5"]
 
 GOAL = len(NAMES) - 1
-RADII = [22, 31, 44, 61, 82, 108, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
-COLORS = [(0.75, 0.75, 0.8), (0.3, 0.5, 1.0), (1.0, 0.5, 0.75), (0.5, 0.75, 1.0),
-          (0.95, 0.6, 0.9), (1.0, 0.55, 0.15), None]   # フラスコのふちの光の色(最後は虹)
+RADII = [22, 29, 38, 50, 66, 87, 112, 140]   # 保留玉の大きさ(半径)。色が上がるほど大きい
+COLORS = [(0.9, 0.3, 0.3), (0.75, 0.75, 0.8), (0.55, 0.4, 1.0), (0.5, 0.75, 1.0), (0.3, 0.5, 1.0),
+          (0.95, 0.95, 1.0), (1.0, 0.45, 0.45), None]   # フラスコのふちの光の色(最後は虹)
 
 # 首のついた丸いフラスコ(TikTok などの文字に隠れないよう、上下の安全な範囲に収める)
 FL_CX, FL_CY, FL_R = 540.0, 1080.0, 390.0
@@ -59,17 +59,17 @@ NECK_Y = FL_CY - math.sqrt(FL_R ** 2 - NECK_HW ** 2)
 OVER_Y = NECK_Y + 10
 OVER_WAIT = 1.5
 DROP_Y = NECK_TOP + 50   # 首の中から出す(ふちに引っかからないように)
-DROP_START = float(os.environ.get("DROP_START", 0.6))
-DROP_END = float(os.environ.get("DROP_END", 0.6))
+DROP_START = float(os.environ.get("DROP_START", 0.35))
+DROP_END = float(os.environ.get("DROP_END", 0.35))
 DROP_RAMP = 40.0
 DROP_VY = float(os.environ.get("DROP_VY", 900.0))   # 首から出てくるときの下向きの速さ(つまらないように、スッと速く)
 BALL_E, BALL_F = float(os.environ.get("BALL_E", 0.75)), 0.4   # グミのようにやさしくはずむ
 GLASS_E, GLASS_F = 0.8, 0.4   # 丸いわくに当たっても、ぽよーんとやさしくはね返る
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 46.5))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 61.0))
 OUTRO = 4.2
 PRE = 0.7
 WIN_DUR = JP.DURATION - JP.T_BIG
-WIN_HOLD = 1.0   # 成功したあと、できた PS5 Pro を見せる時間(ひと呼吸)
+WIN_HOLD = 1.0   # 成功したあと、できた PS5 を見せる時間(ひと呼吸)
 
 
 def flask_points():
@@ -88,7 +88,7 @@ def drop_every(t):
     return max(DROP_END, DROP_START - (DROP_START - DROP_END) * t / DROP_RAMP)
 
 
-WIDTHS = [118, 160, 215, 290, 390, 530, 730]   # ゲーム機の大きさ(いちばん長い辺・px)。最初から何かわかる大きさで、進化するほどぐんと大きく、最後はフラスコがうまるくらい
+WIDTHS = [90, 115, 150, 195, 250, 320, 430, 680]   # ゲーム機の大きさ(いちばん長い辺・px)。最初から何かわかる大きさで、進化するほどぐんと大きく、最後はフラスコがうまるくらい
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "ps_evolve")
 _SPR = {}
 
@@ -114,7 +114,7 @@ def sprite(st):
     """Higgs Field で作った乗り物の写真(背景透明)。切り抜いた絵と、物理用の凸包(重心が原点)。"""
     if st not in _SPR:
         from PIL import Image
-        im = Image.open(os.path.join(ASSETS, f"ps{st + 1}.png")).convert("RGBA")
+        im = Image.open(os.path.join(ASSETS, f"game{st + 1}.png")).convert("RGBA")
         im = im.crop(im.getbbox())
         a = np.asarray(im).astype(np.float32) / 255.0
         h, w = a.shape[:2]
@@ -168,7 +168,7 @@ class Game:
         self.pairs = []
         self.events = []
         self.t = 0.0
-        self.next_drop = 0.05   # 始まってすぐ、初代PSが2台つづけて落ちてきて、すぐ1回目の進化が起きる
+        self.next_drop = 0.05   # 始まってすぐ、ファミコンが2台つづけて落ちてきて、すぐ1回目の進化が起きる
         self.first_pair = True
         self.best = 0
         self.result, self.result_t = None, None
@@ -464,8 +464,8 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    ending = None if fail else JP.Jackpot(W, H, seed, FL_CX, FL_CY, reel_ball, n_kinds=7, win=6, shake=22,
-                                          texts=("Congratulations!!", "PS5 Pro", ""), font="Playfair Display", slim=True)
+    ending = None if fail else JP.Jackpot(W, H, seed, FL_CX, FL_CY, reel_ball, n_kinds=8, win=7, shake=22,
+                                          texts=("Congratulations!!", "PS5", ""), font="Playfair Display", slim=True)
     fever = RainbowFever(W, H, seed)
     grng = np.random.default_rng(seed + 5)
     glints = [(grng.uniform(0, W), grng.uniform(0, H), grng.uniform(0, 1), grng.uniform(1.5, 3.5), grng.uniform(30, 90))
@@ -489,7 +489,7 @@ def render(seed):
                 shake = max(shake, 2 + 3 * st)
             ev_i += 1
         over = end_t is not None and t >= end_t
-        win_b = (t - end_t - WIN_HOLD) if (ending is not None and over) else -1.0   # PS5 Pro になってから、ひと呼吸おいて虹イルミ
+        win_b = (t - end_t - WIN_HOLD) if (ending is not None and over) else -1.0   # PS5 になってから、ひと呼吸おいて虹イルミ
         if win_b >= PRE:
             ending.draw(surf, ctx, win_b - PRE + JP.T_BIG)
             giragira(ctx, win_b - PRE, fever, glints, W, H, WIN_DUR)
@@ -546,7 +546,7 @@ def render(seed):
         pops = keep
         ctx.restore()
         # 上の文字(最小限)
-        chic(ctx, "PS5 Proにできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
+        chic(ctx, "PS5にできる？", W / 2, 230, 66, rgb=(1, 0.88, 0.6))
         left = max(0.0, TIME_LIMIT - min(t, end_t if end_t is not None else t))
         chic(ctx, f"{left:4.1f}", W / 2, 330, 48, rgb=(1, 0.45, 0.45) if left < 5 else (0.7, 0.75, 0.85), weight="Medium")
         if not over:
@@ -733,7 +733,7 @@ def evolve_sound(st):
                      (0.45, timpani(0.9)), (0.45, pad(67, 2.4, 0.6)), (0.45, glitter(79, 14, 0.028, 0.2)),
                      (0.45, sub_boom(0.6))])
         return reverb(x, 0.65, 2.4)
-    if st == 6:   # 虹:長いギュイーン+低いドーン+全部
+    if st == GOAL:   # 虹:長いギュイーン+低いドーン+全部
         x = combine([(0, sweep(200, 3200, 1.1, 0.75, 0.04, 0.5, 0.35)), (0, cymbal(0.4, 1.5, 4)),
                      (1.0, sub_boom(0.9, 2.4)), (1.0, timpani(1.0, 2.0)), (1.0, pad(72, 3.0, 0.6)),
                      (1.0, glitter(84, 16, 0.025, 0.2))])
@@ -777,7 +777,7 @@ def evolve_sfx(st):
 
 
 # 段階ごとの再生の速さ:自転車 2.0倍(早送り・高い) → … → 巨大トラック 0.4倍(おそく・低い)
-SPEED = [1.5] + [1.5 * (0.6 / 1.5) ** ((k - 1) / 5) for k in range(1, 7)]   # 言葉が聞き取れるはんいで(1.5倍 → 0.6倍)
+SPEED = [1.5] + [1.5 * (0.6 / 1.5) ** ((k - 1) / (GOAL - 1)) for k in range(1, GOAL + 1)]   # 言葉が聞き取れるはんいで(1.5倍 → 0.6倍)
 
 
 def soft_pop(amp, seed):
