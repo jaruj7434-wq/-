@@ -100,7 +100,8 @@ EVC = [(T_DUCKB, "duck")]
 T_ARRC = first_reach(CR_T, CR_S, RIGHT.L)
 T_TURNC = (T_ARRC, T_ARRC + 1.1)                  # 振り返る（カメラが正面へ回る）
 T_TRAIN = (T_ARRC + 0.4, T_ARRC + 2.9)            # 電車が間を走り抜ける
-T_SUCCESS = T_TRAIN[1] + 0.9                      # 普通の案山子が一本 →「逃走成功。」
+T_HIT = T_TRAIN[0] + 0.432 * (T_TRAIN[1] - T_TRAIN[0])   # 線路に踏み込んだ巨大な案山子に電車が激突 → 砂の粒になって消える
+T_SUCCESS = T_TRAIN[1] + 0.9                      # 「逃走成功。」
 DUR = T_SUCCESS + 1.4
 # 時間の流れ（出力の秒 ↔ 物語の秒）：分かれ道の手前だけスローモーション
 _TAU = np.arange(0, DUR + 1 / 600, 1 / 600)
@@ -280,7 +281,7 @@ def runner_faces(pos, yaw, t, phase=0.0, run=True, crouch=0.0, head_yaw=0.0, lea
     for sd in (-1, 1):
         th, kn, an = gait(phase, sd)
         th, kn, an = th * rk, 0.06 + (kn - 0.06) * rk, an * rk
-        th += 0.55 * crouch; kn += 1.1 * crouch
+        th += 0.7 * crouch; kn += 1.3 * crouch
         legs[sd] = (th, kn, an)
     ext = max(L1 * math.cos(th) + L2 * math.cos(th - kn) for th, kn, an in legs.values()) + 0.07
     pf = phase % 0.5
@@ -288,7 +289,7 @@ def runner_faces(pos, yaw, t, phase=0.0, run=True, crouch=0.0, head_yaw=0.0, lea
     pos = np.asarray(pos, float) + rt * 0.022 * math.sin(2 * math.pi * phase) * rk
     hip = pos + up * (ext + fly * rk)
     tw = 0.16 * math.sin(2 * math.pi * phase) * rk                                       # 腰と肩のひねり
-    ln = lean + 0.45 * crouch
+    ln = lean + 0.85 * crouch
     ub = up * math.cos(ln) + fw * math.sin(ln)
     for sd in (-1, 1):
         th, kn, an = legs[sd]
@@ -402,6 +403,60 @@ def head_point(base, yaw, sink, bend, head_yaw, head_pitch, v=(0, 2.0, 1.4)):
 def small_scarecrow(pos, yaw):
     """普通の大きさ（約2m）の案山子：最後に一本だけ立っている"""
     return scare_faces(pos, yaw, 0.0, sink=0.0, bend=0.0, scale=0.13)
+
+def giant_succ(t):
+    """左の道：後ろから追ってきて、線路に踏み込み、向こう側の主人公へ手をのばす"""
+    rp = RIGHT.at(s_right(t)); lx = _yrot(rp - P0, -ROT_R)[0]
+    e = ease((t - T_ARRC) / 1.4)
+    gx = min(lx - 14.0 + 8.0 * e, XR - 1.0)
+    base = XFR(np.array([gx, 0, ZF - 2.5]))
+    hand = XFR(np.array([XR + 2.5 * e, 9.0 - 4.5 * e, ZF - 0.5])) if e > 0 else None
+    return base, math.pi / 2 + ROT_R, dict(walk=gx / 6.4, bend=0.3 + 0.55 * e, hand_r=hand)
+SAND = None
+def sand_particles():
+    """激突した瞬間の案山子の形を細かい粒に分ける（位置・速さ・消えるまでの時間）"""
+    global SAND
+    if SAND is not None: return SAND
+    rng = np.random.default_rng(7)
+    b, y, kw = giant_succ(T_HIT)
+    faces = scare_faces(b, y, T_HIT, **kw)
+    P, C = [], []
+    for q, c, _ in faces:
+        q = np.array(q, float); a = np.linalg.norm(np.cross(q[1] - q[0], q[3] - q[0]))
+        n = int(min(90, max(1, a / 0.2)))
+        u = rng.random((n, 1)); v = rng.random((n, 1))
+        P.append((1 - u) * (1 - v) * q[0] + u * (1 - v) * q[1] + u * v * q[2] + (1 - u) * v * q[3]); C.append(np.repeat(np.array(c, float)[None], n, 0))
+    P = np.concatenate(P); C = np.concatenate(C)
+    L = np.array([_yrot(p - P0, -ROT_R) for p in P])            # 左の道に沿った座標（x：道、z：線路の向き）
+    dx = np.maximum(0, np.abs(L[:, 0] - XR) - 1.6); dy = np.maximum(0, L[:, 1] - 4.0)
+    hit = (dx == 0) & (dy == 0)
+    dist = np.hypot(dx, dy)
+    delay = np.where(hit, 0.0, 0.05 + dist / 14.0) + rng.random(len(P)) * 0.12          # 当たった所から砂になって崩れていく
+    vl = np.where(hit[:, None], np.stack([rng.normal(0, 2.0, len(P)), 1.5 + rng.random(len(P)) * 3, -20 - rng.random(len(P)) * 10], 1),
+                  np.stack([rng.normal(0, 0.9, len(P)), 0.6 + rng.random(len(P)) * 1.8, -4.0 - rng.random(len(P)) * 5.0], 1))   # 電車の流れと風で、さーっと流れる
+    V = np.array([LR(v) for v in vl])
+    life = 1.3 + rng.random(len(P)) * 1.0
+    C = C * 0.65 + np.array([228, 192, 132]) * 0.35
+    SAND = (P, V, delay, life, C, rng.random(len(P)) * 6.28)
+    return SAND
+def sand_faces(t, viewer):
+    if t < T_HIT: return []
+    P, V, D, Lf, C, ph = sand_particles()
+    tau = np.maximum(0.0, t - T_HIT - D)
+    k = 1.3
+    pos = P + V * ((1 - np.exp(-k * tau)) / k)[:, None] + np.stack([0.25 * np.sin(ph + tau * 3), -0.35 * tau ** 2, 0.25 * np.cos(ph + tau * 2.5)], 1) * (tau > 0)[:, None]
+    size = 0.6 * (1 - np.clip(tau / Lf, 0, 1)) ** 0.8
+    keep = size > 0.02
+    pos, size, col = pos[keep], size[keep], C[keep] * (1 + 0.25 * np.clip(tau[keep] / Lf[keep], 0, 1))[:, None]
+    d = viewer - pos; d /= np.linalg.norm(d, axis=1)[:, None] + 1e-9
+    r = np.cross(np.array([0, 1.0, 0]), d); r /= np.linalg.norm(r, axis=1)[:, None] + 1e-9
+    u = np.cross(d, r)
+    hs = (size / 2)[:, None]
+    out = []
+    for i in range(len(pos)):
+        c = pos[i]; a, b_ = r[i] * hs[i], u[i] * hs[i]
+        out.append(([c - a - b_, c + a - b_, c + a + b_, c - a + b_], np.minimum(255, col[i]), 0.3))
+    return out
 
 # ---------------- 動く物 ----------------
 def _xf_faces(faces, X):
@@ -617,11 +672,11 @@ def camera(t):
     s = s_right(t); rp = RIGHT.at(s); ryaw = RIGHT.yaw(s); moving = t < T_ARRC
     crouch = 0.0
     for et, kind in EVC:
-        crouch = max(crouch, math.sin(math.pi * min(1, max(0, (t - (et - 0.35)) / 0.6))))
+        crouch = max(crouch, math.sin(math.pi * min(1, max(0, (t - (et - 0.42)) / 0.8))))   # 遮断機のバーの下を深くくぐる
     kt = ease((t - T_TURNC[0]) / (T_TURNC[1] - T_TURNC[0]))
     go = 1.0
     stopk = 1 - ease((t - (T_ARRC - 0.5)) / 0.5)
-    rf = runner_faces(rp, ryaw + math.pi * kt, t, phase=s / STRIDE, run=min(go, stopk) if moving or stopk > 0 else 0.0, crouch=crouch * 0.8 + 0.12 * (1 - go), lean=(0.3 * (1 - kt)) * min(go, stopk) + 0.05)
+    rf = runner_faces(rp, ryaw + math.pi * kt, t, phase=s / STRIDE, run=min(go, stopk) if moving or stopk > 0 else 0.0, crouch=crouch * 1.0, lean=(0.3 * (1 - kt)) * min(go, stopk) + 0.05)
     if t < T_TURNC[0]:
         bk = ease((t - T_GO) / 1.0)
         pos, yaw, pitch = chase_cam(rp, ryaw, back=3.4 + (1.9 - 3.4) * bk, height=2.1 + (1.0 - 2.1) * bk, ahead=12.0 - 3.0 * bk, tgt_h=0.65 + 0.1 * bk)
@@ -632,6 +687,12 @@ def camera(t):
         fwr = np.array([math.sin(yr), 0, math.cos(yr)])
         pos = rp - fwr * (1.7 + 0.6 * math.sin(math.pi * kt)) + np.array([0, 1.15 + 1.6 * math.sin(math.pi * kt), 0])
         yaw, pitch = look(pos, rp + fwr * 7.0 + np.array([0, 0.9 + 0.6 * k, 0]))
+        wd = ease((t - (T_TURNC[1] - 0.4)) / 1.2)               # 引いて上がり、線路の向こうの巨大な案山子と電車を大きく見せる
+        if wd > 0:
+            p2 = rp - fwr * 7.5 + np.array([0, 3.2, 0]) + perp(fwr) * 1.5
+            pos = pos + (p2 - pos) * wd
+            y2, pt2 = look(pos, rp + fwr * 12.0 + np.array([0, 7.6, 0]))
+            yaw, pitch = yaw + (y2 - yaw) * wd, pitch + (pt2 - pitch) * wd
         cr = ease((t - (T_SUCCESS - 0.3)) / 3.0) * 0.8                # 最後：ゆっくり舞い上がって夕日の景色
         if cr > 0:
             pos = pos + LR(np.array([1.0 * cr, 7.0 * cr, -2.0 * cr]))
@@ -639,13 +700,11 @@ def camera(t):
             yaw, pitch = yaw + (yaw2 - yaw) * cr, pitch + (pitch2 - pitch) * cr
         roll = 0.0
     figs = list(rf)
-    if t < T_TRAIN[0] + 1.2:                                   # 線路の向こうに立つ巨大な案山子（電車が過ぎると消える）
-        lx = _yrot(rp - P0, -ROT_R)[0]                         # 主人公の位置（左の道に沿った距離）
-        gb = XFR(np.array([min(lx - 14.0, XR - 17.0), 0, ZF - 2.5]))   # 後ろから追ってきて、線路の手前で止まる
-        figs += scare_faces(gb, math.pi / 2 + ROT_R, t, walk=t * 0.8, bend=0.3)
-    else:
-        sp = XFR(np.array([XR - 2.3, 0, ZF - 2.6]))
-        figs += small_scarecrow(sp, yaw_to(sp, RIGHT.p[-1]))
+    if t < T_HIT:                                             # 後ろから追ってきて線路に踏み込み、手をのばす
+        gb, gy, kw = giant_succ(t)
+        figs += scare_faces(gb, gy, t, **kw)
+    else:                                                     # 電車に激突 → 砂の粒になって、さーっと消えていく
+        figs += sand_faces(t, rp + np.array([0, 1.5, 0]))
     return pos, yaw, pitch, roll, figs
 
 # ---------------- レンダラー ----------------
@@ -763,7 +822,7 @@ CAPS = [(0.0, T_FACE + 0.1, "いきなり巨大な案山子：顔が目の前へ
         (T_SLAM - 0.3, T_SLAM + 0.6, "横に手が叩きつけられる"), (GRAB[0] - 0.3, GRAB[1] + 0.2, "つかまれる！→ 振り切る"),
         (SLOW[0], SLOW[1] + 0.1, "走ったままスロー：右の森→左の踏切を見る"),
         (T_CORRECT + 0.1, T_DUCKB + 0.3, "左へ曲がって走る → 遮断機をくぐれ"),
-        (T_TURNC[0], T_TRAIN[1], "振り返る → 電車が走り抜ける"), (T_TRAIN[1], DUR, "普通の案山子が一本……「逃走成功。」")]
+        (T_TURNC[0], T_TRAIN[1], "振り返る → 線路に踏み込んだ案山子に電車が激突"), (T_TRAIN[1], DUR, "砂の粒になって消えていく →「逃走成功。」")]
 FONT = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
 def caption(img, t, t_out=None):
     d = ImageDraw.Draw(img); fnt = ImageFont.truetype(FONT, 30); sm = ImageFont.truetype(FONT, 22)
