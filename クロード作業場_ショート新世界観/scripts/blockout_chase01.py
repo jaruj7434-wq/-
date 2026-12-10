@@ -605,12 +605,13 @@ def camera(t):
             pos = pos + (hi - pos) * k
             yaw2, pitch2 = look(pos, rp + np.array([-3.0 * k, 1.0 + 3.0 * k, 9.0 * (1 - k) - 7.0 * k]))
             yaw, pitch = yaw2, pitch2
-        if RUSH[0] <= t < RUSH[1]:                             # 一本道を駆け抜ける（壮大に）：地面すれすれ → ドローンのように斜め後ろ上へ大きく舞い上がり、長い一本道と夕日
-            k1 = win_env(t, (RUSH[0] + 0.3, RUSH[0] + 1.5), 0.6); k2 = win_env(t, (RUSH[0] + 2.4, RUSH[1] - 0.7), 1.0)
-            pos = pos + np.array([-4.0 * k2, -0.5 * k1 + 4.2 * k2, -0.4 * k1 - 4.0 * k2])
-            y3, p3 = look(pos, rp + np.array([0.0, 0.9 + 0.2 * k1 - 0.5 * k2, 10.0 + 12.0 * k2]))
-            kk = max(k1, k2); yaw = yaw + (y3 - yaw) * kk; pitch = pitch + (p3 - pitch) * kk
-            roll += math.radians(-4) * k2
+        if RUSH[0] <= t < RUSH[1]:                             # 一本道を駆け抜ける（v10）：高さは変えず、地面すれすれの低い位置のまま横へ回り込んで流れる
+            k1 = win_env(t, (RUSH[0] + 0.3, RUSH[1] - 0.3), 0.6)
+            sw = math.sin(math.pi * (t - RUSH[0]) / (RUSH[1] - RUSH[0]))
+            pos = pos + np.array([-0.5 * sw * k1 - drift * k1, -0.45 * k1, -0.3 * k1])   # 道の上から出ない（稲株にぶつからない）
+            y3, p3 = look(pos, rp + np.array([0.0, 0.95, 10.0]))
+            yaw = yaw + (y3 - yaw) * k1; pitch = pitch + (p3 - pitch) * k1
+            roll += math.radians(3) * sw * k1
         # 案山子
         gbase, gyaw, gkw = giant_main(t)
         hand_r = None
