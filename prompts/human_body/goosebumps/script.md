@@ -107,3 +107,21 @@ pore is slightly raised into a small bump. A soft glow on the nerve ending at th
 - 動画モデル: `seedance_2_5`(start_image / end_image でつなぐ)
 - K1→K2(カット1)、K3→K4(カット4〜5)のように「前後のキー画像」を指定し、間の動きを生成
 - カット2(毛穴へ突入)、カット7(前腕へ戻る)はトランジション用に別途生成
+
+## 生成ログ
+
+| キー | job_id | 結果 | 判定 |
+|---|---|---|---|
+| K1 前腕(前) | ecc339d0-73da-4912-9670-2637f8f33a7d | 産毛が寝た超リアルな前腕。ターコイズ背景 | ◎ 採用 |
+| K2 前腕(鳥肌) | ecf1c9b0-b23d-4804-b296-8dbc6841747e | K1 を編集。毛穴ごとに小さな隆起+産毛が立つ。赤み・発疹なし | ◎ 採用 |
+| K3 断面(ゆるみ) | b824d572-b278-4d0b-9c90-4ea0e5735b34 | 斜めの毛包・皮脂腺と立毛筋が鈍角側・付着位置・毛乳頭は正しい | △ 不採用候補: ①毛包・立毛筋・表皮に囲まれた真皮がくぼんだ空洞のように見える(真皮は詰まった組織のはず) ②毛幹が毛包の管の中央でなく壁に沿って見える ③神経の枝先が何もない所で途切れている |
+
+### K3 再生成用の追記(案)
+
+```
+The dermis is SOLID continuous connective tissue everywhere, including the triangle between the follicle,
+the arrector pili muscle and the epidermis: no hollow pockets, no cavities, no recessed carved areas.
+The hair shaft runs down the CENTER of the follicle canal, clearly visible as a dark strand inside the follicle,
+and merges into the hair bulb. The nerve fiber ends ON the arrector pili muscle (fine terminal branches touching
+the muscle) and one small branch touching the follicle at the bulge, no loose ends in empty space.
+```
