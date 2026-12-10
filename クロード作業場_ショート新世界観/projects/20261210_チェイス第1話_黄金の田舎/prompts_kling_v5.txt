@@ -1,0 +1,9 @@
+Transform the input 3D blockout video into a photorealistic, cinematic live-action film. Keep EXACTLY the input video's camera motion, framing, timing, character positions and every action frame by frame; only replace the low-poly look with real materials, lighting and detail. Do not add cuts.
+
+Look: golden-hour Japanese countryside, huge glowing orange sun low on the horizon straight ahead, strong backlight and rim light, anamorphic lens flare, highly saturated warm golds, magenta and violet sky with golden clouds, distant blue mountains, ripe golden rice paddies, silver pampas grass, dirt farm road, utility poles. Fast, dashing chase-camera energy, motion blur, slight handheld shake, 35mm film, crisp detail.
+
+Runner (reference image 1): a Japanese high-school boy in a white short-sleeve school shirt, black slacks, white sneakers, always seen from behind, face never visible; sprinting at full speed, dust kicking up.
+
+Pursuer (reference image 2): a colossal 20-meter giant scarecrow: faded, torn, patched indigo farmer clothes with dry straw bursting out, burlap-sack face with crude black ink-drawn eyes and a wide stitched-thread grin, huge worn straw hat, two long weathered wooden pole legs, straw-stuffed hands; flocks of black crows and flying straw around it. Realistic, unsettling.
+
+Places (reference image 3): white kei truck, irrigation canal, wooden rice-drying racks, Y-shaped fork with a railway crossing (black-and-yellow signs, red-and-white barrier, commuter train) on the left road and a red torii gate with cedar trees on the right road. At the end a normal-size ordinary scarecrow stands in the field.
