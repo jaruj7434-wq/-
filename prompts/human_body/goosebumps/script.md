@@ -136,3 +136,15 @@ the muscle) and one small branch touching the follicle at the bulge, no loose en
 「毛の傾きを少し寝かせる(毛包の軸の延長のまま)」「細い神経線維を立毛筋とバルジに追加」のみ。
 | K3v3 断面(ゆるみ・白背景) | 7b5f29ec-05ff-4a37-943e-6a9a7d463233 | 合格済み断面(9dfb2546)を編集。毛球が右下・毛は左上へ一直線・毛は毛球の中で太く広がり毛乳頭を包む・皮脂腺と立毛筋が下側・立毛筋は皮脂腺の下に付着・神経終末が立毛筋とバルジに届く | ◎ 採用(軽微: 皮脂腺のまわりの切断面がわずかにくぼんで見える表現。構造の位置関係は正しい) |
 | K4 断面(収縮・白背景) | b61da8ea-3458-479e-9fc6-7c7ff911dfdc | K3v3 を編集。立毛筋が短く太く、毛包がより垂直に、毛が急角度で立つ。毛穴まわりの皮膚がわずかに隆起。神経終末がほのかに光る | ◎ 採用 |
+
+## 動画ログ(Seedance 2.5 下書き 480p / 5秒 / 各15クレジット)
+
+| カット | job_id | 結果 | 判定 |
+|---|---|---|---|
+| 1 前腕 K1w→K2w | b4c2b70e-d5a6-4c25-a2a1-4758f85218b4 | 鳥肌が毛穴ごとにじわっと広がる動きは自然 | ✕ 後半で細く薄い産毛が**黒く太い毛に変わり、本数も増える**(毛が生えたように見える。鳥肌では毛は立つだけで、太さ・色・本数は変わらない)。K2w の見た目とも一致しない |
+| 4〜5 断面 K3v3→K4 | 7119936b-70be-4b6a-8dd3-d4dcfa23bf8f | 立毛筋が縮む・毛包が起き上がる・毛が立つ・毛穴まわりが盛り上がる動き、構造の形の維持は良好 | ✕ 光のパルスが**毛球から毛包・毛の中を通って上へ走る**(信号が毛を通るように見える。正しくは神経線維だけを通って立毛筋へ届く) |
+
+### 作り直しのプロンプト追記(案)
+
+- カット1: `The fine light vellus hairs keep exactly the same thinness, light color and number throughout; no new hairs appear, hairs never darken or thicken. They only tilt up from lying flat to standing.`
+- カット4〜5: `The light pulse travels ONLY along the thin yellow nerve fiber, from the bottom right up to the arrector pili muscle. The hair follicle, hair bulb and hair shaft never glow and no light travels through them.`
