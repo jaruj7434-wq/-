@@ -23,40 +23,36 @@ HAZE = np.array([236, 150, 92], float)          # 地平線のもや（夕焼け
 SUN_DIR = _n(np.array([0.0, 0.06, 1.0]))         # 太陽：道の消える一点の真上（真正面の逆光）
 
 # ---------------- タイムライン ----------------
-T_WALK = 1.0                             # 夕日に向かって歩いて、止まる（背中から）
-T_CROWS = 0.75                           # 背後からカラスの群れが頭の上を飛び越えていく
-T_PAN = (1.05, 1.45)                     # カメラだけが後ろへ振り向く（主人公の顔は映さない）
-T_HEADTURN = (1.3, 1.75)                 # 田んぼの案山子が首だけこちらへ
-T_STEP = (1.75, 2.2)                     # 足を引き抜いて一歩
-T_FACE = 2.75                            # 体を折り曲げ、顔がカメラの目の前まで迫る
-T_WHIP = (2.85, 3.3)                     # カメラが前へ振り戻る → 主人公が走り出している
-RUN1 = 3.0
-EV1 = [(5.6, "right"), (8.4, "jump"), (11.2, "duck")]
+# v5：全体30秒。冒頭すぐに化け物 → すぐ猛スピードで走り出す。振り向きは途中1回。分かれ道は左（踏切）でそのまま成功
+T_FACE = 0.85                            # 最初のコマから案山子：体を折り曲げ、顔がカメラの目の前まで迫る（編集で0.7倍スロー）
+T_WHIP = (0.95, 1.3)                     # カメラが前へ振り戻る → 主人公はもう全力で走り出している
+RUN1 = 0.9
+EV1 = [(3.0, "right"), (5.6, "jump"), (8.4, "duck")]
 EV1_KIND = ["truck", "canal", "hazakake"]
-LOOK1 = (6.2, 7.6)                       # 振り向く：カメラだけが後ろへ振り向き、迫る巨大な案山子（主人公の顔は映さない）
-CRANE = (12.0, 13.6)                     # 高い引き
-RUSH = (13.6, 18.9)                      # 一本道を全力で駆け抜ける（見せ場）：地面すれすれ → 斜め後ろへ流れる
-HOLD_R = (18.9, 22.0)                    # 「右画面を長押し！」全力で走れ
-T_SLAM = 20.2                            # 横に巨大な手が叩きつけられる
+LOOK1 = (6.3, 7.5)                       # 途中で1回だけ：カメラだけが後ろへ振り向き、迫る巨大な案山子（主人公の顔は映さない）
+CRANE = (-9.0, -8.0)                     # （v5では使わない）
+RUSH = (9.2, 14.2)                       # 一本道を全力で駆け抜ける（見せ場・5秒）：地面すれすれ → 斜め後ろへ流れる
+HOLD_R = (14.2, 17.2)                    # 「右画面を長押し！」全力で走れ
+T_SLAM = 15.4                            # 横に巨大な手が叩きつけられる
 EV_SLAM = [(T_SLAM + 0.15, "left")]
-GRAB = (21.1, 21.7)                      # 後ろから手が伸びる「つかまれる！」
-T_FORK = 23.4
-T_GO = T_FORK + 1.3                      # 下書きは短く（編集で分かれ道を引きのばす）
+GRAB = (16.3, 16.9)                      # 後ろから手が伸びる「つかまれる！」
+T_FORK = 18.2
+T_GO = T_FORK + 1.0                      # 下書きは短く（編集で分かれ道を引きのばす）
+WRONG_BRANCH = False                     # v5：ハズレの道は使わない
 
 def v_main(t, s):
     if t < RUN1: return 0.0
-    v = SPEED * ease((t - RUN1) / 0.5)
+    v = SPEED * ease((t - RUN1) / 0.35)
     v *= 1 + 0.7 * win_env(t, HOLD_R, 0.35)
     if t > T_FORK - 1.2: v *= max(0.0, 1 - (t - (T_FORK - 1.2)) / 1.2)
     return v
 MA_T, MA_S = simulate(0, T_FORK + 0.01, v_main)
 def z_run(t):
-    if t < T_WALK: return -1.0 + t
     if t < RUN1: return 0.0
     return float(np.interp(t, MA_T, MA_S))
 ZF = z_run(T_FORK)                       # 分かれ道（Y字路）
 P0 = np.array([0, 0, ZF])
-ROT_L, ROT_R = math.radians(55), math.radians(-55)   # Y字：左の道は左斜め前（-35°）、右の道は右斜め前（+35°）
+ROT_L, ROT_R = math.radians(125), math.radians(-125)  # Y字（v5）：踏切の道は左斜め前（-35°）、森の道は右斜め前（+35°）
 def _yrot(v, a):
     x, y, z = v; ca, sa = math.cos(a), math.sin(a); return np.array([x * ca + z * sa, y, -x * sa + z * ca])
 def LL(v): return _yrot(v, ROT_L)                    # 左の道の向き（ローカル → ワールド）
@@ -82,7 +78,7 @@ T_LOOKUP = (FREEZE[1] + 0.1, FREEZE[1] + 1.2)     # ゆっくり見上げる →
 T_DROP = T_LOOKUP[1] + 0.45                        # 手が降ってくる
 T_DEAD = T_DROP + 0.3
 T_REW = T_DEAD + 0.6
-T_CORRECT = T_REW + 0.3                           # 右（踏切）へ
+T_CORRECT = T_REW + 0.3 if WRONG_BRANCH else T_GO   # 踏切（正解）へ
 # 右：踏切（正解）
 XB = 9.0                                # 遮断機
 XR = 11.6                                # 線路（z方向に走る）
@@ -100,7 +96,7 @@ T_ARRC = first_reach(CR_T, CR_S, RIGHT.L)
 T_TURNC = (T_ARRC, T_ARRC + 0.7)                  # 振り返る（カメラが正面へ回る）
 T_TRAIN = (T_ARRC + 0.4, T_ARRC + 2.9)            # 電車が間を走り抜ける
 T_SUCCESS = T_TRAIN[1] + 0.9                      # 普通の案山子が一本 →「逃走成功。」
-DUR = T_SUCCESS + 2.8
+DUR = T_SUCCESS + 2.2
 
 # ---------------- メッシュ ----------------
 LAYERS = {1: [], 2: [], 3: []}
@@ -202,21 +198,14 @@ for (t, k), nm in zip(EV1, EV1_KIND): ob(nm, np.array([0, 0, z_run(t)]))
 XF = XFL
 for sd in (-1, 1): box(3, (XT, 1.9, ZF + sd * 1.7), (0.4, 3.8, 0.4), (200, 50, 36))
 box(3, (XT, 3.95, ZF), (0.45, 0.35, 4.6), (40, 30, 30)); box(3, (XT, 3.4, ZF), (0.3, 0.25, 3.8), (200, 50, 36))
-for k in range(6): box(3, (XT - 0.6 - 0.55 * k, GY * (k + 1) / 6 / 2, ZF), (0.55, GY * (k + 1) / 6, 3.2), (130, 125, 118))
-box(3, (-21.5, GY / 2, ZF), (20, GY, 18), (70, 64, 50))
-for (x, z) in [(-11.5, ZF - 4.5), (-11.5, ZF + 4.5), (-16.5, ZF - 5), (-17.5, ZF + 5.5), (-22.5, ZF - 3), (-24.5, ZF + 3.5), (-20.5, ZF - 8), (-14.5, ZF + 8), (-27.5, ZF), (-10, ZF - 8), (-10, ZF + 8)]:
-    box(3, (x, GY + 7, z), (1.0, 14, 1.0), (70, 48, 36))
-    box(3, (x, GY + 14, z), (5.5, 7, 5.5), (32, 56, 36))
-box(3, (-18.0, GY + 1.3, ZF + 0.4), (3.2, 2.6, 3.0), (120, 80, 52))             # 社
-box(3, (-18.0, GY + 2.9, ZF + 0.4), (4.4, 0.6, 4.0), (50, 44, 44))
-box(3, (-16.1, GY + 0.45, ZF + 0.4), (0.9, 0.9, 1.2), (110, 76, 50))             # 賽銭箱（この陰に隠れる）
-XF = None
-# 踏切と線路：線路は本道と平行（世界のz方向）に走り、右の道と斜めに交わる。左の道とは交わらない
-TRK = XFR(np.array([XR, 0, ZF]))
-for z in np.arange(TRK[2] - 80, TRK[2] + 80, 2.0): box(3, (TRK[0], 0.08, z + 1), (3.4, 0.16, 2.0), (120, 112, 104))
-for sd in (-1, 1): box(3, (TRK[0] + sd * 0.72, 0.22, TRK[2]), (0.08, 0.12, 160), (170, 170, 175))
-for z in np.arange(TRK[2] - 80, TRK[2] + 80, 0.8): box(3, (TRK[0], 0.17, z), (2.2, 0.06, 0.22), (80, 64, 50))
+for (x, z) in [(-9.5, ZF - 4.0), (-9.5, ZF + 4.0), (-11.5, ZF - 2.5), (-11.5, ZF + 2.8), (-13.0, ZF)]:   # 森の入口の杉（v5：おとり）
+    box(3, (x, 7, z), (1.0, 14, 1.0), (70, 48, 36))
+    box(3, (x, 14, z), (5.0, 7, 5.0), (32, 56, 36))
 XF = XFR
+# 踏切と線路（v5）：線路は左の道と直角に交わる
+for z in np.arange(ZF - 80, ZF + 80, 2.0): box(3, (XR, 0.08, z + 1), (3.4, 0.16, 2.0), (120, 112, 104))
+for sd in (-1, 1): box(3, (XR + sd * 0.72, 0.22, ZF), (0.08, 0.12, 160), (170, 170, 175))
+for z in np.arange(ZF - 80, ZF + 80, 0.8): box(3, (XR, 0.17, z), (2.2, 0.06, 0.22), (80, 64, 50))
 for sd in (-1, 1):
     for x in (XB, XR + (XR - XB)):
         box(3, (x, 1.5, ZF + sd * 1.6), (0.18, 3.0, 0.18), (230, 230, 225))
@@ -366,18 +355,18 @@ def small_scarecrow(pos, yaw):
 # ---------------- 動く物 ----------------
 def _xf_faces(faces, X):
     return [([X(p) for p in q], c, b) for q, c, b in faces]
-def train_faces(t): return _train_faces(t)
+def train_faces(t): return _xf_faces(_train_faces(t), XFR)
 def _train_faces(t):
     out = []
     if not (T_TRAIN[0] - 0.3 <= t < T_TRAIN[1] + 0.3): return out
     u = (t - T_TRAIN[0]) / (T_TRAIN[1] - T_TRAIN[0])
-    zh = TRK[2] + 45 - 110 * u                 # 先頭（奥から手前へ）
+    zh = ZF + 45 - 110 * u                     # 先頭（奥から手前へ）
     for k in range(4):
         zc = zh + 8.2 + 16.6 * k
-        out += [(q, np.array((228, 226, 216), float), 0.0) for q in box_faces(np.array([TRK[0], 2.0, zc]), (2.9, 3.4, 16.0))]
-        out += [(q, np.array((40, 110, 90), float), 0.02) for q in box_faces(np.array([TRK[0], 0.95, zc]), (2.95, 0.35, 16.0))]
+        out += [(q, np.array((228, 226, 216), float), 0.0) for q in box_faces(np.array([XR, 2.0, zc]), (2.9, 3.4, 16.0))]
+        out += [(q, np.array((40, 110, 90), float), 0.02) for q in box_faces(np.array([XR, 0.95, zc]), (2.95, 0.35, 16.0))]
         for w in range(6):
-            out += [(q, np.array((255, 214, 150), float), 0.04) for q in box_faces(np.array([TRK[0], 2.5, zc - 6.2 + 2.5 * w]), (2.96, 0.9, 1.6))]
+            out += [(q, np.array((255, 214, 150), float), 0.04) for q in box_faces(np.array([XR, 2.5, zc - 6.2 + 2.5 * w]), (2.96, 0.9, 1.6))]
     return out
 def barrier_faces(t): return _xf_faces(_barrier_faces(t), XFR)
 def _barrier_faces(t):
@@ -425,7 +414,7 @@ def orbit_cam(rp, ryaw, ang, radius=3.6, height=1.7, tgt_h=1.3):
     return pos, yaw, pitch
 
 # 追ってくる案山子の位置（主人公からの遅れ m と横のずれ）
-G_LAG = ([RUN1, 4.5, LOOK1[0], LOOK1[1], CRANE[0], HOLD_R[0], T_SLAM - 0.5, T_SLAM, GRAB[0], GRAB[1], HOLD_R[1], T_FORK],
+G_LAG = ([RUN1, 3.0, LOOK1[0], LOOK1[1], RUSH[0], HOLD_R[0], T_SLAM - 0.5, T_SLAM, GRAB[0], GRAB[1], HOLD_R[1], T_FORK],
          [9.0, 16.0, 14.0, 13.0, 15.0, 18.0, 11.0, 10.0, 8.0, 9.0, 14.0, 16.0])
 G_X = -6.5
 def giant_main(t):
@@ -437,59 +426,34 @@ def giant_main(t):
     return base, 0.15, kw
 
 def intro(t):
-    """冒頭：背中越しに夕日へ歩く主人公 → カメラだけが後ろへ振り向くと、田んぼの巨大な案山子が動き出し、顔が目の前まで迫る"""
+    """冒頭（v5）：最初のコマから、カメラは主人公の後ろで後ろ向き。大股で迫る巨大な案山子が体を折り曲げ、顔がカメラの目の前へ
+    → カメラが前へ振り戻ると、主人公はもう全力で走り出している（顔は映さない）"""
     rp = np.array([0, 0, z_run(t)])
-    # 案山子
-    b0 = np.array([-6.0, 0, -24.0]); b1 = np.array([-2.5, 0, -15.0]); b2 = np.array([0.0, 0, -10.8])
+    b1 = np.array([-2.0, 0, -14.0]); b2 = np.array([0.0, 0, -10.8])
     SINK, BEND = 5.6, math.radians(100)
-    if t < T_STEP[0]:
-        base, sink, bend, walk = b0, 0.0, 0.0, 0.0
-    elif t < T_STEP[1]:
-        u = ease((t - T_STEP[0]) / (T_STEP[1] - T_STEP[0])); base = b0 + (b1 - b0) * u; sink, bend, walk = 0.0, 0.15 * u, 0.5 * u
-    else:
-        u = ease((t - T_STEP[1]) / (T_FACE - T_STEP[1]))
-        base = b1 + (b2 - b1) * u; sink = SINK * u; bend = 0.15 + (BEND - 0.15) * u; walk = 0.5 + 0.5 * u
-        if t > T_WHIP[0]:                                     # 主人公が逃げると、体を起こしながら追う
-            v = ease((t - T_WHIP[0]) / 0.8); sink = SINK * (1 - v); bend = BEND * (1 - v) + 0.25 * v
-    gyaw = yaw_to(base, rp) if t >= T_STEP[0] else 0.0
-    hy = (math.pi / 2) * (1 - ease((t - T_HEADTURN[0]) / (T_HEADTURN[1] - T_HEADTURN[0]))) if t < T_STEP[0] else 0.0
-    hp = bend - (math.radians(95) * ease((t - T_STEP[1]) / (T_FACE - T_STEP[1])) if t > T_STEP[1] else 0.0)
-    # カメラ：主人公のすぐ後ろ（背中側）。前（夕日）→ 後ろ（案山子）→ 前
-    cpos = rp + np.array([0.3, 1.25, -1.35])
-    hand = None
-    if t > T_STEP[1]:                                         # 手がカメラへのびてくる
-        u = ease((t - T_STEP[1]) / (T_FACE - T_STEP[1] + 0.1))
-        hand = cpos + np.array([1.6 - 0.8 * u, 7.0 - 5.6 * u, -6.0 + 3.6 * u])
-    gf = scare_faces(base, gyaw, t, walk=walk, sink=sink, bend=bend, head_yaw=hy, head_pitch=hp, hand_r=hand)
-    hc = head_point(base, gyaw, sink, bend, hy, hp, v=(0, 2.0, 0))
-    # 主人公（背中しか映らない）
-    crouch = 0.5 * win_env(t, (T_FACE - 0.3, T_WHIP[0]), 0.2)
-    hy_r = math.radians(40) * win_env(t, (T_WALK + 0.05, T_PAN[1]), 0.2)       # 少しだけ首をかしげて、後ろの気配に気づく
+    u = ease(t / T_FACE)
+    base = b1 + (b2 - b1) * u; sink = SINK * u; bend = 0.25 + (BEND - 0.25) * u; walk = 0.5 + 0.5 * u
+    if t > T_WHIP[0]:                                         # 主人公が逃げると、体を起こしながら追う
+        v = ease((t - T_WHIP[0]) / 0.8); sink = SINK * (1 - v); bend = BEND * (1 - v) + 0.25 * v
+        base = b2 + np.array([0, 0, 4.0 * v])
+    gyaw = yaw_to(base, np.array([0, 0, 0.0]))
+    hp = bend - math.radians(95) * u
+    cpos = np.array([0.3, 1.25, -1.35])
+    hand = cpos + np.array([1.6 - 0.8 * u, 7.0 - 5.6 * u, -6.0 + 3.6 * u]) if t < T_WHIP[1] else None
+    gf = scare_faces(base, gyaw, t, walk=walk, sink=sink, bend=bend, head_yaw=0.0, head_pitch=hp, hand_r=hand)
+    hc = head_point(base, gyaw, sink, bend, 0.0, hp, v=(0, 2.0, 0))
+    rf = runner_faces(rp, 0.0, t, phase=rp[2] / 3.4, run=t >= RUN1, crouch=0.0, lean=0.3)
     if t < T_WHIP[0]:
-        rf = runner_faces(rp, 0.0, t, phase=t * 0.9, run=t < T_WALK, crouch=crouch, head_yaw=hy_r, lean=0.0)
-    else:
-        rf = runner_faces(rp, 0.0, t, phase=t * 3.0, run=t >= RUN1, crouch=crouch, lean=0.3)
-    if t < T_PAN[0]:
-        pos = cpos + np.array([0, 0.03 * math.sin(t * 4), 0]); yaw, pitch = look(pos, rp + np.array([0, 0.9, 9.0]))
-    elif t < T_WHIP[0]:
-        k = ease((t - T_PAN[0]) / (T_PAN[1] - T_PAN[0]))
-        pos = cpos
-        y0, p0 = look(pos, rp + np.array([0, 0.9, 9.0]))
-        y1, p1 = look(pos, hc if t > T_STEP[0] else pos + np.array([-0.8, 2.2, -10.0]))
-        if t > T_STEP[0] and t < T_STEP[0] + 0.3:              # 一歩目まではゆっくり見上げていく
-            yb, pb = look(pos, pos + np.array([-0.8, 2.2, -10.0])); w = ease((t - T_STEP[0]) / 0.3); y1, p1 = yb + (y1 - yb) * w, pb + (p1 - pb) * w
-        y1 = y1 if y1 < 0 else y1 - 2 * math.pi                # 右回りで振り向く
-        yaw = y0 + (y1 - y0) * k; pitch = p0 + (p1 - p0) * k
+        pos = cpos.copy()
         if T_FACE - 0.15 < t: sh = 0.05; pos = pos + np.array([math.sin(t * 61) * sh, math.sin(t * 53) * sh, 0])
+        yaw, pitch = look(pos, hc); yaw = yaw if yaw < 0 else yaw - 2 * math.pi
     else:
         k = ease((t - T_WHIP[0]) / (T_WHIP[1] - T_WHIP[0]))
         p2, y2, pt2 = chase_cam(rp, 0.0)
         pos = cpos + (p2 - cpos) * k
         y1, p1 = look(cpos, hc); y1 = y1 if y1 < 0 else y1 - 2 * math.pi
         yaw = y1 + (y2 - y1) * k; pitch = p1 + (pt2 - p1) * k
-    figs = gf + rf
-    if t > T_CROWS - 0.6:                                     # 背後から頭の上を越えていくカラスの群れ
-        figs += crows(t, rp + np.array([0, -2.0, -14.0 + 26.0 * (t - (T_CROWS - 0.6))]), n=16, spread=10)
+    figs = gf + rf + crows(t, base + np.array([0, 12.0, 0]), n=16, spread=14)
     return pos, yaw, pitch, 0.0, figs
 
 def camera(t):
@@ -572,7 +536,7 @@ def camera(t):
         yaw += hy * 0.35
         gbase = np.array([G_X + 2.0, 0, ZF - 17 + 2.0 * u]); gf = scare_faces(gbase, 0.15, t, walk=gbase[2] / 6.4, bend=0.3)
         return pos, yaw, pitch, 0.0, rf + gf
-    if t < T_REW:                                             # 左（ハズレ）：鎮守の森
+    if WRONG_BRANCH and t < T_REW:                            # ハズレ：鎮守の森（v5では使わない）
         s = s_left(t); rp = LEFT.at(s); ryaw = LEFT.yaw(s); moving = t < T_ARRW
         crouch = ease((t - T_HIDE[0]) / (T_HIDE[1] - T_HIDE[0]))
         hy = 0.0
@@ -604,7 +568,7 @@ def camera(t):
             figs = figs + scare_faces(gb, gy, t, sink=0.0, bend=bend, head_pitch=hp, hand_r=hand, walk=0.25)
         if t > T_DEAD: pos = pos + np.array([math.sin(t * 80) * 0.05, 0, 0])
         return pos, yaw, pitch, roll if t < T_ARRW else 0.0, figs
-    if t < T_CORRECT:                                          # 巻き戻し（編集で効果を入れる）：分かれ道に戻る
+    if WRONG_BRANCH and t < T_CORRECT:                         # 巻き戻し（編集で効果を入れる）：分かれ道に戻る
         rf = runner_faces(P0, 0.0, t, run=False, lean=0.05)
         pos, yaw, pitch = chase_cam(P0, 0.0, back=2.2, height=1.15, ahead=9.0, tgt_h=0.8)
         return pos, yaw, pitch, 0.0, rf
@@ -705,7 +669,7 @@ def render3d(t):
     pos, yaw, pitch, roll, figs = camera(t)
     figs = figs + train_faces(t) + barrier_faces(t)
     f = F0 * (1 - 0.12 * win_env(t, HOLD_R, 0.35))
-    forest = T_GO + 1.2 < t < T_REW and _yrot(pos - P0, -ROT_L)[0] < -9
+    forest = WRONG_BRANCH and T_GO + 1.2 < t < T_REW and _yrot(pos - P0, -ROT_L)[0] < -9
     dim = 0.6 if forest else 1.0
     img = sky(pos, yaw, pitch, roll, f, 1.0 if not forest else 0.75)
     d = ImageDraw.Draw(img); cam = (pos, yaw, pitch, roll)
@@ -722,22 +686,20 @@ def render3d(t):
         V3, C3, N3, B3 = np.concatenate([V3, MV]), np.concatenate([C3, MC]), np.concatenate([N3, n / nn[:, None]]), np.concatenate([B3, MB])
     draw_layer(d, V3, C3, N3, cam, f, fc, B3)
     img = lens(img, pos, yaw, pitch, roll, f, 0.5 if forest else 1.0)
-    if T_DEAD <= t < T_REW:                                    # DEAD（下書きでは暗転）
+    if WRONG_BRANCH and T_DEAD <= t < T_REW:                   # DEAD（下書きでは暗転）
         a = np.asarray(img).astype(np.float32) * max(0.15, 1 - (t - T_DEAD) * 3)
         img = Image.fromarray(a.astype(np.uint8))
     return img
 
 # ---------------- 確認用の説明テロップ ----------------
-CAPS = [(0.0, T_PAN[0], "夕焼けのあぜ道。頭の上をカラスが越えていく"), (T_PAN[0], T_STEP[0], "カメラだけ振り向く：案山子が首だけこちらへ"), (T_STEP[0], T_FACE + 0.1, "一歩 → 顔が真上まで迫る（スロー）"),
-        (T_WHIP[0], RUN1 + 0.8, "カメラが前へ振り戻る → 走り出す"),
-        (EV1[0][0] - 0.8, EV1[0][0] + 0.4, "軽トラ：右へよけろ"), (LOOK1[0], LOOK1[1], "カメラだけ振り向く：迫る巨大な案山子"),
-        (EV1[1][0] - 0.8, EV1[1][0] + 0.4, "用水路：跳べ"), (EV1[2][0] - 0.8, EV1[2][0] + 0.4, "はざかけ：しゃがめ"),
-        (CRANE[0], CRANE[1], "高い引き：小さな主人公と巨大な案山子"),
-        (RUSH[0], RUSH[1], "一本道を全力で駆け抜ける"), (HOLD_R[0], T_SLAM - 0.3, "右画面を長押し！全力で走れ"), (T_SLAM - 0.3, T_SLAM + 0.6, "横に手が叩きつけられる"),
-        (GRAB[0] - 0.3, GRAB[1] + 0.2, "つかまれる！→ 振り切る"),
-        (T_FORK, T_GO, "Y字の分かれ道：← 鎮守の森 ／ 踏切 →"),
-        (T_GO, T_HIDE[1], "左（ハズレ）：社の陰に隠れる"), (FREEZE[0], FREEZE[1], "動くな！"), (T_LOOKUP[0], T_DEAD, "見上げると……木々の上から顔"),
-        (T_DEAD, T_CORRECT, "DEAD → 巻き戻し"), (T_CORRECT, T_DUCKB + 0.3, "右（正解）：遮断機の下をくぐれ"),
+CAPS = [(0.0, T_FACE + 0.1, "いきなり巨大な案山子：顔が目の前へ（スロー）"),
+        (T_WHIP[0], RUN1 + 1.2, "カメラが前へ → もう全力で走っている"),
+        (EV1[0][0] - 0.8, EV1[0][0] + 0.4, "軽トラ：右へよけろ"), (EV1[1][0] - 0.8, EV1[1][0] + 0.4, "用水路：跳べ"),
+        (LOOK1[0], LOOK1[1], "カメラだけ振り向く：迫る巨大な案山子"), (EV1[2][0] - 0.8, EV1[2][0] + 0.4, "はざかけ：しゃがめ"),
+        (RUSH[0], RUSH[1], "一本道を全力で駆け抜ける"), (HOLD_R[0], T_SLAM - 0.3, "右画面を長押し！全力で走れ"),
+        (T_SLAM - 0.3, T_SLAM + 0.6, "横に手が叩きつけられる"), (GRAB[0] - 0.3, GRAB[1] + 0.2, "つかまれる！→ 振り切る"),
+        (T_FORK, T_GO, "Y字の分かれ道：← 踏切 ／ 鎮守の森 →"),
+        (T_CORRECT, T_DUCKB + 0.3, "左の踏切へ：遮断機の下をくぐれ"),
         (T_TURNC[0], T_TRAIN[1], "頭の上を越えて背中越しに → 電車が走り抜ける"), (T_TRAIN[1], DUR, "普通の案山子が一本……「逃走成功。」")]
 FONT = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
 def caption(img, t):
@@ -752,8 +714,7 @@ def caption(img, t):
 
 def summary():
     return (f"尺 {DUR:.2f}s / 顔 {T_FACE:.2f} / 障害物 {[e[0] for e in EV1]} / 振り向き {LOOK1} / 引き {CRANE} / 長押し {HOLD_R} 叩きつけ {T_SLAM} つかまれる {GRAB}"
-            f" / 分かれ道 {T_FORK:.2f}（z={ZF:.1f}m）/ 左へ {T_GO:.2f} 着く {T_ARRW:.2f} 動くな {FREEZE[0]:.2f}-{FREEZE[1]:.2f} 見上げる {T_LOOKUP[0]:.2f} DEAD {T_DEAD:.2f}"
-            f" / 右へ {T_CORRECT:.2f} 遮断機 {T_DUCKB:.2f} 着く {T_ARRC:.2f} 電車 {T_TRAIN[0]:.2f}-{T_TRAIN[1]:.2f} 成功 {T_SUCCESS:.2f}")
+            f" / Y字の分かれ道 {T_FORK:.2f}（z={ZF:.1f}m）/ 左の踏切へ {T_CORRECT:.2f} 遮断機 {T_DUCKB:.2f} 着く {T_ARRC:.2f} 電車 {T_TRAIN[0]:.2f}-{T_TRAIN[1]:.2f} 成功 {T_SUCCESS:.2f}")
 
 if __name__ == "__main__" and len(sys.argv) > 1:
     if sys.argv[1] in ("--clean", "--preview"):
