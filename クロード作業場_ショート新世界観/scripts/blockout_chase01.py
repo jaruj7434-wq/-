@@ -35,11 +35,12 @@ EV1 = [(5.6, "right"), (8.4, "jump"), (11.2, "duck")]
 EV1_KIND = ["truck", "canal", "hazakake"]
 LOOK1 = (6.2, 7.6)                       # 振り向く：カメラだけが後ろへ振り向き、迫る巨大な案山子（主人公の顔は映さない）
 CRANE = (12.0, 13.6)                     # 高い引き
-HOLD_R = (13.9, 17.0)                    # 「右画面を長押し！」全力で走れ
-T_SLAM = 15.2                            # 横に巨大な手が叩きつけられる
+RUSH = (13.6, 18.9)                      # 一本道を全力で駆け抜ける（見せ場）：地面すれすれ → 斜め後ろへ流れる
+HOLD_R = (18.9, 22.0)                    # 「右画面を長押し！」全力で走れ
+T_SLAM = 20.2                            # 横に巨大な手が叩きつけられる
 EV_SLAM = [(T_SLAM + 0.15, "left")]
-GRAB = (16.1, 16.7)                      # 後ろから手が伸びる「つかまれる！」
-T_FORK = 18.4
+GRAB = (21.1, 21.7)                      # 後ろから手が伸びる「つかまれる！」
+T_FORK = 23.4
 T_GO = T_FORK + 1.3                      # 下書きは短く（編集で分かれ道を引きのばす）
 
 def v_main(t, s):
@@ -53,12 +54,19 @@ def z_run(t):
     if t < T_WALK: return -1.0 + t
     if t < RUN1: return 0.0
     return float(np.interp(t, MA_T, MA_S))
-ZF = z_run(T_FORK)                       # 分かれ道（T字路）
+ZF = z_run(T_FORK)                       # 分かれ道（Y字路）
 P0 = np.array([0, 0, ZF])
+ROT_L, ROT_R = math.radians(55), math.radians(-55)   # Y字：左の道は左斜め前（-35°）、右の道は右斜め前（+35°）
+def _yrot(v, a):
+    x, y, z = v; ca, sa = math.cos(a), math.sin(a); return np.array([x * ca + z * sa, y, -x * sa + z * ca])
+def LL(v): return _yrot(v, ROT_L)                    # 左の道の向き（ローカル → ワールド）
+def LR(v): return _yrot(v, ROT_R)
+def XFL(p): return P0 + LL(np.asarray(p, float) - P0)   # 左の道まわりの物を斜めに置く
+def XFR(p): return P0 + LR(np.asarray(p, float) - P0)
 # 左：鎮守の森（ハズレ）
 XT = -6.5                                # 鳥居
 GY = 1.2                                 # 森の高さ（石段の上）
-LEFT = Path([P0, np.array([XT, 0, ZF]), np.array([XT - 3.5, GY, ZF]), np.array([-15.0, GY, ZF + 0.4])])
+LEFT = Path([XFL(q) for q in [P0, np.array([XT, 0, ZF]), np.array([XT - 3.5, GY, ZF]), np.array([-15.0, GY, ZF + 0.4])]])
 def v_left(t, s):
     if s >= LEFT.L: return 0.0
     v = SPEED * ease((t - T_GO) / 0.4)
@@ -78,7 +86,7 @@ T_CORRECT = T_REW + 0.3                           # 右（踏切）へ
 # 右：踏切（正解）
 XB = 9.0                                # 遮断機
 XR = 11.6                                # 線路（z方向に走る）
-RIGHT = Path([P0, np.array([XB, 0, ZF]), np.array([17.0, 0, ZF])])
+RIGHT = Path([XFR(q) for q in [P0, np.array([XB, 0, ZF]), np.array([17.0, 0, ZF])]])
 def v_right(t, s):
     if s >= RIGHT.L: return 0.0
     v = SPEED * 1.05 * ease((t - T_CORRECT) / 0.4)
@@ -96,8 +104,10 @@ DUR = T_SUCCESS + 2.8
 
 # ---------------- メッシュ ----------------
 LAYERS = {1: [], 2: [], 3: []}
+XF = None                                            # 置く物を斜めの道に合わせて回す（XFL / XFR）
 def add_face(layer, pts, col):
     pts = [np.asarray(p, float) for p in pts]
+    if XF is not None: pts = [XF(p) for p in pts]
     if len(pts) == 3: pts.append(pts[2])
     LAYERS[layer].append((np.array(pts), np.array(col, float)))
 def box(layer, c, size, col, yaw=0.0):
@@ -116,7 +126,7 @@ for x in np.arange(-64, 64, 4.0):
         col = GOLD * (0.86 + 0.2 * h) + np.array([0, -12, -20]) * j
         if (int(x / 4) + int(z / 4)) % 2: col = col * 0.96
         quad(1, x, x + 4, z, z + (4 if abs(x) > 8 else 2), col * (1 if abs(x) > 8 else 0.88 + 0.24 * hsh(z, x * 7)))
-# あぜ道（主道）とT字の道
+# あぜ道（主道）とY字の道
 for z in np.arange(-44, ZF - 1.2, 0.5):                     # 土の道：轍・小石・草のすじで流れる速さが見えるように細かく
     for xi, x in enumerate((-1.2, -0.75, -0.25, 0.25, 0.75)):
         w = 0.45 if xi == 0 else 0.5
@@ -124,16 +134,23 @@ for z in np.arange(-44, ZF - 1.2, 0.5):                     # 土の道：轍・
         c = np.array(DIRT, float) * (0.78 + 0.4 * j) * (0.85 if rut else 1.0)
         if hsh(z, x) > 0.93: c = np.array((120, 122, 70), float)     # 草のすじ
         quad(2, x, x + w, z, z + 0.5, c, 0.01)
-for x in np.arange(-30, 32, 1.0):
-    quad(2, x, x + 1, ZF - 1.2, ZF + 1.2, tuple(c + 8 * (int(x) % 2) for c in DIRT), 0.01)
+for XF, xs in ((XFL, np.arange(-30, 0.5, 0.5)), (XFR, np.arange(-0.5, 32, 0.5))):   # Y字の左右の道（同じ土の道）
+    for x in xs:
+        for zi, z0 in enumerate((-1.2, -0.7, -0.2, 0.3, 0.8)):
+            j = hsh(x * 2.3, z0 * 5.1); c = np.array(DIRT, float) * (0.78 + 0.4 * j) * (0.85 if zi in (1, 3) else 1.0)
+            quad(2, x, x + 0.5, ZF + z0, ZF + z0 + (0.4 if zi == 4 else 0.5), c, 0.012)
+XF = None
 # 道ばたの稲（走るスピードが出るように、道の両側に株を並べる）
 for z in np.arange(-44, ZF - 2, 1.1):
     for sd in (-1, 1):
         j = hsh(z, sd)
         box(3, (sd * (1.42 + 0.25 * j), 0.32, z + 0.3 * j), (0.3, 0.64 + 0.2 * j, 0.32), GOLD * (0.9 + 0.15 * j))
-for x in np.arange(-30, 32, 1.3):
-    if abs(x) < 1.6 or abs(x - XR) < 3 or x < XT - 1: continue
-    j = hsh(x, 7); box(3, (x, 0.32, ZF + 1.6 + 0.2 * j), (0.3, 0.64, 0.32), GOLD * (0.9 + 0.15 * j))
+for XF, xs in ((XFL, np.arange(-30, -1.6, 1.3)), (XFR, np.arange(1.6, 32, 1.3))):   # 左右の道ばたの稲
+    for x in xs:
+        if abs(x - XR) < 3 or x < XT - 1: continue
+        for sd in (-1, 1):
+            j = hsh(x, 7 + sd); box(3, (x, 0.32, ZF + sd * (1.6 + 0.2 * j)), (0.3, 0.64, 0.32), GOLD * (0.9 + 0.15 * j))
+XF = None
 # ススキ：道のすぐ横に背の高い株（低いカメラの横をかすめて飛んでいく）
 for z in np.arange(-30, ZF - 3, 2.3):
     j = hsh(z, 5)
@@ -181,7 +198,8 @@ def ob(kind, c):
             x = -3.3 + 0.44 * k
             box(3, (x, 1.28, c[2]), (0.38, 0.46, 0.22), (206, 160, 70) if k % 2 else (190, 146, 62))
 for (t, k), nm in zip(EV1, EV1_KIND): ob(nm, np.array([0, 0, z_run(t)]))
-# 鎮守の森：鳥居・石段・杉・社
+# 鎮守の森：鳥居・石段・杉・社（左の道に合わせて斜めに置く）
+XF = XFL
 for sd in (-1, 1): box(3, (XT, 1.9, ZF + sd * 1.7), (0.4, 3.8, 0.4), (200, 50, 36))
 box(3, (XT, 3.95, ZF), (0.45, 0.35, 4.6), (40, 30, 30)); box(3, (XT, 3.4, ZF), (0.3, 0.25, 3.8), (200, 50, 36))
 for k in range(6): box(3, (XT - 0.6 - 0.55 * k, GY * (k + 1) / 6 / 2, ZF), (0.55, GY * (k + 1) / 6, 3.2), (130, 125, 118))
@@ -192,17 +210,20 @@ for (x, z) in [(-11.5, ZF - 4.5), (-11.5, ZF + 4.5), (-16.5, ZF - 5), (-17.5, ZF
 box(3, (-18.0, GY + 1.3, ZF + 0.4), (3.2, 2.6, 3.0), (120, 80, 52))             # 社
 box(3, (-18.0, GY + 2.9, ZF + 0.4), (4.4, 0.6, 4.0), (50, 44, 44))
 box(3, (-16.1, GY + 0.45, ZF + 0.4), (0.9, 0.9, 1.2), (110, 76, 50))             # 賽銭箱（この陰に隠れる）
-# 踏切と線路
-for z in np.arange(ZF - 80, ZF + 80, 2.0):
-    box(3, (XR, 0.08, z + 1), (3.4, 0.16, 2.0), (120, 112, 104))
-for sd in (-1, 1): box(3, (XR + sd * 0.72, 0.22, ZF), (0.08, 0.12, 160), (170, 170, 175))
-for z in np.arange(ZF - 80, ZF + 80, 0.8): box(3, (XR, 0.17, z), (2.2, 0.06, 0.22), (80, 64, 50))
+XF = None
+# 踏切と線路：線路は本道と平行（世界のz方向）に走り、右の道と斜めに交わる。左の道とは交わらない
+TRK = XFR(np.array([XR, 0, ZF]))
+for z in np.arange(TRK[2] - 80, TRK[2] + 80, 2.0): box(3, (TRK[0], 0.08, z + 1), (3.4, 0.16, 2.0), (120, 112, 104))
+for sd in (-1, 1): box(3, (TRK[0] + sd * 0.72, 0.22, TRK[2]), (0.08, 0.12, 160), (170, 170, 175))
+for z in np.arange(TRK[2] - 80, TRK[2] + 80, 0.8): box(3, (TRK[0], 0.17, z), (2.2, 0.06, 0.22), (80, 64, 50))
+XF = XFR
 for sd in (-1, 1):
     for x in (XB, XR + (XR - XB)):
         box(3, (x, 1.5, ZF + sd * 1.6), (0.18, 3.0, 0.18), (230, 230, 225))
         box(3, (x, 3.1, ZF + sd * 1.6), (0.9, 0.5, 0.2), (30, 30, 30))
         box(3, (x, 3.6, ZF + sd * 1.6), (0.7, 0.4, 0.3), (240, 210, 60))
 for k in range(8): box(3, (XR + (XR - XB) + 0.0, 1.0, ZF - 1.4 + 0.18 * k * 0 + 0.0), (0.06, 0.06, 0.06), (0, 0, 0))
+XF = None
 
 def build_static():
     out = {}
@@ -343,19 +364,23 @@ def small_scarecrow(pos, yaw):
     return scare_faces(pos, yaw, 0.0, sink=0.0, bend=0.0, scale=0.13)
 
 # ---------------- 動く物 ----------------
-def train_faces(t):
+def _xf_faces(faces, X):
+    return [([X(p) for p in q], c, b) for q, c, b in faces]
+def train_faces(t): return _train_faces(t)
+def _train_faces(t):
     out = []
     if not (T_TRAIN[0] - 0.3 <= t < T_TRAIN[1] + 0.3): return out
     u = (t - T_TRAIN[0]) / (T_TRAIN[1] - T_TRAIN[0])
-    zh = ZF + 45 - 110 * u                     # 先頭（奥から手前へ）
+    zh = TRK[2] + 45 - 110 * u                 # 先頭（奥から手前へ）
     for k in range(4):
         zc = zh + 8.2 + 16.6 * k
-        out += [(q, np.array((228, 226, 216), float), 0.0) for q in box_faces(np.array([XR, 2.0, zc]), (2.9, 3.4, 16.0))]
-        out += [(q, np.array((40, 110, 90), float), 0.02) for q in box_faces(np.array([XR, 0.95, zc]), (2.95, 0.35, 16.0))]
+        out += [(q, np.array((228, 226, 216), float), 0.0) for q in box_faces(np.array([TRK[0], 2.0, zc]), (2.9, 3.4, 16.0))]
+        out += [(q, np.array((40, 110, 90), float), 0.02) for q in box_faces(np.array([TRK[0], 0.95, zc]), (2.95, 0.35, 16.0))]
         for w in range(6):
-            out += [(q, np.array((255, 214, 150), float), 0.04) for q in box_faces(np.array([XR, 2.5, zc - 6.2 + 2.5 * w]), (2.96, 0.9, 1.6))]
+            out += [(q, np.array((255, 214, 150), float), 0.04) for q in box_faces(np.array([TRK[0], 2.5, zc - 6.2 + 2.5 * w]), (2.96, 0.9, 1.6))]
     return out
-def barrier_faces(t):
+def barrier_faces(t): return _xf_faces(_barrier_faces(t), XFR)
+def _barrier_faces(t):
     """遮断機：右の道（正解）に入るときに下りてくる"""
     out = []
     a = math.radians(80) * (1 - ease((t - (T_CORRECT + 0.2)) / 0.9)) if t >= T_CORRECT - 0.1 else math.radians(80)
@@ -507,6 +532,14 @@ def camera(t):
             pos = pos + (hi - pos) * k
             yaw2, pitch2 = look(pos, rp + np.array([-3.0 * k, 1.0 + 3.0 * k, 9.0 * (1 - k) - 7.0 * k]))
             yaw, pitch = yaw2, pitch2
+        if RUSH[0] <= t < RUSH[1]:                             # 一本道を駆け抜ける：地面すれすれ → 斜め後ろへ流れて長い一本道と夕日
+            rm = (RUSH[0] + RUSH[1]) / 2
+            k1 = win_env(t, (RUSH[0] + 0.5, rm - 0.3), 0.5); k2 = win_env(t, (rm + 0.3, RUSH[1] - 0.4), 0.5)
+            off = np.array([-1.2 * k2, -0.55 * k1 + 0.5 * k2, -0.25 * k1 - 1.0 * k2])
+            pos = pos + off
+            y3, p3 = look(pos, rp + np.array([0.2 * k2, 0.9 + 0.2 * k1, 10.0 - 5.0 * k2]))
+            kk = max(k1, k2); yaw = yaw + (y3 - yaw) * kk; pitch = pitch + (p3 - pitch) * kk
+            roll += math.radians(4) * k2
         by, broll = run_bob(t, 0.05 + 0.03 * hr, 3.2)
         pos = pos + np.array([0, by, 0]); roll += broll * 0.5
         # 案山子
@@ -526,6 +559,8 @@ def camera(t):
             hand_l = rp + np.array([-0.6, 2.6 + 4.5 * (1 - u), -1.2 - 7.0 * (1 - u) + 0.8 * math.sin(t * 9) * u])
         gf = scare_faces(gbase, gyaw, t, hand_r=hand_r, hand_l=hand_l, **gkw)
         figs = rf + gf + crows(t, gbase + np.array([0, 18, 0]), n=10, spread=16)
+        if RUSH[0] - 0.5 <= t < RUSH[1]:
+            figs += crows(t, rp + np.array([2.0, -1.5, -6.0 + 9.0 * (t - RUSH[0])]), n=12, spread=8)
         if hr > 0: pass
         return pos, yaw, pitch, roll, figs
     if t < T_GO:                                              # 分かれ道：左を見る → 右を見る
@@ -548,7 +583,7 @@ def camera(t):
         else:
             k = ease((t - T_HIDE[0]) / 0.6)
             p1, y1, pt1 = chase_cam(rp, ryaw)
-            p2 = rp + np.array([1.6, 1.0, -1.4]); y2, pt2 = look(p2, rp + np.array([-0.6, 0.9, 0.8]))
+            p2 = rp + LL(np.array([1.6, 1.0, -1.4])); y2, pt2 = look(p2, rp + LL(np.array([-0.6, 0.9, 0.8])))
             pos = p1 + (p2 - p1) * k; yaw = y1 + (y2 - y1) * k; pitch = pt1 + (pt2 - pt1) * k; roll = 0.0
             lu = ease((t - T_LOOKUP[0]) / (T_LOOKUP[1] - T_LOOKUP[0]))
             pitch = pitch + (math.radians(78) - pitch) * lu
@@ -586,21 +621,22 @@ def camera(t):
     else:
         k = ease((t - T_TURNC[0]) / (T_TURNC[1] - T_TURNC[0] + 0.4))       # 頭の上を越えて反対側へ（顔は映さない）
         th = math.pi * k
-        pos = rp + np.array([-1.6 * math.cos(th), 1.15 + 2.6 * math.sin(th), 0.0])
-        yaw, pitch = look(pos, rp + np.array([7.0 * math.cos(th), 0.9 + 0.6 * k, 0.0]))
-        if 0.35 < k < 0.65: yaw = (math.pi / 2) * (1 - (k - 0.35) / 0.3) + (-math.pi / 2) * ((k - 0.35) / 0.3)
+        pos = rp + LR(np.array([-1.6 * math.cos(th), 1.15 + 2.6 * math.sin(th), 0.0]))
+        yaw, pitch = look(pos, rp + LR(np.array([7.0 * math.cos(th), 0.9 + 0.6 * k, 0.0])))
+        if 0.35 < k < 0.65: yaw = ROT_R + (math.pi / 2) * (1 - (k - 0.35) / 0.3) + (-math.pi / 2) * ((k - 0.35) / 0.3)
         cr = ease((t - (T_SUCCESS - 0.3)) / 3.0) * 0.8                # 最後：ゆっくり舞い上がって夕日の景色
         if cr > 0:
-            pos = pos + np.array([1.0 * cr, 7.0 * cr, -2.0 * cr])
-            yaw2, pitch2 = look(pos, rp + np.array([-6.0, 0.5, 6.0 * cr]))
+            pos = pos + LR(np.array([1.0 * cr, 7.0 * cr, -2.0 * cr]))
+            yaw2, pitch2 = look(pos, rp + LR(np.array([-6.0, 0.5, 6.0 * cr])))
             yaw, pitch = yaw + (yaw2 - yaw) * cr, pitch + (pitch2 - pitch) * cr
         roll = 0.0
     figs = list(rf)
     if t < T_TRAIN[0] + 1.2:                                   # 線路の向こうに立つ巨大な案山子（電車が過ぎると消える）
-        gb = np.array([2.0 + 3.0 * ease((t - T_CORRECT) / 3.0), 0, ZF - 3.5])
-        figs += scare_faces(gb, math.pi / 2, t, walk=gb[0] / 6.4, bend=0.3)
+        gb = XFR(np.array([2.0 + 3.0 * ease((t - T_CORRECT) / 3.0), 0, ZF - 3.5]))
+        figs += scare_faces(gb, math.pi / 2 + ROT_R, t, walk=t * 0.8, bend=0.3)
     else:
-        figs += small_scarecrow(np.array([9.3, 0, ZF - 2.6]), yaw_to(np.array([9.3, 0, ZF - 2.6]), RIGHT.p[-1]))
+        sp = XFR(np.array([9.3, 0, ZF - 2.6]))
+        figs += small_scarecrow(sp, yaw_to(sp, RIGHT.p[-1]))
     return pos, yaw, pitch, roll, figs
 
 # ---------------- レンダラー ----------------
@@ -669,7 +705,7 @@ def render3d(t):
     pos, yaw, pitch, roll, figs = camera(t)
     figs = figs + train_faces(t) + barrier_faces(t)
     f = F0 * (1 - 0.12 * win_env(t, HOLD_R, 0.35))
-    forest = T_GO + 1.2 < t < T_REW and pos[0] < -11
+    forest = T_GO + 1.2 < t < T_REW and _yrot(pos - P0, -ROT_L)[0] < -9
     dim = 0.6 if forest else 1.0
     img = sky(pos, yaw, pitch, roll, f, 1.0 if not forest else 0.75)
     d = ImageDraw.Draw(img); cam = (pos, yaw, pitch, roll)
@@ -697,9 +733,9 @@ CAPS = [(0.0, T_PAN[0], "夕焼けのあぜ道。頭の上をカラスが越え�
         (EV1[0][0] - 0.8, EV1[0][0] + 0.4, "軽トラ：右へよけろ"), (LOOK1[0], LOOK1[1], "カメラだけ振り向く：迫る巨大な案山子"),
         (EV1[1][0] - 0.8, EV1[1][0] + 0.4, "用水路：跳べ"), (EV1[2][0] - 0.8, EV1[2][0] + 0.4, "はざかけ：しゃがめ"),
         (CRANE[0], CRANE[1], "高い引き：小さな主人公と巨大な案山子"),
-        (HOLD_R[0], T_SLAM - 0.3, "右画面を長押し！全力で走れ"), (T_SLAM - 0.3, T_SLAM + 0.6, "横に手が叩きつけられる"),
+        (RUSH[0], RUSH[1], "一本道を全力で駆け抜ける"), (HOLD_R[0], T_SLAM - 0.3, "右画面を長押し！全力で走れ"), (T_SLAM - 0.3, T_SLAM + 0.6, "横に手が叩きつけられる"),
         (GRAB[0] - 0.3, GRAB[1] + 0.2, "つかまれる！→ 振り切る"),
-        (T_FORK, T_GO, "分かれ道：← 鎮守の森 ／ 踏切 →"),
+        (T_FORK, T_GO, "Y字の分かれ道：← 鎮守の森 ／ 踏切 →"),
         (T_GO, T_HIDE[1], "左（ハズレ）：社の陰に隠れる"), (FREEZE[0], FREEZE[1], "動くな！"), (T_LOOKUP[0], T_DEAD, "見上げると……木々の上から顔"),
         (T_DEAD, T_CORRECT, "DEAD → 巻き戻し"), (T_CORRECT, T_DUCKB + 0.3, "右（正解）：遮断機の下をくぐれ"),
         (T_TURNC[0], T_TRAIN[1], "頭の上を越えて背中越しに → 電車が走り抜ける"), (T_TRAIN[1], DUR, "普通の案山子が一本……「逃走成功。」")]
