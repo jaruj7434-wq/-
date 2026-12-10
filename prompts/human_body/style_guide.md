@@ -6,7 +6,7 @@
 ## 目指す映像感(ひとことで)
 
 > **実写と見分けがつかない人体のマクロ撮影**から、そのまま**高級な医療 3D アニメーション**の体内へ入っていく。
-> 背景は**明るいターコイズの単色**。グロくなく、清潔で、触れそうなほどリアル。
+> 背景は**真っ白(純白 #FFFFFF)の単色**(ユーザー指定の決まりごと)。グロくなく、清潔で、触れそうなほどリアル。
 
 ## 2 種類のカットと、それぞれの「リアル」
 
@@ -17,7 +17,7 @@
 | 被写体 | 体の一部だけを映す(あご・鼻・指先・口の中・膝など)。顔全体・目元は基本映さない |
 | 質感 | 毛穴・産毛・細かいシワ・皮脂のツヤ・唾液の反射まで見える**マクロレンズ撮影**。肌補正・美肌加工はしない |
 | カメラ | 100mm マクロ、浅い被写界深度、横顔またはパーツの真横・斜め |
-| 背景 | 明るいターコイズ/ティール(目安 `#3EC6D6` 前後)の単色スタジオ背景。中央がやや明るいグラデーション |
+| 背景 | **真っ白(#FFFFFF)の単色**スタジオ背景。グラデーション・色かぶりなし(2026-12-10 ユーザー指定で参考動画のターコイズから変更) |
 | 光 | やわらかい大きな光源(ソフトボックス)、強い影なし、肌に自然なハイライト |
 | 小道具 | 毛抜き・歯科用鉗子などはステンレスのクロームでリアルに |
 
@@ -28,7 +28,7 @@
 | 質感 | 医療用 3D アニメーション(Pixar ではなく、メディカルイラストレーター品質)。湿り気・半透明感・サブサーフェススキャタリングのあるリアルな組織 |
 | 色 | 皮膚層=ピンク〜ベージュ、動脈=赤、静脈=青、脂肪=黄色の粒、骨=アイボリー、軟骨=半透明の白青、白血球=白いトゲトゲの球 |
 | 見せ方 | 皮膚・組織の**断面図**(ケーキを切ったような断面)、またはカメラが毛穴・傷口の中へ入る**トンネル視点** |
-| 背景 | 断面図のカットは上部にターコイズ背景が見える(外側カットとつながる) |
+| 背景 | 断面図のカットも上部に**真っ白な背景**が見える(外側カットとつながる) |
 | カメラ | ゆっくりしたドリー/プッシュイン、浅い被写界深度、マクロ感 |
 | 禁止 | 血だまり・切開・傷口の生々しさ・グロテスクな表現 |
 
@@ -45,7 +45,7 @@
 ```
 Ultra-photorealistic macro photograph, extreme close-up of [体のパーツ], real human skin with visible pores,
 fine vellus hair, subtle skin texture and natural oil sheen, no retouching, 100mm macro lens,
-shallow depth of field, soft diffused studio lighting, solid bright turquoise teal studio background,
+shallow depth of field, soft diffused studio lighting, seamless pure white studio background (#FFFFFF), no color cast,
 clean medical-education aesthetic, 8K detail, vertical 9:16 composition
 ```
 
@@ -55,7 +55,7 @@ clean medical-education aesthetic, 8K detail, vertical 9:16 composition
 High-end photorealistic 3D medical animation, cross-section of human [部位] showing [構造],
 layered skin tissue in soft pink and beige, red arteries and blue veins, yellow fat cells,
 wet glossy organic textures with subsurface scattering, soft studio lighting, shallow depth of field,
-clean educational style, not gory, bright turquoise background visible above the skin surface,
+clean educational style, not gory, seamless pure white background (#FFFFFF) visible above the skin surface,
 vertical 9:16 composition
 ```
 

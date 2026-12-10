@@ -53,7 +53,7 @@
 Ultra-photorealistic macro photograph, extreme close-up of the inner forearm of an adult, skin relaxed and smooth,
 fine short vellus hairs lying flat along the skin, visible pores, subtle natural skin texture and slight oil sheen,
 no retouching, 100mm macro lens, shallow depth of field, soft diffused studio lighting,
-solid bright turquoise teal studio background (#3EC6D6) behind the arm, clean medical-education aesthetic,
+seamless pure white studio background (#FFFFFF) behind the arm, clean medical-education aesthetic,
 vertical 9:16 composition, arm crossing the frame diagonally.
 ```
 
@@ -82,7 +82,7 @@ with ONE fine body-hair follicle in the center, textbook-correct anatomy:
 - Thin epidermis with wavy junction, thicker pink-beige dermis with fine red arteries and blue veins,
   yellow fat lobules at the bottom.
 Wet glossy organic textures with subsurface scattering, soft studio lighting, shallow depth of field,
-clean educational style. Skin block fills the lower two thirds; solid bright turquoise teal background (#3EC6D6)
+clean educational style. Skin block fills the lower two thirds; seamless pure white background (#FFFFFF)
 above the skin surface. Vertical 9:16.
 ```
 
@@ -125,3 +125,12 @@ The hair shaft runs down the CENTER of the follicle canal, clearly visible as a 
 and merges into the hair bulb. The nerve fiber ends ON the arrector pili muscle (fine terminal branches touching
 the muscle) and one small branch touching the follicle at the bulge, no loose ends in empty space.
 ```
+| K1w 前腕(前・白背景) | 9eed9b1e-7441-491a-8193-09863d482aec | K1 の背景を純白に編集。腕は維持 | ◎ 採用(K1 を置き換え) |
+| K2w 前腕(鳥肌・白背景) | cbf9e6a0-5f04-42a7-9343-96713e9c15d9 | K2 の背景を純白に編集。鳥肌は維持 | ◎ 採用(K2 を置き換え) |
+| K3v2 断面(ゆるみ・白背景) | 1428660f-8b6c-4a6d-a03b-3938245f86d8 | 真皮の空洞・神経の途切れは解消 | ✕ 不採用: ①毛包は上が右へ傾くのに、皮膚から出た毛は急に左へ折れて寝ている(傾きと毛の向きが逆) ②毛幹が毛包の壁沿いを走り、毛球の手前で先細りに見える |
+
+### K3v3 の作り方(案)
+
+解剖チェック済みの比較用画像(job 9dfb2546: 毛球が右下・毛は左上へ一直線・皮脂腺と立毛筋が右下側)を
+**参照画像にして編集**し、正しい形をそのまま引き継ぐ。変更点は「背景を純白」「毛を細い体毛に」
+「毛の傾きを少し寝かせる(毛包の軸の延長のまま)」「細い神経線維を立毛筋とバルジに追加」のみ。
