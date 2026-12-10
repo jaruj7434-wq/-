@@ -70,8 +70,8 @@ open wounds, surgical incisions, text, watermark, full face, eyes
 
 | 用途 | モデル | 理由 |
 |---|---|---|
-| 外側カットのキー画像 | `gpt_image_2_6`(デフォルト)または `nano_banana_pro` | フォトリアルな肌のマクロに強い |
-| 内側カットのキー画像 | `nano_banana_pro` | 図解・断面図の正確さに強い |
+| 外側カットのキー画像 | `gpt_image_2_6`(quality high / 2k) | フォトリアルな肌のマクロに強い |
+| 内側カットのキー画像 | `gpt_image_2_6`(quality high / 2k) | 2026-12-10 の同一プロンプト比較で、解剖の正確さ・リアルさとも Nano Banana Pro より上 |
 | 動画化 | `seedance_2_5`(デフォルト) | start_image / end_image 指定でカットをつなげられる |
 | 高画質の代替 | `cinematic_studio_3_0` / `minimax_h3` | start/end フレーム指定可 |
 
@@ -86,3 +86,7 @@ open wounds, surgical incisions, text, watermark, full face, eyes
 | 2026-12-10 | 内側: 毛包の皮膚断面(job 6154d7ab) | nano_banana_pro / 2k | ◎ 参考動画とほぼ同じ質感(赤青の血管・黄色い脂肪・皮脂腺)。毛の根元と毛球のつながりがやや不自然 |
 
 → 上記の共通スタイル文で参考動画の映像感は再現できる。
+| 2026-12-10 | 同一プロンプト比較: 毛包断面(解剖リサーチ反映) GPT(job 9dfb2546) | gpt_image_2_6 / high / 2k | ◎ 斜めの毛包・毛球〜毛幹の連続・毛乳頭と下からの毛細血管・皮脂腺と立毛筋が鈍角側に正しく配置。質感もリアル。毛球がやや縦長なのが軽微な点 |
+| 2026-12-10 | 同一プロンプト比較: 毛包断面 Nano Banana Pro(job c590639c) | nano_banana_pro / 2k | △ 毛と毛球はつながった。ただし皮脂腺・立毛筋が毛の傾きに対して逆側(鋭角側)、立毛筋の付着が低すぎる。質感もイラスト寄り |
+
+→ 内側カットも `gpt_image_2_6` を第一候補にする。
