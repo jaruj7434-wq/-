@@ -1,0 +1,109 @@
+# 第1話「鳥肌が立つとき、皮膚の下で何が起きている?」台本 v1
+
+- 尺: 約33秒 / 9:16 / 日本語ナレーション+1フレーズずつのテロップ
+- 事実の根拠: `docs/anatomy/goosebumps.md`, `docs/anatomy/hair_follicle.md`
+- スタイル: `prompts/human_body/style_guide.md`
+- 画像モデル: `gpt_image_2_6`(high / 2k)
+
+## ナレーション(全文)
+
+> 寒いときや、感動したとき。腕に出るこのブツブツ…
+> 皮膚の下では、何が起きているのか?
+> 毛の根元には「立毛筋」という小さな筋肉がついています。
+> 自分の意思では動かせない筋肉です。
+> 寒さや強い感情を感じると、交感神経からノルアドレナリンが出て、
+> 立毛筋がギュッと縮みます。
+> すると、寝ていた毛が引っぱられて立ち上がり、
+> 毛穴のまわりがポコッと盛り上がる。これが鳥肌の正体です。
+> 毛の多い動物なら、立った毛が空気をためて体を温めてくれますが、
+> 毛の少ない人間では、ほとんど役に立たない"名残"。
+> ところが、マウスの研究で、この仕組みが
+> 毛を生やす幹細胞のスイッチにも関わっていることがわかってきました。
+
+(約250字 ≒ 30〜33秒。早口ショート向けのテンポ)
+
+## カット割り
+
+| # | 秒 | 種類 | 映像 | ナレーション |
+|---|---|---|---|---|
+| 1 | 0–4 | 外側 | 前腕の内側のマクロ。なめらかな肌に、ブツブツが広がり産毛が立ち上がる | 寒いときや、感動したとき。腕に出るこのブツブツ… |
+| 2 | 4–7 | 外側→内側 | 1本の産毛の根元の毛穴へカメラが突っ込む(トンネル視点) | 皮膚の下では、何が起きているのか? |
+| 3 | 7–12 | 内側 | 皮膚の断面。斜めに寝た毛、皮脂腺、ゆるんだ立毛筋。細い神経線維が立毛筋に届いている | 毛の根元には「立毛筋」…自分の意思では動かせない筋肉です |
+| 4 | 12–17 | 内側 | 神経線維を光の信号が走り、立毛筋の手前で光の粒(ノルアドレナリン)が放たれる。立毛筋が縮み始める | 寒さや強い感情を感じると…立毛筋がギュッと縮みます |
+| 5 | 17–23 | 内側 | 立毛筋が縮み、毛が起き上がる。皮膚表面が毛穴のまわりで盛り上がる(カット3と同じ構図) | すると、寝ていた毛が…これが鳥肌の正体です |
+| 6 | 23–28 | 内側(引き) | 断面のまま横に引くと、毛包が並び、全部の毛が立っている。毛の間に空気の層をイメージした淡い光 | 毛の多い動物なら…ほとんど役に立たない"名残" |
+| 7 | 28–33 | 内側→外側 | 毛包のバルジ付近の幹細胞がほのかに光る → カメラが引いて、カット1と同じ前腕に戻る(ループ) | ところが、マウスの研究で…わかってきました |
+
+### 解剖チェック(生成後に照合)
+
+- [ ] 毛包は斜め、毛は毛球から毛穴まで1本につながる
+- [ ] 皮脂腺と立毛筋は同じ側(毛包の下側)、立毛筋は皮脂腺の下に付き、斜め上の表皮直下へ
+- [ ] 神経は細い線維1本。立毛筋とバルジ付近に届く
+- [ ] 収縮後: 毛がより垂直、立毛筋が短く太く、毛穴まわりが盛り上がる
+- [ ] 前腕の毛は細く短い(あご髭のような太い毛にしない)
+
+## キー画像プロンプト(案)
+
+すべて末尾に共通ネガティブ:
+`Avoid: cartoon, flat illustration, plastic skin, beauty retouching, labels, text, watermark, blood, gore.`
+
+### K1: 前腕(鳥肌前)— カット1の開始フレーム
+
+```
+Ultra-photorealistic macro photograph, extreme close-up of the inner forearm of an adult, skin relaxed and smooth,
+fine short vellus hairs lying flat along the skin, visible pores, subtle natural skin texture and slight oil sheen,
+no retouching, 100mm macro lens, shallow depth of field, soft diffused studio lighting,
+solid bright turquoise teal studio background (#3EC6D6) behind the arm, clean medical-education aesthetic,
+vertical 9:16 composition, arm crossing the frame diagonally.
+```
+
+### K2: 前腕(鳥肌後)— カット1の終了フレーム(K1 を参照画像にして編集)
+
+```
+Same image, same arm, same framing and lighting. Now the skin shows goosebumps: many small raised bumps around each
+hair follicle, and the fine vellus hairs are standing upright. Everything else unchanged.
+```
+
+### K3: 皮膚断面(立毛筋ゆるんだ状態)— カット3
+
+```
+High-end photorealistic 3D medical animation still, anatomically accurate cross-section block of human forearm skin
+with ONE fine body-hair follicle in the center, textbook-correct anatomy:
+- The follicle enters the skin at an OBLIQUE angle (about 45 degrees, slanting to the left); the thin hair lies
+  almost flat against the skin surface above.
+- ONE continuous thin hair shaft from the small onion-shaped hair bulb at the bottom of the follicle, through the
+  follicle canal, out of the pore. The dermal papilla indents the bulb from below with a tiny capillary.
+- A small grape-like sebaceous gland on the underside (obtuse-angle side) of the follicle's upper third, duct opening
+  into the follicle canal.
+- A thin RELAXED, slightly long arrector pili smooth-muscle band on the same underside: attached to the follicle just
+  below the sebaceous gland (bulge region) and running diagonally up to just beneath the epidermis.
+- ONE very thin golden-yellow nerve fiber coming from deeper dermis and ending on the arrector pili muscle and near
+  the bulge.
+- Thin epidermis with wavy junction, thicker pink-beige dermis with fine red arteries and blue veins,
+  yellow fat lobules at the bottom.
+Wet glossy organic textures with subsurface scattering, soft studio lighting, shallow depth of field,
+clean educational style. Skin block fills the lower two thirds; solid bright turquoise teal background (#3EC6D6)
+above the skin surface. Vertical 9:16.
+```
+
+### K4: 皮膚断面(立毛筋が縮んだ状態)— カット5の終了フレーム(K3 を参照画像にして編集)
+
+```
+Same image, same camera and lighting. Now the arrector pili muscle is CONTRACTED: shorter and thicker. It has pulled
+the follicle more upright, so the hair now stands nearly perpendicular to the skin, and the skin surface around the
+pore is slightly raised into a small bump. A soft glow on the nerve ending at the muscle. Everything else unchanged.
+```
+
+### K5: 複数の毛包が並ぶ引きの断面(全部の毛が立った状態)— カット6
+
+(K4 と同じスタイルで、毛包が4〜5本並ぶ引きの構図。プロンプトは K3/K4 を確定させてから作成)
+
+### K6: バルジの幹細胞が光る — カット7
+
+(K3 を参照画像にして、バルジ付近の外毛根鞘の細胞群がほのかに光る編集。確定後に作成)
+
+## 動画化の方針(案)
+
+- 動画モデル: `seedance_2_5`(start_image / end_image でつなぐ)
+- K1→K2(カット1)、K3→K4(カット4〜5)のように「前後のキー画像」を指定し、間の動きを生成
+- カット2(毛穴へ突入)、カット7(前腕へ戻る)はトランジション用に別途生成
