@@ -127,6 +127,11 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
     読み違いが起きた語(足跡→あしあと、吹雪→ふぶき、薪→まき 等)は `prompts/<作品名>/yomi_words.tsv` に登録し、
     `src/stickman/yomi.py` の `tts_text()` で置き換えてから送る。新しい読み違いが見つかったらこの表に追記する。
   - 台本を変えたら、変わったセリフだけ追加生成する(要許可・クレジット確認)。
+  - **動画を渡す前に、全セリフの読みと音声を必ず自分でチェックする(ユーザー指示)。** ユーザーに読み違いを指摘させない。
+    `python3 -m src.episodes.oseba_ichioku.yomi_check`(カナ・アクセント・区切りの一覧)と
+    `python3 -m src.episodes.oseba_ichioku.audio_check`(長すぎる間・音割れ・早口・語尾切れ)を実行し、
+    1行ずつ読み違い・不自然なアクセント・区切りを確認して yomi_words.tsv で直す。
+    数字・アルファベット・固有の言い回し(例: 八百万→はっぴゃくまん)は特に注意する。
 
 ## Higgs Field の運用ルール(ユーザー指定)
 
