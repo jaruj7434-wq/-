@@ -19,3 +19,9 @@
 - 効果音:ユーザーの指示で、参考動画(ユーザー提供の他の人の TikTok 動画)の音声 0.68〜1.91秒 を切り抜いて使用(scripts/landmark_evolve/cut_ref_sfx.py → assets/source/landmark_evolve/ref_sfx.wav・git 管理外)。
   元の曲・声の権利は不明。著作権の申し立て(音声の削除・収益化停止など)のリスクがあることをユーザーに伝えたうえで、ユーザーの判断で使用している。
   切り抜いた音がない場合は、合成したオリジナルの「アー」(scripts/common/choir_ah.py)に自動で切りかわる。
+
+## 70本目「歴代プレステの合体進化」のゲーム機の写真
+- Higgs Field(Seedream 5.5・背景透明・1024x1024)で生成した AI 画像7枚(初代PS風〜PS5 Pro風)。ロゴ・文字なし。ユーザーの許可を取り、アカウントのクレジットで生成(1枚1クレジット・計7クレジット)。
+- 進化の声「DOPA GAKI!」は61本目と同じ(ElevenLabs・男性の声 Grady)。
+- PlayStation はソニー・インタラクティブエンタテインメントの商標。動画は非公式で、ロゴは使っていない。
+- 投稿時は各SNSの AI 生成ラベルをつける。ファイルは assets/source/ps_evolve/(git 管理外)、取得は scripts/ps_evolve/fetch_assets.py。
