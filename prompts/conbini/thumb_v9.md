@@ -13,12 +13,15 @@
 ## 2〜3. 走る人影と文字（費用なし）
 ```
 python3 scripts/thumbs/conbini_v9_layout.py bg_1.png ../thumbs_giant_v16/runner_3.png tmp1.jpg 820 680 flip title_1.png 900
-python3 scripts/thumbs/corner_caption.py tmp1.jpg tmp2.jpg scripts/giant3d/assets/fonts/DelaGothicOne-Regular.ttf "自宅でできる8分間エクササイズ！" 58 "8分間"
-python3 scripts/thumbs/hazard_border.py tmp2.jpg thumb_h.jpg
+python3 scripts/thumbs/exercise_banner.py tmp1.jpg tmp2.jpg "ダッシュ・ジャンプ・スクワット・パンチ" "自宅でできるエクササイズ！" "エクササイズ"
+python3 scripts/thumbs/timer_badge.py timer_8.png 8 520
+python3 scripts/thumbs/place_badge.py tmp2.jpg timer_8.png tmp3.jpg 1420 430 430 -8
+python3 scripts/thumbs/hazard_border.py tmp3.jpg thumb_j.jpg
 ```
 - 走る人影は巨大生物版と同じ runner_3（黒シルエット＋オレンジのふち）を左右反転し、左寄り（中心 x=820）に置く。
 - 集中線：店員の顔と走る人のあいだ（1080, 430）から放射状。中心付近は空ける。
-- 左下に運動の表示、黄黒の縁取り。
+- エクササイズだと分かるように：左下に大きな帯「自宅でできるエクササイズ！」＋種目（ダッシュ・ジャンプ・スクワット・パンチ）。
+- 右側にストップウォッチのイラスト「8分間」（手元で描画、費用なし）。黄黒の縁取り。
 - 完成：assets/output/conbini_escape_v9_thumb.jpg
 
 ## 立体タイトルロゴ（Higgsfield, gpt_image_2_6, 2K, high, 透過, 2クレジット）

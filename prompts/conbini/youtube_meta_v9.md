@@ -51,5 +51,5 @@
 
 ## サムネイル
 - Higgsfield の背景＋走る人影＋文字（詳細は prompts/conbini/thumb_v9.md）
-- 文字：「バケモノ店員から 逃げろ！」「自宅でできる8分間エクササイズ！」
-- 合成スクリプト：scripts/thumbs/conbini_v9_layout.py → corner_caption.py → hazard_border.py
+- 文字：立体ロゴ「バケモノ店員から 逃げろ！」、「自宅でできるエクササイズ！」＋種目、右にタイマー「8分間」
+- 合成スクリプト：scripts/thumbs/conbini_v9_layout.py → exercise_banner.py → timer_badge.py / place_badge.py → hazard_border.py
