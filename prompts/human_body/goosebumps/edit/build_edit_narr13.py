@@ -31,28 +31,30 @@ for i in range(1,9): start[i]=t; t+=speech_end[i]+GAP+EXTRA.get(i,0)
 END=start[8]+speech_end[8]+TAIL
 # カットの切り替え位置(行の頭の少し前)
 b=lambda i: start[i]-LEAD
-W_END=2.8   # 冒頭 W: 風で寒がって腕を組む→腕を出して見る(2026-12-11 追加)
-O_END=4.8   # O3: 腕を出した姿→前腕へ寄る。ナレーションは 2.6 秒から
+W_END=3.6   # 冒頭 W2: 風で寒がって腕を組む女性 → 組んだ前腕へそのまま寄る(2026-12-11 v6)
+# A4: 組んだ前腕のアップで鳥肌が立ち、さらに寄って B3 の 1.0 秒目(肌が画面いっぱい)へ。B3 は 1.0 秒目から使う
+SRC_SS={'B':1.0}
 # つなぎカット P1(毛穴トンネル→断面)・P2(断面全体→1本の毛)・P3(断面→腕→女性の引き=新エンディング)。
 # P の始点/終点フレームは前後カットの最終/最初のフレームと同じなので、全部直結(クロスフェードなし)で1本につながる。
 P1A,P1B=0.8,0.9    # P1 は b(3) の前後
 P2A,P2B=1.3,1.1    # P2 は b(7) の前後
-cuts=[('W','W',0,W_END),('O','O3',W_END,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
+cuts=[('W','W2',0,W_END),('A','A4',W_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
       ('C','C',b(3)+P1B,b(4)),('D','D',b(4),b(5)),('E','E',b(5),b(6)),('F','F',b(6),b(7)-P2A),
       ('P2','P2',b(7)-P2A,b(7)+P2B),('G','G',b(7)+P2B,b(8)),('H','P3',b(8),END)]
 groups=[[c[0] for c in cuts]]   # 1グループ=全部直結
 first_of_group={g[0] for g in groups}
 
 def make(name,src,length):
-    d=dur(src); speed=max(d/length,0.7)       # 0.7倍速より遅くしない
+    ss=SRC_SS.get(name,0)
+    d=dur(src)-ss; speed=max(d/length,0.7)       # 0.7倍速より遅くしない
     play=d/speed; hold=max(length-play,0)
     vf=f'setpts=PTS/{speed:.5f},fps=30,pad=1080:1920:0:4:white'
     if hold<=1.0:
         if hold>0.01: vf+=f',tpad=stop_mode=clone:stop_duration={hold:.3f}'
-        run(['-i',src,'-vf',vf+',format=yuv420p','-t',f'{length:.3f}','-an','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
+        run(['-ss',str(ss),'-i',src,'-vf',vf+',format=yuv420p','-t',f'{length:.3f}','-an','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
         return speed,hold
     # 静止が長い場合: 最後のフレームにゆっくり寄る(止まって見えないように)
-    run(['-i',src,'-vf',vf+',format=yuv420p','-an','-c:v','libx264','-crf','14',f'{T}/{name}_p.mp4'])
+    run(['-ss',str(ss),'-i',src,'-vf',vf+',format=yuv420p','-an','-c:v','libx264','-crf','14',f'{T}/{name}_p.mp4'])
     run(['-sseof','-0.05','-i',f'{T}/{name}_p.mp4','-frames:v','1','-update','1',f'{T}/{name}_last.png'])
     n=int(round(hold*30))
     run(['-loop','1','-i',f'{T}/{name}_last.png','-vf',
