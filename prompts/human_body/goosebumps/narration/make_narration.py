@@ -1,5 +1,5 @@
 """VOICEVOX(四国めたん ノーマル, style 2)で1文ずつ合成し、無音を詰めて結合する。
-使い方: python3 make_narration.py <VOICEVOXのファイル置き場> <出力mp3>
+使い方: python3 make_narration.py <VOICEVOXのファイル置き場> <出力mp3> [speed_scale(省略時1.22)]
 """
 import sys, os, subprocess, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -8,7 +8,8 @@ from voicevox_core.blocking import Onnxruntime, OpenJtalk, Synthesizer, VoiceMod
 
 VV, OUT = sys.argv[1], sys.argv[2]
 STYLE = 2
-PARAMS = dict(speed_scale=1.28, intonation_scale=1.1, pause_length_scale=0.35,
+SPEED = float(sys.argv[3]) if len(sys.argv) > 3 else 1.22
+PARAMS = dict(speed_scale=SPEED, intonation_scale=1.1, pause_length_scale=0.35,
               pre_phoneme_length=0.02, post_phoneme_length=0.02)
 TRIM = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0,areverse,"
         "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0,areverse,apad=pad_dur=0.08")
