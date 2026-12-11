@@ -66,7 +66,7 @@ for gi,g in enumerate(groups):
     run(['-f','concat','-safe','0','-i',f'{T}/g{gi}.txt','-c','copy',f'{T}/g{gi}.mp4']); files.append(f'{T}/g{gi}.mp4')
 bounds=[O_END,b(3),b(7),b(8)]
 gs,ge=b(7),b(8)
-note=f"drawtext=fontfile={FONT}:text='※マウスの研究':fontsize=46:fontcolor=0x444444:x=w-tw-60:y=140:enable='between(t,{gs+0.2:.2f},{ge:.2f})'"
+note='null'  # 注記「※マウスの研究」は build_telop.py で見出しの下に入れる
 fc=''; prev='0'
 for k,bb in enumerate(bounds):
     fc+=f"[{prev}][{k+1}]xfade=transition=fade:duration={FD}:offset={bb-FD:.3f}[v{k}];"; prev=f'v{k}'
