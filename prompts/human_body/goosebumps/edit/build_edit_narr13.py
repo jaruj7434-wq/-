@@ -67,9 +67,11 @@ for gi,g in enumerate(groups):
 bounds=[b(3),b(7),b(8)]
 gs,ge=b(7),b(8)
 note='null'  # 注記「※マウスの研究」は build_telop.py で見出しの下に入れる
+# 切り替えは「カメラがそのまま奥へ突っ込む」ように見せるズームイン型(ただのフェードだと別映像に見えるため)
+trans=['fade','fade','fade']   # zoomin は茶色や白が一瞬出て不自然だったため不採用
 fc=''; prev='0'
 for k,bb in enumerate(bounds):
-    fc+=f"[{prev}][{k+1}]xfade=transition=fade:duration={FD}:offset={bb-FD:.3f}[v{k}];"; prev=f'v{k}'
+    fc+=f"[{prev}][{k+1}]xfade=transition={trans[k]}:duration={FD}:offset={bb-FD:.3f}[v{k}];"; prev=f'v{k}'
 fc+=f"[{prev}]{note},format=yuv420p[v];"
 # 音声: 各行を start[i] に置いて合成し、SNS 向けに -14 LUFS へ
 ain=len(files)

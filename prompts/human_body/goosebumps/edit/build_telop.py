@@ -8,7 +8,8 @@ R='/home/user/-/assets/output/goosebumps'
 SRC=f'{R}/edit/goosebumps_v2_narr13.mp4'
 OUT=f'{R}/edit/goosebumps_v2_narr13_telop.mp4'
 T='/tmp/claude-0/s/161441714827/scratchpad/telop'; os.makedirs(T,exist_ok=True)
-FONT='/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
+FONT='/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'   # 太い角ゴシック(参考動画に合わせる)
+FONT_B='/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 import json
 _tm=json.load(open('/tmp/claude-0/s/161441714827/scratchpad/edit_narr13/timing.json'))  # build_edit_narr13.py の出力
 start={int(k):v for k,v in _tm['start'].items()}; END=_tm['END']
@@ -41,11 +42,11 @@ f=[]
 abs_=[(start[l]+s,txt,yl) for l,s,txt,yl in subs]
 for k,(a,txt,yl) in enumerate(abs_):
     b=abs_[k+1][0] if k+1<len(abs_) else END
-    fs=min(76,int(980/len(txt)))
-    f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize={fs}:fontcolor={Y if yl else 'white'}:borderw=8:bordercolor=0x111111:x=(w-tw)/2:y=1480-th/2:{en(a,b)}")
+    fs=min(88,int(1000/len(txt)))
+    f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize={fs}:fontcolor={Y if yl else 'white'}:borderw=11:bordercolor=0x000000:x=(w-tw)/2:y=1480-th/2:{en(a,b)}")
 # 見出し
 for a,b,txt in heads:
-    f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize=58:fontcolor=white:box=1:boxcolor=0x1F3B5C@0.92:boxborderw=22:x=(w-tw)/2:y=96:{en(a,b)}")
+    f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize=60:fontcolor=white:box=1:boxcolor=0x1F3B5C@0.95:boxborderw=22:x=(w-tw)/2:y=96:{en(a,b)}")
 # 構造ラベル
 for a,b,txt,px,py,lx,ly in labels:
     tw=len(txt)*46+28
@@ -53,9 +54,9 @@ for a,b,txt,px,py,lx,ly in labels:
     else: x0,x1=lx+tw,px
     f.append(f"drawbox=x={x0}:y={py-2}:w={x1-x0}:h=4:color=white@0.95:t=fill:{en(a,b)}")
     f.append(f"drawbox=x={px-8}:y={py-8}:w=16:h=16:color=white:t=fill:{en(a,b)}")
-    f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize=46:fontcolor=0x1F3B5C:box=1:boxcolor=white@0.95:boxborderw=14:x={lx+14}:y={ly+14}:{en(a,b)}")
+    f.append(f"drawtext=fontfile={FONT_B}:textfile={tf(txt)}:fontsize=46:fontcolor=0x1F3B5C:box=1:boxcolor=white@0.95:boxborderw=14:x={lx+14}:y={ly+14}:{en(a,b)}")
 # ※マウスの研究(見出しの下・右寄せ)
-f.append(f"drawtext=fontfile={FONT}:textfile={tf('※マウスの研究')}:fontsize=44:fontcolor=0x333333:x=w-tw-50:y=250:{en(cb(7)+0.2,cb(8))}")
+f.append(f"drawtext=fontfile={FONT_B}:textfile={tf('※マウスの研究')}:fontsize=44:fontcolor=0x333333:x=w-tw-50:y=250:{en(cb(7)+0.2,cb(8))}")
 vf=','.join(f)
 # build_edit_narr13 で焼いた「※マウスの研究」(y=140)は見出しと重なるので、元動画は注記なし版を使う
 subprocess.run(['ffmpeg','-v','error','-y','-i',SRC,'-vf',vf,'-c:v','libx264','-crf','17','-preset','medium','-c:a','copy','-movflags','+faststart',OUT],check=True)
