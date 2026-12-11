@@ -117,7 +117,7 @@ def road_strip(p0, d, L, step=0.6, skip=lambda u: False):
             q0 = p0 + d * (k * step); q1 = q0 + d * step
             add_face(2, [q0 + w * a + [0, 0.01, 0], q0 + w * b_ + [0, 0.01, 0], q1 + w * b_ + [0, 0.01, 0], q1 + w * a + [0, 0.01, 0]], c)
 ZB = z_run(T_BRIDGE) + 0.35          # 用水路の中心
-road_strip(np.array([0, 0, -60.0]), np.array([0, 0, 1.0]), ZF + 60, skip=lambda u: abs(u - 60 - ZB) < 0.95)
+road_strip(np.array([0, 0, -60.0]), np.array([0, 0, 1.0]), ZF + 60, skip=lambda u: abs(u - 60 - ZB) < 1.15)
 road_strip(FORK, DL, 60); road_strip(FORK, DR_, 60)
 # 道の両脇すれすれの稲（背の高い株を密に）＝カメラの横をビュンビュン流れる
 def rice_wall(p0, d, L, skip=lambda u: False):
@@ -136,12 +136,12 @@ def rice_wall(p0, d, L, skip=lambda u: False):
                 tip = base + [0, 1.9 + 0.5 * j, 0] + w * sd * 0.3
                 for q in seg_faces(base, tip, 0.05, 0.05, (150, 120, 80)): add_face(3, q[0], q[1])
                 box(3, tip + [0, 0.15, 0], (0.16, 0.4, 0.16), (250, 228, 190))
-rice_wall(np.array([0, 0, -60.0]), np.array([0, 0, 1.0]), ZF - 2 + 60, skip=lambda u: abs(u - 60 - ZB) < 1.1)
+rice_wall(np.array([0, 0, -60.0]), np.array([0, 0, 1.0]), ZF - 2 + 60, skip=lambda u: abs(u - 60 - ZB) < 1.3)
 # 用水路：道を横切る水の流れ（コンクリートの縁）。板橋は動く物として描く
 for x in np.arange(-60, 60, 2.0):
-    add_face(2, [(x, 0.012, ZB - 0.8), (x + 2, 0.012, ZB - 0.8), (x + 2, 0.012, ZB + 0.8), (x, 0.012, ZB + 0.8)], (40, 52, 70) if abs(x) > 1 else (30, 40, 56))
+    add_face(2, [(x, 0.012, ZB - 1.0), (x + 2, 0.012, ZB - 1.0), (x + 2, 0.012, ZB + 1.0), (x, 0.012, ZB + 1.0)], (40, 52, 70) if abs(x) > 1 else (30, 40, 56))
     add_face(2, [(x, 0.016, ZB - 0.3 + 0.2 * hsh(x, 5)), (x + 2, 0.016, ZB - 0.3 + 0.2 * hsh(x, 5)), (x + 2, 0.016, ZB - 0.2 + 0.2 * hsh(x, 5)), (x, 0.016, ZB - 0.2 + 0.2 * hsh(x, 5))], (250, 170, 90))   # 夕日の照り返し
-    for sd in (-1, 1): box(3, (x + 1, 0.06, ZB + sd * 0.86), (2.0, 0.14, 0.12), (150, 140, 128))
+    for sd in (-1, 1): box(3, (x + 1, 0.06, ZB + sd * 1.06), (2.0, 0.14, 0.12), (150, 140, 128))
 rice_wall(FORK + DL * 7, DL, 75, skip=lambda u: abs(u + 7 - U_BAR) < 1.2 or abs(u + 7 - U_RAIL) < 3.0 or abs(u + 7 - U_TRUCK) < 1.8)
 rice_wall(FORK + DR_ * 3, DR_, 45)
 # はざかけ：道をまたぐ竿に稲束がずらりと垂れ下がる（主人公もカメラも、その下をくぐる）
@@ -343,11 +343,11 @@ def pole_faces(t):
     if a < 1.3:                                                     # まだ立っている間の電線（左右の電柱へ）
         for dz in (-30, 30): out += [(q, c, 0.0) for q, c, _ in seg_faces(cb + side * 0.0, np.array([2.5, 8.2, ZP + dz]), 0.03, 0.03, (30, 26, 30))]
     return out
-RR, RWD = 0.75, 1.1                                            # 藁ロール（半径・幅）
+RR, RWD = 1.15, 1.4                                            # 藁ロール（半径・幅）
 def roll_faces(t):
     """道の先から転がってくる藁ロール：T_ROLLで主人公の右を通過"""
-    if not (T_ROLL - 1.6 < t < T_ROLL + 0.8): return []
-    z = z_run(T_ROLL) - 6.5 * (t - T_ROLL); x = 0.62 + 0.1 * math.sin(t * 9)
+    if not (T_ROLL - 2.0 < t < T_ROLL + 0.8): return []
+    z = z_run(T_ROLL) - 6.5 * (t - T_ROLL); k_ = max(0.0, T_ROLL - t) / 2.0; x = 0.78 + 16.0 * k_   # 右前の田んぼから斜めに道へ転がり込む
     ang = -6.5 * (t - T_ROLL) / RR; out = []
     n = 12
     rim = lambda k, xx: np.array([xx, RR + 0.02 * math.sin(t * 23) * (k % 2), z]) + np.array([0, math.cos(ang + 2 * math.pi * k / n), math.sin(ang + 2 * math.pi * k / n)]) * RR
@@ -362,15 +362,15 @@ def roll_faces(t):
     return out
 def bridge_faces(t):
     """用水路の板橋：主人公が踏む直前にまん中から割れて水へ落ちる"""
-    u = ease((t - (T_BRIDGE - 0.5)) / 0.45); out = []
+    u = ease((t - (T_BRIDGE - 0.42)) / 0.4); out = []
     for sd in (-1, 1):
         a = math.radians(55) * u                                    # 岸を支点に下へ折れる
-        hinge = np.array([0, 0.1, ZB + sd * 0.82])
+        hinge = np.array([0, 0.12, ZB + sd * 1.02])
         d = np.array([0, -math.sin(a), -sd * math.cos(a)])
-        c = hinge + d * 0.41 + np.array([0, -0.5 * u * u, 0])
+        c = hinge + d * 0.51 + np.array([0, -0.5 * u * u, 0])
         for k in range(3):
             cx = -0.36 + 0.36 * k
-            out += [(q, np.array((128, 96, 64) if k != 1 else (112, 84, 56), float), 0.03) for q in box_faces(c + np.array([cx, 0, 0]), (0.32, 0.07, 0.82), 0.0, -sd * a)]
+            out += [(q, np.array((196, 150, 98) if k != 1 else (172, 128, 82), float), 0.03) for q in box_faces(c + np.array([cx, 0, 0]), (0.32, 0.08, 1.02), 0.0, -sd * a)]
     return out
 TRUCK_YAW = math.atan2(-WL[0], -WL[2])
 def truck_faces(t):
@@ -451,7 +451,7 @@ def camera(t):
         yaw = w[0] * y + w[1] * yb + w[2] * yc + w[3] * (yf + 0.45 * head)
         pitch = w[0] * pt + w[1] * ptb + w[2] * ptc + w[3] * ptf
         roll = droll * 0.4 + math.radians(2.5) * math.sin(math.pi * ch) * c
-        for ti in (T_SLAM, T_POLE_FALL[1], T_BRIDGE - 0.5):                       # 叩きつけ・電柱が倒れた衝撃
+        for ti in (T_SLAM, T_POLE_FALL[1], T_BRIDGE - 0.42):                       # 叩きつけ・電柱が倒れた衝撃
             if ti <= t < ti + 0.35:
                 sh = 0.12 * (1 - (t - ti) / 0.35); pos = pos + np.array([math.sin(t * 70) * sh, math.sin(t * 57) * sh, 0])
     elif t < T_TURN[0]:
