@@ -223,7 +223,7 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    cut = None if fail else RC.RainbowCutin(W, H, seed, main="大当たり", sub=f"{S.TARGET}個 達成!", cy=CY)
+    cut = None if fail else RC.RainbowCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
     bg = make_bg()
     rim = make_rim()
     bursts = []
