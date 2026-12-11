@@ -5,7 +5,7 @@
 import subprocess, json, os
 R = '/home/user/-/assets/output/goosebumps'
 K = f'{R}/kling'; V3 = f'{R}/v3'
-NARR = f'{R}/audio_vv/narration_metan_s122'          # .json と _parts/NN.wav
+NARR = f'{R}/audio_vv/narration_metan_s095'   # 2026-12-11: 冒頭から最後まで話し続ける速さ(0.95)          # .json と _parts/NN.wav
 T = '/tmp/claude-0/s/161441714827/scratchpad/edit_v3'
 OUT = f'{R}/edit/goosebumps_v3.mp4'
 FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
@@ -15,24 +15,26 @@ def dur(f): return float(subprocess.check_output(['ffprobe', '-v', 'error', '-sh
 
 meta = json.load(open(NARR + '.json'))
 lines = meta['lines']; N = len(lines)
-FIRST = 1.6                        # 冒頭は風の中で寒がる女性だけを見せる
-EXTRA = {2: 1.8, 3: 0.6, 9: 0.4}   # この文のあとに足す間(映像の見せ場。参考動画のテンポを崩さない範囲)
-LEAD = 0.08; TAIL = 0.15; LOOP = 3.0
+FIRST = 0.1                        # 冒頭からすぐ話し始める
+EXTRA = {}                         # 間は足さない(文の間は 0.08 秒だけ)
+LEAD = 0.08; TAIL = 0.4
 start = {}; t = FIRST
 for x in lines:
     i = x['i']; start[i] = t; t += x['dur'] + EXTRA.get(i, 0)
 SPEECH_END = start[N] + lines[-1]['dur']
-END = SPEECH_END + TAIL + LOOP
+END = SPEECH_END + TAIL
 b = lambda i: start[i] - LEAD
 
 # (名前, 素材, 画面上の開始, 終了, 素材の使い始め, 素材の使い終わり)
-W_END = 3.4; P1A, P1B = 0.75, 0.9
+# 冒頭4カット(W2・A4・B3・P1)の切り替え位置。速さがおよそ2倍にそろうよう秒で指定
+W_END, A_END, B_END, P_END = 2.4, 4.3, 5.8, 7.8
+N7_IN = 1.8   # N7 は 13文目の途中から
 cuts = [
     ('W2', f'{K}/W2.mp4', 0, W_END, 0, None),
-    ('A4', f'{K}/A4.mp4', W_END, b(3), 0, None),
-    ('B3', f'{K}/B3.mp4', b(3), b(4) - P1A, 1.0, None),
-    ('P1', f'{K}/P1.mp4', b(4) - P1A, b(4) + P1B, 0, None),
-    ('C',  f'{K}/C.mp4',  b(4) + P1B, b(6), 0, None),          # 毛の根元・立毛筋
+    ('A4', f'{K}/A4.mp4', W_END, A_END, 1.0, None),   # 最初の1秒は W2 の終わりとほぼ同じ構図なので省く
+    ('B3', f'{K}/B3.mp4', A_END, B_END, 1.0, None),
+    ('P1', f'{K}/P1.mp4', B_END, P_END, 0, None),
+    ('C',  f'{K}/C.mp4',  P_END, b(6), 0, None),          # 毛の根元・立毛筋
     ('N1', f'{V3}/N1.mp4', b(6), b(8), 0, None),               # 冷受容器 → 脳へ
     ('N2', f'{V3}/N2.mp4', b(8), b(9), 0, 2.9),                # 交感神経(3.0秒以降の光の崩れは使わない)
     ('N3', f'{V3}/N3.mp4', b(9), b(10), 0, None),              # ノルアドレナリン放出
@@ -40,8 +42,8 @@ cuts = [
     ('N5', f'{V3}/N5.mp4', b(11), b(13), 0, None),             # 毛が起き、毛穴が盛り上がる
     # N6(断面 → 腕)は、1つの毛穴から何本も毛が生えるなど解剖学的に不自然だったため不採用(2026-12-11)。
     # 代わりに A4 の「腕に鳥肌が立っていく」部分(1.0〜3.0秒)を使う。終わりのフレーム = N7 の最初のフレーム
-    ('A4b', f'{K}/A4.mp4', b(13), b(14), 1.0, 3.0),            # 何千もの毛穴で一斉に
-    ('N7', f'{V3}/N7.mp4', b(14), END, 0, None),               # 鳥肌の正体 → 冒頭の女性へ戻る(最後のフレーム = W2 の最初)
+    ('A4b', f'{K}/A4.mp4', b(13), b(13) + N7_IN, 1.0, 3.0),            # 何千もの毛穴で一斉に
+    ('N7', f'{V3}/N7.mp4', b(13) + N7_IN, END, 0, None),               # 鳥肌の正体 → 冒頭の女性へ戻る(最後のフレーム = W2 の最初)
 ]
 XF = {'N2': 0.2, 'N5': 0.4}   # このカットの終わりで次へクロスフェード(秒)。ほかは前後のフレームが一致するので直結
 
@@ -77,6 +79,7 @@ run(['-f', 'concat', '-safe', '0', '-i', f'{T}/list.txt', '-c', 'copy', f'{T}/vi
 
 # 字幕: 1文ずつ。読点で2行に分け、キーワードの文は黄色
 Y = '0xFFE14D'; KEY = {5, 8, 9, 14}
+BREAK = {'皮膚のセンサーが冷たさをキャッチ。': '皮膚のセンサーが、冷たさをキャッチ。'}   # 読点のない長い文の字幕の改行位置
 n = [0]
 def tf(text):
     n[0] += 1; p = f'{T}/t{n[0]}.txt'; open(p, 'w', encoding='utf-8').write(text); return p
@@ -84,7 +87,8 @@ vf = []
 for k, x in enumerate(lines):
     i = x['i']; a = start[i]
     e = (start[i + 1] - 0.034) if i < N else SPEECH_END + TAIL
-    parts = [p + ('、' if j < len(x['text'].split('、')) - 1 else '') for j, p in enumerate(x['text'].split('、'))]
+    txt = BREAK.get(x['text'], x['text'])
+    parts = txt.split('、')
     parts = [p.rstrip('、') for p in parts]   # 句読点は字幕に出さない
     parts = [p.rstrip('。') for p in parts]
     fs = min(96, int(880 / max(len(p) for p in parts)))

@@ -1,5 +1,5 @@
 """VOICEVOX(四国めたん ノーマル, style 2)で1文ずつ合成し、無音を詰めて結合する。
-使い方: python3 make_narration.py <VOICEVOXのファイル置き場> <出力mp3> [speed_scale(省略時1.22)]
+使い方: python3 make_narration.py <VOICEVOXのファイル置き場> <出力mp3> [speed_scale(省略時1.22。v3 本編は 0.95)]
 """
 import sys, os, subprocess, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
