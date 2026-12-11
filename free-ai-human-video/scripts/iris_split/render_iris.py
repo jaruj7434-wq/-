@@ -336,16 +336,28 @@ def hz(m):
     return 440.0 * 2 ** ((m - 69) / 12)
 
 
-def puku(rng):
-    """ぷくっ:水の中の泡がぷくっとふくらんで、はじけるような短い音(音の高さは毎回すこしずつちがう・音階なし)。"""
-    t = _t(0.2)
-    f0 = rng.uniform(380, 620)
-    f = f0 * (1 + 1.3 * (1 - np.exp(-t / 0.018)))          # 泡がふくらむように、下からぷくっと上がる
-    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 24)
+def squish(rng):
+    """ぶちゅっ:ボールがつぶれてはじける音。低い「ぶ」(音程が下がるドスッ)+ 水っぽい「ちゅっ」+ 短い「ぱちっ」。
+    音階はなし(1回ごとに高さ・長さを少しずつ変える)。"""
+    t = _t(0.18)
+    # 低い「ぶ」:150→60Hz くらいへ一気に下がる、つぶれる手ごたえ
+    f0 = rng.uniform(130, 190)
+    f = f0 * (0.42 + 0.58 * np.exp(-t / 0.028))
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 18)
+    body = np.tanh(2.2 * body) / np.tanh(2.2)                 # 少しつぶして太く
+    # 水っぽい「ちゅっ」:帯域をしぼったノイズで、こもった音から明るい音へ動かす
     n = rng.normal(0, 1, len(t))
-    n = n - np.convolve(n, np.ones(5) / 5, mode="same")
-    y += 0.06 * n * np.exp(-t * 900)                          # はじけるときの小さな「ぷ」(ほんの少し)
-    return y * np.minimum(1, t / 0.002)
+    lo = np.convolve(n, np.ones(9) / 9, mode="same")
+    hi = lo - np.convolve(lo, np.ones(31) / 31, mode="same")
+    tc = rng.uniform(0.010, 0.022)
+    wet = hi * np.exp(-((t - tc) / 0.012) ** 2) * 1.6
+    # 「ちゅっ」に少し音程感(泡が割れる感じ):上がるサイン
+    fw = rng.uniform(700, 1000) * (1 + 0.8 * (1 - np.exp(-t / 0.01)))
+    wet += 0.35 * np.sin(2 * np.pi * np.cumsum(fw) / SR) * np.exp(-((t - tc) / 0.009) ** 2)
+    # はじける瞬間の短い「ぱちっ」
+    click = n * np.exp(-t * 1500) * 0.5
+    y = 1.0 * body + 0.55 * wet + click
+    return y * np.minimum(1, t / 0.0015)
 
 
 def shutter(rng, closing=True):
@@ -385,17 +397,16 @@ def synth(res, duration, path):
             add(shutter(rng, False), t, 0.12)
         kp = k
         t += dt
-    # 増える:増えたボール1個につき「ぷくっ」を1回(増えた数だけ鳴る)。音階やメロディにはせず、
-    # 泡がふくらんではじけるような音を、少しずつずらして連打する(数が多いほど「ぷくぷくぷく…」と長く続く)
+    # 増える:中心ではじけた瞬間に、増えたボール1個につき「ぶちゅっ」を1回、全部いっせいに鳴らす
+    # (0〜25ms だけばらして重ねるので、数が多いほど分厚い「ぶちゅちゅっ」になる)
     for kind, t, d in events:
         if kind != "snap" or t > end_t + 0.01:
             continue
         n_add = max(1, d[1])
-        gap = min(0.07, 2.0 / n_add)                            # 1個ずつ聞きとれる間かく(多いときは最大2秒にまとめる)
-        g_each = 0.6 / n_add ** 0.25
+        g_each = 0.75 / n_add ** 0.55
         for jj in range(n_add):
-            tj = t + jj * gap * rng.uniform(0.7, 1.3)
-            add(puku(rng), tj, g_each * rng.uniform(0.8, 1.1))
+            tj = t + (0 if jj == 0 else rng.uniform(0, 0.025))
+            add(squish(rng), tj, g_each * rng.uniform(0.8, 1.1))
     # 小さな部屋の響き(ASMR っぽく近くで鳴っている感じ)
     wet = out.copy()
     for dd, g_ in ((0.023, 0.22), (0.041, 0.15), (0.067, 0.1), (0.11, 0.06)):
@@ -409,10 +420,12 @@ def synth(res, duration, path):
     rms = np.sqrt(np.mean(body ** 2))
     if rms > 0:
         # コンプレッサー:たくさん重なって大きくなったところだけ、なめらかに小さくする(音を割らずに全体の音量を上げる)
-        w = int(0.03 * SR)
+        w = int(0.012 * SR)
         env_ = np.sqrt(np.convolve(wet ** 2, np.ones(w) / w, mode="same")) + 1e-9
-        thr = np.percentile(env_[: int(end_t * SR)], 80)
-        gain = np.minimum(1.0, (thr / env_) ** 0.7)
+        e_ = env_[: int(end_t * SR)]
+        e_ = e_[e_ > 0.05 * e_.max()]                            # 鳴っている所だけで基準を決める(無音が多いと基準が0になるため)
+        thr = np.percentile(e_, 35)
+        gain = np.minimum(1.0, (thr / env_) ** 0.85)
         gain = np.convolve(gain, np.ones(w // 3) / (w // 3), mode="same")
         wet = wet * gain
         body = wet[: int(end_t * SR)]
