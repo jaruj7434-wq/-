@@ -163,8 +163,9 @@ def one(who, cam, pose="relaxed", expr="normal", extra=None, board=None, **kw):
     return shot(p, cam, board=board)
 
 
-# ボタンに手を伸ばす・押すところは、右肩の斜め上から手元を撮る(本人の目線だと腕で指が隠れる)
-BOOTH_SIDE = dict(loc=[BX + 0.62, 0.02, 1.50], target=[BX - 0.06, 0.42, 1.07], lens=36, fstop=4.0)
+# ボタンに手を伸ばす・押すところは、ボタン台の向こう側(左斜め上)から撮る。袖から出た腕・指・命札が見える
+# (肩越しだと袖が画面をふさいで手が見えなかった)
+BOOTH_SIDE = dict(loc=[BX - 0.28, 0.72, 1.55], target=[BX + 0.12, 0.28, 1.08], lens=26, fstop=4.0)
 
 
 def booth(hand="rest", lit=False, expr="tense"):
