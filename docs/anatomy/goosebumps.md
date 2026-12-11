@@ -39,3 +39,29 @@
 - Harvard HSCRB: The real reason behind goosebumps — https://hscrb.harvard.edu/news/the-real-reason-behind-goosebumps
 - Scientific American: Why do humans get goosebumps — https://scientificamerican.com/article/why-do-humans-get-goosebu/
 - nazology: 鳥肌の仕組み — https://nazology.kusuguru.co.jp/archives/65100
+
+## 追記(2026-12-11)細胞レベルの動きを映像化するための確認事項
+
+### 確認済みの事実
+- 信号の流れ: 皮膚の冷受容器(冷たさのセンサー。TRPM8 が主な候補)→ 視床下部が体温の情報をまとめる → 交感神経 → 皮膚の血管が縮む、立毛筋が縮む。
+  - 出典: StatPearls「Physiology, Thermal Regulation」https://www.ncbi.nlm.nih.gov/books/NBK499843/ 、https://ncbi.nlm.nih.gov/books/NBK507838/
+- 交感神経の節後線維(最後の区間の神経)は、軸索に沿って並ぶ「数珠のようなふくらみ(varicosity)」からノルアドレナリンを放出する。
+  - 1点だけでシナプスをつくるのではなく、組織に広く「まく」ように出す。
+  - 出典: UW Physiology Pressbooks https://uw.pressbooks.pub/physiology/chapter/autonomic-nervous-system/
+- 立毛筋を支配する線維は、ほぼすべてがアドレナリン作動性(TH 陽性)。
+  - 筋細胞の α1 アドレナリン受容体を通じて収縮する(α1 作動薬で収縮が起きることが報告されている)。
+  - 出典: Wikipedia「Arrector pili muscle」https://en.wikipedia.org/wiki/Arrector_pili_muscle 、PMC7540726
+- 立毛筋は平滑筋細胞(細長い紡錘形で、核は1つで中央にある)が束になったもの。
+  - 収縮すると細胞は短く太くなる。横紋(しま模様)はない。
+- 収縮すると、斜めに寝ていた毛包が垂直に近づき、毛が立つ。毛穴のまわりの表皮が盛り上がる。
+- 手のひらと足の裏は毛のない皮膚(無毛皮膚)。
+  - 毛包がないので、立毛筋もない。表皮は厚く、透明層(stratum lucidum)がある。
+  - 出典: StatPearls「Anatomy, Skin」https://www.ncbi.nlm.nih.gov/books/NBK441980/ 、https://www.ncbi.nlm.nih.gov/books/NBK554386/
+
+### 映像化のNG例(追加分)
+- 神経を太いケーブルや何本もの束で描く。正しくは細い1本の線維で、途中に小さな数珠状のふくらみがある。
+- 平滑筋に骨格筋のようなしま模様をつける。
+- ノルアドレナリンを稲妻・炎・液体の噴射で描く。正しくは、小さな粒が静かに広がる表現。
+- 手のひらの断面に毛包や立毛筋を描く。
+- 毛が「真上を通り越して」反対側へ倒れる。毛は垂直に近づくだけ。
+- 冷受容器・神経・脳を同じ画面に、実際とかけ離れた距離感で並べる。脳へ信号が行く描写は、皮膚の外へ光が抜けていく程度にとどめる。
