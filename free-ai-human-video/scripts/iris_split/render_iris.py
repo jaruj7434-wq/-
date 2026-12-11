@@ -1,4 +1,4 @@
-"""iris_split の描画と音(増えるときの音は ASMR を意識した、やさしくてクセになる「ぷちっ・ぽこっ・シャラン」)。"""
+"""iris_split の描画と音(増えるときの音は ASMR を意識した、増えた数だけ鳴る「ぷくっ」)。"""
 
 import math
 import os
@@ -330,40 +330,22 @@ def _t(d):
     return np.arange(int(d * SR)) / SR
 
 
-PENTA = [0, 2, 4, 7, 9]
 
 
 def hz(m):
     return 440.0 * 2 ** ((m - 69) / 12)
 
 
-def puchi(rng, bright):
-    """プチプチをつぶしたような「ぷちっ」(とても短い、高めのやわらかいクリック)。"""
-    t = _t(0.03)
+def puku(rng):
+    """ぷくっ:水の中の泡がぷくっとふくらんで、はじけるような短い音(音の高さは毎回すこしずつちがう・音階なし)。"""
+    t = _t(0.2)
+    f0 = rng.uniform(380, 620)
+    f = f0 * (1 + 1.3 * (1 - np.exp(-t / 0.018)))          # 泡がふくらむように、下からぷくっと上がる
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 24)
     n = rng.normal(0, 1, len(t))
-    k = int(rng.integers(2, 5))
-    n = n - np.convolve(n, np.ones(k * 3) / (k * 3), mode="same")       # こもった低い音をぬく
-    f = rng.uniform(2200, 3600) * bright
-    tone = np.sin(2 * np.pi * f * t) * np.exp(-t * 260)
-    return (0.6 * n * np.exp(-t * 420) + 0.5 * tone) * np.minimum(1, t / 0.0004)
-
-
-def pokko(midi, rng):
-    """水の玉がはじけるような「ぽこっ」(下から上へ、ふわっと音が上がる)。"""
-    t = _t(0.16)
-    f0 = hz(midi)
-    f = f0 * (0.55 + 0.45 * (1 - np.exp(-t / 0.008)))
-    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 32)
-    return y * np.minimum(1, t / 0.0015)
-
-
-def chime(midi, rng):
-    """シャランと残る、やさしいガラスの鈴(余韻)。"""
-    t = _t(1.2)
-    f = hz(midi)
-    y = sum(a * np.sin(2 * np.pi * f * r * t + rng.uniform(0, 6.28)) * np.exp(-t * d) for r, a, d in
-            ((1.0, 1.0, 3.5), (2.0, 0.35, 6), (2.76, 0.2, 8), (4.07, 0.12, 11)))
-    return y * np.minimum(1, t / 0.003)
+    n = n - np.convolve(n, np.ones(5) / 5, mode="same")
+    y += 0.06 * n * np.exp(-t * 900)                          # はじけるときの小さな「ぷ」(ほんの少し)
+    return y * np.minimum(1, t / 0.002)
 
 
 def shutter(rng, closing=True):
@@ -403,29 +385,17 @@ def synth(res, duration, path):
             add(shutter(rng, False), t, 0.12)
         kp = k
         t += dt
-    # 増える:はじけたボール1個ごとに「ぷちっ」+「ぽこっ」を、すこしずつずらして連打(数が多いほど長いシャララ)
+    # 増える:増えたボール1個につき「ぷくっ」を1回(増えた数だけ鳴る)。音階やメロディにはせず、
+    # 泡がふくらんではじけるような音を、少しずつずらして連打する(数が多いほど「ぷくぷくぷく…」と長く続く)
     for kind, t, d in events:
         if kind != "snap" or t > end_t + 0.01:
             continue
-        splits = d[3]
-        total = d[2]
-        m = len(splits)
-        base = min(10, int(math.log2(max(2, total))))          # 全体の数が増えるほど高くなる
-        spread = min(0.5, 0.05 + 0.006 * m)
-        order = sorted(range(m), key=lambda j: math.hypot(splits[j][0] - S.CX, splits[j][1] - S.CY))
-        cap = min(m, 90)
-        g_each = 0.55 / math.sqrt(max(1, cap) ** 0.8)
-        for jj in range(cap):
-            j = order[int(jj * m / cap)]
-            tj = t + spread * (jj / max(1, cap - 1)) ** 0.8          # まん中から外へ、順番にはじける
-            step = base + (jj % 7)
-            midi = 72 + 12 * (step // 5) + PENTA[step % 5]
-            add(puchi(rng, 1.0 + 0.05 * (jj % 5)), tj, 0.9 * g_each)
-            add(pokko(midi - 12, rng), tj + 0.004, 0.8 * g_each)
-        # 最後にシャランと鈴の和音(3音)
-        for q, st in enumerate((0, 2, 4)):
-            step = base + st
-            add(chime(72 + 12 * (step // 5) + PENTA[step % 5], rng), t + 0.02 + q * 0.03, 0.18)
+        n_add = max(1, d[1])
+        gap = min(0.07, 2.0 / n_add)                            # 1個ずつ聞きとれる間かく(多いときは最大2秒にまとめる)
+        g_each = 0.6 / n_add ** 0.25
+        for jj in range(n_add):
+            tj = t + jj * gap * rng.uniform(0.7, 1.3)
+            add(puku(rng), tj, g_each * rng.uniform(0.8, 1.1))
     # 小さな部屋の響き(ASMR っぽく近くで鳴っている感じ)
     wet = out.copy()
     for dd, g_ in ((0.023, 0.22), (0.041, 0.15), (0.067, 0.1), (0.11, 0.06)):
@@ -438,7 +408,17 @@ def synth(res, duration, path):
     body = wet[: int(end_t * SR)]
     rms = np.sqrt(np.mean(body ** 2))
     if rms > 0:
-        wet *= min(8.0, 10 ** (-14.5 / 20) / rms)
+        # コンプレッサー:たくさん重なって大きくなったところだけ、なめらかに小さくする(音を割らずに全体の音量を上げる)
+        w = int(0.03 * SR)
+        env_ = np.sqrt(np.convolve(wet ** 2, np.ones(w) / w, mode="same")) + 1e-9
+        thr = np.percentile(env_[: int(end_t * SR)], 80)
+        gain = np.minimum(1.0, (thr / env_) ** 0.7)
+        gain = np.convolve(gain, np.ones(w // 3) / (w // 3), mode="same")
+        wet = wet * gain
+        body = wet[: int(end_t * SR)]
+        rms = np.sqrt(np.mean(body ** 2))
+        pk = np.percentile(np.abs(body), 99.9) + 1e-9
+        wet *= min(8.0, 10 ** (-14.5 / 20) / rms, 0.8 / pk)   # 音が割れない大きさまで(割れるときは目標の音量より小さくなる)
     i_end = int(end_t * SR)
     wet[i_end:] *= np.exp(-np.arange(len(wet) - i_end) / SR / 0.08)   # 決まったら、プレイの音はすっと消える
     extra = np.zeros(len(wet))
