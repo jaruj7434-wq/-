@@ -1,7 +1,8 @@
-"""「カメラの絞りに挟まれると増えるボール、○個いける?」(71本目・参考動画あり)
+"""「カメラの絞りに挟まれると2倍に増えるボール、○個いける?」(71本目・参考動画あり)
 丸いわくの中に、カメラの絞り(アイリス)のような弓なりの羽根が7枚。羽根はわくのふちの軸を中心に回り、
 ずっと同じリズムで「開く(わくにそって広がる)→ 閉じる(7枚の先がまん中でぴったり合う)」をくり返す。
-閉じきった瞬間に、まん中(羽根の先が集まるところ)に挟まれていたボールは、パチンとはじけて次の色のボール SPLIT 個に増え、
+羽根が閉じてまん中の穴に残ったボールは、せまくなる穴といっしょにまん中へ押しこまれ、7枚の先がまん中で合わさった瞬間に
+パチンとはじけて次の色のボール SPLIT 個(倍)に増え、
 外へ飛び出す。ボールは増えても小さくならない。TIME_LIMIT 秒以内に TARGET 個になれば成功、ならなければ失敗。
 
 - 物理エンジン pymunk。重力はとても弱く(ふわふわ)、ボールは羽根に押されたりはね返ったりして自然に動く(ねらい・補正なし)。
@@ -32,21 +33,24 @@ SUBSTEPS = int(env("SUBSTEPS", 6))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-BR = env("BR", 7.0)                         # ボールの半径(最後まで同じ)
+BR = env("BR", 10.0)                         # ボールの半径(最後まで同じ)
 CX, CY, R = 540.0, 940.0, 420.0             # 丸いわく
+WB = env("WB", 1.6)                         # 羽根の太さの倍率
 NB = 7                                      # 羽根の枚数
 RP = R - 10.0                               # 羽根の軸の位置(まん中からの距離)。羽根は半径 RP の弧で、閉じると先がちょうどまん中に来る
 SWEEP = math.pi / 3                         # 閉じるときに回る角度(60°)
 PERIOD = env("PERIOD", 2.6)                 # 1回の「開く → 閉じる → 開く」の時間
 HOLD = env("HOLD", 0.12)                    # 閉じきって止まる時間(割合)
-GRAV = env("GRAV", 30.0)
+GRAV = env("GRAV", 0.0)
 BEL = env("BEL", 1.0)                       # ボールのはね返りやすさ
-KC = env("KC", 0.75)                         # 閉じ具合がここをこえた瞬間、まん中の穴(ひとみ)に残っているボールが挟まれて増える
-SPLIT = int(env("SPLIT", 3))                # 1個が何個に増えるか
+KC = env("KC", 0.6)                         # 閉じ具合がここをこえた瞬間、まん中の穴(ひとみ)に残っているボールが挟まれて増える
+SPLIT = int(env("SPLIT", 2))                # 1個が何個に増えるか(倍)
+PINCH = env("PINCH", 3.0)                   # 閉じきったとき、まん中からボール何個分のところまでが挟まるか
+GHOST_T = env("GHOST_T", 0.45)              # はじけて飛び出したボールが、ほかのものをすりぬける時間
 POP = env("POP", 300.0)                     # 増えたボールが飛び出す速さ
 VMAX = env("VMAX", 600.0)
-TARGET = int(env("TARGET", 840))
-TIME_LIMIT = env("TIME_LIMIT", 27.5)
+TARGET = int(env("TARGET", 100))
+TIME_LIMIT = env("TIME_LIMIT", 28.5)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.2      # rainbow_cutin.PRE
@@ -75,6 +79,17 @@ def pupil(k):
     return max(0.0, best)
 
 
+_PT = None
+
+
+def pupil_fast(k):
+    global _PT
+    if _PT is None:
+        ks = np.linspace(0, 1, 201)
+        _PT = (ks, np.array([pupil(x) for x in ks]))
+    return float(np.interp(k, *_PT))
+
+
 def blade_local(i, n=24):
     """i 番目の羽根(開いたときの形)を、軸からの相対座標で。弧の点と、その場所の太さ。"""
     th = 2 * math.pi * i / NB - math.pi / 2
@@ -83,7 +98,7 @@ def blade_local(i, n=24):
     for j in range(n + 1):
         s = j / n
         a = th + SWEEP * s
-        w = 3.0 + 9.0 * math.sin(math.pi * min(1.0, s * 1.1)) ** 0.8   # 三日月形:まん中が太く、先は細い
+        w = WB * (3.0 + 9.0 * math.sin(math.pi * min(1.0, s * 1.1)) ** 0.8)   # 三日月形:まん中が太く、先は細い
         pts.append((CX + RP * math.cos(a) - px, CY + RP * math.sin(a) - py, w))
     return (px, py), pts
 
@@ -118,7 +133,7 @@ class Game:
             sp.add(b)
             for (x0, y0, w0), (x1, y1, w1) in zip(loc[:-1], loc[1:]):
                 s = pymunk.Segment(b, (x0, y0), (x1, y1), (w0 + w1) / 4)
-                s.elasticity, s.friction = 0.6, 0.0
+                s.elasticity, s.friction = env("BLADE_E", 0.6), env("BLADE_F", 0.0)
                 sp.add(s)
             self.blades.append(b)
         self.t = 0.0
@@ -126,7 +141,7 @@ class Game:
         self.events = []
         self.result, self.result_t = None, None
         self.frame_split = []
-        self.rc = pupil(KC) + BR
+        self.trapped = {}
         self.kprev = 0.0
         a = rng.uniform(0, 2 * math.pi)
         rr = rng.uniform(env("R0A", 300.0), env("R0", 390.0))   # はじめはまん中からはなれたところ(すぐには挟まれない)
@@ -146,52 +161,81 @@ class Game:
         b.position = (x, y)
         b.velocity = (vx, vy)
         s = pymunk.Circle(b, BR)
-        s.elasticity, s.friction = BEL, 0.0
+        s.elasticity, s.friction = BEL, env("BALL_F", 0.0)
         self.space.add(b, s)
-        self.balls[s] = {"b": b, "g": g}
+        self.balls[s] = {"b": b, "g": g, "ghost": 0.0}
         return s
 
     def step(self, dt):
         self.t += dt
         self.place()
+        k = kclose(self.t)[0]
+        if self.result is None and self.kprev < KC <= k:
+            self.trap()
+        if self.trapped:   # 穴に残ったボールは、せまくなる穴といっしょにまん中へぎゅっと押しこまれる
+            sc = pupil_fast(k) / max(1e-6, pupil_fast(KC))
+            for s_, d0 in self.trapped.items():
+                o = self.balls[s_]
+                o["b"].position = (CX + d0[0] * sc, CY + d0[1] * sc)
+                o["b"].velocity = (0, 0)
         self.space.step(dt)
         for o in self.balls.values():
             v = o["b"].velocity
             l = v.length
             if l > VMAX:
                 o["b"].velocity = v * (VMAX / l)
-        k = kclose(self.t)[0]
-        if self.kprev < KC <= k:
+        if self.kprev < 0.999 <= k:
             self.crush()
+        for s_, o in self.balls.items():   # はじけて飛び出したボールは、まん中からはなれたら、またほかのものに当たる
+            if o["ghost"] and (self.t - o["ghost"] > GHOST_T):
+                o["ghost"] = 0.0
+                s_.filter = pymunk.ShapeFilter()
         self.kprev = k
 
+    def trap(self):
+        """閉じていく羽根の先がまん中に集まり、穴(ひとみ)が小さくなる。穴の中に残ったボールは挟まれる(もう出られない)。"""
+        rc = pupil_fast(KC) + BR
+        for s_, o in self.balls.items():
+            d = o["b"].position - (CX, CY)
+            if d.length < rc and not o["ghost"]:
+                self.trapped[s_] = (d.x, d.y)
+                s_.filter = pymunk.ShapeFilter(mask=0)
+
     def crush(self):
-        """閉じていく羽根の先にまん中へ集められ、穴(ひとみ)に挟まれたボールが、はじけて次の色 SPLIT 個に増える。"""
-        if self.result is not None:
+        """羽根の先がまん中でぴったり合わさった瞬間、まん中に挟まったボールが、はじけて次の色 SPLIT 個に増える。"""
+        if self.result is None:   # 羽根の先が合わさる場所(まん中)にいたボールも挟まる
+            for s_, o in self.balls.items():
+                if s_ not in self.trapped and not o["ghost"] and (o["b"].position - (CX, CY)).length < PINCH * BR:
+                    self.trapped[s_] = (0.0, 0.0)
+                    s_.filter = pymunk.ShapeFilter(mask=0)
+        if self.result is not None or not self.trapped:
+            self.release()
             return
-        hit = [s for s, o in self.balls.items() if (o["b"].position - (CX, CY)).length < self.rc]
-        for s in hit:
-            o = self.balls[s]
+        for s_ in list(self.trapped):
+            o = self.balls[s_]
             b = o["b"]
-            x, y = b.position
             g = o["g"] + 1
             o["g"] = g
             a0 = self.rng.uniform(0, 2 * math.pi)
             for j in range(SPLIT):
-                a = a0 + 2 * math.pi * j / SPLIT
+                a = a0 + 2 * math.pi * j / SPLIT + self.rng.uniform(-0.4, 0.4)
                 ux, uy = math.cos(a), math.sin(a)
-                sp_ = POP * self.rng.uniform(0.8, 1.2)
+                sp_ = POP * self.rng.uniform(0.7, 1.2)
                 if j == 0:
-                    b.position = (x + ux * BR, y + uy * BR)
+                    b.position = (CX + ux * 3, CY + uy * 3)
                     b.velocity = (ux * sp_, uy * sp_)
+                    o["ghost"] = self.t
                 else:
-                    self.add(x + ux * BR * 1.2, y + uy * BR * 1.2, ux * sp_, uy * sp_, g)
-            self.frame_split.append((x, y, g))
-        # わくの外へ押し出されたボールはわくの中へもどす(まれ)
-        for o in self.balls.values():
-            d = o["b"].position - (CX, CY)
-            if d.length > R - BR:
-                o["b"].position = (CX, CY) + d * ((R - BR - 2) / d.length)
+                    s2 = self.add(CX + ux * 3, CY + uy * 3, ux * sp_, uy * sp_, g)
+                    self.balls[s2]["ghost"] = self.t
+                    s2.filter = pymunk.ShapeFilter(mask=0)
+            self.frame_split.append((CX, CY, g))
+        self.trapped = {}
+
+    def release(self):
+        for s_ in self.trapped:
+            s_.filter = pymunk.ShapeFilter()
+        self.trapped = {}
 
     def check(self):
         if self.result is not None:

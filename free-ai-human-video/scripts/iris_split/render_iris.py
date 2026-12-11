@@ -164,25 +164,26 @@ def draw_blades(ctx, k, glow):
         ctx.fill()
 
 
-def draw_burst(ctx, x, y, col, age):
-    """はじける瞬間:ガラスのかけらのような光の粒が飛び散り、光の輪が広がる。"""
+def draw_burst(ctx, x, y, col, age, m=1):
+    """はじける瞬間:ガラスのかけらのような光の粒が飛び散り、光の輪が広がる(はじけた数が多いほど大きく)。"""
     D = 0.35
     k = age / D
+    big = 1.0 + 0.6 * math.sqrt(m)
     ctx.new_path()
-    ctx.arc(x, y, BR * (1.0 + 3.2 * k), 0, 2 * math.pi)
+    ctx.arc(x, y, BR * big * (1.0 + 3.2 * k), 0, 2 * math.pi)
     ctx.set_source_rgba(*col, 0.8 * (1 - k))
     ctx.set_line_width(2.5 * (1 - k) + 0.5)
     ctx.stroke()
     if k < 0.35:
         ctx.new_path()
-        ctx.arc(x, y, BR * 1.6, 0, 2 * math.pi)
+        ctx.arc(x, y, BR * 1.6 * big, 0, 2 * math.pi)
         ctx.set_source_rgba(1, 1, 1, 0.7 * (1 - k / 0.35))
         ctx.fill()
     seed = int(x * 13 + y * 7) & 0xffff
     rng = np.random.default_rng(seed)
-    for _ in range(6):
+    for _ in range(int(6 + 4 * math.sqrt(m))):
         a = rng.uniform(0, 2 * math.pi)
-        d = BR * (1.5 + 6 * k * rng.uniform(0.6, 1.2))
+        d = BR * big * (1.5 + 6 * k * rng.uniform(0.6, 1.2))
         sx, sy = x + d * math.cos(a), y + d * math.sin(a)
         ctx.new_path()
         ctx.arc(sx, sy, 1.8 * (1 - k) + 0.3, 0, 2 * math.pi)
@@ -248,8 +249,8 @@ def render(seed):
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
         tt = min(t, end_t) if end_t is not None else t
         if not over and fr["split"]:
-            for x, y, g in fr["split"]:
-                bursts.append((x, y, t, gcol(g)))
+            m = len(fr["split"])
+            bursts.append((CX, CY, t, gcol(fr["split"][0][2]), m))   # 羽根の先が合わさったまん中で、まとめてはじける
             shake = min(9.0, shake + 2.0 + 0.04 * len(fr["split"]))
             glow = 1.0
         shake *= 0.86
@@ -273,7 +274,7 @@ def render(seed):
             if age > 0.35:
                 continue
             keep.append(b_)
-            draw_burst(ctx, b_[0], b_[1], b_[3], age)
+            draw_burst(ctx, b_[0], b_[1], b_[3], age, b_[4])
         bursts = keep[-1500:]
         if glow > 0.05:   # まん中のはじける光
             g = cairo.RadialGradient(CX, CY, 0, CX, CY, 160)
