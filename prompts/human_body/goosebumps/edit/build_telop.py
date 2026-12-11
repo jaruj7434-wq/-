@@ -9,11 +9,12 @@ SRC=f'{R}/edit/goosebumps_v2_narr13.mp4'
 OUT=f'{R}/edit/goosebumps_v2_narr13_telop.mp4'
 T='/tmp/claude-0/s/161441714827/scratchpad/telop'; os.makedirs(T,exist_ok=True)
 FONT='/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
-END=38.39
-start={1:0.25,2:4.56,3:6.4,4:9.78,5:13.84,6:20.57,7:27.78,8:34.41}  # build_edit_narr13.py の出力
+import json
+_tm=json.load(open('/tmp/claude-0/s/161441714827/scratchpad/edit_narr13/timing.json'))  # build_edit_narr13.py の出力
+start={int(k):v for k,v in _tm['start'].items()}; END=_tm['END']
 Y='0xFFE14D'
 subs=[  # (行, 行内の開始秒, テキスト, 黄色)
- (1,0.00,'寒い!',1),(1,0.90,'鳥肌が立つとき、',0),(1,2.06,'皮膚の下で何が起きてるか',0),(1,3.62,'知ってる?',0),
+ (1,0.00,'鳥肌が立つとき、',0),(1,1.20,'皮膚の下で何が起きてるか',0),(1,2.76,'知ってる?',0),
  (2,0.00,'毛穴の奥へ',0),(2,1.10,'潜ってみよう',0),
  (3,0.00,'毛の根元には',0),(3,1.03,'立毛筋という',1),(3,2.14,'小さな筋肉がある',0),
  (4,0.00,'寒さを感じると',0),(4,1.19,'交感神経が',1),(4,2.30,'この筋肉に',0),(4,3.17,'合図を送る',0),

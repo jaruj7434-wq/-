@@ -18,6 +18,11 @@ for i in range(1,9):
          f'atempo={TEMPO},silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.40:stop_threshold=-45dB:stop_silence=0.32,'
          'areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-12:TP=-1.5:LRA=7,aresample=48000',
          '-ar','48000',f'{T}/L{i}.wav'])
+# 1行目の頭「さむい!」は使わない(2026-12-11 ユーザー指示)。1.3倍速後 0.39秒で話し終わり、0.90秒まで無音 → 0.86秒から使う
+HEAD_TRIM={1:0.86}
+for i,cut in HEAD_TRIM.items():
+    run(['-i',f'{T}/L{i}.wav','-af',f'atrim=start={cut},asetpts=PTS-STARTPTS,afade=t=in:d=0.03','-ar','48000',f'{T}/L{i}_trim.wav'])
+    subprocess.run(['mv',f'{T}/L{i}_trim.wav',f'{T}/L{i}.wav'],check=True)
 speech_end={i:dur(f'{T}/L{i}.wav') for i in range(1,9)}
 GAP=0.25; FIRST=0.25; LEAD=0.08; TAIL=0.6; FD=0.25
 start={}; t=FIRST
@@ -79,6 +84,7 @@ fc+=''.join(f'[a{i}]' for i in range(1,9))+f"amix=inputs=8:normalize=0,apad,atri
 inputs=sum([['-i',f] for f in files],[])+sum([['-i',f'{T}/L{i}.wav'] for i in range(1,9)],[])
 run(inputs+['-filter_complex',fc,'-map','[v]','-map','[a]','-t',f'{END:.3f}','-c:v','libx264','-crf','16','-preset','slow',
             '-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','-r','30',OUT])
+import json; json.dump({'start':start,'END':END},open(f'{T}/timing.json','w'))
 print('line starts',{k:round(v,2) for k,v in start.items()},'END',round(END,2))
 for r in log: print('cut %s %5.2f-%5.2f speed %.2f hold %.2f'%r)
 print('out',dur(OUT))
