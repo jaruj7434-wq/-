@@ -24,18 +24,20 @@ for i,cut in HEAD_TRIM.items():
     run(['-i',f'{T}/L{i}.wav','-af',f'atrim=start={cut},asetpts=PTS-STARTPTS,afade=t=in:d=0.03','-ar','48000',f'{T}/L{i}_trim.wav'])
     subprocess.run(['mv',f'{T}/L{i}_trim.wav',f'{T}/L{i}.wav'],check=True)
 speech_end={i:dur(f'{T}/L{i}.wav') for i in range(1,9)}
-GAP=0.25; FIRST=1.6; LEAD=0.08; TAIL=0.6; FD=0.25
+GAP=0.25; FIRST=2.6; LEAD=0.08; TAIL=0.6; FD=0.25
 start={}; t=FIRST
-for i in range(1,9): start[i]=t; t+=speech_end[i]+GAP
+EXTRA={1:0.9}   # 1行目のあと少し間を取り、鳥肌が立つ腕のアップを見せる
+for i in range(1,9): start[i]=t; t+=speech_end[i]+GAP+EXTRA.get(i,0)
 END=start[8]+speech_end[8]+TAIL
 # カットの切り替え位置(行の頭の少し前)
 b=lambda i: start[i]-LEAD
-O_END=2.2   # 冒頭 O3(引き→腕へ寄る)。ナレーションは 1.6 秒から
+W_END=2.8   # 冒頭 W: 風で寒がって腕を組む→腕を出して見る(2026-12-11 追加)
+O_END=4.8   # O3: 腕を出した姿→前腕へ寄る。ナレーションは 2.6 秒から
 # つなぎカット P1(毛穴トンネル→断面)・P2(断面全体→1本の毛)・P3(断面→腕→女性の引き=新エンディング)。
 # P の始点/終点フレームは前後カットの最終/最初のフレームと同じなので、全部直結(クロスフェードなし)で1本につながる。
 P1A,P1B=0.8,0.9    # P1 は b(3) の前後
 P2A,P2B=1.3,1.1    # P2 は b(7) の前後
-cuts=[('O','O3',0,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
+cuts=[('W','W',0,W_END),('O','O3',W_END,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
       ('C','C',b(3)+P1B,b(4)),('D','D',b(4),b(5)),('E','E',b(5),b(6)),('F','F',b(6),b(7)-P2A),
       ('P2','P2',b(7)-P2A,b(7)+P2B),('G','G',b(7)+P2B,b(8)),('H','P3',b(8),END)]
 groups=[[c[0] for c in cuts]]   # 1グループ=全部直結
@@ -62,7 +64,7 @@ def make(name,src,length):
 
 log=[]
 for name,src,s,e in cuts:
-    L=e-s+(FD if name in first_of_group and name!='O' else 0)
+    L=e-s+(FD if name in first_of_group and name!='W' else 0)
     sp,h=make(name,f'{K}/{src}.mp4',L); log.append((name,round(s,2),round(e,2),round(sp,2),round(h,2)))
 files=[]
 for gi,g in enumerate(groups):
