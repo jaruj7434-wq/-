@@ -109,6 +109,7 @@ UGC動画・広告・プロダクト動画など「ブリーフに沿った複�
    必要なら outpaint で上を描き足して文字の余白を作る。
 2. **そのあと、走る人型と文字を配置する**：走る人のシルエット（透過 PNG、gpt_image_2_6 で作成済み
    `assets/output/thumbs_giant_v16/runner_*.png`）を手前に置き、タイトル文字と「自宅で◯分」の運動表示を載せる。
-   合成スクリプトは `scripts/thumbs/`（例：`conbini_v9_layout.py`、`exercise_banner.py`、`timer_badge.py`、`hazard_border.py`）。
+   手順はスキル `.claude/skills/escape-exercise-thumbnail/SKILL.md` にまとめてある（サムネを頼まれたら使う）。
+   合成スクリプトは `scripts/thumbs/`（例：`escape_layout.py`、`exercise_banner.py`、`timer_badge.py`、`hazard_border.py`）。
    **エクササイズ動画だと一目で分かること**：「自宅でできるエクササイズ！」の大きな帯と種目名、動画の長さはタイマーのイラスト（右側）で見せる。
 - 動画のコマをそのまま使う簡易版（`scripts/conbini3d/make_thumb.py`）は、運動動画だと伝わりにくいので本番には使わない。
