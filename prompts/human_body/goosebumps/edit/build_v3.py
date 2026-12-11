@@ -8,7 +8,8 @@ K = f'{R}/kling'; V3 = f'{R}/v3'
 NARR = f'{R}/audio_vv/narration_metan_s095'   # 2026-12-11: 冒頭から最後まで話し続ける速さ(0.95)          # .json と _parts/NN.wav
 T = '/tmp/claude-0/s/161441714827/scratchpad/edit_v3'
 OUT = f'{R}/edit/goosebumps_v3.mp4'
-FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+FONT = '/home/user/fonts/MPLUS1[wght].ttf'   # 2026-12-11: 参考動画(人体シリーズ5本)の白い極太ゴシックに合わせて M PLUS 1 の Black(900)
+FONT_WGHT = 900
 os.makedirs(T, exist_ok=True)
 def run(a): subprocess.run(['ffmpeg', '-v', 'error', '-y'] + a, check=True)
 def dur(f): return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]))
@@ -83,7 +84,21 @@ BREAK = {'皮膚のセンサーが冷たさをキャッチ。': '皮膚のセン
 n = [0]
 def tf(text):
     n[0] += 1; p = f'{T}/t{n[0]}.txt'; open(p, 'w', encoding='utf-8').write(text); return p
-vf = []
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+def font(size):
+    f = ImageFont.truetype(FONT, size); f.set_variation_by_axes([FONT_WGHT]); return f
+def soft_shadow(im, blur, alpha):
+    # 参考動画と同じく、黒いふちどりはなし。文字の形を黒でぼかした「ごく薄い影」を下に敷くだけ
+    a = im.getchannel('A').filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * alpha // 255)
+    sh = Image.new('RGBA', im.size, (0, 0, 0, 0)); sh.putalpha(a)
+    return Image.alpha_composite(sh, im)
+def sub_png(parts, fs, y0, path):
+    f = font(fs); im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for j, p in enumerate(parts):
+        tw = d.textlength(p, font=f); x0, t0, x1, t1 = f.getbbox(p)
+        d.text(((1080 - tw) / 2, y0 + j * (fs + 18) - (t1 + t0) / 2), p, font=f, fill=(255, 255, 255, 255))
+    soft_shadow(im, 10, 120).save(path)
+subs = []
 for k, x in enumerate(lines):
     i = x['i']; a = start[i]
     e = (start[i + 1] - 0.034) if i < N else SPEECH_END + TAIL
@@ -94,28 +109,26 @@ for k, x in enumerate(lines):
     fs = min(96, int(880 / max(len(p) for p in parts)))
     col = Y if i in KEY else 'white'
     y0 = 1430 - (len(parts) - 1) * (fs + 18) / 2
-    for j, p in enumerate(parts):
-        vf.append(f"drawtext=fontfile={FONT}:textfile={tf(p)}:fontsize={fs}:fontcolor={col}:borderw=12:bordercolor=0x000000:"
-                  f"x=(w-tw)/2:y={y0 + j * (fs + 18):.0f}-th/2:enable='between(t,{a:.3f},{e:.3f})'")
+    sub_png(parts, fs, y0, f'{T}/sub{i:02d}.png')
+    subs.append((f'{T}/sub{i:02d}.png', a, e))
 
 # 構造名ラベル(点+棒線+小さな名前)。カメラが寄っていくので、実測した位置を時間で補間して追いかける。
 # drawbox は時間で位置を変えられないため、ラベル一式を PNG にして overlay(eval=frame)で動かす
 # (カット名, [(カット内の秒, 構造の点 x, y)], 名前)。位置は C の各コマで目視・実測(2026-12-11)
 # C_fill(余白を消すため拡大した版)に合わせて座標を換算済み
 LABELS = [('C', [(0.05, 748, 918), (0.80, 740, 937), (1.50, 758, 939), (2.20, 748, 972), (2.95, 740, 988)], '立毛筋')]
-from PIL import Image, ImageDraw, ImageFont
 LINE = 130; DOT = 16
 def label_png(txt, path):
-    f = ImageFont.truetype(FONT, 44)
-    x0, y0, x1, y1 = f.getbbox(txt); tw, th = x1 - x0, y1 - y0; pad = 12
+    f = font(44)
+    x0, y0, x1, y1 = f.getbbox(txt); tw, th = x1 - x0, y1 - y0; pad = 20
     W = DOT // 2 + LINE + tw + pad * 2; H = max(th + pad * 2, DOT)
     im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cy = H // 2
     d.ellipse([0, cy - DOT // 2, DOT, cy + DOT // 2], fill=(255, 255, 255, 255))
     d.rectangle([DOT // 2, cy - 2, DOT // 2 + LINE, cy + 2], fill=(255, 255, 255, 242))
     bx = DOT // 2 + LINE
-    # 文字は白(字幕と同じく黒いふちどり)。白い箱はやめた
-    d.text((bx + pad - x0, pad - y0), txt, font=f, fill=(255, 255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0, 255))
-    im.save(path); return DOT // 2, cy      # PNG 内での「点」の位置
+    # 文字は白。字幕と同じく、ふちどりなしでごく薄い黒のぼかし影だけ
+    d.text((bx + pad - x0, pad - y0), txt, font=f, fill=(255, 255, 255, 255))
+    soft_shadow(im, 6, 120).save(path); return DOT // 2, cy      # PNG 内での「点」の位置
 cut_at = {c[0]: (c[2], c[3]) for c in cuts}
 def lerp_expr(keys, k):
     e = f'{keys[-1][k]}'
@@ -136,10 +149,10 @@ for x in lines:
     i = x['i']; ins += ['-i', f'{NARR}_parts/{i:02d}.wav']
     fc += f"[{i}:a]adelay={int(start[i] * 1000)}:all=1[a{i}];"
 fc += ''.join(f'[a{x["i"]}]' for x in lines) + f"amix=inputs={N}:normalize=0,apad,atrim=0:{END:.3f},loudnorm=I=-14:TP=-1:LRA=7,aresample=48000[a];"
-fc += f"[0:v]{','.join(vf)}[v0]"
-oins = []; prev = 'v0'
-for k, (png, ox, oy, a, e) in enumerate(overlays):
-    oins += ['-loop', '1', '-i', png]; idx = 1 + N + k
+fc += "[0:v]null[v0]"
+oins = []; prev = 'v0'; idx = N
+for k, (png, ox, oy, a, e) in enumerate([(p, '0', '0', a, e) for p, a, e in subs] + overlays):
+    oins += ['-loop', '1', '-i', png]; idx += 1
     fc += f";[{prev}][{idx}:v]overlay=x='{ox}':y='{oy}':eval=frame:shortest=1:enable='between(t,{a:.3f},{e:.3f})'[v{k + 1}]"
     prev = f'v{k + 1}'
 fc += f";[{prev}]null[v]"
