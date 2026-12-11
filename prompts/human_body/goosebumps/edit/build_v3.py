@@ -78,7 +78,7 @@ with open(f'{T}/list.txt', 'w') as f:
 run(['-f', 'concat', '-safe', '0', '-i', f'{T}/list.txt', '-c', 'copy', f'{T}/video.mp4'])
 
 # 字幕: 1文ずつ。読点で2行に分け、キーワードの文は黄色
-Y = '0xFFE14D'; KEY = {5, 8, 9, 14}
+Y = 'white'; KEY = set()   # 2026-12-11: 文字はすべて白で統一(ユーザー指定)。黄色の強調はやめた
 BREAK = {'皮膚のセンサーが冷たさをキャッチ。': '皮膚のセンサーが、冷たさをキャッチ。'}   # 読点のない長い文の字幕の改行位置
 n = [0]
 def tf(text):
@@ -112,8 +112,8 @@ def label_png(txt, path):
     d.ellipse([0, cy - DOT // 2, DOT, cy + DOT // 2], fill=(255, 255, 255, 255))
     d.rectangle([DOT // 2, cy - 2, DOT // 2 + LINE, cy + 2], fill=(255, 255, 255, 242))
     bx = DOT // 2 + LINE
-    d.rounded_rectangle([bx, 0, W - 1, H - 1], radius=8, fill=(255, 255, 255, 242))
-    d.text((bx + pad - x0, pad - y0), txt, font=f, fill=(0x1F, 0x3B, 0x5C, 255))
+    # 文字は白(字幕と同じく黒いふちどり)。白い箱はやめた
+    d.text((bx + pad - x0, pad - y0), txt, font=f, fill=(255, 255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0, 255))
     im.save(path); return DOT // 2, cy      # PNG 内での「点」の位置
 cut_at = {c[0]: (c[2], c[3]) for c in cuts}
 def lerp_expr(keys, k):
