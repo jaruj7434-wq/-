@@ -7,6 +7,7 @@
 | Zen Kaku Gothic New(ゴシック体) | `scripts/power_drill/` の画面の文字 | SIL Open Font License 1.1(商用利用可・クレジット不要) | https://github.com/google/fonts/tree/main/ofl/zenkakugothicnew | `assets/fonts/` に置き、`~/.fonts/` にコピーして `fc-cache -f` で使う(フォント本体は git 管理外) |
 | Yuji Syuku(筆文字フォント) | `scripts/power_drill/`「失敗したら…」 | SIL Open Font License 1.1(商用利用可・クレジット不要) | https://github.com/google/fonts/tree/main/ofl/yujisyuku | `assets/fonts/` に置き、`~/.fonts/` にコピーして `fc-cache -f` で使う(フォント本体は git 管理外) |
 | Playfair Display(英字・イタリック) | `scripts/cage_bounce/` 成功時の「Congratulations!!」「COMPLETE」 | SIL Open Font License 1.1(商用利用可・クレジット不要) | https://github.com/google/fonts/tree/main/ofl/playfairdisplay | `assets/fonts/` に置き、`~/.fonts/` にコピーして `fc-cache -f` で使う(フォント本体は git 管理外) |
+| Reggae One(太い見出し文字) | `scripts/common/rainbow_cutin.py` 成功時の「大当たり」「激アツ!!」 | SIL Open Font License 1.1(商用利用可・クレジット不要) | https://github.com/google/fonts/tree/main/ofl/reggaeone | `assets/fonts/` に置き、`~/.fonts/` にコピーして `fc-cache -f` で使う(フォント本体は git 管理外) |
 
 
 ## 50本目「犬の合体進化」の犬の写真
