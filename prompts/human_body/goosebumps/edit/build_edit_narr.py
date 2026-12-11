@@ -1,0 +1,77 @@
+"""鳥肌 v2: ナレーション(Higgsfield / minimax Arthur 8行)に映像を合わせて書き出す。
+各カットは 0.7倍速までスローにし、足りない分は最後のフレームで静止して尺を合わせる。"""
+import subprocess
+R='/home/user/-/assets/output/goosebumps'
+K=f'{R}/kling'; A=f'{R}/audio'
+T='/tmp/claude-0/s/161441714827/scratchpad/edit_narr'
+OUT=f'{R}/edit/goosebumps_v2_narr.mp4'
+FONT='/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
+subprocess.run(['mkdir','-p',T],check=True)
+def run(a): subprocess.run(['ffmpeg','-v','error','-y']+a,check=True)
+def dur(f): return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f]))
+
+# 各行の「話し終わり」(秒, silencedetect -45dB で計測)
+speech_end={1:5.37,2:2.19,3:4.20,4:5.04,5:8.61,6:9.16,7:8.39,8:4.45}
+GAP=0.35; FIRST=0.25; LEAD=0.1; TAIL=0.9; FD=0.3
+start={}; t=FIRST
+for i in range(1,9): start[i]=t; t+=speech_end[i]+GAP
+END=start[8]+speech_end[8]+TAIL
+# カットの切り替え位置(行の頭の少し前)
+b=lambda i: start[i]-LEAD
+O_END=1.25
+cuts=[('A','A2',O_END,b(2)),('B','B2',b(2),b(3)),('C','C',b(3),b(4)),('D','D',b(4),b(5)),
+      ('E','E',b(5),b(6)),('F','F',b(6),b(7)),('G','G',b(7),b(8)),('H','H2',b(8),END)]
+groups=[['A','B'],['C','D','E','F'],['G'],['H']]   # グループ内は直結、グループ間は FD のクロスフェード
+first_of_group={g[0] for g in groups}
+
+def make(name,src,length):
+    d=dur(src); speed=max(d/length,0.7)       # 0.7倍速より遅くしない
+    play=d/speed; hold=max(length-play,0)
+    vf=f'setpts=PTS/{speed:.5f},fps=30,pad=1080:1920:0:4:white'
+    if hold<=1.0:
+        if hold>0.01: vf+=f',tpad=stop_mode=clone:stop_duration={hold:.3f}'
+        run(['-i',src,'-vf',vf+',format=yuv420p','-t',f'{length:.3f}','-an','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
+        return speed,hold
+    # 静止が長い場合: 最後のフレームにゆっくり寄る(止まって見えないように)
+    run(['-i',src,'-vf',vf+',format=yuv420p','-an','-c:v','libx264','-crf','14',f'{T}/{name}_p.mp4'])
+    run(['-sseof','-0.05','-i',f'{T}/{name}_p.mp4','-frames:v','1','-update','1',f'{T}/{name}_last.png'])
+    n=int(round(hold*30))
+    run(['-loop','1','-i',f'{T}/{name}_last.png','-vf',
+         f"scale=2160:3840:flags=lanczos,zoompan=z='1+0.07*on/{n}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=1080x1920:fps=30,format=yuv420p",
+         '-frames:v',str(n),'-c:v','libx264','-crf','14',f'{T}/{name}_h.mp4'])
+    with open(f'{T}/{name}.txt','w') as f: f.write(f"file '{T}/{name}_p.mp4'\nfile '{T}/{name}_h.mp4'\n")
+    run(['-f','concat','-safe','0','-i',f'{T}/{name}.txt','-t',f'{length:.3f}','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
+    return speed,hold
+
+log=[]
+for name,src,s,e in cuts:
+    L=e-s+(FD if name in first_of_group else 0)
+    sp,h=make(name,f'{K}/{src}.mp4',L); log.append((name,round(s,2),round(e,2),round(sp,2),round(h,2)))
+# 冒頭 O: O2 の 0〜1.25秒(震え)+前腕へのデジタルズーム
+run(['-i',f'{K}/O2.mp4','-t',f'{O_END}','-vf',
+     "fps=30,pad=1080:1920:0:4:white,scale=2160:3840:flags=lanczos,"
+     "zoompan=z='if(lt(it,0.55),1,1+3.2*pow((it-0.55)/0.7,2))':x='(iw-iw/zoom)*0.50':y='(ih-ih/zoom)*0.66':d=1:s=1080x1920:fps=30,format=yuv420p",
+     '-an','-c:v','libx264','-crf','14',f'{T}/O.mp4'])
+files=[f'{T}/O.mp4']
+for gi,g in enumerate(groups):
+    with open(f'{T}/g{gi}.txt','w') as f:
+        for n in g: f.write(f"file '{T}/{n}.mp4'\n")
+    run(['-f','concat','-safe','0','-i',f'{T}/g{gi}.txt','-c','copy',f'{T}/g{gi}.mp4']); files.append(f'{T}/g{gi}.mp4')
+bounds=[O_END,b(3),b(7),b(8)]
+gs,ge=b(7),b(8)
+note=f"drawtext=fontfile={FONT}:text='※マウスの研究':fontsize=46:fontcolor=0x444444:x=w-tw-60:y=140:enable='between(t,{gs+0.2:.2f},{ge:.2f})'"
+fc=''; prev='0'
+for k,bb in enumerate(bounds):
+    fc+=f"[{prev}][{k+1}]xfade=transition=fade:duration={FD}:offset={bb-FD:.3f}[v{k}];"; prev=f'v{k}'
+fc+=f"[{prev}]{note},format=yuv420p[v];"
+# 音声: 各行を start[i] に置いて合成し、SNS 向けに -14 LUFS へ
+ain=len(files)
+for i in range(1,9):
+    fc+=f"[{ain+i-1}:a]adelay={int(start[i]*1000)}:all=1[a{i}];"
+fc+=''.join(f'[a{i}]' for i in range(1,9))+f"amix=inputs=8:normalize=0,apad,atrim=0:{END:.3f},loudnorm=I=-14:TP=-1.5:LRA=11[a]"
+inputs=sum([['-i',f] for f in files],[])+sum([['-i',f'{A}/L{i}.mp3'] for i in range(1,9)],[])
+run(inputs+['-filter_complex',fc,'-map','[v]','-map','[a]','-t',f'{END:.3f}','-c:v','libx264','-crf','16','-preset','slow',
+            '-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','-r','30',OUT])
+print('line starts',{k:round(v,2) for k,v in start.items()},'END',round(END,2))
+for r in log: print('cut %s %5.2f-%5.2f speed %.2f hold %.2f'%r)
+print('out',dur(OUT))
