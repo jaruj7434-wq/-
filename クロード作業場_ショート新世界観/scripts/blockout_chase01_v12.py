@@ -197,8 +197,24 @@ def runner_now(t):
     moving = t < T_ARR
     kt = ease((t - T_TURN[0]) / (T_TURN[1] - T_TURN[0]))
     stopk = 1 - ease((t - (T_ARR - 0.5)) / 0.5)
+    if BLOB:
+        return runner_blob(rp, ryaw + math.pi * kt, max(crouch, 0.55 * leap), (0.35 + 0.2 * crouch) * stopk + 0.05)
     return runner_faces(rp, ryaw + math.pi * kt, t, phase=(s - S0) / STRIDE, run=stopk if (moving or stopk > 0) else 0.0,
                         crouch=max(crouch, 0.55 * leap), head_yaw=head, lean=(0.5 + 0.2 * crouch) * stopk + 0.05)
+import os
+BLOB = os.environ.get("V12_BLOB") == "1"            # 参照用：手足を描かない（走り方はAIにまかせる。位置・大きさ・跳ぶ／しゃがむだけ伝える）
+def runner_blob(rp, yaw, crouch, lean):
+    out = []
+    fw = np.array([math.sin(yaw), 0, math.cos(yaw)]); up = np.array([0, 1.0, 0])
+    h = 1.0 - 0.38 * crouch; ln = lean + 0.6 * crouch
+    ub = up * math.cos(ln) + fw * math.sin(ln)
+    hip = rp + up * 0.9 * h
+    for q in box_faces(rp + up * 0.45 * h, (0.34, 0.9 * h, 0.3), yaw): out.append((q, np.array((44, 46, 66), float), 0.0))      # 下半身（黒いズボン、脚は分けない）
+    tc = hip + ub * 0.3
+    for q in box_faces(tc, (0.44, 0.6, 0.26), yaw, ln): out.append((q, np.array((238, 236, 230), float), 0.01))                # 白いシャツ（腕は描かない）
+    hd = tc + ub * 0.45
+    for q in box_faces(hd, (0.22, 0.26, 0.24), yaw, ln): out.append((q, np.array((26, 22, 22), float), 0.02))                 # 後ろ頭（黒髪）
+    return out
 
 # ---------------- 巨大な案山子（右の田んぼを並走） ----------------
 # 主人公から見た位置（右へ lat m、前へ ahead m）
