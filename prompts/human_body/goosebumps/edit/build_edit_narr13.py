@@ -24,16 +24,16 @@ for i,cut in HEAD_TRIM.items():
     run(['-i',f'{T}/L{i}.wav','-af',f'atrim=start={cut},asetpts=PTS-STARTPTS,afade=t=in:d=0.03','-ar','48000',f'{T}/L{i}_trim.wav'])
     subprocess.run(['mv',f'{T}/L{i}_trim.wav',f'{T}/L{i}.wav'],check=True)
 speech_end={i:dur(f'{T}/L{i}.wav') for i in range(1,9)}
-GAP=0.25; FIRST=0.25; LEAD=0.08; TAIL=0.6; FD=0.25
+GAP=0.25; FIRST=1.6; LEAD=0.08; TAIL=0.6; FD=0.25
 start={}; t=FIRST
 for i in range(1,9): start[i]=t; t+=speech_end[i]+GAP
 END=start[8]+speech_end[8]+TAIL
 # カットの切り替え位置(行の頭の少し前)
 b=lambda i: start[i]-LEAD
-O_END=1.25
-cuts=[('A','A2',O_END,b(2)),('B','B2',b(2),b(3)),('C','C',b(3),b(4)),('D','D',b(4),b(5)),
-      ('E','E',b(5),b(6)),('F','F',b(6),b(7)),('G','G',b(7),b(8)),('H','H2',b(8),END)]
-groups=[['A','B'],['C','D','E','F'],['G'],['H']]   # グループ内は直結、グループ間は FD のクロスフェード
+O_END=2.2   # 冒頭 O3(引き→腕へ寄る)。ナレーションは 1.6 秒から
+cuts=[('O','O3',0,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)),('C','C',b(3),b(4)),('D','D',b(4),b(5)),
+      ('E','E',b(5),b(6)),('F','F',b(6),b(7)),('G','G',b(7),b(8)),('H','H3',b(8),END)]
+groups=[['O','A','B'],['C','D','E','F'],['G'],['H']]   # グループ内は直結、グループ間は FD のクロスフェード
 first_of_group={g[0] for g in groups}
 
 def make(name,src,length):
@@ -57,19 +57,14 @@ def make(name,src,length):
 
 log=[]
 for name,src,s,e in cuts:
-    L=e-s+(FD if name in first_of_group else 0)
+    L=e-s+(FD if name in first_of_group and name!='O' else 0)
     sp,h=make(name,f'{K}/{src}.mp4',L); log.append((name,round(s,2),round(e,2),round(sp,2),round(h,2)))
-# 冒頭 O: O2 の 0〜1.25秒(震え)+前腕へのデジタルズーム
-run(['-i',f'{K}/O2.mp4','-t',f'{O_END}','-vf',
-     "fps=30,pad=1080:1920:0:4:white,scale=2160:3840:flags=lanczos,"
-     "zoompan=z='if(lt(it,0.55),1,1+3.2*pow((it-0.55)/0.7,2))':x='(iw-iw/zoom)*0.50':y='(ih-ih/zoom)*0.66':d=1:s=1080x1920:fps=30,format=yuv420p",
-     '-an','-c:v','libx264','-crf','14',f'{T}/O.mp4'])
-files=[f'{T}/O.mp4']
+files=[]
 for gi,g in enumerate(groups):
     with open(f'{T}/g{gi}.txt','w') as f:
         for n in g: f.write(f"file '{T}/{n}.mp4'\n")
     run(['-f','concat','-safe','0','-i',f'{T}/g{gi}.txt','-c','copy',f'{T}/g{gi}.mp4']); files.append(f'{T}/g{gi}.mp4')
-bounds=[O_END,b(3),b(7),b(8)]
+bounds=[b(3),b(7),b(8)]
 gs,ge=b(7),b(8)
 note='null'  # 注記「※マウスの研究」は build_telop.py で見出しの下に入れる
 fc=''; prev='0'
