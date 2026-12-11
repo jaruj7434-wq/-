@@ -37,16 +37,16 @@ CX, CY, R = 540.0, 940.0, 420.0             # 丸いわく
 NB = 7                                      # 羽根の枚数
 RP = R - 10.0                               # 羽根の軸の位置(まん中からの距離)。羽根は半径 RP の弧で、閉じると先がちょうどまん中に来る
 SWEEP = math.pi / 3                         # 閉じるときに回る角度(60°)
-PERIOD = env("PERIOD", 1.8)                 # 1回の「開く → 閉じる → 開く」の時間
+PERIOD = env("PERIOD", 2.6)                 # 1回の「開く → 閉じる → 開く」の時間
 HOLD = env("HOLD", 0.12)                    # 閉じきって止まる時間(割合)
-GRAV = env("GRAV", 120.0)
-BEL = env("BEL", 0.9)                       # ボールのはね返りやすさ
-KC = env("KC", 0.82)                         # 閉じ具合がここをこえた瞬間、まん中の穴(ひとみ)に残っているボールが挟まれて増える
+GRAV = env("GRAV", 30.0)
+BEL = env("BEL", 1.0)                       # ボールのはね返りやすさ
+KC = env("KC", 0.75)                         # 閉じ具合がここをこえた瞬間、まん中の穴(ひとみ)に残っているボールが挟まれて増える
 SPLIT = int(env("SPLIT", 3))                # 1個が何個に増えるか
-POP = env("POP", 520.0)                     # 増えたボールが飛び出す速さ
-VMAX = env("VMAX", 1400.0)
-TARGET = int(env("TARGET", 850))
-TIME_LIMIT = env("TIME_LIMIT", 21.0)
+POP = env("POP", 300.0)                     # 増えたボールが飛び出す速さ
+VMAX = env("VMAX", 600.0)
+TARGET = int(env("TARGET", 840))
+TIME_LIMIT = env("TIME_LIMIT", 27.5)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.2      # rainbow_cutin.PRE
@@ -129,9 +129,9 @@ class Game:
         self.rc = pupil(KC) + BR
         self.kprev = 0.0
         a = rng.uniform(0, 2 * math.pi)
-        rr = rng.uniform(0, env("R0", 30.0))
+        rr = rng.uniform(env("R0A", 300.0), env("R0", 390.0))   # はじめはまん中からはなれたところ(すぐには挟まれない)
         b = rng.uniform(0, 2 * math.pi)
-        v0 = env("V0", 0.0)
+        v0 = env("V0", 150.0)
         self.add(CX + rr * math.cos(a), CY + rr * math.sin(a), v0 * math.cos(b), v0 * math.sin(b), 0)
         self.place()
 
