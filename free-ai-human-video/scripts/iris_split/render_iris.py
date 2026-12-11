@@ -390,16 +390,18 @@ def synth(res, duration, path):
             add(tick(rng), t, 0.1)
         kp = k
         t += dt
-    # 増える:中心ではじけた瞬間に、増えたボール1個につき「ぶちゅっ」を1回、全部いっせいに鳴らす
-    # (0〜25ms だけばらして重ねるので、数が多いほど分厚い「ぶちゅちゅっ」になる)
+    # 増える:中心ではじけた瞬間に、増えたボール1個につき「ぶちゅっ」を1回ずつ鳴らす。
+    # 全部が1つの音に溶けないよう、0.02〜0.3秒の短い時間に重ねて散らす(はじめに多く・後ろはまばら)。
+    # 1個ずつの音量はあまり下げないので、たくさん増えるほど「ぶちゅちゅちゅちゅっ」と分厚く重なる
     for kind, t, d in events:
         if kind != "snap" or t > end_t + 0.01:
             continue
         n_add = max(1, d[1])
-        g_each = 0.75 / n_add ** 0.55
+        span = min(0.3, 0.02 + 0.012 * n_add)
+        g_each = 0.8 / n_add ** 0.3
         for jj in range(n_add):
-            tj = t + (0 if jj == 0 else rng.uniform(0, 0.025))
-            add(squish(rng), tj, g_each * rng.uniform(0.8, 1.1))
+            tj = t + (0 if jj == 0 else span * rng.uniform(0, 1) ** 1.6)
+            add(squish(rng), tj, g_each * rng.uniform(0.75, 1.1))
     # 小さな部屋の響き(ASMR っぽく近くで鳴っている感じ)
     wet = out.copy()
     for dd, g_ in ((0.023, 0.22), (0.041, 0.15), (0.067, 0.1), (0.11, 0.06)):

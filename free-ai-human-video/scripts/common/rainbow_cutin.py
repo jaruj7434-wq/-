@@ -1,18 +1,20 @@
-"""成功したときの、新しい「パチンコの大当たり」風の虹演出(71本目から。映像と音)。
+"""成功したときの「パチンコの大当たり」風の虹演出(71本目から。映像と音)。
 
-これまでの大当たり(jackpot_end.py:図柄リール+回る光線+電球)とはちがう「お約束」を、自前の絵と音で組み合わせた:
-  0. 暗転       … 決まった瞬間に画面がスッと暗くなって音が消える(じらし)→ 高い「ピキーン!」
-  1. 虹カットイン … 画面をななめに横切る虹の帯が「シュバッ」と走り、速度線が流れる
-  2. シャッター開放… 画面いっぱいの金属の絞り(シャッター)が閉じた状態から「ガシャーン!」と一気に開き、
-                   奥から虹のトンネル(どんどん手前に流れてくる虹の輪)があらわれる
-  3. 大当たり     … 虹色にかがやく立体文字「大当たり」がドンと落ちてきて弾み、左右の虹のLEDバーがリズムに合わせて上下し、
-                   虹の花火がポンポン開き、虹の星が降る。音は4つ打ちのドラム+明るいファンファーレ+上がっていくサイレン
-全画面の白黒の点滅はしない(光過敏に配慮して、色が流れる光だけ)。既存の曲・効果音・機種の素材は使っていない。
+ユーザー指定「もっとキュインキュイン鳴らして大胆に」で作り直した版(2代目):
+  0. じらし     … 決まった瞬間に画面がスッと暗くなり、まん中に虹の保留玉があらわれる。
+                   「キュイン!」「キュイン!」「キュイン!」のたびに玉が大きくなり、虹の衝撃波と集中線が走る
+  1. ギュイーン  … 玉がふるえながら音がどんどん上がっていき、光で満ちる
+  2. 大当たり     … 玉がはじけて(1回だけ虹色に光る)、画面いっぱいに回る虹の放射(サンバースト)。
+                   巨大な虹の立体文字「大当たり」が手前から「ドン!」とたたきつけられて画面がゆれ、
+                   虹の紙ふぶきが爆発して降りそそぐ。帯に「○個 達成!」。音は「キュインキュインキュイン」+
+                   4つ打ち+ファンファーレ。拍ごとに虹の輪が広がり、文字がはねる
+全画面の白黒の点滅はしない(光過敏に配慮。全画面が光るのは、はじける瞬間の虹色の1回だけ)。
+既存の曲・効果音・機種の素材は使っていない(すべて自前の絵とプログラムで合成した音)。
 
-    cut = RainbowCutin(W, H, seed, main="大当たり", sub="850個 達成")
-    cut.draw_pre(ctx, age)           # 決まってから PRE 秒(暗転 → 虹カットイン)。下にプレイ画面を描いてから呼ぶ
-    cut.draw(ctx, age)               # そのあと DURATION 秒(シャッター開放 → 大当たり)
-    music(sr, pre, dur)              # 音(暗転〜大当たりまで通しで)
+    cut = RainbowCutin(W, H, seed, main="大当たり", sub="500個 達成!")
+    cut.draw_pre(ctx, age)           # 決まってから PRE 秒(じらし)。下にプレイ画面を描いてから呼ぶ
+    cut.draw(ctx, age)               # そのあと DURATION 秒(大当たり)
+    music(sr, pre, dur)              # 音(じらし〜大当たりまで通しで)
 """
 
 import colorsys
@@ -22,10 +24,14 @@ import cairo
 import numpy as np
 
 DURATION = 7.5
-PRE = 1.2
+PRE = 1.6
 FONT_BIG = "Reggae One"
 FONT_SUB = "Zen Kaku Gothic New"
-BPM = 150.0
+BPM = 156.0
+KYUIN_PRE = (0.18, 0.5, 0.82)              # じらしの「キュイン」(PRE の中の時刻)
+GIUIN = (1.0, PRE)                          # 「ギュイーン」と上がっていく区間
+KYUIN_MAIN = (0.0, 0.2, 0.4)                # はじけた直後の「キュインキュインキュイン」
+GRAV = 1500.0
 
 
 def hsv(h, s=1.0, v=1.0):
@@ -37,6 +43,22 @@ def ease_out_back(u, s=1.8):
     return u * u * ((s + 1) * u + s) + 1
 
 
+def ease_out(u, p=3):
+    u = min(1.0, max(0.0, u))
+    return 1 - (1 - u) ** p
+
+
+def kyuin_times(dur=DURATION):
+    """大当たり中にキュインを鳴らす時刻(映像の衝撃波と音で同じものを使う)。"""
+    ts = list(KYUIN_MAIN)
+    sp = 60 / BPM
+    b = 8
+    while (b + 1) * sp < dur - 1.0:
+        ts += [b * sp, b * sp + 0.2]          # 2小節ごとに「キュインキュイン」
+        b += 8
+    return ts
+
+
 class RainbowCutin:
     def __init__(self, W, H, seed=0, main="大当たり", sub="", cx=None, cy=None):
         self.W, self.H = W, H
@@ -44,295 +66,379 @@ class RainbowCutin:
         self.cx = W / 2 if cx is None else cx
         self.cy = H * 0.49 if cy is None else cy
         rng = np.random.default_rng(seed + 7171)
-        self.fireworks = []   # (開く時刻, x, y, 色相, 粒の数)
-        t = 0.5
-        while t < DURATION - 0.6:
-            self.fireworks.append((t, rng.uniform(120, W - 120), rng.uniform(220, H * 0.42) if rng.uniform() < 0.6
-                                   else rng.uniform(H * 0.62, H - 260), rng.uniform(0, 1), int(rng.integers(22, 34))))
-            t += rng.uniform(0.22, 0.42)
-        self.stars = [(rng.uniform(0, W), rng.uniform(-H, 0), rng.uniform(260, 620), rng.uniform(0, 1),
-                       rng.uniform(10, 24), rng.uniform(0, 6.28)) for _ in range(70)]
+        # 紙ふぶき:はじけた瞬間にまん中から爆発する分と、上から降ってくる分
+        self.burst = []
+        for _ in range(280):
+            a = rng.uniform(0, 2 * math.pi)
+            v = rng.uniform(500, 2300)
+            self.burst.append((a, v, rng.uniform(0, 1), rng.uniform(14, 30), rng.uniform(-14, 14), rng.uniform(0, 6.28),
+                               rng.uniform(2, 3.5)))
+        self.rain = [(rng.uniform(0, W), rng.uniform(-2.4 * H, -40), rng.uniform(260, 520), rng.uniform(0, 1),
+                      rng.uniform(14, 28), rng.uniform(-10, 10), rng.uniform(0, 6.28)) for _ in range(160)]
+        self.glints = [(rng.uniform(-470, 470), rng.uniform(-200, 230), rng.uniform(0, 1), rng.uniform(26, 60))
+                       for _ in range(14)]
+        self.kyuins = kyuin_times()
 
-    # ------------------------------------------------------------ 決まってから PRE 秒
+    # ------------------------------------------------------------ 決まってから PRE 秒(じらし)
     def draw_pre(self, ctx, age):
-        W, H = self.W, self.H
-        # 0) 暗転(0.45秒でスッと暗く)
-        k = min(1.0, age / 0.25)
-        ctx.set_source_rgba(0, 0, 0, 0.88 * k)
+        cx, cy = self.cx, self.cy
+        ctx.set_source_rgba(0, 0, 0, 0.9 * min(1.0, age / 0.15))
         ctx.paint()
-        if age < 0.45:
+        if age < KYUIN_PRE[0]:
             return
-        a = age - 0.45
-        # 1) 虹カットイン:ななめの虹の帯が右上から左下へ走る
-        u = min(1.0, a / 0.28)
-        ctx.save()
-        ctx.translate(W / 2, H / 2)
-        ctx.rotate(-0.35)
-        band = 330
-        x0 = (1 - ease_out_back(u, 1.2)) * 1800
-        # 速度線
-        rng = np.random.default_rng(int(age * 60) + 3)
-        ctx.set_operator(cairo.OPERATOR_ADD)
-        for _ in range(26):
-            yy = rng.uniform(-band * 0.9, band * 0.9)
-            ln = rng.uniform(300, 900)
-            xx = rng.uniform(-1300, 1300)
-            ctx.set_source_rgba(*hsv(rng.uniform()), 0.5 * u)
-            ctx.set_line_width(rng.uniform(2, 7))
-            ctx.move_to(xx, yy)
-            ctx.line_to(xx + ln, yy)
-            ctx.stroke()
-        ctx.set_operator(cairo.OPERATOR_OVER)
-        g = cairo.LinearGradient(0, -band / 2, 0, band / 2)
-        for j in range(8):
-            g.add_color_stop_rgb(j / 7, *hsv(j / 7 * 0.85 + a * 1.5, 0.85, 1.0))
-        ctx.rectangle(-1600 + x0, -band / 2, 3200, band)
-        ctx.set_source(g)
-        ctx.fill()
-        # 帯のふち(白い光)
-        for sgn in (-1, 1):
-            ctx.rectangle(-1600 + x0, sgn * band / 2 - 6, 3200, 12)
-            ctx.set_source_rgba(1, 1, 1, 0.9)
-            ctx.fill()
-        # 帯の中を流れる光
-        sh = (a * 2600) % 1400 - 700
-        lg = cairo.LinearGradient(sh - 200, 0, sh + 200, 0)
-        lg.add_color_stop_rgba(0, 1, 1, 1, 0)
-        lg.add_color_stop_rgba(0.5, 1, 1, 1, 0.75)
-        lg.add_color_stop_rgba(1, 1, 1, 1, 0)
-        ctx.rectangle(-1600 + x0, -band / 2, 3200, band)
-        ctx.set_source(lg)
-        ctx.fill()
-        # 帯の文字(「激アツ!!」→ 大当たりの前ぶれ)
-        if a > 0.18:
-            q = min(1.0, (a - 0.18) / 0.15)
-            s = 1.6 - 0.6 * ease_out_back(q)
-            ctx.save()
-            ctx.scale(s, s)
-            self._chrome_text(ctx, "激アツ!!", 0, 0, 190, a, alpha=q)
-            ctx.restore()
-        ctx.restore()
+        # 何回キュインしたか → 玉の大きさ
+        n = sum(1 for t in KYUIN_PRE if age >= t)
+        tk = max(t for t in KYUIN_PRE if age >= t)
+        a = age - tk
+        r_target = (0, 70, 115, 165)[n]
+        r_prev = (0, 0, 70, 115)[n]
+        r = r_prev + (r_target - r_prev) * ease_out_back(a / 0.18, 2.5)
+        # ギュイーン:ふるえながら少しずつふくらむ
+        g = max(0.0, (age - GIUIN[0]) / (GIUIN[1] - GIUIN[0]))
+        sx = sy = 0.0
+        if g > 0:
+            r *= 1 + 0.25 * g ** 2
+            rng = np.random.default_rng(int(age * 60))
+            sx, sy = rng.normal(0, 10 * g, 2)
+        # 背景:玉の色がにじむ
+        bg = cairo.RadialGradient(cx, cy, 0, cx, cy, 900)
+        bg.add_color_stop_rgba(0, *hsv(age * 1.5), 0.35 + 0.3 * g)
+        bg.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.set_source(bg)
+        ctx.paint()
+        # 集中線(キュインの直後と、ギュイーン中)
+        k_lines = max(0.0, 1 - a / 0.3) + g
+        if k_lines > 0:
+            self._speed_lines(ctx, age, min(1.0, k_lines), inward=g > 0)
+        # 衝撃波(キュインごとに虹の輪が広がる)
+        for t in KYUIN_PRE:
+            self._shock(ctx, age - t, 0.45, 1100)
+        # 虹の保留玉
+        self._orb(ctx, cx + sx, cy + sy, r, age)
+        # ギュイーンの最後は玉が光で満ちる
+        if g > 0.6:
+            q = (g - 0.6) / 0.4
+            gg = cairo.RadialGradient(cx, cy, 0, cx, cy, r * 2.2)
+            gg.add_color_stop_rgba(0, 1, 1, 1, 0.9 * q)
+            gg.add_color_stop_rgba(1, 1, 1, 1, 0)
+            ctx.set_source(gg)
+            ctx.paint()
 
     # ------------------------------------------------------------ 大当たり本番
     def draw(self, ctx, age):
-        W, H = self.W, self.H
         cx, cy = self.cx, self.cy
         beat = age * BPM / 60
-        pulse = max(0.0, 1 - (beat % 1.0) * 2.5)   # 拍の頭でふくらむ
-        # 1) 虹のトンネル(手前に流れてくる虹の輪)
-        ctx.set_source_rgb(0.02, 0.0, 0.05)
-        ctx.paint()
+        pulse = max(0.0, 1 - (beat % 1.0) * 2.2) if age > 0.6 else 0.0
+        # 画面のゆれ(文字がたたきつけられたとき)
+        t_slam = 0.12
+        shake = 0.0
+        if age > t_slam:
+            shake = 26 * math.exp(-(age - t_slam) * 7) * math.sin((age - t_slam) * 70)
         ctx.save()
-        ctx.set_operator(cairo.OPERATOR_ADD)
-        n = 16
-        for j in range(n):
-            z = ((j / n) + age * 0.55) % 1.0          # 0 = 奥、1 = 手前
-            rad = 30 + 1500 * z ** 2.2
-            col = hsv(j / n * 2 - age * 0.8)
-            ctx.new_path()
-            ctx.arc(cx, cy, rad, 0, 2 * math.pi)
-            ctx.set_line_width(12 + 140 * z ** 2)
-            ctx.set_source_rgba(*col, 0.65 * min(1.0, z * 4) * (0.75 + 0.25 * pulse))
-            ctx.stroke()
-        # 中心の白い光
-        g = cairo.RadialGradient(cx, cy, 0, cx, cy, 380)
-        g.add_color_stop_rgba(0, 1, 1, 1, 0.9)
-        g.add_color_stop_rgba(0.3, *hsv(age), 0.45)
-        g.add_color_stop_rgba(1, 0, 0, 0, 0)
-        ctx.set_source(g)
-        ctx.paint()
+        ctx.translate(shake, -0.6 * shake)
+        # 1) 回る虹の放射
+        self._sunburst(ctx, age, pulse)
+        # 2) 拍ごと・キュインごとの虹の輪
+        sp = 60 / BPM
+        if age > 0.6:
+            self._shock(ctx, (age - 0.6) % sp, sp, 900, w=10, alpha=0.45)
+        for t in self.kyuins:
+            self._shock(ctx, age - t, 0.5, 1300, w=34)
+        # 3) 紙ふぶき(うしろ側の半分)
+        self._confetti(ctx, age, back=True)
+        # 4) 大当たりの文字(手前から大きくたたきつけられる)
+        u = min(1.0, age / t_slam)
+        s = (3.2 - 2.2 * ease_out(u, 2)) if age < t_slam else 1.0 + 0.08 * pulse + 0.12 * math.exp(-(age - t_slam) * 9)
+        hit = max([0.0] + [max(0.0, 1 - (age - t) / 0.16) for t in self.kyuins if age >= t])
+        ctx.save()
+        ctx.translate(cx, cy - 30)
+        ctx.rotate(-0.07)
+        ctx.scale(s, s)
+        self._big_text(ctx, self.main, 238, age, alpha=min(1.0, 0.3 + u), split=6 + 22 * hit)
         ctx.restore()
-        # 2) 花火と降ってくる星
-        self._fireworks(ctx, age)
-        self._stars(ctx, age)
-        # 3) 左右の虹のLEDバー(リズムに合わせて上下)
-        self._led_bars(ctx, age, beat)
-        # 4) 大当たりの文字(0.55秒後に上から落ちてきて弾む)
-        if age > 0.55:
-            a = age - 0.55
-            u = min(1.0, a / 0.45)
-            y = cy - 40 - (1 - ease_out_back(u, 2.4)) * 900
-            s = 1.0 + 0.06 * pulse
-            ctx.save()
-            ctx.translate(cx, y)
-            ctx.scale(s, s)
-            self._chrome_text(ctx, self.main, 0, 0, 230, age, depth=16)
-            ctx.restore()
-            if self.sub and a > 0.5:
-                q = min(1.0, (a - 0.5) / 0.3)
-                self._plain_text(ctx, self.sub, cx, cy + 170, 84, q)
-        # 5) シャッター(はじめの0.55秒:閉じた絞りが一気に開く)
-        if age < 0.7:
-            self._shutter(ctx, min(1.0, max(0.0, (age - 0.08) / 0.45)))
-        # 6) 終わりはやわらかく白くとぶ
+        self._glints(ctx, age)
+        # 5) 帯「○個 達成!」(左からすべりこむ)
+        if self.sub and age > 0.7:
+            self._banner(ctx, self.sub, age - 0.7, pulse)
+        # 6) 紙ふぶき(手前側)
+        self._confetti(ctx, age, back=False)
+        ctx.restore()
+        # 7) はじけた瞬間の虹色の光(1回だけ)
+        if age < 0.35:
+            q = 1 - age / 0.35
+            g = cairo.RadialGradient(cx, cy, 0, cx, cy, 1400)
+            g.add_color_stop_rgba(0, 1, 1, 1, q)
+            g.add_color_stop_rgba(0.35, *hsv(age * 3), 0.8 * q)
+            g.add_color_stop_rgba(1, *hsv(age * 3 + 0.5), 0.5 * q)
+            ctx.set_source(g)
+            ctx.paint()
+        # 8) 終わりはやわらかく白くとぶ
         if age > DURATION - 0.6:
             ctx.set_source_rgba(1, 1, 1, ((age - (DURATION - 0.6)) / 0.6) ** 2)
             ctx.paint()
 
     # ------------------------------------------------------------ 部品
-    def _shutter(self, ctx, u):
-        """画面いっぱいの金属の絞り。u = 0 で閉じて、1 で開ききる。"""
-        W, H = self.W, self.H
-        cx, cy = self.cx, self.cy
-        nb = 9
-        Rr = math.hypot(W, H)
-        k = 1 - (1 - u) ** 3
-        hole = 10 + Rr * k
+    def _orb(self, ctx, x, y, r, age):
+        """虹の保留玉(回る虹の渦+つやのある光)。"""
+        if r <= 1:
+            return
         ctx.save()
-        for i in range(nb):
-            a = 2 * math.pi * i / nb + k * 1.2
-            ctx.new_path()
-            # 羽根:穴のふちから外側までの扇(となりと重なる)
-            a0, a1 = a, a + 2 * math.pi / nb * 1.25
-            ctx.move_to(cx + hole * math.cos(a0), cy + hole * math.sin(a0))
-            ctx.line_to(cx + Rr * 1.2 * math.cos(a0 - 0.6), cy + Rr * 1.2 * math.sin(a0 - 0.6))
-            ctx.line_to(cx + Rr * 1.2 * math.cos(a1), cy + Rr * 1.2 * math.sin(a1))
-            ctx.line_to(cx + hole * math.cos(a1), cy + hole * math.sin(a1))
+        g = cairo.RadialGradient(x, y, r * 0.8, x, y, r * 2.4)
+        g.add_color_stop_rgba(0, *hsv(age * 2), 0.8)
+        g.add_color_stop_rgba(1, *hsv(age * 2 + 0.3), 0)
+        ctx.set_source(g)
+        ctx.arc(x, y, r * 2.4, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.arc(x, y, r, 0, 2 * math.pi)
+        ctx.clip()
+        n = 48
+        rot = age * 7
+        for i in range(n):
+            a0 = rot + 2 * math.pi * i / n
+            ctx.move_to(x, y)
+            ctx.arc(x, y, r * 1.05, a0, a0 + 2 * math.pi / n + 0.01)
             ctx.close_path()
-            g = cairo.LinearGradient(cx + hole * math.cos(a0), cy + hole * math.sin(a0),
-                                     cx + Rr * math.cos(a1), cy + Rr * math.sin(a1))
-            g.add_color_stop_rgb(0, 0.85, 0.86, 0.9)
-            g.add_color_stop_rgb(0.4, 0.42, 0.43, 0.5)
-            g.add_color_stop_rgb(1, 0.18, 0.18, 0.22)
-            ctx.set_source(g)
-            ctx.fill_preserve()
-            ctx.set_source_rgba(*hsv(i / nb), 0.9)
-            ctx.set_line_width(5)
+            ctx.set_source_rgb(*hsv(i / n, 0.85, 1.0))
+            ctx.fill()
+        sh = cairo.RadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r)
+        sh.add_color_stop_rgba(0, 1, 1, 1, 0.85)
+        sh.add_color_stop_rgba(0.35, 1, 1, 1, 0.15)
+        sh.add_color_stop_rgba(0.8, 0, 0, 0, 0.0)
+        sh.add_color_stop_rgba(1, 0, 0, 0.1, 0.5)
+        ctx.set_source(sh)
+        ctx.paint()
+        ctx.restore()
+        ctx.save()
+        ctx.arc(x, y, r, 0, 2 * math.pi)
+        ctx.set_source_rgba(1, 1, 1, 0.9)
+        ctx.set_line_width(max(3, r * 0.06))
+        ctx.stroke()
+        ctx.restore()
+
+    def _speed_lines(self, ctx, age, k, inward=False):
+        """集中線(画面のふちからまん中へ向かう細い光の線)。"""
+        W, H, cx, cy = self.W, self.H, self.cx, self.cy
+        rng = np.random.default_rng(int(age * 60) + 11)
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        Rr = math.hypot(W, H)
+        for _ in range(70):
+            a = rng.uniform(0, 2 * math.pi)
+            r0 = rng.uniform(230, 520) if not inward else rng.uniform(180, 380)
+            wdt = rng.uniform(0.004, 0.014)
+            ctx.move_to(cx + r0 * math.cos(a), cy + r0 * math.sin(a))
+            ctx.line_to(cx + Rr * math.cos(a - wdt), cy + Rr * math.sin(a - wdt))
+            ctx.line_to(cx + Rr * math.cos(a + wdt), cy + Rr * math.sin(a + wdt))
+            ctx.close_path()
+            ctx.set_source_rgba(*hsv(rng.uniform(), 0.35, 1.0), 0.55 * k)
+            ctx.fill()
+        ctx.restore()
+
+    def _shock(self, ctx, a, life, rmax, w=26, alpha=0.9):
+        """虹の衝撃波(輪が広がって消える)。"""
+        if a < 0 or a > life:
+            return
+        u = a / life
+        rad = 40 + rmax * ease_out(u, 2)
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        for j, dr in enumerate((-w * 0.8, 0, w * 0.8)):
+            ctx.new_path()
+            ctx.arc(self.cx, self.cy, max(1, rad + dr), 0, 2 * math.pi)
+            ctx.set_line_width(w * (1 - u) + 2)
+            ctx.set_source_rgba(*hsv(u + j * 0.18), alpha * (1 - u))
             ctx.stroke()
         ctx.restore()
 
-    def _chrome_text(self, ctx, s, x, y, size, t, alpha=1.0, depth=10):
-        """虹色にかがやく立体文字(奥に厚み → 黒いふち → 虹のグラデ → 上半分に白い光)。"""
+    def _sunburst(self, ctx, age, pulse):
+        W, H, cx, cy = self.W, self.H, self.cx, self.cy
+        ctx.set_source_rgb(0.03, 0.0, 0.06)
+        ctx.paint()
+        Rr = math.hypot(W, H)
+        n = 24
+        rot = 2.6 * (1 - math.exp(-age * 2.2)) + 0.35 * age
         ctx.save()
+        for i in range(n):
+            a0 = rot + 2 * math.pi * i / n
+            ctx.move_to(cx, cy)
+            ctx.arc(cx, cy, Rr, a0, a0 + 2 * math.pi / n * 0.62)
+            ctx.close_path()
+            ctx.set_source_rgba(*hsv(i / n - age * 0.4, 0.9, 1.0), 0.85)
+            ctx.fill()
+        g = cairo.RadialGradient(cx, cy, 0, cx, cy, Rr * 0.75)
+        g.add_color_stop_rgba(0, 1, 1, 1, 0.75 + 0.2 * pulse)
+        g.add_color_stop_rgba(0.18, 1, 1, 1, 0.1)
+        g.add_color_stop_rgba(0.5, 0, 0, 0, 0.15)
+        g.add_color_stop_rgba(1, 0, 0, 0.05, 0.75)
+        ctx.set_source(g)
+        ctx.paint()
+        ctx.restore()
+
+    def _text_path(self, ctx, s, size):
         ctx.select_font_face(FONT_BIG, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
         ctx.set_font_size(size)
         ext = ctx.text_extents(s)
-        x0 = x - ext.width / 2 - ext.x_bearing
-        y0 = y - ext.height / 2 - ext.y_bearing
-        for d in range(depth, 0, -2):   # 厚み
+        return -ext.width / 2 - ext.x_bearing, -ext.height / 2 - ext.y_bearing, ext
+
+    def _big_text(self, ctx, s, size, t, alpha=1.0, split=6.0):
+        """巨大な虹の立体文字(色ずれ → 厚み → 金と黒の二重ぶち → 虹のグラデ → つや → 走る光)。"""
+        ctx.save()
+        x0, y0, ext = self._text_path(ctx, s, size)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        # 色ずれ(キュインのたびに大きくずれる)
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        for dx, col in ((-split, (1, 0.1, 0.4)), (split, (0.1, 0.8, 1))):
             ctx.new_path()
-            ctx.move_to(x0 + d * 0.6, y0 + d)
+            ctx.move_to(x0 + dx, y0)
             ctx.text_path(s)
-            ctx.set_source_rgba(*hsv(t * 0.5 + d / 40, 0.9, 0.35), alpha)
+            ctx.set_source_rgba(*col, 0.75 * alpha)
+            ctx.set_line_width(size * 0.16)
+            ctx.stroke_preserve()
+            ctx.fill()
+        ctx.set_operator(cairo.OPERATOR_OVER)
+        for d in range(22, 0, -2):    # 厚み
+            ctx.new_path()
+            ctx.move_to(x0 + d * 0.5, y0 + d)
+            ctx.text_path(s)
+            ctx.set_source_rgba(*hsv(t * 0.5 + d / 50, 0.9, 0.3), alpha)
+            ctx.set_line_width(size * 0.16)
+            ctx.stroke_preserve()
             ctx.fill()
         ctx.new_path()
         ctx.move_to(x0, y0)
         ctx.text_path(s)
-        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-        ctx.set_source_rgba(0.05, 0.0, 0.1, alpha)
-        ctx.set_line_width(size * 0.12)
+        ctx.set_source_rgba(0.04, 0.0, 0.08, alpha)
+        ctx.set_line_width(size * 0.16)
         ctx.stroke_preserve()
-        ctx.set_source_rgba(1, 1, 1, alpha)
-        ctx.set_line_width(size * 0.04)
+        gold = cairo.LinearGradient(0, y0 + ext.y_bearing, 0, y0 + ext.y_bearing + ext.height)
+        gold.add_color_stop_rgba(0, 1, 0.97, 0.75, alpha)
+        gold.add_color_stop_rgba(0.5, 1, 0.78, 0.2, alpha)
+        gold.add_color_stop_rgba(1, 0.75, 0.45, 0.05, alpha)
+        ctx.set_source(gold)
+        ctx.set_line_width(size * 0.075)
         ctx.stroke_preserve()
-        g = cairo.LinearGradient(x0 - 200 + (t * 900) % 400, 0, x0 + ext.width + 200, 0)
-        for j in range(9):
-            g.add_color_stop_rgba(j / 8, *hsv(j / 8 + t * 0.7, 0.75, 1.0), alpha)
+        g = cairo.LinearGradient(x0 - 300 + (t * 1200) % 600, 0, x0 + ext.width + 300, 0)
+        for j in range(10):
+            g.add_color_stop_rgba(j / 9, *hsv(j / 9 * 1.2 + t * 0.9, 0.8, 1.0), alpha)
         ctx.set_source(g)
         ctx.fill_preserve()
         hl = cairo.LinearGradient(0, y0 + ext.y_bearing, 0, y0 + ext.y_bearing + ext.height)
-        hl.add_color_stop_rgba(0, 1, 1, 1, 0.75 * alpha)
-        hl.add_color_stop_rgba(0.45, 1, 1, 1, 0.15 * alpha)
+        hl.add_color_stop_rgba(0, 1, 1, 1, 0.85 * alpha)
+        hl.add_color_stop_rgba(0.45, 1, 1, 1, 0.2 * alpha)
         hl.add_color_stop_rgba(0.5, 1, 1, 1, 0)
         ctx.set_source(hl)
         ctx.fill()
         # 文字の上を走る光
-        sx = x0 - 300 + ((t * 1.3) % 1.0) * (ext.width + 600)
+        sx = x0 - 300 + ((t * 1.6) % 1.0) * (ext.width + 600)
         ctx.new_path()
         ctx.move_to(x0, y0)
         ctx.text_path(s)
         ctx.save()
         ctx.clip()
-        sg = cairo.LinearGradient(sx - 80, 0, sx + 80, 0)
+        sg = cairo.LinearGradient(sx - 90, -60, sx + 90, 60)
         sg.add_color_stop_rgba(0, 1, 1, 1, 0)
-        sg.add_color_stop_rgba(0.5, 1, 1, 1, 0.8 * alpha)
+        sg.add_color_stop_rgba(0.5, 1, 1, 1, 0.9 * alpha)
         sg.add_color_stop_rgba(1, 1, 1, 1, 0)
         ctx.set_source(sg)
         ctx.paint()
         ctx.restore()
         ctx.restore()
 
-    def _plain_text(self, ctx, s, x, y, size, alpha):
+    def _banner(self, ctx, s, a, pulse):
+        cx, cy = self.cx, self.cy
+        u = ease_out_back(a / 0.35, 1.4)
+        x = cx + (1 - u) * -1400
+        y = cy + 230
+        hh = 120
         ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(-0.07)
+        ctx.move_to(-520, -hh / 2)
+        ctx.line_to(540, -hh / 2)
+        ctx.line_to(500, hh / 2)
+        ctx.line_to(-560, hh / 2)
+        ctx.close_path()
+        g = cairo.LinearGradient(-560, 0, 560, 0)
+        g.add_color_stop_rgb(0, 0.85, 0.0, 0.35)
+        g.add_color_stop_rgb(0.5, 1.0, 0.25, 0.1)
+        g.add_color_stop_rgb(1, 0.85, 0.0, 0.35)
+        ctx.set_source(g)
+        ctx.fill_preserve()
+        ctx.set_source_rgb(1, 0.85, 0.3)
+        ctx.set_line_width(8)
+        ctx.stroke()
         ctx.select_font_face(FONT_SUB, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        ctx.set_font_size(size)
+        ctx.set_font_size(86 * (1 + 0.05 * pulse))
         ext = ctx.text_extents(s)
-        ctx.move_to(x - ext.width / 2 - ext.x_bearing, y - ext.height / 2 - ext.y_bearing)
+        ctx.move_to(-ext.width / 2 - ext.x_bearing, -ext.height / 2 - ext.y_bearing)
         ctx.text_path(s)
         ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-        ctx.set_source_rgba(0.1, 0.0, 0.15, alpha)
+        ctx.set_source_rgb(0.2, 0.0, 0.08)
         ctx.set_line_width(14)
         ctx.stroke_preserve()
-        ctx.set_source_rgba(1, 0.95, 0.7, alpha)
+        ctx.set_source_rgb(1, 1, 0.92)
         ctx.fill()
         ctx.restore()
 
-    def _led_bars(self, ctx, age, beat):
-        W, H = self.W, self.H
+    def _glints(self, ctx, age):
+        """文字のまわりのキラッ(4方向の光)。"""
         ctx.save()
         ctx.set_operator(cairo.OPERATOR_ADD)
-        n = 22
-        cell = 54
-        y_bot = H - 210
-        for side in (0, 1):
-            for col in range(2):
-                x = (40 + col * 58) if side == 0 else (W - 40 - 48 - col * 58)
-                lvl = 0.45 + 0.55 * abs(math.sin(math.pi * (beat * 0.5 + col * 0.37 + side * 0.21)))
-                lvl *= 0.8 + 0.2 * max(0.0, 1 - (beat % 1.0) * 3)
-                on = int(lvl * n)
-                for r in range(n):
-                    y = y_bot - r * cell
-                    lit = r < on
-                    c = hsv(r / n * 0.85 - age * 0.6)
-                    ctx.rectangle(x, y - cell + 8, 48, cell - 10)
-                    ctx.set_source_rgba(*c, 0.85 if lit else 0.08)
-                    ctx.fill()
-        ctx.restore()
-
-    def _fireworks(self, ctx, age):
-        ctx.save()
-        ctx.set_operator(cairo.OPERATOR_ADD)
-        for t0, x, y, h, m in self.fireworks:
-            a = age - t0
-            if a < 0 or a > 1.2:
+        for x, y, ph, sz in self.glints:
+            q = math.sin(math.pi * ((age * 1.3 + ph) % 1.0)) ** 6
+            if q < 0.02:
                 continue
-            rad = 260 * (1 - math.exp(-a * 4.5))
-            fade = (1 - a / 1.2) ** 1.5
-            for i in range(m):
-                ang = 2 * math.pi * i / m
-                px, py = x + rad * math.cos(ang), y + rad * math.sin(ang) + 60 * a * a
-                c = hsv(h + i / m * 0.5)
-                g = cairo.RadialGradient(px, py, 0, px, py, 16)
-                g.add_color_stop_rgba(0, 1, 1, 1, fade)
-                g.add_color_stop_rgba(0.35, *c, fade)
-                g.add_color_stop_rgba(1, *c, 0)
-                ctx.set_source(g)
-                ctx.arc(px, py, 16, 0, 2 * math.pi)
-                ctx.fill()
-            if a < 0.15:
-                g = cairo.RadialGradient(x, y, 0, x, y, 140)
-                g.add_color_stop_rgba(0, 1, 1, 1, 0.8 * (1 - a / 0.15))
+            px, py = self.cx + x, self.cy - 30 + y
+            L = sz * (0.6 + q)
+            for ang in (0, math.pi / 2):
+                ctx.save()
+                ctx.translate(px, py)
+                ctx.rotate(ang + 0.3)
+                g = cairo.LinearGradient(-L, 0, L, 0)
+                g.add_color_stop_rgba(0, 1, 1, 1, 0)
+                g.add_color_stop_rgba(0.5, 1, 1, 1, q)
                 g.add_color_stop_rgba(1, 1, 1, 1, 0)
                 ctx.set_source(g)
-                ctx.arc(x, y, 140, 0, 2 * math.pi)
+                ctx.rectangle(-L, -2.5, 2 * L, 5)
                 ctx.fill()
+                ctx.restore()
         ctx.restore()
 
-    def _stars(self, ctx, age):
+    def _piece(self, ctx, x, y, sz, ang, flip, h):
         ctx.save()
-        for x, y0, v, h, sz, rot in self.stars:
-            y = y0 + v * age
-            yy = y % (self.H + 100) - 50
-            ang = rot + age * 3
-            ctx.new_path()
-            for i in range(10):
-                r = sz if i % 2 == 0 else sz * 0.45
-                a = ang + i * math.pi / 5
-                (ctx.move_to if i == 0 else ctx.line_to)(x + r * math.cos(a), yy + r * math.sin(a))
-            ctx.close_path()
-            ctx.set_source_rgba(*hsv(h + age), 0.9)
-            ctx.fill()
+        ctx.translate(x, y)
+        ctx.rotate(ang)
+        c = math.cos(flip)
+        ctx.scale(1, max(0.08, abs(c)))
+        ctx.rectangle(-sz / 2, -sz * 0.3, sz, sz * 0.6)
+        ctx.set_source_rgb(*hsv(h, 0.75, 0.65 + 0.35 * abs(c)))
+        ctx.fill()
         ctx.restore()
+
+    def _confetti(self, ctx, age, back):
+        cx, cy, H = self.cx, self.cy, self.H
+        kd = 2.2                                   # 空気の抵抗
+        e = 1 - math.exp(-kd * age)
+        vt = GRAV / kd / 6                         # 紙なので落ちるのはゆっくり
+        for i, (a, v, h, sz, spin, ph, fl) in enumerate(self.burst):
+            if (i % 2 == 0) != back:
+                continue
+            vx, vy = v * math.cos(a), v * math.sin(a) - 500
+            x = cx + vx / kd * e + 30 * math.sin(age * fl + ph)
+            y = cy + (vy - vt) / kd * e + vt * age
+            if y > H + 50:
+                continue
+            self._piece(ctx, x, y, sz, ph + spin * age * 0.3, age * fl * 2 + ph, h + age * 0.3)
+        if age > 0.3:
+            a2 = age - 0.3
+            for i, (x0, y0, v, h, sz, spin, ph) in enumerate(self.rain):
+                if (i % 2 == 0) != back:
+                    continue
+                y = y0 + v * a2
+                if y < -40 or y > H + 40:
+                    continue
+                x = x0 + 40 * math.sin(a2 * 2 + ph)
+                self._piece(ctx, x, y, sz, ph + spin * a2 * 0.3, a2 * 6 + ph, h + a2 * 0.3)
 
 
 # ---------------------------------------------------------------- 音
@@ -344,6 +450,35 @@ def _hz(m):
     return 440.0 * 2 ** ((m - 69) / 12)
 
 
+def _osc(f, sr, harm=7):
+    """明るい電子音(奇数倍音を足した四角っぽい波)。"""
+    ph = 2 * np.pi * np.cumsum(f) / sr
+    y = np.zeros(len(f))
+    for k in range(1, harm * 2, 2):
+        y += np.sin(k * ph) / k * (f * k < sr * 0.45)
+    return y
+
+
+def kyuin(sr, f0=760.0, dur=0.34):
+    """「キュイン!」:一気に高くかけ上がって、ビブラートしながら伸びる、明るい電子音。"""
+    t = _t(dur, sr)
+    rise = 1 - np.exp(-t / 0.035)
+    f = f0 * 2 ** (1.75 * rise) * (1 + 0.025 * np.sin(2 * np.pi * 24 * t) * rise)
+    y = 0.6 * _osc(f, sr) + 0.35 * np.sin(2 * np.pi * np.cumsum(2 * f) / sr) + 0.25 * _osc(f * 1.5, sr, 4)
+    env = np.minimum(1, t / 0.004) * np.clip((dur - t) / 0.12, 0, 1) ** 1.5
+    return y * env
+
+
+def giuin(sr, dur=0.6):
+    """「ギュイーン」:どんどん高く・速くうなりながら上がっていく音。"""
+    t = _t(dur, sr)
+    u = t / dur
+    f = 180 * 2 ** (3.6 * u ** 1.6)
+    am = 0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(8 + 40 * u) / sr)
+    y = (0.6 * _osc(f, sr, 6) + 0.4 * _osc(f * 1.007, sr, 6)) * am
+    return y * np.minimum(1, t / 0.05) * (0.4 + 0.6 * u)
+
+
 def _bell(f, sr, dur=1.6):
     t = _t(dur, sr)
     y = sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, a, d in
@@ -351,63 +486,54 @@ def _bell(f, sr, dur=1.6):
     return y * np.minimum(1, t / 0.002)
 
 
-def _brass(m, dur, sr, amp=1.0):
-    """明るいファンファーレの音(のこぎり波を重ねて、はじめに少しうねる)。"""
+def _saw(m, dur, sr, det=(-0.008, -0.003, 0.0, 0.004, 0.009)):
+    """ぶあついファンファーレの音(のこぎり波を重ねる)。"""
     t = _t(dur, sr)
     f = _hz(m) * (1 + 0.004 * np.sin(2 * np.pi * 6 * t))
     y = np.zeros(len(t))
-    for det in (-0.006, 0.0, 0.006):
-        ph = (np.cumsum(f * (1 + det)) / sr) % 1.0
+    for d in det:
+        ph = (np.cumsum(f * (1 + d)) / sr) % 1.0
         y += 2 * ph - 1
-    env = np.minimum(1, t / 0.02) * np.exp(-t * 1.2) * np.minimum(1, (dur - t) / 0.05)
-    k = 30
-    y = np.convolve(y, np.ones(k) / k, mode="same")   # 少しまろやかに
-    return amp * y / 3 * env
+    k = 12
+    y = np.convolve(y, np.ones(k) / k, mode="same")
+    env = np.minimum(1, t / 0.01) * (0.75 + 0.25 * np.exp(-t * 4)) * np.clip((dur - t) / 0.04, 0, 1)
+    return y / len(det) * env
 
 
 def _kick(sr):
     t = _t(0.35, sr)
-    return np.sin(2 * np.pi * np.cumsum(55 + 110 * np.exp(-t * 30)) / sr) * np.exp(-t * 9)
+    y = np.sin(2 * np.pi * np.cumsum(50 + 140 * np.exp(-t * 32)) / sr) * np.exp(-t * 8)
+    return np.tanh(1.8 * y)
 
 
-def _snare(sr, rng):
-    t = _t(0.25, sr)
-    return 0.6 * rng.normal(0, 1, len(t)) * np.exp(-t * 18) + 0.4 * np.sin(2 * np.pi * 190 * t) * np.exp(-t * 20)
+def _clap(sr, rng):
+    t = _t(0.22, sr)
+    n = rng.normal(0, 1, len(t))
+    n = n - np.convolve(n, np.ones(3) / 3, mode="same")
+    env = sum(np.exp(-np.clip(t - d, 0, None) * 60) * (t >= d) for d in (0, 0.01, 0.02)) / 3 + 0.5 * np.exp(-t * 14)
+    return 0.7 * n * env
 
 
 def _hat(sr, rng):
-    t = _t(0.06, sr)
+    t = _t(0.05, sr)
     n = rng.normal(0, 1, len(t))
     n = n - np.convolve(n, np.ones(6) / 6, mode="same")
-    return 0.5 * n * np.exp(-t * 60)
+    return 0.5 * n * np.exp(-t * 70)
 
 
-def _whoosh(sr, dur, rng, up=True):
-    t = _t(dur, sr)
-    n = rng.normal(0, 1, len(t))
-    out = np.zeros(len(t))
-    w = 2
-    for i in range(0, len(t), 512):   # だんだん高く(低く)なる風の音
-        u = i / len(t)
-        w = int(40 - 36 * u) if up else int(4 + 36 * u)
-        seg = n[i:i + 512]
-        out[i:i + 512] = seg - np.convolve(seg, np.ones(max(2, w)) / max(2, w), mode="same")
-    return out * np.sin(np.pi * t / dur) ** 2
-
-
-def _crash(sr, rng):
-    """シャッターが開く「ガシャーン!」(金属の響き+低いドーン)。"""
-    t = _t(1.6, sr)
+def _boom(sr, rng):
+    """はじける「ドカーン!」(低いドーン+金属の響き+ザーッ)。"""
+    t = _t(1.8, sr)
     n = rng.normal(0, 1, len(t))
     n = n - np.convolve(n, np.ones(3) / 3, mode="same")
     metal = sum(a * np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, a, d in
-                ((523, 0.5, 4), (1187, 0.4, 5), (1890, 0.3, 6), (2770, 0.25, 7), (3900, 0.2, 8)))
-    boom = np.sin(2 * np.pi * np.cumsum(40 + 80 * np.exp(-t * 8)) / sr) * np.exp(-t * 2.5)
-    return 0.5 * n * np.exp(-t * 6) + 0.6 * metal + 1.0 * boom
+                ((523, 0.4, 3), (1187, 0.35, 4), (1890, 0.3, 5), (2770, 0.25, 6), (3900, 0.2, 7)))
+    boom = np.sin(2 * np.pi * np.cumsum(35 + 120 * np.exp(-t * 7)) / sr) * np.exp(-t * 2.2)
+    return 0.5 * n * np.exp(-t * 4) + 0.5 * metal + 1.2 * np.tanh(1.5 * boom)
 
 
 def music(sr, pre=PRE, dur=DURATION, seed=0):
-    """暗転(無音)→ ピキーン → シュバッ(カットイン)→ ガシャーン(開放)→ 4つ打ち+ファンファーレ+サイレン。"""
+    """じらしのキュイン×3 → ギュイーン → ドカーン+キュインキュインキュイン → 4つ打ち+ファンファーレ(+キュイン)。"""
     rng = np.random.default_rng(seed + 71)
     n = int((pre + dur) * sr)
     out = np.zeros(n)
@@ -417,45 +543,50 @@ def music(sr, pre=PRE, dur=DURATION, seed=0):
         m = min(len(sig), n - i0)
         if m > 0 and i0 >= 0:
             out[i0:i0 + m] += g * sig[:m]
-    # 暗転のあと「ピキーン!」
-    put(_bell(_hz(96), sr, 1.2) + 0.6 * _bell(_hz(103), sr, 1.2), 0.32, 0.5)
-    # 虹カットイン「シュバッ」
-    put(_whoosh(sr, 0.45, rng), 0.42, 0.5)
-    put(_kick(sr), 0.66, 0.6)
-    # シャッター開放「ガシャーン!」
-    t_open = pre + 0.1
-    put(_crash(sr, rng), t_open, 0.9)
-    # 4つ打ち(大当たりの文字が落ちてくるところから)
+    # じらし:キュイン!(1回ごとに少し高く)
+    for j, t in enumerate(KYUIN_PRE):
+        put(kyuin(sr, 700 * 2 ** (j * 2 / 12)), t, 0.5)
+        put(_kick(sr), t, 0.35)
+    put(giuin(sr, GIUIN[1] - GIUIN[0]), GIUIN[0], 0.45)
+    # はじける
+    put(_boom(sr, rng), pre, 0.9)
+    # キュインキュインキュイン(大当たり中も2小節ごと)
+    for j, t in enumerate(kyuin_times(dur)):
+        f0 = 880 * 2 ** ((j % 3) * 2 / 12)
+        put(kyuin(sr, f0), pre + t, 0.42)
+        put(kyuin(sr, f0 * 1.5, 0.3), pre + t + 0.01, 0.15)
+    # 4つ打ち(文字がたたきつけられたところから)
     sp = 60 / BPM
-    t0 = pre + 0.55
+    t0 = pre + 0.6
     k = 0
     while t0 + k * sp < pre + dur - 0.3:
         tt = t0 + k * sp
-        put(_kick(sr), tt, 0.75)
+        put(_kick(sr), tt, 0.7)
         put(_hat(sr, rng), tt + sp / 2, 0.35)
         if k % 2 == 1:
-            put(_snare(sr, rng), tt, 0.45)
+            put(_clap(sr, rng), tt, 0.4)
         k += 1
-    # ファンファーレ(ド・ミ・ソ・ドー → ラ♭・シ♭・ドーー の明るい型)
+    # ベースの8分
+    bass = [48, 48, 55, 48, 53, 53, 55, 55]
+    k = 0
+    while t0 + k * sp / 2 < pre + dur - 0.4:
+        put(_saw(bass[(k // 2) % 8] - 12 * (k % 2 == 0), sp / 2 * 0.9, sr, (-0.004, 0.0, 0.004)),
+            t0 + k * sp / 2, 0.22)
+        k += 1
+    # ファンファーレ(ぶあついのこぎり波で)
     q = sp / 2
-    mel = [(0, 72, 1), (1, 76, 1), (2, 79, 1), (3, 84, 3), (6, 80, 1), (7, 82, 1), (8, 84, 6),
-           (16, 79, 1), (17, 84, 1), (18, 88, 1), (19, 91, 3), (22, 89, 1), (23, 88, 1), (24, 91, 8)]
+    mel = [(0, 72, 1), (1, 76, 1), (2, 79, 1), (3, 84, 3), (6, 79, 1), (7, 84, 1), (8, 88, 6),
+           (16, 84, 1), (17, 88, 1), (18, 91, 1), (19, 96, 3), (22, 93, 1), (23, 91, 1), (24, 96, 8)]
     for st, m, ln in mel:
         tt = t0 + st * q
-        put(_brass(m, ln * q + 0.08, sr), tt, 0.5)
-        put(_brass(m - 12, ln * q + 0.08, sr), tt, 0.25)
-        put(_brass(m - 5, ln * q + 0.08, sr), tt, 0.18)
-    # キラキラのベル(駆け上がり)
-    for j in range(18):
-        put(_bell(_hz(84 + [0, 2, 4, 7, 9][j % 5] + 12 * (j // 5 % 2)), sr, 0.6), t0 + 3.2 + j * 0.08, 0.12)
-    # 上がっていくサイレン(大当たりの間ずっと、ゆっくり上下)
-    tt = _t(dur - 0.6, sr)
-    f = 900 + 500 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.9 * tt)) + 200 * tt / tt[-1]
-    siren = np.sin(2 * np.pi * np.cumsum(f) / sr) * 0.5 * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * tt) ** 2)
-    siren *= np.minimum(1, tt / 0.5)
-    put(siren, pre + 0.6, 0.12)
+        put(_saw(m, ln * q + 0.06, sr), tt, 0.42)
+        put(_saw(m - 12, ln * q + 0.06, sr), tt, 0.22)
+        put(_saw(m - 5, ln * q + 0.06, sr), tt, 0.14)
+    # キラキラのベル(かけ上がり)
+    for j in range(20):
+        put(_bell(_hz(84 + [0, 2, 4, 7, 9][j % 5] + 12 * (j // 5 % 2)), sr, 0.5), t0 + 3.4 + j * 0.07, 0.1)
     # 終わりは消えていく
     tail = np.arange(n) / sr
     out *= np.clip((pre + dur - tail) / 0.8, 0, 1)
-    out = np.tanh(1.4 * out / (np.abs(out).max() + 1e-9)) / np.tanh(1.4)
+    out = np.tanh(1.5 * out / (np.abs(out).max() + 1e-9)) / np.tanh(1.5)
     return out

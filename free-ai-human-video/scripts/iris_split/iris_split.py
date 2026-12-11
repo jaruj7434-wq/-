@@ -49,11 +49,11 @@ PINCH = env("PINCH", 3.0)                   # 閉じきったとき、まん中�
 GHOST_T = env("GHOST_T", 0.45)              # はじけて飛び出したボールが、ほかのものをすりぬける時間
 POP = env("POP", 300.0)                     # 増えたボールが飛び出す速さ
 VMAX = env("VMAX", 600.0)
-TARGET = int(env("TARGET", 100))
-TIME_LIMIT = env("TIME_LIMIT", 28.5)
+TARGET = int(env("TARGET", 650))
+TIME_LIMIT = env("TIME_LIMIT", 37.7)
 OUTRO = 4.2
 SCARE_DUR = 1.25
-PRE = 1.2      # rainbow_cutin.PRE
+PRE = 1.6      # rainbow_cutin.PRE
 WIN_DUR = 7.5  # rainbow_cutin.DURATION
 
 
