@@ -1,0 +1,110 @@
+"""鳥肌 v3: 体内のしくみを細かく、常に動かす版(VOICEVOX 四国めたん)。
+構成: W2(寒がる女性) → A4(腕に鳥肌) → B3 → P1(毛穴へ) → C(断面) → N1〜N6(しくみ) → N7(冒頭の女性へ戻るループ)
+ナレーションは narration/make_narration.py が作る1文ずつの wav を並べる(文の間は 0.08 秒。必要な箇所だけ間を足す)。
+"""
+import subprocess, json, os
+R = '/home/user/-/assets/output/goosebumps'
+K = f'{R}/kling'; V3 = f'{R}/v3'
+NARR = f'{R}/audio_vv/narration_metan_s122'          # .json と _parts/NN.wav
+T = '/tmp/claude-0/s/161441714827/scratchpad/edit_v3'
+OUT = f'{R}/edit/goosebumps_v3.mp4'
+FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'
+os.makedirs(T, exist_ok=True)
+def run(a): subprocess.run(['ffmpeg', '-v', 'error', '-y'] + a, check=True)
+def dur(f): return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]))
+
+meta = json.load(open(NARR + '.json'))
+lines = meta['lines']; N = len(lines)
+FIRST = 1.6                        # 冒頭は風の中で寒がる女性だけを見せる
+EXTRA = {2: 1.8, 3: 0.6, 9: 0.4}   # この文のあとに足す間(映像の見せ場。参考動画のテンポを崩さない範囲)
+LEAD = 0.08; TAIL = 0.15; LOOP = 3.0
+start = {}; t = FIRST
+for x in lines:
+    i = x['i']; start[i] = t; t += x['dur'] + EXTRA.get(i, 0)
+SPEECH_END = start[N] + lines[-1]['dur']
+END = SPEECH_END + TAIL + LOOP
+b = lambda i: start[i] - LEAD
+
+# (名前, 素材, 画面上の開始, 終了, 素材の使い始め, 素材の使い終わり)
+W_END = 3.4; P1A, P1B = 0.75, 0.9
+cuts = [
+    ('W2', f'{K}/W2.mp4', 0, W_END, 0, None),
+    ('A4', f'{K}/A4.mp4', W_END, b(3), 0, None),
+    ('B3', f'{K}/B3.mp4', b(3), b(4) - P1A, 1.0, None),
+    ('P1', f'{K}/P1.mp4', b(4) - P1A, b(4) + P1B, 0, None),
+    ('C',  f'{K}/C.mp4',  b(4) + P1B, b(6), 0, None),          # 毛の根元・立毛筋
+    ('N1', f'{V3}/N1.mp4', b(6), b(8), 0, None),               # 冷受容器 → 脳へ
+    ('N2', f'{V3}/N2.mp4', b(8), b(9), 0, 2.9),                # 交感神経(3.0秒以降の光の崩れは使わない)
+    ('N3', f'{V3}/N3.mp4', b(9), b(10), 0, None),              # ノルアドレナリン放出
+    ('N4', f'{V3}/N4.mp4', b(10), b(11), 0, 3.0),              # 平滑筋が縮む(後半の輪郭の崩れは使わない)
+    ('N5', f'{V3}/N5.mp4', b(11), b(13), 0, None),             # 毛が起き、毛穴が盛り上がる
+    # N6(断面 → 腕)は、1つの毛穴から何本も毛が生えるなど解剖学的に不自然だったため不採用(2026-12-11)。
+    # 代わりに A4 の「腕に鳥肌が立っていく」部分(1.0〜3.0秒)を使う。終わりのフレーム = N7 の最初のフレーム
+    ('A4b', f'{K}/A4.mp4', b(13), b(14), 1.0, 3.0),            # 何千もの毛穴で一斉に
+    ('N7', f'{V3}/N7.mp4', b(14), END, 0, None),               # 鳥肌の正体 → 冒頭の女性へ戻る(最後のフレーム = W2 の最初)
+]
+XF = {'N2': 0.2, 'N5': 0.4}   # このカットの終わりで次へクロスフェード(秒)。ほかは前後のフレームが一致するので直結
+
+def make(name, src, length, ss, to):
+    d = (min(dur(src), to) if to else dur(src)) - ss
+    speed = max(d / length, 0.7); play = d / speed; hold = max(length - play, 0)
+    vf = f'setpts=PTS/{speed:.5f},fps=30,scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920'
+    if hold > 0.01: vf += f',tpad=stop_mode=clone:stop_duration={hold:.3f}'
+    run(['-ss', str(ss), '-t', f'{d:.3f}', '-i', src, '-vf', vf + ',format=yuv420p', '-t', f'{length:.3f}', '-an',
+         '-c:v', 'libx264', '-crf', '14', f'{T}/{name}.mp4'])
+    return speed, hold
+
+log = []; seq = []
+for k, (name, src, s, e, ss, to) in enumerate(cuts):
+    L = e - s
+    if name in XF: L += XF[name] / 2
+    prev = cuts[k - 1][0] if k else None
+    if prev in XF: L += XF[prev] / 2
+    sp, h = make(name, src, L, ss, to); log.append((name, s, e, sp, h)); seq.append(name)
+
+# クロスフェードが必要な所だけ先に合成
+for name, xd in XF.items():
+    k = [q.split('_')[-1] if '_' in q else q for q in seq].index(name) if name not in seq else seq.index(name)
+    name = seq[k]; nxt = seq[k + 1]
+    la = dur(f'{T}/{name}.mp4')
+    run(['-i', f'{T}/{name}.mp4', '-i', f'{T}/{nxt}.mp4', '-filter_complex',
+         f'[0][1]xfade=transition=fade:duration={xd}:offset={la - xd:.3f},format=yuv420p[v]', '-map', '[v]',
+         '-c:v', 'libx264', '-crf', '14', f'{T}/{name}_{nxt}.mp4'])
+    seq[k:k + 2] = [f'{name}_{nxt}']
+with open(f'{T}/list.txt', 'w') as f:
+    for n in seq: f.write(f"file '{T}/{n}.mp4'\n")
+run(['-f', 'concat', '-safe', '0', '-i', f'{T}/list.txt', '-c', 'copy', f'{T}/video.mp4'])
+
+# 字幕: 1文ずつ。読点で2行に分け、キーワードの文は黄色
+Y = '0xFFE14D'; KEY = {5, 8, 9, 14}
+n = [0]
+def tf(text):
+    n[0] += 1; p = f'{T}/t{n[0]}.txt'; open(p, 'w', encoding='utf-8').write(text); return p
+vf = []
+for k, x in enumerate(lines):
+    i = x['i']; a = start[i]
+    e = (start[i + 1] - 0.034) if i < N else SPEECH_END + TAIL
+    parts = [p + ('、' if j < len(x['text'].split('、')) - 1 else '') for j, p in enumerate(x['text'].split('、'))]
+    parts = [p.rstrip('、') for p in parts]   # 句読点は字幕に出さない
+    parts = [p.rstrip('。') for p in parts]
+    fs = min(96, int(880 / max(len(p) for p in parts)))
+    col = Y if i in KEY else 'white'
+    y0 = 1430 - (len(parts) - 1) * (fs + 18) / 2
+    for j, p in enumerate(parts):
+        vf.append(f"drawtext=fontfile={FONT}:textfile={tf(p)}:fontsize={fs}:fontcolor={col}:borderw=12:bordercolor=0x000000:"
+                  f"x=(w-tw)/2:y={y0 + j * (fs + 18):.0f}-th/2:enable='between(t,{a:.3f},{e:.3f})'")
+
+# 音声: 文ごとの wav を start[i] に置き、全体を loudnorm(I=-14, TP=-1, LRA=7)
+ins = []; fc = ''
+for x in lines:
+    i = x['i']; ins += ['-i', f'{NARR}_parts/{i:02d}.wav']
+    fc += f"[{i}:a]adelay={int(start[i] * 1000)}:all=1[a{i}];"
+fc += ''.join(f'[a{x["i"]}]' for x in lines) + f"amix=inputs={N}:normalize=0,apad,atrim=0:{END:.3f},loudnorm=I=-14:TP=-1:LRA=7,aresample=48000[a];"
+fc += f"[0:v]{','.join(vf)}[v]"
+run(['-i', f'{T}/video.mp4'] + ins + ['-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-t', f'{END:.3f}',
+     '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+     '-movflags', '+faststart', '-r', '30', OUT])
+json.dump({'start': start, 'END': END}, open(f'{T}/timing.json', 'w'))
+print('文の開始', {k: round(v, 2) for k, v in start.items()}, '全体', round(END, 2))
+for r in log: print('%-3s %5.2f-%5.2f 速度 %.2f 静止 %.2f' % r)
+print('出力', OUT, round(dur(OUT), 2))
