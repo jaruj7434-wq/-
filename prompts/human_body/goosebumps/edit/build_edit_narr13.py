@@ -31,9 +31,14 @@ END=start[8]+speech_end[8]+TAIL
 # カットの切り替え位置(行の頭の少し前)
 b=lambda i: start[i]-LEAD
 O_END=2.2   # 冒頭 O3(引き→腕へ寄る)。ナレーションは 1.6 秒から
-cuts=[('O','O3',0,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)),('C','C',b(3),b(4)),('D','D',b(4),b(5)),
-      ('E','E',b(5),b(6)),('F','F',b(6),b(7)),('G','G',b(7),b(8)),('H','H3',b(8),END)]
-groups=[['O','A','B'],['C','D','E','F'],['G'],['H']]   # グループ内は直結、グループ間は FD のクロスフェード
+# つなぎカット P1(毛穴トンネル→断面)・P2(断面全体→1本の毛)・P3(断面→腕→女性の引き=新エンディング)。
+# P の始点/終点フレームは前後カットの最終/最初のフレームと同じなので、全部直結(クロスフェードなし)で1本につながる。
+P1A,P1B=0.8,0.9    # P1 は b(3) の前後
+P2A,P2B=1.3,1.1    # P2 は b(7) の前後
+cuts=[('O','O3',0,O_END),('A','A3',O_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
+      ('C','C',b(3)+P1B,b(4)),('D','D',b(4),b(5)),('E','E',b(5),b(6)),('F','F',b(6),b(7)-P2A),
+      ('P2','P2',b(7)-P2A,b(7)+P2B),('G','G',b(7)+P2B,b(8)),('H','P3',b(8),END)]
+groups=[[c[0] for c in cuts]]   # 1グループ=全部直結
 first_of_group={g[0] for g in groups}
 
 def make(name,src,length):
@@ -64,7 +69,7 @@ for gi,g in enumerate(groups):
     with open(f'{T}/g{gi}.txt','w') as f:
         for n in g: f.write(f"file '{T}/{n}.mp4'\n")
     run(['-f','concat','-safe','0','-i',f'{T}/g{gi}.txt','-c','copy',f'{T}/g{gi}.mp4']); files.append(f'{T}/g{gi}.mp4')
-bounds=[b(3),b(7),b(8)]
+bounds=[]
 gs,ge=b(7),b(8)
 note='null'  # 注記「※マウスの研究」は build_telop.py で見出しの下に入れる
 # 切り替えは「カメラがそのまま奥へ突っ込む」ように見せるズームイン型(ただのフェードだと別映像に見えるため)

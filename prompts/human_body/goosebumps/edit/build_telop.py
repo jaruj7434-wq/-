@@ -41,7 +41,7 @@ f=[]
 # ナレーション字幕
 abs_=[(start[l]+s,txt,yl) for l,s,txt,yl in subs]
 for k,(a,txt,yl) in enumerate(abs_):
-    b=abs_[k+1][0] if k+1<len(abs_) else END
+    b=abs_[k+1][0]-0.034 if k+1<len(abs_) else END   # between() は両端を含むので1フレーム手前で切る(重なり防止)
     fs=min(88,int(1000/len(txt)))
     f.append(f"drawtext=fontfile={FONT}:textfile={tf(txt)}:fontsize={fs}:fontcolor={Y if yl else 'white'}:borderw=11:bordercolor=0x000000:x=(w-tw)/2:y=1480-th/2:{en(a,b)}")
 # 見出し
