@@ -98,14 +98,51 @@ for k, x in enumerate(lines):
         vf.append(f"drawtext=fontfile={FONT}:textfile={tf(p)}:fontsize={fs}:fontcolor={col}:borderw=12:bordercolor=0x000000:"
                   f"x=(w-tw)/2:y={y0 + j * (fs + 18):.0f}-th/2:enable='between(t,{a:.3f},{e:.3f})'")
 
+# 構造名ラベル(点+棒線+小さな名前)。カメラが寄っていくので、実測した位置を時間で補間して追いかける。
+# drawbox は時間で位置を変えられないため、ラベル一式を PNG にして overlay(eval=frame)で動かす
+# (カット名, [(カット内の秒, 構造の点 x, y)], 名前)。位置は C の各コマで目視・実測(2026-12-11)
+LABELS = [('C', [(0.05, 716, 924), (0.80, 716, 940), (1.50, 748, 940), (2.20, 748, 972), (2.95, 740, 988)], '立毛筋')]
+from PIL import Image, ImageDraw, ImageFont
+LINE = 130; DOT = 16
+def label_png(txt, path):
+    f = ImageFont.truetype(FONT, 44)
+    x0, y0, x1, y1 = f.getbbox(txt); tw, th = x1 - x0, y1 - y0; pad = 12
+    W = DOT // 2 + LINE + tw + pad * 2; H = max(th + pad * 2, DOT)
+    im = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cy = H // 2
+    d.ellipse([0, cy - DOT // 2, DOT, cy + DOT // 2], fill=(255, 255, 255, 255))
+    d.rectangle([DOT // 2, cy - 2, DOT // 2 + LINE, cy + 2], fill=(255, 255, 255, 242))
+    bx = DOT // 2 + LINE
+    d.rounded_rectangle([bx, 0, W - 1, H - 1], radius=8, fill=(255, 255, 255, 242))
+    d.text((bx + pad - x0, pad - y0), txt, font=f, fill=(0x1F, 0x3B, 0x5C, 255))
+    im.save(path); return DOT // 2, cy      # PNG 内での「点」の位置
+cut_at = {c[0]: (c[2], c[3]) for c in cuts}
+def lerp_expr(keys, k):
+    e = f'{keys[-1][k]}'
+    for (t0, *a), (t1, *b2) in reversed(list(zip(keys, keys[1:]))):
+        v0, v1 = a[k - 1], b2[k - 1]
+        e = f'if(lt(t,{t1:.3f}),{v0}+({v1}-{v0})*(t-{t0:.3f})/{t1 - t0:.3f},{e})'
+    return f'if(lt(t,{keys[0][0]:.3f}),{keys[0][k]},{e})'
+overlays = []
+for li, (cname, pts, txt) in enumerate(LABELS):
+    c0, c1 = cut_at[cname]
+    png = f'{T}/label{li}.png'; ax, ay = label_png(txt, png)
+    keys = [(c0 + tt, x, y) for tt, x, y in pts]
+    overlays.append((png, f"({lerp_expr(keys, 1)})-{ax}", f"({lerp_expr(keys, 2)})-{ay}", c0 + 0.15, c1 - 0.05))
+
 # 音声: 文ごとの wav を start[i] に置き、全体を loudnorm(I=-14, TP=-1, LRA=7)
 ins = []; fc = ''
 for x in lines:
     i = x['i']; ins += ['-i', f'{NARR}_parts/{i:02d}.wav']
     fc += f"[{i}:a]adelay={int(start[i] * 1000)}:all=1[a{i}];"
 fc += ''.join(f'[a{x["i"]}]' for x in lines) + f"amix=inputs={N}:normalize=0,apad,atrim=0:{END:.3f},loudnorm=I=-14:TP=-1:LRA=7,aresample=48000[a];"
-fc += f"[0:v]{','.join(vf)}[v]"
-run(['-i', f'{T}/video.mp4'] + ins + ['-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-t', f'{END:.3f}',
+fc += f"[0:v]{','.join(vf)}[v0]"
+oins = []; prev = 'v0'
+for k, (png, ox, oy, a, e) in enumerate(overlays):
+    oins += ['-loop', '1', '-i', png]; idx = 1 + N + k
+    fc += f";[{prev}][{idx}:v]overlay=x='{ox}':y='{oy}':eval=frame:shortest=1:enable='between(t,{a:.3f},{e:.3f})'[v{k + 1}]"
+    prev = f'v{k + 1}'
+fc += f";[{prev}]null[v]"
+run(['-i', f'{T}/video.mp4'] + ins + oins + ['-filter_complex', fc, '-map', '[v]', '-map', '[a]', '-t', f'{END:.3f}',
      '-c:v', 'libx264', '-crf', '17', '-preset', 'medium', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
      '-movflags', '+faststart', '-r', '30', OUT])
 json.dump({'start': start, 'END': END}, open(f'{T}/timing.json', 'w'))
