@@ -51,7 +51,7 @@ def title(im, xy, text, size, top, bot, stroke=14, rot=-4):
     t2 = L(); t2.paste(T, xy, T); return Image.alpha_composite(im, t2)
 if TITLE:
     TL = Image.open(TITLE).convert('RGBA'); TL = TL.crop(TL.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
-    TW = 1040; TL = TL.resize((TW, round(TL.height * TW / TL.width)), Image.LANCZOS)
+    TW = int(sys.argv[8]) if len(sys.argv) > 8 else 1000; TL = TL.resize((TW, round(TL.height * TW / TL.width)), Image.LANCZOS)
     sd = L(); sd.paste((0, 0, 0, 255), (52, 46), TL.getchannel('A')); im = Image.alpha_composite(im, sd.filter(ImageFilter.GaussianBlur(16)))
     t2 = L(); t2.paste(TL, (40, 30), TL); im = Image.alpha_composite(im, t2)
 else:

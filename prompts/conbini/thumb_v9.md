@@ -12,10 +12,16 @@
 
 ## 2〜3. 走る人影と文字（費用なし）
 ```
-python3 scripts/thumbs/conbini_v9_layout.py bg_1.png ../thumbs_giant_v16/runner_3.png tmp1.jpg 1040 740
+python3 scripts/thumbs/conbini_v9_layout.py bg_1.png ../thumbs_giant_v16/runner_3.png tmp1.jpg 820 680 flip title_1.png 900
 python3 scripts/thumbs/corner_caption.py tmp1.jpg tmp2.jpg scripts/giant3d/assets/fonts/DelaGothicOne-Regular.ttf "自宅でできる8分間エクササイズ！" 58 "8分間"
-python3 scripts/thumbs/hazard_border.py tmp2.jpg thumb_e.jpg
+python3 scripts/thumbs/hazard_border.py tmp2.jpg thumb_h.jpg
 ```
-- 走る人影は巨大生物版と同じ runner_3（黒シルエット＋オレンジのふち）。店の明るいガラスの前に置き、店員の爪のすぐ前にくる位置。
-- タイトル「バケモノ店員から／逃げろ！」（Dela Gothic One、黄→赤のグラデーション＋白・黒ふち）、左下に運動の表示、黄黒の縁取り。
+- 走る人影は巨大生物版と同じ runner_3（黒シルエット＋オレンジのふち）を左右反転し、左寄り（中心 x=820）に置く。
+- 集中線：店員の顔と走る人のあいだ（1080, 430）から放射状。中心付近は空ける。
+- 左下に運動の表示、黄黒の縁取り。
 - 完成：assets/output/conbini_escape_v9_thumb.jpg
+
+## 立体タイトルロゴ（Higgsfield, gpt_image_2_6, 2K, high, 透過, 2クレジット）
+- job `ba049c93-0ec5-4a19-aff3-f221f5021103` → assets/output/thumbs_conbini_v9/title_1.png
+- 要点：2行「バケモノ店員から」（小）／「逃げろ！」（大）。極太ゴシックの立体文字、血のような赤い金属、
+  下の行は黄→赤のグラデーション、ひび割れと3本の爪あと、白と黒の外ふち、蛍光灯の青白い反射、少し垂れる滴、右上がり。
