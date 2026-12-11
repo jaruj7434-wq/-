@@ -360,17 +360,12 @@ def squish(rng):
     return y * np.minimum(1, t / 0.0015)
 
 
-def shutter(rng, closing=True):
-    """絞りが閉じる「カシャ」(カメラのシャッターのような、軽い金属の2回のクリック)。"""
-    t = _t(0.12)
-    y = np.zeros(len(t))
-    for dt_, g in ((0.0, 1.0), (0.035 if closing else 0.05, 0.6)):
-        i = int(dt_ * SR)
-        tt = t[: len(t) - i]
-        n = rng.normal(0, 1, len(tt))
-        n = n - np.convolve(n, np.ones(4) / 4, mode="same")
-        y[i:] += g * (0.7 * n * np.exp(-tt * 300) + 0.4 * np.sin(2 * np.pi * 1800 * tt) * np.exp(-tt * 120))
-    return y
+def tick(rng):
+    """羽根の先がまん中でくっついた瞬間の、小さな「カチッ」1回だけ。"""
+    t = _t(0.06)
+    n = rng.normal(0, 1, len(t))
+    n = n - np.convolve(n, np.ones(4) / 4, mode="same")
+    return 0.6 * n * np.exp(-t * 400) + 0.35 * np.sin(2 * np.pi * 2200 * t) * np.exp(-t * 160)
 
 
 def synth(res, duration, path):
@@ -385,16 +380,14 @@ def synth(res, duration, path):
         j = min(n_out, i + len(sig))
         if 0 <= i < n_out:
             b_[i:j] += g * sig[: j - i]
-    # 羽根:閉じる「カシャ」と、開く「シャッ」(小さく)
+    # 羽根:先がまん中でくっついた瞬間だけ、小さく「カチッ」と1回(開くときは鳴らさない)
     t = 0.0
     dt = 1 / FPS
     kp = 0.0
     while t < end_t:
         k = S.kclose(t)[0]
         if kp < 0.999 <= k:
-            add(shutter(rng, True), t, 0.22)
-        if kp >= 0.999 > k:
-            add(shutter(rng, False), t, 0.12)
+            add(tick(rng), t, 0.1)
         kp = k
         t += dt
     # 増える:中心ではじけた瞬間に、増えたボール1個につき「ぶちゅっ」を1回、全部いっせいに鳴らす
