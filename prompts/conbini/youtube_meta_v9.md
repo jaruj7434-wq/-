@@ -50,6 +50,6 @@
 #エクササイズ #自宅トレーニング #有酸素運動 #宅トレ #運動不足解消 #ホラー #体感ゲーム #コンビニ
 
 ## サムネイル
-- 動画 26.55 秒（店員の顔が画面に迫るコマ）を、画面表示なしで描き直して使用
-- 文字：「振り向いたら、バケモノ」「全力で逃げろ！」＋「自宅で 8分運動」
-- 合成スクリプト：scripts/conbini3d/make_thumb.py
+- Higgsfield の背景＋走る人影＋文字（詳細は prompts/conbini/thumb_v9.md）
+- 文字：「バケモノ店員から 逃げろ！」「自宅でできる8分間エクササイズ！」
+- 合成スクリプト：scripts/thumbs/conbini_v9_layout.py → corner_caption.py → hazard_border.py
