@@ -38,23 +38,28 @@ SRC_SS={'B':1.0}
 # P の始点/終点フレームは前後カットの最終/最初のフレームと同じなので、全部直結(クロスフェードなし)で1本につながる。
 P1A,P1B=0.8,0.9    # P1 は b(3) の前後
 P2A,P2B=1.3,1.1    # P2 は b(7) の前後
+# 2026-12-11 v7: 6〜8行目を差し替え(ネズミの研究 → 鳥肌の深掘り)。G / P3 は幹細胞の光を消した *_noglow 版を使う
+F_LEN=4.6; P2_LEN=2.4; P3_LEN=5.4
 cuts=[('W','W2',0,W_END),('A','A4',W_END,b(2)),('B','B3',b(2),b(3)-P1A),('P1','P1',b(3)-P1A,b(3)+P1B),
-      ('C','C',b(3)+P1B,b(4)),('D','D',b(4),b(5)),('E','E',b(5),b(6)),('F','F',b(6),b(7)-P2A),
-      ('P2','P2',b(7)-P2A,b(7)+P2B),('G','G',b(7)+P2B,b(8)),('H','P3',b(8),END)]
+      ('C','C',b(3)+P1B,b(4)),('D','D',b(4),b(5)),('E','E',b(5),b(6)),
+      ('F','F',b(6),b(6)+F_LEN),('P2','P2',b(6)+F_LEN,b(6)+F_LEN+P2_LEN),('G','G_noglow',b(6)+F_LEN+P2_LEN,b(7)),   # 6行目: 動物は毛を立てる
+      ('P3','P3_noglow',b(7),b(7)+P3_LEN),('M','M',b(7)+P3_LEN,b(8)),                                              # 7行目: 感動でも鳥肌
+      ('N','N',b(8),END)]                                                                                            # 8行目: 手のひらには立たない
+SRC_TO={'G':3.0,'M':1.2}   # 使う範囲の終わり(秒)。M は後半が胸元に寄るため 1.2 秒まで
 groups=[[c[0] for c in cuts]]   # 1グループ=全部直結
 first_of_group={g[0] for g in groups}
 
 def make(name,src,length):
     ss=SRC_SS.get(name,0)
-    d=dur(src)-ss; speed=max(d/length,0.7)       # 0.7倍速より遅くしない
+    d=min(dur(src),SRC_TO.get(name,1e9))-ss; speed=max(d/length,0.7)       # 0.7倍速より遅くしない
     play=d/speed; hold=max(length-play,0)
     vf=f'setpts=PTS/{speed:.5f},fps=30,pad=1080:1920:0:4:white'
     if hold<=1.0:
         if hold>0.01: vf+=f',tpad=stop_mode=clone:stop_duration={hold:.3f}'
-        run(['-ss',str(ss),'-i',src,'-vf',vf+',format=yuv420p','-t',f'{length:.3f}','-an','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
+        run(['-ss',str(ss),'-t',f'{d:.3f}','-i',src,'-vf',vf+',format=yuv420p','-t',f'{length:.3f}','-an','-c:v','libx264','-crf','14',f'{T}/{name}.mp4'])
         return speed,hold
     # 静止が長い場合: 最後のフレームにゆっくり寄る(止まって見えないように)
-    run(['-ss',str(ss),'-i',src,'-vf',vf+',format=yuv420p','-an','-c:v','libx264','-crf','14',f'{T}/{name}_p.mp4'])
+    run(['-ss',str(ss),'-t',f'{d:.3f}','-i',src,'-vf',vf+',format=yuv420p','-an','-c:v','libx264','-crf','14',f'{T}/{name}_p.mp4'])
     run(['-sseof','-0.05','-i',f'{T}/{name}_p.mp4','-frames:v','1','-update','1',f'{T}/{name}_last.png'])
     n=int(round(hold*30))
     run(['-loop','1','-i',f'{T}/{name}_last.png','-vf',

@@ -228,3 +228,21 @@
 - 動画 A4 `37c40f2b-a843-4bcb-98af-e833a683504b`(5秒): K1x → 鳥肌が立ちながら寄る → B3 の 1.0 秒目(肌が画面いっぱい)。○
 - 編集: W2(0–3.6)→ A4(3.6–6.87)→ B3(1.0秒目から)… 全部直結。W / O3 / A3 は不使用。40.8 秒。
 - 出力: `edit/goosebumps_v6.mp4` https://d2ol7oe51mr4n9.cloudfront.net/user_3IAIfINAmehvTGXEdm9EGpVegmO/b9460e69-db47-423e-9a80-2fb6a6d8e6ec.mp4
+
+## 修正7: ネズミの研究をやめ、鳥肌そのものを深掘り(2026-12-11)
+- ユーザー指摘: ネズミの研究の話はためにならない → 6〜8行目を差し替え。
+- 新ナレーション(text2speech_v2 / minimax / Arthur `30fc8796-ceb6-4a66-b3a7-4a145ef7f346`):
+  - L6 `605ae1c2-546e-43f5-b621-0a9b91526702`: 毛の多い動物は、毛を立てて空気の層をつくり、体温を守る。ネコが怒ると毛が逆立つのも同じしくみ。体を大きく見せているんです。
+  - L7 `2b6b87d4-564c-4a2f-8e8e-6c6edbdabbce`: 実は鳥肌は、寒さだけじゃない。感動する音楽や、ゾクッとした瞬間にも、同じ交感神経のスイッチが入って立つんです。
+  - L8 `f682015b-206a-4fe0-b72f-4163e24ed426`: 鳥肌は、毛穴ごとの小さな筋肉が起こすもの。だから毛の生えていない手のひらや足の裏には、鳥肌は立たないんです。
+  - 旧 L6〜L8 は `assets/output/goosebumps/audio/old/` に退避。
+- 出典:
+  - 感動・音楽での鳥肌と交感神経: McPhetres & Zickfeld のシステマティックレビュー https://durham-repository.worktribe.com/OutputFile/1193253 / Max Planck https://www.aesthetics.mpg.de/en/the-institute/people/e-wassiliwizky/emotional-goosebumps.html / BrainFacts https://www.brainfacts.org/brain-anatomy-and-function/body-systems/2020/why-music-can-give-you-goosebumps-061220 (「怖いとき」は根拠が弱いため「ゾクッとした瞬間」と表現)
+  - 手のひら・足の裏に鳥肌が立たない(毛包・立毛筋がない): NIH https://www.nih.gov/news-events/nih-research-matters/what-goosebumps-are / https://www.Wikipedia.org/wiki/Pilomotor
+  - ネコの立毛(体を大きく見せる威嚇): ASPCA https://www.aspcapro.org/sites/default/files/aspca_felineality_cat_body_postures_0.pdf / iCatCare https://icatcare.org/?p=1092
+- 映像:
+  - 幹細胞の光(シアン)を `edit/remove_glow.py` で消去(光る前の G 0.85秒目を位置合わせして合成)→ `G_noglow.mp4` / `P3_noglow.mp4`。「毛包幹細胞」ラベル・「※マウスの研究」注記も削除。
+  - M `c0d1a51d-1b11-4e21-8146-47b0599c0e39`(5秒、K0d から): 目を閉じて胸に手を当て感動 → 前半 1.2秒のみ使用(後半は胸元に寄り、鳥肌も弱いため不採用)。
+  - N `bf039f3c-c5c8-4634-9ef7-18e67e1f5967`(5秒、M の 1.2秒目から): 手を胸から下ろして手のひらを上に。手のひらはしわのみで鳥肌なし(解剖学的に正しい)、親指+4本指 ○。前腕の鳥肌はうっすら。
+- 構成: 6行目 F→P2→G_noglow / 7行目 P3_noglow→M / 8行目 N。見出しも差し替え、7行目に音符(♪ ♫)。全体 48.6 秒。
+- 出力: `edit/goosebumps_v7.mp4` https://d2ol7oe51mr4n9.cloudfront.net/user_3IAIfINAmehvTGXEdm9EGpVegmO/9417ad8b-dff0-44a7-9fd2-f99250ab5d93.mp4
