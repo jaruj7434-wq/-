@@ -1,4 +1,4 @@
-# 左下の「エクササイズ動画」帯：上に種目、下に大きく「自宅でできるエクササイズ！」
+# 左下の「エクササイズ動画」表示（背景の板なし）：上に種目、下に大きく「自宅でできるエクササイズ！」
 # usage: exercise_banner.py in.jpg out.jpg "種目の行" "大きい行" [highlight]
 import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -9,9 +9,6 @@ FB, FS = ImageFont.truetype(FONT, 84), ImageFont.truetype(FONT, 44)
 d0 = ImageDraw.Draw(im)
 bw = d0.textlength(big, font=FB); sw = d0.textlength(small, font=FS)
 X, Y = 70, H - 70 - 84 - 30
-# 帯（黒→透明のグラデーションの板）
-plate = Image.new('L', (W, H), 0); ImageDraw.Draw(plate).rounded_rectangle((X - 30, Y - 80, X + max(bw, sw) + 40, Y + 112), 26, fill=215)
-im = Image.composite(Image.new('RGBA', (W, H), (0, 0, 0, 255)), im, plate.filter(ImageFilter.GaussianBlur(10)))
 d = ImageDraw.Draw(im)
 # 種目の行（赤い帯に白文字）
 d.rounded_rectangle((X - 6, Y - 66, X + sw + 26, Y - 6), 12, fill=(220, 30, 20, 255))

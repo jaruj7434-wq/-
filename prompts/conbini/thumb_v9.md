@@ -16,11 +16,11 @@ python3 scripts/thumbs/conbini_v9_layout.py bg_1.png ../thumbs_giant_v16/runner_
 python3 scripts/thumbs/exercise_banner.py tmp1.jpg tmp2.jpg "ダッシュ・ジャンプ・スクワット・パンチ" "自宅でできるエクササイズ！" "エクササイズ"
 python3 scripts/thumbs/timer_badge.py timer_8.png 8 520
 python3 scripts/thumbs/place_badge.py tmp2.jpg timer_8.png tmp3.jpg 1420 430 430 -8
-python3 scripts/thumbs/hazard_border.py tmp3.jpg thumb_j.jpg
+python3 scripts/thumbs/hazard_border.py tmp3.jpg thumb_k.jpg
 ```
 - 走る人影は巨大生物版と同じ runner_3（黒シルエット＋オレンジのふち）を左右反転し、左寄り（中心 x=820）に置く。
 - 集中線：店員の顔と走る人のあいだ（1080, 430）から放射状。中心付近は空ける。
-- エクササイズだと分かるように：左下に大きな帯「自宅でできるエクササイズ！」＋種目（ダッシュ・ジャンプ・スクワット・パンチ）。
+- エクササイズだと分かるように：左下に大きな文字「自宅でできるエクササイズ！」（後ろの黒い板なし）＋種目（ダッシュ・ジャンプ・スクワット・パンチ）。
 - 右側にストップウォッチのイラスト「8分間」（手元で描画、費用なし）。黄黒の縁取り。
 - 完成：assets/output/conbini_escape_v9_thumb.jpg
 
