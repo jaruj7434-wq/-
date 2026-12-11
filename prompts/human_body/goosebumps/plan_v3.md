@@ -60,3 +60,23 @@ gpt_image_2_6・2k・9:16。画風をそろえるため、全カットで C の�
 | N5 断面(弛緩) | 971431e7-86a7-467c-ac7f-d3ab30b4f663 | ◎ C と同じ配置で、斜めに寄ったアングル。皮脂腺と立毛筋は鈍角側。毛は寝ていて表面は平ら |
 
 ファイル: assets/output/goosebumps/v3/N1〜N5.png(git 管理外)
+
+## 生成ログ:動画 N1〜N5(kling4_0・mode image-to-video・1080p・9:16・5秒、93.75クレジット)
+- N1 fa1b92ea-73da-463a-9e3f-6da1998ec873(start N1 → end N2)
+- N2 c3ddb3a3-393d-4d3a-8786-a060abec4639(start N2 → end N3)
+- N3 17116450-2bee-4dde-babb-2290ceb6648f(start N3 → end N4)
+- N4 9fd4dbc6-23b1-4210-a217-0406263ba1f3(start N4 のみ)
+- N5 e85816c5-0fd6-483b-8310-6a25a85e5ac9(start N5 のみ)
+- 注意: kling4_0 に start_image を渡すときは `mode: "image-to-video"` が必須(無いと 422 エラー)
+
+## 声のサンプル(text2speech_v2 / minimax、各約0.3クレジット)
+添付の参考動画の声は、高さの中央値が約340Hzで早口。同じ1行で試し読みした結果:
+
+| 声 | voice_id | job_id | 高さの中央値 | 長さ |
+|---|---|---|---|---|
+| Luna | 375a3398-e3b4-4f91-845d-42181e352899 | f046bd2f-a595-4757-996f-bcb2b8aa303c | 377Hz | 7.0秒 |
+| Zoe | d0374db1-44b9-4f05-939e-0a9ae9dbbe6a | dcda614f-f149-4fd1-81f5-ae9b93859fde | 248Hz | 4.8秒 |
+| Pixie | 0178ef57-ada4-43d9-992b-8d9221045bb4 | 8dcba90d-2603-4a01-835a-f018a3efc84f | 202Hz | 5.6秒 |
+| Hana | c25f78a0-714e-42af-8da3-a399cef94968 | 84ac416c-465d-4407-943c-248d666822e6 | 187Hz | 7.1秒 |
+
+- 参考動画の声そのもののクローンは、声の持ち主の同意がないため行わない。
