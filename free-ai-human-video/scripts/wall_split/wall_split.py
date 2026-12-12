@@ -33,11 +33,11 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 430.0            # 丸いわく
 BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
-V0 = env("V0", 650.0)                       # はじめの速さ
+V0 = env("V0", 350.0)                       # はじめの速さ
 SPREAD = env("SPREAD", 1.2)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
 COOL = env("COOL", 0.9)                    # 1回分かれたあと、次に分かれられるまでの時間
-TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 21.8)
+TARGET = int(env("TARGET", 300))
+TIME_LIMIT = env("TIME_LIMIT", 34.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
