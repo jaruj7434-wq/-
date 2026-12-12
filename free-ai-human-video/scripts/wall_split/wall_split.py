@@ -1,11 +1,12 @@
-"""「ボールどうしがぶつかるたびに2個に増える!○秒で○個いける?」(73本目)
+"""「ボールどうしがぶつかるたびに1個ふえる!○秒で○個いける?」(73本目)
 丸いわく(すき間なし)の中を、はじめは2個のボールが飛びまわる。
-ボールどうしがぶつかると、どちらか1個が2個に分かれる(合計で1個増える)(色が1つ進む・大きさは変わらない)。
-わくのかべでは、はね返るだけで増えない。
+ボールどうしがぶつかるたびに、必ず1個増える(ぶつかった2個のすぐ横の空いた場所に生まれ、2個から離れる向きに飛ぶ。色が1つ進む)。
+ぶつからなければ増えない。わくのかべでは、はね返るだけで増えない。すべてのボールの速さはずっと同じ(V0)。
 TIME_LIMIT 秒以内に TARGET 個になれば成功。
 
 - ボールどうしの衝突は pymunk(はね返り1.0・摩擦なし)。わくのかべは円のかべでの鏡のような反射をそのまま計算する。ねらい・補正なし。
-  シードで変わるのは、はじめの2個の位置と向き、分かれた2個が開く角度のばらつきだけ。
+  ぶつかった後の向きは物理どおりで、速さだけを V0 にそろえる。
+  シードで変わるのは、はじめの2個の位置と向き、だけ(新しい1個は、ぶつかった2個が横にずれていく向きと反対側に生まれる)。
 
 使い方:
     python wall_split.py search [-n 40]
@@ -33,11 +34,9 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 430.0            # 丸いわく
 BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
-V0 = env("V0", 350.0)                       # はじめの速さ
-SPREAD = env("SPREAD", 1.2)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
-COOL = env("COOL", 0.9)                    # 1回分かれたあと、次に分かれられるまでの時間
+V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
 TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 81.4)
+TIME_LIMIT = env("TIME_LIMIT", 59.3)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -51,7 +50,7 @@ class Game:
         sp.iterations = 10
         sp.use_spatial_hash(BR * 2.5, 8000)
         self.space = sp
-        self.balls = {}       # shape -> dict(b, g, cool, ghost)
+        self.balls = {}       # shape -> dict(b, g, r)
         self.t = 0.0
         self.events = []
         self.splits = []      # このフレームで分かれた (x, y, 世代)
@@ -65,14 +64,29 @@ class Game:
         for x, y in pts:
             a = rng.uniform(0, 2 * math.pi)
             self.add(x, y, V0 * math.cos(a), V0 * math.sin(a), 0, BR)
+        self.hits = self.miss = 0
+        self.touching = set()
+        self.dist = []
+        self.ghosts = set()
+        self.born = {}
         self.pairs = []
         sp.on_collision(1, 1, begin=self._touch)
 
     def _touch(self, arb, space, data):
-        self.pairs.append(tuple(arb.shapes))
+        k = frozenset(arb.shapes)
+        if k not in self.touching:          # くっついたまま小さくふれ直しただけのものは、新しい衝突として数えない
+            self.touching.add(k)
+            self.pairs.append(tuple(arb.shapes))
         return True
 
-    def add(self, x, y, vx, vy, g, r, ghost=0.0):
+    def _release(self):
+        for k in list(self.touching):        # 2個が離れたら(すき間3px以上)、次にぶつかったときにまた数える
+            a, b = tuple(k)
+            if a not in self.balls or b not in self.balls or \
+                    (a.body.position - b.body.position).length > 2 * BR + 3.0:
+                self.touching.discard(k)
+
+    def add(self, x, y, vx, vy, g, r, ghost=False):
         b = pymunk.Body(r * r / 100.0, float("inf"))     # 重さは面積に比例
         b.position = (x, y)
         b.velocity = (vx, vy)
@@ -81,19 +95,18 @@ class Game:
         s.collision_type = 1
         if ghost:
             s.filter = pymunk.ShapeFilter(mask=0)
+            self.ghosts.add(s)
         self.space.add(b, s)
-        self.balls[s] = {"b": b, "g": g, "cool": 0.0, "ghost": ghost, "r": r}
+        self.balls[s] = {"b": b, "g": g, "r": r}
         return s
 
     def step(self, dt):
         self.t += dt
         self.pairs = []
         self.space.step(dt)
+        self._release()
         for s, o in list(self.balls.items()):       # わくのかべ:鏡のようにはね返る(増えない)
             b = o["b"]
-            if o["ghost"] and self.t > o["ghost"]:
-                o["ghost"] = 0.0
-                s.filter = pymunk.ShapeFilter()
             x, y = b.position
             dx, dy = x - CX, y - CY
             r = math.hypot(dx, dy)
@@ -107,38 +120,44 @@ class Game:
             if vn > 0:
                 b.velocity = (vx - 2 * vn * nx, vy - 2 * vn * ny)
         if self.result is not None:
+            self.fix_speed()
             return
-        done = set()
         new = []
-        for pair in self.pairs:               # ボールどうしがぶつかった:どちらか1個が2個に分かれる(合計で1個増える)
-            os_ = [self.balls.get(s) for s in pair]
-            if len(pair) != 2 or any(o is None for o in os_) or any(s in done for s in pair) \
-                    or any(self.t < o["cool"] for o in os_):
+        self.hits += len(self.pairs)
+        for pair in self.pairs:               # ボールどうしがぶつかった:ぶつかるたびに必ず1個増える
+            if len(pair) != 2 or any(q not in self.balls for q in pair):
                 continue
-            done.update(pair)
-            for o2 in os_:
-                o2["cool"] = self.t + COOL
-            for s in [pair[int(self.rng.integers(2))]]:
-                o = self.balls[s]
-                b = o["b"]
-                vx, vy = b.velocity
-                h = SPREAD * self.rng.uniform(0.6, 1.4) / 2
-                c1, s1 = math.cos(h), math.sin(h)
-                r2 = o["r"]                                  # 大きさは変わらない
-                x, y = b.position
-                v1 = (vx * c1 - vy * s1, vx * s1 + vy * c1)
-                v2 = (vx * c1 + vy * s1, -vx * s1 + vy * c1)
-                sp_ = math.hypot(vx, vy) + 1e-9
-                px, py = -vy / sp_, vx / sp_                 # 進む向きと直角に、ならべて分ける
-                b.position = (x + px * r2 * 0.5, y + py * r2 * 0.5)
-                b.velocity = v1
-                o["g"] += 1
-                o["cool"] = self.t + COOL
-                new.append((x - px * r2 * 0.5, y - py * r2 * 0.5, v2[0], v2[1], o["g"], r2))
-                self.splits.append((x, y, o["g"], r2))
-        for x, y, vx, vy, g, r2 in new:
-            s2 = self.add(x, y, vx, vy, g, r2, ghost=self.t + 0.1)
-            self.balls[s2]["cool"] = self.t + COOL
+            oa, ob = self.balls[pair[0]], self.balls[pair[1]]
+            ax, ay = oa["b"].position
+            bx, by = ob["b"].position
+            tx, ty = ay - by, bx - ax                      # 2個を結ぶ線と直角の向き
+            svx, svy = oa["b"].velocity + ob["b"].velocity
+            sd = -1.0 if tx * svx + ty * svy > 0 else 1.0  # 2個が横にずれていく向きと反対側に生まれる(すぐ親にぶつからない)
+            new.append(((ax + bx) / 2, (ay + by) / 2, sd * tx, sd * ty, max(oa["g"], ob["g"]) + 1))
+        for mx, my, px, py, g in new:          # 新しい1個は、ぶつかった場所そのものに生まれる
+            pl = math.hypot(px, py) + 1e-9
+            s2 = self.add(mx, my, V0 * px / pl, V0 * py / pl, g, BR, ghost=True)
+            self.born[s2] = self.t
+            self.splits.append((mx, my, g, BR))
+        if self.ghosts:                        # 生まれたての1個は、ほかのボールと重ならなくなった時点でぶつかるようになる
+            pos = {s: o["b"].position for s, o in self.balls.items()}
+            P = np.array(list(pos.values()))
+            for s in list(self.ghosts):
+                x, y = pos[s]
+                dd = np.hypot(P[:, 0] - x, P[:, 1] - y)
+                if np.sum(dd < 2 * BR + 1.0) <= 1:
+                    self.ghosts.discard(s)
+                    s.filter = pymunk.ShapeFilter()
+                    self.dist.append(self.t - self.born[s])
+        self.fix_speed()
+
+    def fix_speed(self):
+        for o in self.balls.values():           # 速さはずっと同じ(向きだけ物理どおりに変わる)
+            b = o["b"]
+            vx, vy = b.velocity
+            v = math.hypot(vx, vy)
+            if v > 1e-6:
+                b.velocity = (vx * V0 / v, vy * V0 / v)
 
     def check(self):
         if self.result is not None:
@@ -162,7 +181,7 @@ def simulate(seed, record=False):
         g.splits = []
         for _ in range(SUBSTEPS):
             g.step(dt)
-        g.check()
+            g.check()
         if n_end is None and g.result is not None:
             n_end = len(g.balls)
         peak = max(peak, len(g.balls)) if g.result is None else peak
@@ -213,6 +232,7 @@ if __name__ == "__main__":
                 last = int(g.t * 2)
                 print(f"{g.t:.1f}:{len(g.balls)}", end=" ")
         print()
+        print("衝突", g.hits, "増えた", len(g.balls) - 2, "場所なしで増えず", g.miss)
     else:
         from render_wall import render
         render(a.seed)
