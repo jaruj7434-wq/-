@@ -137,30 +137,61 @@ AIVIS_CAST: dict[str, dict] = {}
 AIVIS_YOMI = None   # text -> 送る文(読み違い対策の置き換え関数)。None なら置き換えない
 
 
-def aivis_voice(text: str, speaker: str | None, emotion: str | None = None) -> np.ndarray | None:
+def aivis_request(text: str, speaker: str | None, emotion: str | None = None):
+    """(エンジンURL, スタイルID, audio_query の上書き, 送る文, キャッシュのパス) を返す。配役が無ければ None。
+    配役に "url" があればそのエンジン(例: VOICEVOX http://127.0.0.1:50021)を使う。API は AivisSpeech と同じ形。"""
     conf = AIVIS_CAST.get(speaker or "")
     if conf is None:
+        return None
+    url = conf.get("url", AIVIS_URL)
+    style = conf.get("emotion", {}).get(emotion, conf["style"])
+    params = {k: v for k, v in conf.items() if k not in ("style", "emotion", "gain", "url", "emotion_params")}
+    params.update(conf.get("emotion_params", {}).get(emotion, {}))
+    send = AIVIS_YOMI(text) if AIVIS_YOMI else text
+    tag = "aivis" if url == AIVIS_URL else "vv"
+    key = hashlib.sha1(f"{tag}|{send}|{style}|{sorted(params.items())}".encode()).hexdigest()[:16]
+    return url, style, params, send, CACHE / f"{tag}_{key}.wav"
+
+
+def loud(x: np.ndarray, target_db: float = -17.0, gain: float = 1.0) -> np.ndarray:
+    """声の音量を「しゃべっている部分の平均の大きさ」でそろえる(最大値でそろえると小さくこもって聞こえる)。
+    はみ出す山は tanh でやわらかく抑える。"""
+    win = int(SR * 0.02)
+    if len(x) < win * 3:
+        return x
+    fr = x[: len(x) // win * win].reshape(-1, win)
+    rms = np.sqrt(np.mean(fr ** 2, axis=1))
+    act = rms[rms > rms.max() * 0.1]
+    level = np.sqrt(np.mean(act ** 2)) if len(act) else rms.max()
+    y = x * (10 ** (target_db / 20) / max(level, 1e-6)) * gain
+    knee = 0.6
+    big = np.abs(y) > knee
+    y[big] = np.sign(y[big]) * (knee + (1 - knee) * np.tanh((np.abs(y[big]) - knee) / (1 - knee)))
+    # 端のプチ音・ささやき声の息が途中で切れるのを防ぐ短いフェード(長さは変えない)
+    fi, fo = min(len(y), int(SR * 0.01)), min(len(y), int(SR * 0.06))
+    y[:fi] *= np.linspace(0, 1, fi)
+    y[-fo:] *= np.linspace(1, 0, fo)
+    return np.clip(y, -0.98, 0.98)
+
+
+def aivis_voice(text: str, speaker: str | None, emotion: str | None = None) -> np.ndarray | None:
+    req = aivis_request(text, speaker, emotion)
+    if req is None:
         return None
     import json
     import urllib.parse
     import urllib.request
-    style = conf.get("emotion", {}).get(emotion, conf["style"])
-    params = {k: v for k, v in conf.items() if k not in ("style", "emotion", "gain")}
-    params.update(conf.get("emotion_params", {}).get(emotion, {}))
-    params.pop("emotion_params", None)
-    send = AIVIS_YOMI(text) if AIVIS_YOMI else text
-    key = hashlib.sha1(f"aivis|{send}|{style}|{sorted(params.items())}".encode()).hexdigest()[:16]
-    path = CACHE / f"aivis_{key}.wav"
+    url, style, params, send, path = req
     if not path.exists():
         q = urllib.request.urlopen(urllib.request.Request(
-            f"{AIVIS_URL}/audio_query?" + urllib.parse.urlencode({"text": send, "speaker": style}), method="POST"), timeout=120)
+            f"{url}/audio_query?" + urllib.parse.urlencode({"text": send, "speaker": style}), method="POST"), timeout=120)
         query = json.load(q)
         query.update(params)
         query["outputSamplingRate"] = SR
         query["outputStereo"] = False
-        req = urllib.request.Request(f"{AIVIS_URL}/synthesis?speaker={style}", data=json.dumps(query).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
-        wav = urllib.request.urlopen(req, timeout=600).read()
+        r = urllib.request.Request(f"{url}/synthesis?speaker={style}", data=json.dumps(query).encode(),
+                                   headers={"Content-Type": "application/json"}, method="POST")
+        wav = urllib.request.urlopen(r, timeout=600).read()
         CACHE.mkdir(parents=True, exist_ok=True)
         path.write_bytes(wav)
     with wave.open(str(path)) as w:
@@ -171,8 +202,7 @@ def aivis_voice(text: str, speaker: str | None, emotion: str | None = None) -> n
     if sr != SR:
         x = _resample(x, SR / sr)
     x = _trim(x, 0.05, 0.12)
-    peak = np.max(np.abs(x)) or 1
-    return np.clip(x / peak * 0.85 * conf.get("gain", 1.0), -1, 1)
+    return loud(x, gain=AIVIS_CAST[speaker].get("gain", 1.0))
 
 
 def synth(text: str, speaker: str | None, emotion: str | None = None, full_speaker: str | None = None) -> np.ndarray:

@@ -102,3 +102,20 @@ Motion capture data: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu)
 - 正面の顔 8枚: Higgsfield Soul 2.0(約1クレジット)。口パク・まばたきの差分: Seedream 5.5(マコ3枚、約3クレジット)。
 - プロンプトと job_id は `prompts/oseba_ichioku/faces.md`。画像は `assets/source/faces_hf/oseba/`(git 管理外)。
 - 生成物の利用条件は Higgs Field の規約に従う。実在の人物を模したものではない(文章だけから作った架空の人物)。
+
+## 公式 VOICEVOX(「命札」ゲーム1、2026-12-12〜 全キャラの声。ユーザー決定)
+- エンジン: VOICEVOX ENGINE 0.26.2(linux-cpu-x64、GitHub の公式リリースから取得)。`/home/user/tools/voicevox_engine/run --host 127.0.0.1 --port 50021` で起動。
+  作り方: `python3 -m src.episodes.oseba_ichioku.episode --anim --voicevox`(配役は `src/episodes/oseba_ichioku/cast.py` の `VOICEVOX`)。
+- 各キャラの規約はエンジン同梱の利用規約(`/speaker_info`)で確認済み。どれも「VOICEVOX:キャラ名」のクレジットを書けば商用・非商用で使える。
+  | 役 | 音声 | 規約で必要な表記 |
+  |---|---|---|
+  | カイト / カイト(心) | 玄野武宏(ノーマル・ツンギレ・悲しみ) | VOICEVOX:玄野武宏 |
+  | ゴトウ | 青山龍星(ノーマル・熱血・かなしみ・囁き) | VOICEVOX:青山龍星 ※企業が関わる形で使う場合は事前に「ななはぴ」へ確認が必要 |
+  | ハルキ | 白上虎太郎(ふつう・おこ・びくびく) | VOICEVOX:白上虎太郎 |
+  | レイカ | 冥鳴ひまり | VOICEVOX:冥鳴ひまり |
+  | ジン | 麒ヶ島宗麟 | VOICEVOX:麒ヶ島宗麟 |
+  | ユキ | 雨晴はう | VOICEVOX:雨晴はう |
+  | サワダ | 雀松朱司 | VOICEVOX:雀松朱司 |
+  | マコ | 中部つるぎ(おどおど・絶望と敗北・ヒソヒソ) | VOICEVOX:中部つるぎ |
+  | 声(運営) | 剣崎雌雄 | VOICEVOX:剣崎雌雄 |
+- **概要欄に必ず書く表記**: 「VOICEVOX:玄野武宏、VOICEVOX:青山龍星、VOICEVOX:白上虎太郎、VOICEVOX:冥鳴ひまり、VOICEVOX:麒ヶ島宗麟、VOICEVOX:雨晴はう、VOICEVOX:雀松朱司、VOICEVOX:中部つるぎ、VOICEVOX:剣崎雌雄」

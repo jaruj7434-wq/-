@@ -329,10 +329,11 @@ def main():
         OUT = ROOT / "assets" / "output" / "oseba_ichioku" / "part1_fig"
     if "--no-voice" in sys.argv:
         render.VOICE = False
-    if "--aivis" in sys.argv:   # AivisSpeech で声を入れる(エンジンを 127.0.0.1:10101 で起動しておく)
+    if "--aivis" in sys.argv or "--voicevox" in sys.argv:
+        # --aivis: AivisSpeech(127.0.0.1:10101)/ --voicevox: 公式 VOICEVOX(127.0.0.1:50021)で声を入れる
         from src.stickman import voice
-        from .cast import AIVIS
-        voice.AIVIS_CAST = AIVIS
+        from .cast import AIVIS, VOICEVOX
+        voice.AIVIS_CAST = VOICEVOX if "--voicevox" in sys.argv else AIVIS
         from src.stickman.yomi import tts_text
         words = [tuple(l.split("\t")) for l in (ROOT / "prompts" / "oseba_ichioku" / "yomi_words.tsv").read_text().splitlines()
                  if l.strip() and not l.startswith("#")]

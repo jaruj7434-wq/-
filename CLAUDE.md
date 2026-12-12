@@ -118,6 +118,7 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
   伝えて許可を取り、`use_unlim: true` を優先する。背景は場所ごとに作って使い回し、枚数を抑える。
   生成に使ったプロンプトは `prompts/<作品名>/backgrounds.md` に記録する。
 - **棒人間・小道具・手がかり・テロップ・カメラワーク: すべてコードで描く。**
+- **(2026-12-12〜「命札」は公式 VOICEVOX で全キャラの声を作る。配役・クレジットは docs/credits.md)**
 - **ナレーション・セリフ: Higgs Field の ElevenLabs v4 で人物ごとに声を分けて生成する**(ユーザー決定)。
   役ごとのプリセット音声は `docs/credits.md`。生成音声は `assets/source/voices_hf/<i>.mp3` + `manifest.json` に置き、
   `src/stickman/voice.py` が自動で使う。無いセリフだけ無料の pyopenjtalk-plus(HTS Voice "Mei"、CC BY 3.0)で代用する。
@@ -128,7 +129,7 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
     `src/stickman/yomi.py` の `tts_text()` で置き換えてから送る。新しい読み違いが見つかったらこの表に追記する。
   - 台本を変えたら、変わったセリフだけ追加生成する(要許可・クレジット確認)。
   - **動画を渡す前に、全セリフの読みと音声を必ず自分でチェックする(ユーザー指示)。** ユーザーに読み違いを指摘させない。
-    `python3 -m src.episodes.oseba_ichioku.yomi_check`(カナ・アクセント・区切りの一覧)と
+    `python3 -m src.episodes.oseba_ichioku.yomi_check`(カナ・アクセント・区切りの一覧。既定は VOICEVOX の配役)と
     `python3 -m src.episodes.oseba_ichioku.audio_check`(長すぎる間・音割れ・早口・語尾切れ)を実行し、
     1行ずつ読み違い・不自然なアクセント・区切りを確認して yomi_words.tsv で直す。
     数字・アルファベット・固有の言い回し(例: 八百万→はっぴゃくまん)は特に注意する。

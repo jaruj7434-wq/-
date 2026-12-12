@@ -49,3 +49,37 @@ AIVIS = {
     # 声(運営の案内): 観測症(大人の男性)。丁寧に、ゆっくり
     "声": {"style": 1275216064, "speedScale": 0.93, "intonationScale": 0.85, "pauseLengthScale": 1.15},
 }
+
+
+# ---- 公式 VOICEVOX の配役(2026-12-12 ユーザー決定: 全キャラ VOICEVOX で作り直す) ----------------------------
+# エンジン: VOICEVOX ENGINE 0.26.2(linux-cpu-x64)を http://127.0.0.1:50021 で起動しておく。
+# 利用規約: 商用可。動画の概要欄に「VOICEVOX:キャラ名」のクレジットが必要(docs/credits.md)。
+# パラメータ: speedScale=速さ, intonationScale=抑揚, pitchScale=高さ, pauseLengthScale=句読点の間
+VV = "http://127.0.0.1:50021"
+VOICEVOX = {
+    # カイト: 玄野武宏(若い男性。ハキハキ。ツンギレ=叫び、悲しみ)
+    "カイト": {"url": VV, "style": 11, "speedScale": 1.08, "intonationScale": 1.15,
+             "emotion": {"shout": 40, "sad": 41, "whisper": 41}},
+    # カイトの心の声: 同じ声で少しだけ落ち着かせる(ボソボソにしない)
+    "カイト(心)": {"url": VV, "style": 11, "speedScale": 1.04, "intonationScale": 1.05, "gain": 0.92,
+                  "emotion": {"sad": 41}},
+    # ゴトウ: 青山龍星(低く太い男性。熱血=叫び、かなしみ、囁き)
+    "ゴトウ": {"url": VV, "style": 13, "speedScale": 1.05, "intonationScale": 1.1,
+             "emotion": {"shout": 81, "sad": 85, "whisper": 86}},
+    # ハルキ: 白上虎太郎(明るい若い男性。おこ=叫び、びくびく=悲しみ)
+    "ハルキ": {"url": VV, "style": 12, "speedScale": 1.1, "intonationScale": 1.2,
+             "emotion": {"shout": 34, "sad": 33}},
+    # レイカ: 冥鳴ひまり(落ち着いた大人の女性。元弁護士)
+    "レイカ": {"url": VV, "style": 14, "speedScale": 1.05, "intonationScale": 1.05},
+    # ジン: 麒ヶ島宗麟(年配の男性)
+    "ジン": {"url": VV, "style": 53, "speedScale": 1.0, "intonationScale": 1.0},
+    # ユキ: 雨晴はう(看護師キャラ。やさしい女性)
+    "ユキ": {"url": VV, "style": 10, "speedScale": 1.05, "intonationScale": 1.1},
+    # サワダ: 雀松朱司(おとなしい男性)
+    "サワダ": {"url": VV, "style": 52, "speedScale": 1.02, "intonationScale": 1.05},
+    # マコ: 中部つるぎ(気弱な若い女性。おどおど=ふだん、絶望と敗北=悲しみ、ヒソヒソ=耳打ち)
+    "マコ": {"url": VV, "style": 97, "speedScale": 1.03, "intonationScale": 1.1,
+           "emotion": {"sad": 98, "whisper": 96}},
+    # 声(運営の案内): 剣崎雌雄(低い男性)。丁寧に
+    "声": {"url": VV, "style": 21, "speedScale": 1.0, "intonationScale": 1.0, "pauseLengthScale": 1.1},
+}
