@@ -1,11 +1,11 @@
 """「ボールどうしがぶつかるたびに2個に増える!○秒で○個いける?」(73本目)
-丸いわく(すき間なし)の中を、はじめは1個のボールが飛びまわる。最初の1回だけ、わくのかべに当たったときに2個に分かれ、
-そのあとは、ボールどうしがぶつかると、ぶつかった2個がそれぞれ2個に分かれる(色が1つ進む・大きさは変わらない)。
-わくのかべでは、はね返るだけで増えない(最初の1回をのぞく)。
+丸いわく(すき間なし)の中を、はじめは2個のボールが飛びまわる。
+ボールどうしがぶつかると、ぶつかった2個がそれぞれ2個に分かれる(色が1つ進む・大きさは変わらない)。
+わくのかべでは、はね返るだけで増えない。
 TIME_LIMIT 秒以内に TARGET 個になれば成功。
 
 - ボールどうしの衝突は pymunk(はね返り1.0・摩擦なし)。わくのかべは円のかべでの鏡のような反射をそのまま計算する。ねらい・補正なし。
-  シードで変わるのは、はじめの1個の位置と向き、分かれた2個が開く角度のばらつきだけ。
+  シードで変わるのは、はじめの2個の位置と向き、分かれた2個が開く角度のばらつきだけ。
 
 使い方:
     python wall_split.py search [-n 40]
@@ -37,7 +37,7 @@ V0 = env("V0", 350.0)                       # はじめの速さ
 SPREAD = env("SPREAD", 1.2)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
 COOL = env("COOL", 0.9)                    # 1回分かれたあと、次に分かれられるまでの時間
 TARGET = int(env("TARGET", 300))
-TIME_LIMIT = env("TIME_LIMIT", 34.0)
+TIME_LIMIT = env("TIME_LIMIT", 52.6)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -56,10 +56,15 @@ class Game:
         self.events = []
         self.splits = []      # このフレームで分かれた (x, y, 世代)
         self.result, self.result_t = None, None
-        rr, aa = rng.uniform(0, 200), rng.uniform(0, 2 * math.pi)     # はじめの1個
-        a = rng.uniform(0, 2 * math.pi)
-        self.add(CX + rr * math.cos(aa), CY + rr * math.sin(aa), V0 * math.cos(a), V0 * math.sin(a), 0, BR)
-        self.first = True      # 最初の1回だけ、かべで2個に分かれる
+        pts = []                                                       # はじめの2個(重ならない位置・向きはランダム)
+        while len(pts) < 2:
+            rr, aa = (R - 3 * BR) * math.sqrt(rng.uniform(0, 1)), rng.uniform(0, 2 * math.pi)
+            x, y = CX + rr * math.cos(aa), CY + rr * math.sin(aa)
+            if all(math.hypot(x - px, y - py) > 6 * BR for px, py in pts):
+                pts.append((x, y))
+        for x, y in pts:
+            a = rng.uniform(0, 2 * math.pi)
+            self.add(x, y, V0 * math.cos(a), V0 * math.sin(a), 0, BR)
         self.pairs = []
         sp.on_collision(1, 1, begin=self._touch)
 
@@ -101,9 +106,6 @@ class Game:
             b.position = (CX + nx * (R - rb), CY + ny * (R - rb))
             if vn > 0:
                 b.velocity = (vx - 2 * vn * nx, vy - 2 * vn * ny)
-                if self.first and self.result is None:
-                    self.first = False
-                    self.pairs.append((s,))
         if self.result is not None:
             return
         done = set()
