@@ -1,10 +1,11 @@
 """「ボールどうしがぶつかるたびに2個に増える!○秒で○個いける?」(73本目)
-丸いわく(すき間なし)の中を、はじめは2個のボールが飛びまわる。ボールどうしがぶつかると、
-ぶつかった2個がそれぞれ2個に分かれる(色が1つ進む)。わくのかべではね返るだけで増えない。
+丸いわく(すき間なし)の中を、はじめは1個のボールが飛びまわる。最初の1回だけ、わくのかべに当たったときに2個に分かれ、
+そのあとは、ボールどうしがぶつかると、ぶつかった2個がそれぞれ2個に分かれる(色が1つ進む・大きさは変わらない)。
+わくのかべでは、はね返るだけで増えない(最初の1回をのぞく)。
 TIME_LIMIT 秒以内に TARGET 個になれば成功。
 
 - ボールどうしの衝突は pymunk(はね返り1.0・摩擦なし)。わくのかべは円のかべでの鏡のような反射をそのまま計算する。ねらい・補正なし。
-  シードで変わるのは、はじめの2個の位置と向き、分かれた2個が開く角度のばらつきだけ。
+  シードで変わるのは、はじめの1個の位置と向き、分かれた2個が開く角度のばらつきだけ。
 
 使い方:
     python wall_split.py search [-n 40]
@@ -31,14 +32,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 430.0            # 丸いわく
-R0B = env("R0B", 64.0)                      # はじめのボールの半径
-RMIN = env("RMIN", 8.0)                     # これより小さくはならない(分かれても半径は同じ)
-BR = RMIN
-V0 = env("V0", 450.0)                       # はじめの速さ
-SPREAD = env("SPREAD", 0.35)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
+BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
+V0 = env("V0", 650.0)                       # はじめの速さ
+SPREAD = env("SPREAD", 1.2)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
 COOL = env("COOL", 0.9)                    # 1回分かれたあと、次に分かれられるまでの時間
-TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 12.1)
+TARGET = int(env("TARGET", 500))
+TIME_LIMIT = env("TIME_LIMIT", 21.8)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -57,10 +56,10 @@ class Game:
         self.events = []
         self.splits = []      # このフレームで分かれた (x, y, 世代)
         self.result, self.result_t = None, None
-        for k in range(2):     # はじめの2個(はなれた所から、ばらばらの向きに)
-            rr, aa = rng.uniform(120, 300), rng.uniform(0, 2 * math.pi) + k * math.pi
-            a = rng.uniform(0, 2 * math.pi)
-            self.add(CX + rr * math.cos(aa), CY + rr * math.sin(aa), V0 * math.cos(a), V0 * math.sin(a), 0, R0B)
+        rr, aa = rng.uniform(0, 200), rng.uniform(0, 2 * math.pi)     # はじめの1個
+        a = rng.uniform(0, 2 * math.pi)
+        self.add(CX + rr * math.cos(aa), CY + rr * math.sin(aa), V0 * math.cos(a), V0 * math.sin(a), 0, BR)
+        self.first = True      # 最初の1回だけ、かべで2個に分かれる
         self.pairs = []
         sp.on_collision(1, 1, begin=self._touch)
 
@@ -102,6 +101,9 @@ class Game:
             b.position = (CX + nx * (R - rb), CY + ny * (R - rb))
             if vn > 0:
                 b.velocity = (vx - 2 * vn * nx, vy - 2 * vn * ny)
+                if self.first and self.result is None:
+                    self.first = False
+                    self.pairs.append((s,))
         if self.result is not None:
             return
         done = set()
@@ -116,25 +118,12 @@ class Game:
                 vx, vy = b.velocity
                 h = SPREAD * self.rng.uniform(0.6, 1.4) / 2
                 c1, s1 = math.cos(h), math.sin(h)
-                r2 = max(RMIN, o["r"] / math.sqrt(2))      # 面積を半分ずつに分ける(小さくなる)
+                r2 = o["r"]                                  # 大きさは変わらない
                 x, y = b.position
                 v1 = (vx * c1 - vy * s1, vx * s1 + vy * c1)
                 v2 = (vx * c1 + vy * s1, -vx * s1 + vy * c1)
                 sp_ = math.hypot(vx, vy) + 1e-9
                 px, py = -vy / sp_, vx / sp_                 # 進む向きと直角に、ならべて分ける
-                if r2 < o["r"]:
-                    self.space.remove(s)
-                    s_new = pymunk.Circle(b, r2)
-                    s_new.elasticity, s_new.friction = 1.0, 0.0
-                    s_new.collision_type = 1
-                    s_new.filter = pymunk.ShapeFilter(mask=0)
-                    self.space.add(s_new)
-                    b.mass = r2 * r2 / 100.0
-                    o2 = self.balls.pop(s)
-                    o2["r"] = r2
-                    o2["ghost"] = self.t + 0.1
-                    self.balls[s_new] = o2
-                    o = o2
                 b.position = (x + px * r2 * 0.5, y + py * r2 * 0.5)
                 b.velocity = v1
                 o["g"] += 1

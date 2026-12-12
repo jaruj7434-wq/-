@@ -265,7 +265,7 @@ def _t(d):
 def pon(rng, r=BR):
     """ポンッ:ボールどうしがぶつかって分かれる、弾む短い音(音の高さは毎回少しずつちがう・音階なし)。"""
     t = _t(0.14)
-    f0 = rng.uniform(520, 820) * (S.RMIN / max(S.RMIN, r)) ** 0.45   # 大きいボールほど低い音
+    f0 = rng.uniform(520, 820)
     f = f0 * (0.45 + 0.55 * np.exp(-t / 0.02))
     y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30)
     n = rng.normal(0, 1, len(t))
