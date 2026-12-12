@@ -1,4 +1,4 @@
-"""wall_split の描画と音(かべに当たって分かれるたびに1回ずつ鳴る「ポンッ」+ だんだん高まるうなり)。"""
+"""wall_split の描画と音(ボールどうしがぶつかって分かれるたびに1回ずつ鳴る「ポンッ」+ だんだん高まるうなり)。"""
 
 import colorsys
 import math
@@ -38,24 +38,26 @@ def gcol(g):
 _SPR = {}
 
 
-def sprite(g):
-    key = int(g) % NCOL
+def sprite(g, r=BR):
+    rq = max(1, int(round(r)))
+    key = (int(g) % NCOL, rq)
     if key not in _SPR:
-        n = int(BR * 4 + 6)
+        BR_ = rq
+        n = int(BR_ * 4 + 6)
         sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
         c = cairo.Context(sf)
         cx = n / 2
-        col = gcol(key)
-        gl = cairo.RadialGradient(cx, cx, BR * 0.7, cx, cx, BR * 1.9)
+        col = gcol(key[0])
+        gl = cairo.RadialGradient(cx, cx, BR_ * 0.7, cx, cx, BR_ * 1.9)
         gl.add_color_stop_rgba(0, *col, 0.35)
         gl.add_color_stop_rgba(1, *col, 0.0)
         c.set_source(gl)
         c.paint()
-        gr = cairo.RadialGradient(cx - BR * 0.35, cx - BR * 0.4, BR * 0.1, cx, cx, BR)
+        gr = cairo.RadialGradient(cx - BR_ * 0.35, cx - BR_ * 0.4, BR_ * 0.1, cx, cx, BR_)
         gr.add_color_stop_rgb(0, *(min(1, v * 0.35 + 0.7) for v in col))
         gr.add_color_stop_rgb(0.55, *col)
         gr.add_color_stop_rgb(1, *(v * 0.45 for v in col))
-        c.arc(cx, cx, BR, 0, 2 * math.pi)
+        c.arc(cx, cx, BR_, 0, 2 * math.pi)
         c.set_source(gr)
         c.fill()
         _SPR[key] = (sf, cx)
@@ -88,7 +90,7 @@ def make_bg():
 
 def draw_ring(ctx, t, gc, gw, hits):
     """光るネオンのわく(すき間の部分はない)。hits = かべの光(角度, 強さ)。"""
-    a0, a1 = gc + gw / 2, gc - gw / 2 + 2 * math.pi       # すき間のはしからはしまで(すき間以外)
+    a0, a1 = gc + gw / 2, gc - gw / 2 + 2 * math.pi       # すき間なし(1周)
     ctx.save()
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_operator(cairo.OPERATOR_ADD)
@@ -113,7 +115,6 @@ def draw_ring(ctx, t, gc, gw, hits):
     ctx.set_source_rgba(1, 1, 1, 0.75)
     ctx.set_line_width(2.5)
     ctx.stroke()
-    # すき間のはし(赤く光る)
     if gw > 0.002:
         for a in (a0, a1):
             x, y = CX + (R + 7) * math.cos(a), CY + (R + 7) * math.sin(a)
@@ -175,9 +176,7 @@ def render(seed):
     cut = None if fail else RC.RainbowCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
     bg = make_bg()
     frozen = None
-    hits = []       # (時刻, 角度, 色)
-    falling = []    # (出た時刻, x, y, vx, vy, 世代)
-    rings = []      # (時刻, x, y, 色)
+    rings = []      # (時刻, x, y, 色, 半径)
     for fi, fr in enumerate(frames):
         t = fr["t"]
         over = end_t is not None and t >= end_t
@@ -197,35 +196,22 @@ def render(seed):
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
         tt = min(t, end_t) if end_t is not None else t
         if not over:
-            for x, y, g in fr["split"]:
-                hits.append((t, math.atan2(y - CY, x - CX), gcol(g)))
+            for x, y, g, r in fr["split"]:
                 if len(fr["split"]) < 40 or np.random.random() < 40 / len(fr["split"]):
-                    rings.append((t, x, y, gcol(g)))
-            for x, y, vx, vy, g in fr["lost"]:
-                falling.append((t, x, y, vx, vy, g))
-        hits = [h for h in hits if t - h[0] < 0.25][-400:]
+                    rings.append((t, x, y, gcol(g), r))
         rings = [r for r in rings if t - r[0] < 0.3][-300:]
-        falling = [f for f in falling if t - f[0] < 1.6][-1500:]
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
-        gc, gw = fr["gap"]
-        # 外へ落ちていくボール(重力で落ちて、うすくなって消える)
-        for t0, x, y, vx, vy, g in falling:
-            a = (tt if over else t) - t0
-            px, py = x + vx * a, y + vy * a + 0.5 * 1800 * a * a
-            sf, c0 = sprite(g)
-            ctx.set_source_surface(sf, px - c0, py - c0)
-            ctx.paint_with_alpha(max(0.0, 1 - a / 1.6))
-        for x, y, g in fr["b"]:
-            sf, c0 = sprite(g)
+        for x, y, g, r in fr["b"]:
+            sf, c0 = sprite(g, r)
             ctx.set_source_surface(sf, x - c0, y - c0)
             ctx.paint()
-        draw_ring(ctx, tt, gc, gw, [(a, 1 - (t - t0) / 0.25, col) for t0, a, col in hits])
+        draw_ring(ctx, tt, -math.pi / 2, 0.0, [])
         ctx.save()
         ctx.set_operator(cairo.OPERATOR_ADD)
-        for t0, x, y, col in rings:       # 分かれた瞬間の小さな輪
+        for t0, x, y, col, r in rings:       # 分かれた瞬間の小さな輪
             u = (t - t0) / 0.3
-            ctx.arc(x, y, BR + 26 * u, 0, 2 * math.pi)
+            ctx.arc(x, y, r * 1.4 + 30 * u, 0, 2 * math.pi)
             ctx.set_source_rgba(*col, 0.8 * (1 - u))
             ctx.set_line_width(3)
             ctx.stroke()
@@ -276,10 +262,10 @@ def _t(d):
     return np.arange(int(d * SR)) / SR
 
 
-def pon(rng):
-    """ポンッ:ゴムのボールがかべではねて分かれる、弾む短い音(音の高さは毎回少しずつちがう・音階なし)。"""
+def pon(rng, r=BR):
+    """ポンッ:ボールどうしがぶつかって分かれる、弾む短い音(音の高さは毎回少しずつちがう・音階なし)。"""
     t = _t(0.14)
-    f0 = rng.uniform(520, 820)
+    f0 = rng.uniform(520, 820) * (S.RMIN / max(S.RMIN, r)) ** 0.45   # 大きいボールほど低い音
     f = f0 * (0.45 + 0.55 * np.exp(-t / 0.02))
     y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 30)
     n = rng.normal(0, 1, len(t))
@@ -302,9 +288,10 @@ def synth(res, duration, path):
     # 分かれるたびに1回ずつ「ポンッ」(同じフレームで分かれた分は、その数だけ1/60秒の中にちらして重ねる)
     for kind, t, d in events:
         if kind == "split" and t <= end_t + 0.01:
-            g_each = 0.7 / d ** 0.4
-            for _ in range(d):
-                add(pon(rng), t + rng.uniform(0, 1 / FPS), g_each * rng.uniform(0.75, 1.1))
+            n_, rr = d
+            g_each = 0.7 / n_ ** 0.4
+            for _ in range(n_):
+                add(pon(rng, rr), t + rng.uniform(0, 1 / FPS), g_each * rng.uniform(0.75, 1.1))
     # だんだん高まるうなり(制限時間に近づくほど大きく・高く)
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
