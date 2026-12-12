@@ -1,6 +1,6 @@
 """「ボールどうしがぶつかるたびに2個に増える!○秒で○個いける?」(73本目)
 丸いわく(すき間なし)の中を、はじめは2個のボールが飛びまわる。
-ボールどうしがぶつかると、ぶつかった2個がそれぞれ2個に分かれる(色が1つ進む・大きさは変わらない)。
+ボールどうしがぶつかると、どちらか1個が2個に分かれる(合計で1個増える)(色が1つ進む・大きさは変わらない)。
 わくのかべでは、はね返るだけで増えない。
 TIME_LIMIT 秒以内に TARGET 個になれば成功。
 
@@ -36,8 +36,8 @@ BR = env("BR", 10.0)                        # ボールの半径(最後まで同
 V0 = env("V0", 350.0)                       # はじめの速さ
 SPREAD = env("SPREAD", 1.2)                # 分かれた2個が開く角度(ラジアン・± この半分くらい)
 COOL = env("COOL", 0.9)                    # 1回分かれたあと、次に分かれられるまでの時間
-TARGET = int(env("TARGET", 300))
-TIME_LIMIT = env("TIME_LIMIT", 52.6)
+TARGET = int(env("TARGET", 500))
+TIME_LIMIT = env("TIME_LIMIT", 81.4)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -110,12 +110,16 @@ class Game:
             return
         done = set()
         new = []
-        for pair in self.pairs:               # ボールどうしがぶつかった:それぞれ2個に分かれる
-            for s in pair:
-                o = self.balls.get(s)
-                if o is None or s in done or self.t < o["cool"]:
-                    continue
-                done.add(s)
+        for pair in self.pairs:               # ボールどうしがぶつかった:どちらか1個が2個に分かれる(合計で1個増える)
+            os_ = [self.balls.get(s) for s in pair]
+            if len(pair) != 2 or any(o is None for o in os_) or any(s in done for s in pair) \
+                    or any(self.t < o["cool"] for o in os_):
+                continue
+            done.update(pair)
+            for o2 in os_:
+                o2["cool"] = self.t + COOL
+            for s in [pair[int(self.rng.integers(2))]]:
+                o = self.balls[s]
                 b = o["b"]
                 vx, vy = b.velocity
                 h = SPREAD * self.rng.uniform(0.6, 1.4) / 2
