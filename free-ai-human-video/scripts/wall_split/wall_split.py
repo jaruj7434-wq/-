@@ -38,6 +38,7 @@ CX, CY, R = 540.0, 1000.0, 515.0            # 丸いわく
 BR = env("BR", 5.0)                        # ボールの半径(最後まで同じ)
 V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
 TARGET = int(env("TARGET", 3000))
+START = int(env("START", 2))                # はじめのボールの数
 TIME_LIMIT = env("TIME_LIMIT", 162.1)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -49,15 +50,15 @@ class Game:
     def __init__(self, seed):
         self.rng = rng = np.random.default_rng(seed)
         pts = []                                                       # はじめの2個(重ならない位置・向きはランダム)
-        while len(pts) < 2:
+        while len(pts) < START:
             rr, aa = (R - 3 * BR) * math.sqrt(rng.uniform(0, 1)), rng.uniform(0, 2 * math.pi)
             x, y = CX + rr * math.cos(aa), CY + rr * math.sin(aa)
             if all(math.hypot(x - px, y - py) > 6 * BR for px, py in pts):
                 pts.append((x, y))
-        a = rng.uniform(0, 2 * math.pi, 2)
+        a = rng.uniform(0, 2 * math.pi, START)
         self.p = np.array(pts, float)
         self.v = np.stack([V0 * np.cos(a), V0 * np.sin(a)], 1)
-        self.g = np.zeros(2, int)
+        self.g = np.zeros(START, int)
         self.t = 0.0
         self.events = []
         self.splits = []
