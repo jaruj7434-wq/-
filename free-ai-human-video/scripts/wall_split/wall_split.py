@@ -35,10 +35,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 515.0            # 丸いわく
-BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
+BR = env("BR", 5.0)                        # ボールの半径(最後まで同じ)
 V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
-TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 79.0)
+TARGET = int(env("TARGET", 3000))
+TIME_LIMIT = env("TIME_LIMIT", 162.1)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
