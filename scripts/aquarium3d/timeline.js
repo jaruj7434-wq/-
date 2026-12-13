@@ -1,4 +1,4 @@
-// 深夜2時のコンビニから逃げろ v6：全体タイムライン（8:15・横型）
+// 閉館後の水族館から逃げろ v1：全体タイムライン（8:15・横型）。流れはコンビニ版 v9 と同じ
 // 走るのが基本。店→外→店は映像を切らずにドアを抜ける。
 // set = 舞台（A 店内（最初の店）/ A2 店内（戻ってきた店）/ B 外の道 / C 倉庫 / D 冷蔵室 / G 非常階段〜屋上 / Z 黒）
 // A・A2・B は同じ空間につながっている（店のガラスごしに外が見え、ドアをそのまま抜けられる）。
@@ -44,7 +44,7 @@ export const COMBO_HITS = [0.28, 0.72, 1.38];   // ジャブ・ストレート�
 export const comboHitTimes = () => { const s = seg1('combo'); const r = []; repTimes(s).forEach((t0) => COMBO_HITS.forEach((h) => r.push(+(t0 + h).toFixed(3)))); return r; };
 
 // 分かれ道：どっちに逃げる（左＝STAFF ONLY、右＝冷蔵室）
-export const BRANCH = { t0: 212, t1: 223.5, pick: 223.5, left: 'STAFF ONLY', right: '冷蔵室' };
+export const BRANCH = { t0: 212, t1: 223.5, pick: 223.5, left: 'クラゲ館', right: 'イルカショー' };
 // 巻き戻し：249〜253 の間に 247.6 → 213 まで戻る
 export const REWIND = { a: 249, b: 253, from: 247.6, to: 213 };
 

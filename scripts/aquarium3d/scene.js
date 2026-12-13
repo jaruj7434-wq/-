@@ -44,15 +44,15 @@ const fpScene = new THREE.Scene(), fpRoot = new THREE.Group(); fpScene.add(fpRoo
 const fpHemi = new THREE.HemisphereLight(0xffffff, 0x303030, 1); fpScene.add(fpHemi);
 const fpKey = new THREE.DirectionalLight(0xffffff, 1); fpKey.position.set(0.3, 1, 0.4); fpRoot.add(fpKey); fpRoot.add(fpKey.target); fpKey.target.position.set(0, 0, -1);
 let fists, leg, held;
-// 手に取った商品（缶コーヒー）
+// 手に取った館内マップ（折りたたみのパンフレット）
 function makeHeld() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#2a1a12'); gr.addColorStop(1, '#4a2a18'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#d9a441'; g.fillRect(0, 18, 256, 6); g.fillRect(0, 104, 256, 6);
-  g.fillStyle = '#f4ead8'; g.font = '900 34px sans-serif'; g.textAlign = 'center'; g.fillText('BLACK', 70, 62); g.font = '700 22px sans-serif'; g.fillText('COFFEE', 70, 90); g.fillText('BLACK', 198, 62);
+  const c = document.createElement('canvas'); c.width = 192; c.height = 256; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0a3a6a'); gr.addColorStop(1, '#1a7ab0'); g.fillStyle = gr; g.fillRect(0, 0, 192, 256);
+  g.fillStyle = '#f4f8ff'; g.textAlign = 'center'; g.font = '900 30px sans-serif'; g.fillText('館内マップ', 96, 50); g.font = '700 15px sans-serif'; g.fillText('UMINOMORI AQUARIUM', 96, 76);
+  g.fillStyle = 'rgba(255,255,255,0.85)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(96 + 40 * Math.sin(i * 1.7), 140 + i * 18, 26, 9, 0.2, 0, Math.PI * 2); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const side = new THREE.MeshStandardMaterial({ map: t, roughness: 0.35, metalness: 0.5 }), top = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.25, metalness: 0.9 });
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.125, 32), [side, top, top]); const grp = new THREE.Group(); grp.add(m); return grp;
+  const face = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), edge = new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.7 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.125, 0.004), [edge, edge, edge, edge, face, face]); m.rotation.y = -0.6; const grp = new THREE.Group(); grp.add(m); return grp;
 }
 
 // ---------- ポストエフェクト ----------
@@ -277,7 +277,7 @@ function firstPerson(t, cam) {
   fpRoot.position.copy(camera.position); fpRoot.quaternion.copy(camera.quaternion);
   fists.visible = !!cam.fists || (cam.hold > 0.01);
   held.visible = !DBG.includes('nohold') && (cam.hold > 0.01 || (cam.drop > 0 && cam.drop < 1));
-  if (held.visible) { // 右手で缶を持つ（下から持ち上げる）→ 驚いて落とす
+  if (held.visible) { // 右手でマップを持つ（下から持ち上げる）→ 驚いて落とす
     const h = cam.hold || 0, d = cam.drop || 0, R = fists.userData.arms[1], Lf = fists.userData.arms[0];
     Lf.visible = !!cam.fists; R.visible = h > 0.01;
     R.position.set(0.2, lerp(-0.55, -0.23, h), lerp(-0.3, -0.4, h)); R.rotation.set(0.35, 0.25, -0.5);

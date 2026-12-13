@@ -26,13 +26,17 @@ export async function loadPhotos() {
 const AQ = ['big_tank', 'jelly_blue', 'reef', 'surface', 'jelly_pink', 'show_pool', 'moon_sea', 'door'];
 let P = null;
 // 水槽の窓：写真の一部を窓の縦横比で切り出して光らせる（ガラスなので映りこみもある）
+const TWM = {};
 function tankWin(g, key, w, h, p, ry, { seed = 1, k = 1.25, frame = true, zoom = 1 } = {}) {
-  const t = P['aq_' + key].clone(); t.needsUpdate = true; const ar = t.image.width / t.image.height, war = w / h, R = rng(seed);
+  // テクスチャは共有（窓ごとに複製すると GPU メモリがあふれる）：切り出しは UV で行う
+  const t = P['aq_' + key], ar = t.image.width / t.image.height, war = w / h, R = rng(seed);
   let rx = 1, rz = 1; if (war < ar) rx = war / ar; else rz = ar / war; rx /= zoom; rz /= zoom;
-  t.repeat.set(rx, rz); t.offset.set(R() * (1 - rx), (1 - rz) / 2);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k, roughness: 0.06, metalness: 0 }));
+  const ox = R() * (1 - rx), oy = (1 - rz) / 2, geo = new THREE.PlaneGeometry(w, h), uv = geo.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ox + uv.getX(i) * rx, oy + uv.getY(i) * rz);
+  const mk = TWM[key + k] ||= new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: k, roughness: 0.06, metalness: 0 });
+  const m = new THREE.Mesh(geo, mk);
   const G = new THREE.Group(); G.position.set(...p); G.rotation.y = ry; G.add(m); g.add(G);
-  if (frame) { const fm = STD({ color: 0x0c1218, roughness: 0.35, metalness: 0.6 }), d = 0.12, b = 0.1;
+  if (frame) { const fm = TWM.frame ||= STD({ color: 0x0c1218, roughness: 0.35, metalness: 0.6 }), d = 0.12, b = 0.1;
     for (const [bw, bh, x, y] of [[w + 2 * b, b, 0, h / 2 + b / 2], [w + 2 * b, b, 0, -h / 2 - b / 2], [b, h, -w / 2 - b / 2, 0], [b, h, w / 2 + b / 2, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, d), fm); f.position.set(x, y, 0); G.add(f); } }
   return m;
 }
@@ -494,10 +498,11 @@ export function buildWorld(scene, photos) {
     const wall = triM('plaster', 0.3, { color: 0x140e1c, roughness: 0.8 });
     add(C, box(9, 3.2, 0.2, wall, [0, 1.6, -10.6]), box(0.2, 3.2, 11, wall, [-4.6, 1.6, -5]), box(0.2, 3.2, 11, wall, [4.6, 1.6, -5]), box(9, 3.2, 0.2, wall, [0, 1.6, 0.6]));
     const capM = STD({ color: 0x0a0a10, roughness: 0.4, metalness: 0.6 });
-    const tank = (x, z, r, seed) => { const t = P.aq_jelly_pink.clone(); t.needsUpdate = true; t.repeat.set(0.5, 0.8); t.offset.set(rng(seed)() * 0.5, 0.1);
+    const jt = P.aq_jelly_pink.clone(); jt.needsUpdate = true; jt.repeat.set(0.5, 0.8); upd.push((tt) => { jt.offset.set(0.1, 0.1 + 0.03 * Math.sin(tt * 0.3)); });
+    const tank = (x, z, r, seed) => { const t = jt;
       const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.6, 40, 1, true), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.3, roughness: 0.05, side: THREE.DoubleSide }));
       m.position.set(x, 1.6, z); C.add(m); add(C, cyl(r + 0.08, r + 0.12, 0.3, capM, [x, 0.15, z], 40), cyl(r + 0.08, r + 0.08, 0.3, capM, [x, 3.05, z], 40));
-      lamp('C', x, 1.6, z + r + 0.3, 0xff40c0, 5, 7); upd.push((tt) => { t.offset.y = 0.1 + 0.03 * Math.sin(tt * 0.3 + seed); }); };
+      lamp('C', x, 1.6, z + r + 0.3, 0xff40c0, 5, 7); };
     tank(1.7, -4.8, 0.75, 1); tank(-2.2, -7.6, 1.2, 2); tank(2.6, -8.8, 0.95, 3); tank(-3.5, -3.4, 0.55, 4);
     // 壁ぎわの小さなクラゲの窓
     for (const [x, z, ry, sd] of [[4.48, -4.5, -PI / 2, 5], [-4.48, -5.2, PI / 2, 6]]) { tankWin(C, 'jelly_pink', 1.6, 1.6, [x, 1.6, z], ry, { seed: sd, k: 1.0 }); lamp('C', x - Math.sign(x), 1.6, z, 0xc040ff, 2.5, 5); }

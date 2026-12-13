@@ -87,12 +87,12 @@ const SIG = { march: 'marchA', skater: 'fStand', tuck: 'tuck', weave: 'sjDown', 
   jog: 'jogA', calf: 'calf', airchair: 'wallsit', combo: 'hkick', stairs: 'knee', star: 'jogA', gap: 'sjump', dodge: 'fStand', sidekick: 'skick', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
 const ACC = { skater: MINT, dodge: MINT, weave: MINT, tuck: GOLD, hurdle: GOLD, gap: GOLD, star: GOLD, punch: ORANGE, combo: ORANGE, sprint: RED, interval: GOLD, sidekick: ORANGE, calf: '#7fd4ff', airchair: '#7fd4ff' };
-const CHAPTER = { A: '深夜2時、コンビニ', A2: 'NIGHT MART', B: '夜の街', C: 'STAFF ONLY', D: '冷蔵室', G: '非常階段 ― 屋上', Z: '' };
+const CHAPTER = { A: '閉館後の水族館', A2: '大水槽ホール', B: '水族館の通路', C: 'クラゲ館', D: 'イルカショー', G: '非常階段 ― 屋上', Z: '' };
 export const sideDir = (i) => (i % 2 === 0 ? -1 : 1);
 
 // タイトルなどのカード
 export const CARDS = [
-  { t0: 12.0, t1: 15.2, top: '逃走POV', big: '深夜2時、コンビニ', sub: '夜食を買いに、いつものコンビニへ……' },
+  { t0: 12.0, t1: 15.2, top: '逃走POV', big: '閉館後の水族館', sub: '忘れ物を取りに、夜の水族館へ……' },
 ];
 const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 
@@ -103,35 +103,35 @@ const say = (t0, t1, s) => cue(t0, t1, '', '', 'say', { line: s });         // �
 const danger = (t0, t1, big, sub = '') => cue(t0, t1, big, sub, 'danger');
 const alarm = (t0, t1, sub, sub2 = '') => cue(t0, t1, '', sub, 'alarm', { sub2 });   // 巨大生物版と同じ DANGER 画面
 // --- 店内（物語） ---
-say(15.4, 17.4, '『……いらっしゃいませ』');
-say(18.0, 19.8, '……缶コーヒーを、ひとつ');
-say(21.4, 23.4, '『すみません、お会計を……』');
+say(15.4, 17.4, '……誰も、いない'); 
+say(18.0, 19.8, '……館内マップを、一枚');
+say(21.4, 23.4, '『すみません、忘れ物を……』');
 cue(23.5, 25.0, '……様子が、おかしい', '', 'rv');
-say(25.0, 26.0, '『イ……ラッシャイ……マセ……』');
+say(25.0, 26.0, '『……ヨウコソ……』');
 danger(26.35, 27.5, 'バケモノ！？');
-alarm(27.5, 30.2, 'バケモノが、追ってくる', '外へ、逃げろ');
+alarm(27.5, 30.2, 'バケモノが、追ってくる', '通路へ、逃げろ');
 cue(30.2, 31.3, '逃げろ', '', 'rv');
-// --- 住宅街 ---
+// --- 大水槽の通路 ---
 cue(31.3, 33, '走れ', '障害物が来たら、横にステップでよけろ', 'rv');
 alarm(48.9, 51.4, 'バケモノが、迫ってくる', '止まるな、走れ');
 cue(51.6, 53.3, '……すぐ後ろだ', '', 'rv');
 seg1('skater').ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
-cue(60, 61.1, '工事中だ', 'バリケードを、跳び越えろ', 'rv');
+cue(60, 61.1, 'ロープの柵だ', '跳び越えろ', 'rv');
 seg1('tuck').ev.forEach((e) => cue(e - 0.9, e + 0.3, '跳べ', '膝を、胸まで', 'ev'));
-cue(70, 71.2, '頭上に、パイプ', 'しゃがんで、くぐれ', 'rv');
+cue(70, 71.2, '頭上に、配管', 'しゃがんで、くぐれ', 'rv');
 seg1('weave').ev.forEach((e) => cue(e - 0.9, e + 0.4, 'しゃがめ', '', 'ev'));
-cue(80, 82.6, '路地だ', '全力で、走り抜けろ', 'rv');
+cue(80, 82.6, 'クラゲの回廊だ', '全力で、走り抜けろ', 'rv');
 cue(82.6, 88.4, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 100 });
 alarm(88.4, 91, '足音が、近づいてくる', 'もっと速く');
 cue(91.2, 93.6, '……すぐ後ろだ', '', 'rv');
 cue(93.6, 100, 'もっと速く', '', 'seg', { remain: 100 });
-cue(100, 102.6, '大通りに出た', '足音が近づいたら、加速', 'rv');
-seg1('interval').bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '足音が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.6, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
+cue(100, 102.6, '海中トンネルだ', '水音が近づいたら、加速', 'rv');
+seg1('interval').bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '水音が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.6, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
 cue(115, 118, '……引き離した？', '', 'rv');
 cue(102.6, 130, 'インターバル走', '軽く走って、合図で加速', 'seg', { remain: 130 });
-cue(130, 131.4, '道をふさがれている', '跳び越えろ', 'rv');
-seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e + 0.3, '猫！？', '跳べ'); else cue(e - 0.9, e + 0.3, '跳べ', '', 'ev'); });
-cue(145, 148, '急な、上り坂', '膝を高く、駆け上がれ', 'rv');
+cue(130, 131.4, '通路をふさがれている', '跳び越えろ', 'rv');
+seg1('hurdle').ev.forEach((e, i) => { if (i === 1 || i === 4) danger(e - 1.0, e + 0.3, 'カニ！？', '跳べ'); else cue(e - 0.9, e + 0.3, '跳べ', '', 'ev'); });
+cue(145, 148, '上りスロープ', '膝を高く、駆け上がれ', 'rv');
 cue(148, 170, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 170 });
 cue(170, 172.4, '全力ダッシュ', '腕を大きく、最速で振れ', 'seg', { remain: 190 });
 alarm(172.4, 175, 'バケモノが、迫ってくる', '全力で、走れ！');
@@ -142,21 +142,21 @@ cue(185.6, 188.3, '全力ダッシュ', 'このまま、走り抜けろ', 'seg',
 alarm(188.3, 190.3, '先回りされた！', '');
 danger(190.3, 192.5, 'つかまれた！');
 cue(207.5, 210, '今だ、逃げろ', '', 'rv');
-// --- 店内（分かれ道） ---
+// --- 大水槽ホール（分かれ道） ---
 cue(210, 212.2, '……戻ってきてしまった', '', 'rv');
-cue(223.5, 225, 'STAFF ONLY へ', '', 'rv');
-// --- 倉庫 ---
-cue(225, 228, '棚の裏に、隠れろ', '', 'rv');
-say(235.5, 238.5, '……コツ、コツ、コツ');
-say(244.6, 247.4, '『いらっしゃいませ』');
-// --- 冷蔵室 ---
-cue(253.2, 255, '冷蔵室 へ', '', 'rv');
-cue(255, 258.5, '空気椅子で、隠れろ', '箱の陰で、動くな', 'rv');
-say(268, 271, '……ガチャ、ガチャ');
+cue(223.5, 225, 'クラゲ館 へ', '', 'rv');
+// --- クラゲ館 ---
+cue(225, 228, '水槽の陰に、隠れろ', '', 'rv');
+say(235.5, 238.5, '……ピチャ、ピチャ、ピチャ');
+say(244.6, 247.4, '『……ミツケタ』');
+// --- イルカショー ---
+cue(253.2, 255, 'イルカショー へ', '', 'rv');
+cue(255, 258.5, '空気椅子で、隠れろ', '客席の陰で、動くな', 'rv');
+say(268, 271, '……バシャ、バシャ');
 danger(282.6, 285, '見つかった！');
 cue(285, 287, '箱を、蹴り飛ばせ', 'ワンツー、ハイキック', 'rv');
 repTimes(seg1('combo')).forEach((r) => { cue(r + 0.1, r + 0.85, 'ワンツー！', '', 'rep'); cue(r + 0.95, r + 1.75, 'ハイキック！', '', 'rep'); });
-cue(303, 305, '裏口だ、走れ', '', 'rv');
+cue(303, 305, '非常口だ、走れ', '', 'rv');
 // --- 非常階段 ---
 cue(305.3, 308.5, '非常階段', '膝を高く、駆け上がれ', 'rv');
 cue(308.5, 320, 'もも上げ', '一段とばしで', 'seg', { remain: 335 });
@@ -174,7 +174,7 @@ cue(410.6, 412.6, '……すぐ後ろだ', '', 'rv');
 cue(412.9, 414.1, '振り切れ！', '', 'ev');
 alarm(425, 428, 'バケモノが、階段から来る', '扉を、蹴り閉めろ');
 cue(447.5, 450, '閉まった', '', 'rv');
-say(448.2, 450.6, '……ドン、ドン');
+say(448.2, 450.6, '……ドン、ドン……ピチャ');
 cue(451, 455, '……静かになった', '', 'rv');
 cue(456, 460.5, '夜が、明ける', '', 'rv');
 cue(466.5, 476, '朝日を見ながら、クールダウン', '前屈で、息を吐きながらゆっくり', 'seg', { remain: 476 });
@@ -259,8 +259,8 @@ function choiceUI(ctx, t, W, H, u, picked, age0) {
   head(ctx, 'どっちに逃げる', W / 2, H * 0.2, 84 * u, t - BRANCH.t0, { sp: 0.08 });
   txt(ctx, 'コメントで答えて', W / 2, H * 0.28, 30 * u, { sp: 0.3, alpha: 0.9 });
   const la = picked > 0 ? 0.25 : 1, ra = picked < 0 ? 0.25 : 1;
-  txt(ctx, '←　STAFF ONLY', W * 0.24, H * 0.52, 46 * u, { w: 800, sp: 0.08, alpha: la, fill: picked < 0 ? GOLD : WHITE });
-  txt(ctx, '冷蔵室　→', W * 0.77, H * 0.52, 50 * u, { w: 800, sp: 0.1, alpha: ra, fill: picked > 0 ? GOLD : WHITE });
+  txt(ctx, '←　クラゲ館', W * 0.24, H * 0.52, 46 * u, { w: 800, sp: 0.08, alpha: la, fill: picked < 0 ? GOLD : WHITE });
+  txt(ctx, 'イルカショー　→', W * 0.77, H * 0.52, 50 * u, { w: 800, sp: 0.1, alpha: ra, fill: picked > 0 ? GOLD : WHITE });
   if (!picked) {
     const left = Math.max(0, BRANCH.pick - t), n = Math.ceil(left), x = W / 2, y = H * 0.66, r = 70 * u;
     ctx.strokeStyle = 'rgba(243,241,234,0.75)'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(x, y, r, 0, PI * 2); ctx.stroke();
@@ -316,7 +316,7 @@ function alarmUI(ctx, t, c, age, a, W, H, u) {
   if (c.sub2) txt(ctx, c.sub2, W / 2, H * 0.69, 42 * u, { w: 800, fill: GOLD, sp: 0.1, maxW: W * 0.8 });
   ctx.restore();
 }
-// 振り返って店員が迫っている間：赤く脈打つふち
+// 振り返って怪物が迫っている間：赤く脈打つふち
 function fearUI(ctx, t, W, H, u) {
   const f = fearAt(t); if (f <= 0) return;
   const p = 0.8 + 0.2 * Math.sin(t * 9);

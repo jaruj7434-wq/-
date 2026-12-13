@@ -1,7 +1,7 @@
 # 効果音ミックス（コンビニ逃走 v7：雨の夜）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、効果音フォルダの SOURCES.txt 参照）。音源ファイル自体はリポジトリに入れない。
-import json, subprocess, sys
+import os, json, subprocess, sys
 import numpy as np
 
 TL, SFX, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -12,7 +12,10 @@ SEGS = d['SEGS']; CUES = d['CUES']
 rng = np.random.default_rng(11)
 seg = lambda tp: next(s for s in SEGS if s['type'] == tp)
 
+# 水族館版 v1：取り込めなかった音は、この動画用に新規ダウンロードした別の音で代用する
+ALIAS = {n: a for n, a in [('drone', 'street'), ('failhit', 'sting'), ('bell', 'sting'), ('clang', 'slam'), ('dawn', 'roof')] if not os.path.exists(f'{SFX}/{n}.mp3')}
 def load(name, af=None):
+    name = ALIAS.get(name, name)
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
@@ -74,9 +77,8 @@ bed('rain', [(0, -24), (11.6, -22), (13.6, -24), (14.2, OFF)], start=20)
 bed('rain_in', [(13.4, OFF), (14.2, -33), (29.0, -32), (29.8, OFF)], start=40)
 bed('rain', [(29.0, OFF), (30.6, -17), (209.4, -17), (210.6, OFF)], start=60)
 bed('rain_in', [(209.8, OFF), (210.8, -34), (224.6, -35), (225.0, -42), (248.8, -42), (249.2, -34), (254.8, -34), (255.2, OFF)], start=10)
-bed('rain', [(305, OFF), (305.8, -19), (334, -18), (440, -18), (452, -30), (457, OFF)], start=120)
 # 遠雷
-for t, g in [(31.8, -9), (99.5, -12), (168.8, -10), (304.2, -14), (366.5, -12), (424.0, -11)]: place(fade(S['thunder'][int(1.0 * SR):int(13 * SR)], 0.3, 2.0), t, g)
+for t, g in [(23.6, -14), (26.1, -8), (210.4, -12)]: place(fade(S['thunder'][0:int(6 * SR)], 0.05, 1.0), t, g)   # ガラスのきしむ音・ひび
 # 夜の街（ドアを抜けたら外の音へ。店に戻るまで）
 bed('street', [(29.6, OFF), (31, -20), (209.5, -21), (210.6, OFF)])
 # 倉庫（低いうなり）・冷蔵室（コンプレッサー）
