@@ -14,17 +14,21 @@ worker() {
     local f="$DIR/n$(printf %04d $a).mp4"
     [ -s "$f" ] && continue
     mkdir "$f.lock" 2>/dev/null || continue
-    echo "[w$W] render $a-$b $(date +%T)"; node render.mjs video "$f.tmp.mp4" $a $b 30 1920 1080 3 && mv "$f.tmp.mp4" "$f"; rmdir "$f.lock"
+    echo "[w$W] render $a-$b $(date +%T)"; node render.mjs video "$f.tmp.mp4" $a $b 30 1920 1080 3 2> "$f.err" || true
+    # 並行しすぎると swiftshader のメモリが足りずシェーダが壊れて真っ黒になる → エラーが出たチャンクは捨てて書き直す
+    if [ -s "$f.tmp.mp4" ] && ! grep -q "Shader Error" "$f.err"; then mv "$f.tmp.mp4" "$f"; else echo "[w$W] chunk $a failed, retry later"; rm -f "$f.tmp.mp4"; fi; rmdir "$f.lock"
   done
 }
 if [ "$1" != "mux" ]; then
   rmdir "$DIR"/*.lock 2>/dev/null || true
-  NW=${1:-3}; pids=()
+  NW=${1:-2}
+  for pass in 1 2 3; do pids=()
   for ((W=0; W<NW; W++)); do
     if (( W % 2 )); then ORDER=($(printf '%s\n' "${CH[@]}" | tac)); else ORDER=("${CH[@]}"); fi
     W=$W worker "${ORDER[@]}" & pids+=($!)
   done
   wait "${pids[@]}"
+  done
   for a in "${CH[@]}"; do [ -s "$DIR/n$(printf %04d $a).mp4" ] || { echo "missing chunk $a"; exit 1; }; done
 fi
 printf "file '%s'\n" $(for a in "${CH[@]}"; do echo "$DIR/n$(printf %04d $a).mp4"; done) > "$DIR/list.txt"
