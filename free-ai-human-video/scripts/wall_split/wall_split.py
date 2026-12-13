@@ -21,6 +21,7 @@ import os
 from multiprocessing import Pool
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 
 def env(k, d):
@@ -84,11 +85,9 @@ class Game:
             self.v[out] = vv
         n = self.n
         if n >= 2:                                  # ボールどうし:近づきながら接したら弾性衝突
-            dx = self.p[:, None, 0] - self.p[None, :, 0]
-            dy = self.p[:, None, 1] - self.p[None, :, 1]
-            dd = dx * dx + dy * dy
-            ii, jj = np.nonzero(np.triu(dd < (2 * BR) ** 2, 1))
-            for i, j in zip(ii.tolist(), jj.tolist()):
+            pr = cKDTree(self.p).query_pairs(2 * BR, output_type="ndarray")   # 接しているペアをさがす
+            pr = pr[np.lexsort((pr[:, 1], pr[:, 0]))] if len(pr) else pr
+            for i, j in pr.tolist():
                 rel = self.p[j] - self.p[i]
                 dist = math.hypot(rel[0], rel[1]) + 1e-9
                 nn = rel / dist
