@@ -5,7 +5,7 @@
 import subprocess, json, os
 R = '/home/user/-/assets/output/goosebumps'
 K = f'{R}/kling'; V3 = f'{R}/v3'
-NARR = f'{R}/audio_vv/narration_metan_s095'   # 2026-12-11: 冒頭から最後まで話し続ける速さ(0.95)          # .json と _parts/NN.wav
+NARR = f'{R}/audio_vv/narration_metan_s115'   # 2026-12-13: テンポを上げるため 0.95 → 1.15(映像も合わせて早送り)          # .json と _parts/NN.wav
 T = '/tmp/claude-0/s/161441714827/scratchpad/edit_v3'
 OUT = f'{R}/edit/goosebumps_v3.mp4'
 FONT = '/home/user/fonts/MPLUS1[wght].ttf'   # 2026-12-11: 参考動画(人体シリーズ5本)の白い極太ゴシックに合わせて M PLUS 1 の Black(900)
@@ -28,8 +28,10 @@ b = lambda i: start[i] - LEAD
 
 # (名前, 素材, 画面上の開始, 終了, 素材の使い始め, 素材の使い終わり)
 # 冒頭4カット(W2・A4・B3・P1)の切り替え位置。速さがおよそ2倍にそろうよう秒で指定
-W_END, A_END, B_END, P_END = 2.4, 4.3, 5.8, 7.8
-N7_IN = 1.8   # N7 は 13文目の途中から
+# 2026-12-13: ナレーションを速くしたので、速さ0.95のときの位置(5文目の開始 8.38 秒)を基準に同じ比率で縮める
+SC = start[5] / 8.38
+W_END, A_END, B_END, P_END = (round(v * SC, 3) for v in (2.4, 4.3, 5.8, 7.8))
+N7_IN = round(1.8 * SC, 3)   # N7 は 13文目の途中から
 cuts = [
     ('W2', f'{K}/W2.mp4', 0, W_END, 0, None),
     ('A4', f'{K}/A4.mp4', W_END, A_END, 1.0, None),   # 最初の1秒は W2 の終わりとほぼ同じ構図なので省く
@@ -76,7 +78,10 @@ for name, xd in XF.items():
     seq[k:k + 2] = [f'{name}_{nxt}']
 with open(f'{T}/list.txt', 'w') as f:
     for n in seq: f.write(f"file '{T}/{n}.mp4'\n")
-run(['-f', 'concat', '-safe', '0', '-i', f'{T}/list.txt', '-c', 'copy', f'{T}/video.mp4'])
+run(['-f', 'concat', '-safe', '0', '-i', f'{T}/list.txt', '-c', 'copy', f'{T}/video_white.mp4'])
+# 2026-12-13: 背景の白をユーザー指定のラベンダー(#C6B8FB)に置き換える
+subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'recolor_bg.py'),
+                f'{T}/video_white.mp4', f'{T}/video.mp4'], check=True)
 
 # 字幕: 1文ずつ。読点で2行に分け、キーワードの文は黄色
 Y = 'white'; KEY = set()   # 2026-12-11: 文字はすべて白で統一(ユーザー指定)。黄色の強調はやめた
@@ -140,7 +145,9 @@ overlays = []
 for li, (cname, pts, txt) in enumerate(LABELS):
     c0, c1 = cut_at[cname]
     png = f'{T}/label{li}.png'; ax, ay = label_png(txt, png)
-    keys = [(c0 + tt, x, y) for tt, x, y in pts]
+    # 位置は C が 3.02 秒(速さ0.95の版)だったときに実測したもの。C の長さが変わったら同じ比率で時間を伸縮する
+    ks = (c1 - c0) / 3.02
+    keys = [(c0 + tt * ks, x, y) for tt, x, y in pts]
     overlays.append((png, f"({lerp_expr(keys, 1)})-{ax}", f"({lerp_expr(keys, 2)})-{ay}", c0 + 0.15, c1 - 0.05))
 
 # 音声: 文ごとの wav を start[i] に置き、全体を loudnorm(I=-14, TP=-1, LRA=7)
