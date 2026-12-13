@@ -36,7 +36,8 @@ CX, CY, R = 540.0, 1000.0, 430.0            # 丸いわく
 BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
 V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
 TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 59.3)
+MAX_SPAWN = env("MAX_SPAWN", 60.0)          # 新しい1個が生まれる、ぶつかった場所からの最大のきょり
+TIME_LIMIT = env("TIME_LIMIT", 61.1)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -67,8 +68,7 @@ class Game:
         self.hits = self.miss = 0
         self.touching = set()
         self.dist = []
-        self.ghosts = set()
-        self.born = {}
+        self.pending = []
         self.pairs = []
         sp.on_collision(1, 1, begin=self._touch)
 
@@ -86,16 +86,13 @@ class Game:
                     (a.body.position - b.body.position).length > 2 * BR + 3.0:
                 self.touching.discard(k)
 
-    def add(self, x, y, vx, vy, g, r, ghost=False):
+    def add(self, x, y, vx, vy, g, r):
         b = pymunk.Body(r * r / 100.0, float("inf"))     # 重さは面積に比例
         b.position = (x, y)
         b.velocity = (vx, vy)
         s = pymunk.Circle(b, r)
         s.elasticity, s.friction = 1.0, 0.0
         s.collision_type = 1
-        if ghost:
-            s.filter = pymunk.ShapeFilter(mask=0)
-            self.ghosts.add(s)
         self.space.add(b, s)
         self.balls[s] = {"b": b, "g": g, "r": r}
         return s
@@ -134,22 +131,42 @@ class Game:
             svx, svy = oa["b"].velocity + ob["b"].velocity
             sd = -1.0 if tx * svx + ty * svy > 0 else 1.0  # 2個が横にずれていく向きと反対側に生まれる(すぐ親にぶつからない)
             new.append(((ax + bx) / 2, (ay + by) / 2, sd * tx, sd * ty, max(oa["g"], ob["g"]) + 1))
-        for mx, my, px, py, g in new:          # 新しい1個は、ぶつかった場所そのものに生まれる
-            pl = math.hypot(px, py) + 1e-9
-            s2 = self.add(mx, my, V0 * px / pl, V0 * py / pl, g, BR, ghost=True)
-            self.born[s2] = self.t
-            self.splits.append((mx, my, g, BR))
-        if self.ghosts:                        # 生まれたての1個は、ほかのボールと重ならなくなった時点でぶつかるようになる
-            pos = {s: o["b"].position for s, o in self.balls.items()}
-            P = np.array(list(pos.values()))
-            for s in list(self.ghosts):
-                x, y = pos[s]
-                dd = np.hypot(P[:, 0] - x, P[:, 1] - y)
-                if np.sum(dd < 2 * BR + 1.0) <= 1:
-                    self.ghosts.discard(s)
-                    s.filter = pymunk.ShapeFilter()
-                    self.dist.append(self.t - self.born[s])
+        self.pending += [(mx, my, px, py, g, self.t) for mx, my, px, py, g in new]
+        if self.pending:                       # 新しい1個は、ぶつかった2個のすぐ横の空いた場所に、最初から固いボールとして生まれる
+            P = np.array([o["b"].position for o in self.balls.values()])
+            keep = []
+            for mx, my, px, py, g, t0 in self.pending:
+                spot = self.find_spot(P, mx, my, px, py)
+                if spot is None:               # すぐ近くに空きがなければ、空きができしだい生まれる
+                    keep.append((mx, my, px, py, g, t0))
+                    continue
+                x, y, ux, uy = spot
+                self.add(x, y, V0 * ux, V0 * uy, g, BR)
+                P = np.vstack([P, [x, y]])
+                self.splits.append((x, y, g, BR))
+                self.dist.append((self.t - t0, math.hypot(x - mx, y - my)))
+            self.pending = keep
         self.fix_speed()
+
+    ANG = np.arange(32) * (math.pi / 16)
+    ANG = ANG[np.argsort(np.abs((ANG + math.pi) % (2 * math.pi) - math.pi), kind="stable")]
+
+    def find_spot(self, P, mx, my, px, py):
+        pl = math.hypot(px, py) + 1e-9
+        px, py = px / pl, py / pl
+        ux = px * np.cos(self.ANG) - py * np.sin(self.ANG)     # まず2個の真横、だめなら少しずつ回す
+        uy = px * np.sin(self.ANG) + py * np.cos(self.ANG)
+        for d in np.arange(2 * BR + 3.0, MAX_SPAWN + 0.1, 3.0):  # 近いところから、MAX_SPAWN までさがす
+            xs, ys = mx + ux * d, my + uy * d
+            ok = np.hypot(xs - CX, ys - CY) <= R - BR - 1
+            if not ok.any():
+                continue
+            dm = np.min(np.hypot(P[:, 0][None, :] - xs[:, None], P[:, 1][None, :] - ys[:, None]), axis=1)
+            ok &= dm >= 2 * BR + 2.0
+            if ok.any():
+                i = int(np.argmax(ok))
+                return float(xs[i]), float(ys[i]), float(ux[i]), float(uy[i])
+        return None
 
     def fix_speed(self):
         for o in self.balls.values():           # 速さはずっと同じ(向きだけ物理どおりに変わる)
