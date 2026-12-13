@@ -30,16 +30,16 @@ def env(k, d):
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = int(env("SUBSTEPS", 4))
+SUBSTEPS = int(env("SUBSTEPS", 16))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 515.0            # 丸いわく
 BR = env("BR", 5.0)                        # ボールの半径(最後まで同じ)
-V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
+V0 = env("V0", 1400.0)                       # すべてのボールの速さ(ずっと一定)
 TARGET = int(env("TARGET", 3000))
-START = int(env("START", 5))                # はじめのボールの数
-TIME_LIMIT = env("TIME_LIMIT", 38.8)
+START = int(env("START", 2))                # はじめのボールの数
+TIME_LIMIT = env("TIME_LIMIT", 40.5)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
