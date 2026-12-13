@@ -27,9 +27,14 @@ while True:
     n, lab = cv2.connectedComponents(whiteish, connectivity=4)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     edge = edge[edge != 0]
-    mask = np.isin(lab, edge).astype(np.uint8)
-    mask = cv2.dilate(mask, k3).astype(np.float32)   # 輪郭のアンチエイリアス部分の白いふちも消す
-    mask = cv2.GaussianBlur(mask, (0, 0), 1.5)[..., None]
+    hard = np.isin(lab, edge).astype(np.uint8)
+    # 髪の毛のすき間: 細い毛に囲まれた白は端とつながらないので、上の判定だけでは白いまま残る。
+    # そこで背景のすぐ近く(45px 以内)では、白っぽさに応じて少しずつ色を付ける(柔らかい切り抜き)。
+    # 明るさ 190 以下(シャツの明るい所は 185 程度まで)と、色味の強い画素(肌・毛そのもの)には付けない
+    band = cv2.dilate(hard, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (91, 91))).astype(np.float32)
+    soft = np.clip((mn - 190) / 40.0, 0, 1) * np.clip((40 - (mx - mn)) / 20.0, 0, 1) * band
+    hardf = cv2.GaussianBlur(cv2.dilate(hard, k3).astype(np.float32), (0, 0), 1.5)
+    mask = np.maximum(hardf, soft.astype(np.float32))[..., None]
     ff = f.astype(np.float32)
     tinted = ff / 255.0 * BG[None, None, :]
     out = ff * (1 - mask) + tinted * mask
