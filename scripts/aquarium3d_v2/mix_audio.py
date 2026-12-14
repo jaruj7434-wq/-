@@ -1,4 +1,4 @@
-# 効果音ミックス（コンビニ逃走 v7：雨の夜）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（水族館 v2：海中トンネル→バックヤード→大水槽の上→ペンギンの岩場→干潟→スタジアム→桟橋→灯台）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、効果音フォルダの SOURCES.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import os, json, subprocess, sys
@@ -12,18 +12,17 @@ SEGS = d['SEGS']; CUES = d['CUES']
 rng = np.random.default_rng(11)
 seg = lambda tp: next(s for s in SEGS if s['type'] == tp)
 
-# 水族館版 v1：取り込めなかった音は、この動画用に新規ダウンロードした別の音で代用する
-ALIAS = {n: a for n, a in [('drone', 'street'), ('failhit', 'sting'), ('bell', 'sting'), ('clang', 'slam'), ('dawn', 'roof')] if not os.path.exists(f'{SFX}/{n}.mp3')}
+ALIAS = {}
 def load(name, af=None):
-    name = ALIAS.get(name, name)
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
-NAMES = ['store', 'chime', 'door', 'street', 'steps', 'stairs', 'cat', 'punch', 'box', 'freezer', 'roof', 'heart', 'rewind', 'sting',
-         'drone', 'tension', 'slam', 'rattle', 'whoosh', 'failhit', 'ending', 'clerk', 'bell', 'clang', 'dawn', 'success', 'alert', 'growl', 'flicker', 'can', 'rain', 'splash', 'thunder', 'scream']
+NAMES = ['pump', 'crack', 'shatter', 'flood', 'alarm', 'wade', 'steps', 'shutter', 'machine', 'metal', 'bigsplash', 'sea', 'wood', 'wavecrash',
+         'stairs', 'wind', 'lamp', 'growl', 'sniff', 'sting', 'tension', 'heart', 'punch', 'whoosh', 'ending', 'success', 'gulls', 'drone', 'wet']
 S = {n: load(n) for n in NAMES}
-S['rain_in'] = load('rain', 'lowpass=f=700,lowpass=f=700')     # 店の中で聞こえる雨（こもった音）
+S['flood_far'] = load('flood', 'lowpass=f=600')      # 壁の向こうの水音
+S['alarm_far'] = load('alarm', 'lowpass=f=1500')
 # ループ素材は音量をそろえる（RMS -20dBFS）。単発の効果音は元の音量差を生かす
-for n in ['rain', 'rain_in', 'splash', 'drone', 'tension', 'store', 'street', 'steps', 'stairs', 'freezer', 'roof', 'heart', 'ending', 'clerk', 'dawn']:
+for n in ['pump', 'flood', 'flood_far', 'alarm', 'alarm_far', 'wade', 'steps', 'machine', 'metal', 'sea', 'wood', 'stairs', 'wind', 'tension', 'heart', 'ending', 'gulls', 'drone', 'crack']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -67,162 +66,123 @@ def onset(name, pre=0.02, length=0.6, nth=0):
 OFF = -95
 
 # ===================== 環境音 =====================
-# 店内（入店〜足踏み〜外へ / 戻ってくる / 巻き戻し後 / 最後）
-bed('store', [(0, OFF), (11.5, -36), (14.2, -21), (25.4, -21), (26.0, -27), (30.2, -26), (31.5, OFF)])
-bed('street', [(0, -30), (11.5, -28), (14.5, -38), (15, OFF)], start=40)      # 冒頭：夜の外（説明の間）
-bed('store', [(209.6, OFF), (210.6, -19), (224.6, -20), (225.1, OFF)], start=10)
-bed('store', [(253, OFF), (253.4, -23), (254.6, -25), (255.1, OFF)], start=20)
-# 雨（v7）：外は強い雨、店の中ではこもって聞こえる。屋上で夜が明けると止む
-bed('rain', [(0, -24), (11.6, -22), (13.6, -24), (14.2, OFF)], start=20)
-bed('rain_in', [(13.4, OFF), (14.2, -33), (29.0, -32), (29.8, OFF)], start=40)
-bed('rain', [(29.0, OFF), (30.6, -17), (209.4, -17), (210.6, OFF)], start=60)
-bed('rain_in', [(209.8, OFF), (210.8, -34), (224.6, -35), (225.0, -42), (248.8, -42), (249.2, -34), (254.8, -34), (255.2, OFF)], start=10)
-# 遠雷
-for t, g in [(23.6, -14), (26.1, -8), (210.4, -12)]: place(fade(S['thunder'][0:int(6 * SR)], 0.05, 1.0), t, g)   # ガラスのきしむ音・ひび
-# 夜の街（ドアを抜けたら外の音へ。店に戻るまで）
-bed('street', [(29.6, OFF), (31, -20), (209.5, -21), (210.6, OFF)])
-# 倉庫（低いうなり）・冷蔵室（コンプレッサー）
-bed('freezer', [(225, OFF), (225.5, -30), (248.6, -30), (249, OFF)], start=10)
-bed('freezer', [(255, OFF), (255.4, -15), (282.5, -15), (285, -19), (304.6, -20), (305.1, OFF)])
-# 非常階段（ビル風・遠い街）〜屋上
-bed('roof', [(305, OFF), (305.6, -24), (334, -20), (336, -15), (450, -16), (456, -21), (470, -27), (493, -28), (495, OFF)])
-# 夜明け：鳥の声
-bed('dawn', [(452, OFF), (456, -30), (462, -21), (493, -21), (495, OFF)])
+STORY = dict(walk=12.6, phone=17.2, grab=18.4, shadow=20.6, look=21.4, face=23.4, crack=25.4, burst=27.2, run=28.2)
+bed('pump', [(0, OFF), (1.5, -34), (11.5, -30), (13, -22), (27.2, -22), (28, -30), (50, -32), (52, OFF)])           # 海中トンネル：水槽のポンプ
+bed('flood', [(27.15, OFF), (27.3, -12), (31, -16), (50, -20), (52, -24), (75, -26), (76, OFF)])                      # 割れて、水があふれる
+bed('flood_far', [(75, OFF), (76, -30), (119, -32), (120, OFF)])
+bed('alarm', [(27.6, OFF), (28.4, -26), (50, -27), (75, -27), (75.5, OFF)], start=3)                                   # 非常警報
+bed('alarm_far', [(75, OFF), (76, -36), (119, -37), (120, OFF)], start=20)
+bed('machine', [(75, OFF), (75.6, -24), (119.5, -24), (120.2, OFF)])                                                  # バックヤード
+bed('pump', [(119.8, OFF), (120.6, -20), (169.4, -22), (170.2, OFF)], start=30)                                        # 大水槽の上（水の音）
+bed('flood_far', [(120, OFF), (121, -34), (169, -34), (170, OFF)], start=20)
+bed('sea', [(169.8, OFF), (170.8, -22), (230, -24), (245, -26), (272, -27), (275, -30), (315, -30), (316.5, -18), (395, -18), (396, -30), (424, -30), (425, -17), (450, -18), (460, -22), (493, -24), (495, OFF)])
+bed('wind', [(169.8, OFF), (171, -32), (275, -32), (276, -30), (315, -30), (316.5, -26), (395, -27), (396, -36), (424, -36), (425, -21), (450, -22), (470, -30), (495, OFF)], start=10)
+bed('gulls', [(451, OFF), (456, -30), (462, -22), (493, -23), (495, OFF)])                                               # 夜明け：カモメ
 
 # ===================== 音楽 =====================
-bed('drone', [(0, OFF), (2, -32), (11.5, -30), (19, -28), (23.5, -21), (25.9, -15), (26.0, -18), (29, -22), (31, -28), (209, -28), (210, -24), (225, -22), (247, -18), (248.9, -18), (249.05, OFF)])
-bed('drone', [(253.2, OFF), (254, -26), (282, -22), (305, -26), (335, -26), (450, -26), (452, -30), (455, OFF)], start=20)
-# 追われている間の脈打つ緊張
-bed('tension', [(29, OFF), (29.3, -17), (33, -21), (169, -21), (170, -15), (209, -15), (210.5, OFF)])
-bed('tension', [(282.6, OFF), (283, -15), (304.5, -15), (305, -17), (334, -17), (335, -20), (365, -18), (424, -18), (425, -14), (447.5, -14), (450, OFF)], start=4)
-# 心臓の音（見られている・隠れている間）
-bed('heart', [(23.2, OFF), (24, -22), (25.9, -12), (26.0, OFF)])
-bed('heart', [(228, OFF), (229, -18), (243, -12), (247.4, -8), (248.9, OFF)], start=5)
-bed('heart', [(258.5, OFF), (259.5, -20), (275, -14), (282.4, -9), (282.7, OFF)], start=15)
-bed('heart', [(448, -14), (450, -16), (454, -26), (457, OFF)], start=25)   # 落ち着いていく
-# エンディング
+bed('drone', [(0, OFF), (2, -30), (12, -28), (20, -26), (23.4, -18), (27.2, -20), (30, -26), (75, -27), (120, -24), (170, -27), (212.5, -20), (230, -27), (245, -21), (272, -19), (275, -26), (395, -26), (447, -24), (452, -32), (455, OFF)])
+bed('tension', [(28.0, OFF), (28.4, -17), (75, -19), (120, -18), (170, -19), (196, -26), (212.6, -16), (229, -17), (231, -24), (245, OFF)])
+bed('tension', [(274.8, OFF), (275.2, -17), (315, -18), (395, -17), (424, -18), (425, -14), (445.8, -14), (448, OFF)], start=3)
+bed('heart', [(20.6, OFF), (21.4, -22), (23.4, -14), (27.1, -10), (27.2, OFF)])
+bed('heart', [(196, OFF), (197, -24), (212.5, -16), (212.6, OFF)], start=5)
+bed('heart', [(246, OFF), (247.5, -20), (258, -12), (262.5, -9), (268, -14), (272.4, -16), (273.5, OFF)], start=12)
+bed('heart', [(445.8, -14), (448, -16), (452, -26), (455, OFF)], start=25)
 x = loop('ending', int(40 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR, [0, 4, 37, 40], [0, db(-14), db(-14), 0]).astype(np.float32); place(x * env[:, None], 455)
 
-# ===================== ドア・チャイム =====================
-def door_in(t, g=-12): place(cut('door', 0, 2.2), t - 0.3, g - 4); place(cut('chime', 0, 3.2), t, g)
-door_in(13.9, -11)      # 入店
-door_in(29.8, -12)      # 外へ飛び出す
-door_in(210.3, -13)     # 戻ってきてしまった
-door_in(253.4, -15)
-place(cut('bell', 0, 6), 25.0, -13)         # 『イ……ラッシャイ……マセ……』
-# 振り向くとバケモノ：照明がチカチカ → 叫び＋衝撃 → 缶が床に落ちる
-place(cut('flicker', 3.6, 8.0), 25.05, -16)
-place(cut('flicker', 10, 13), 26.2, -16)
-place(cut('sting', 0, 6), 25.97, -4)
-place(cut('failhit', 0, 3), 25.98, -7)
-place(cut('growl', 0, 3), 26.05, 0)
-# 顔が目の前に迫る瞬間：ゾンビの絶叫（大音量）
-_sc = cut('scream', 7.75, 10.3); _sc = fade(_sc * (db(-8) / max(float(np.sqrt(np.mean(_sc ** 2))), 1e-6)), 0.005, 0.4)
-place(_sc, 26.3, 3)
-place(resample(cut('scream', 8.2, 9.6), 0.8), 26.32, -2, 0.0)   # 低く重ねて太く
+# ===================== 物語：トンネル =====================
+place(cut('whoosh', 0, 1.2), STORY['shadow'] + 0.1, -18, 0.6)       # 頭上を何かが横切る
+place(resample(cut('whoosh', 0, 1.2), 0.6), STORY['look'] + 0.5, -20, -0.5)
+place(cut('wet', 0, 0.6), STORY['face'] + 0.05, -6)                  # ガラスに張りつく
+place(resample(cut('growl', 0, 3.3), 0.85), STORY['face'] + 0.4, -6)
+bed('crack', [(STORY['crack'], OFF), (STORY['crack'] + 0.1, -16), (STORY['burst'], -8), (STORY['burst'] + 0.05, OFF)])
+place(cut('shatter', 0, 8), STORY['burst'] - 0.02, 0)               # 割れる
+place(cut('bigsplash', 0, 4), STORY['burst'] + 0.1, -2)
+place(resample(cut('shatter', 0, 3), 0.7), STORY['burst'], -6)
+place(cut('growl', 0, 3.3), STORY['burst'] + 0.9, -4)
 
 # ===================== 足音 =====================
 def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
+    if t1 <= t0: return
     x = loop(name, int((t1 - t0) * SR / rate) + SR, start=start)
     if rate != 1.0: x = resample(x, rate)
     x = x[:int((t1 - t0) * SR)]
     env = np.interp(np.arange(len(x)) / SR, [0, 0.3, t1 - t0 - 0.3, t1 - t0], [0, 1, 1, 0]).astype(np.float32)
     place(x * env[:, None], t0, g)
-    # 雨の日：外を走る足音には水しぶきを重ねる
-    if name == 'steps' and (t0 < 209 or 335 <= t0 < 448):
-        w = loop('splash', int((t1 - t0) * SR / rate) + SR, start=0.5)
-        if rate != 1.0: w = resample(w, rate)
-        w = w[:len(env)]; place(w * env[:len(w), None], t0, g - 3)
-run_steps('clerk', 13.4, 18.0, -17, 1.0)      # 店内を歩く（床の足音）
-run_steps('clerk', 19.9, 23.4, -17, 1.0)
-run_steps('steps', 29.4, 31.2, -12, 1.1)
-run_steps('steps', 31.2, 80, -14)
-run_steps('steps', 80, 100, -11, 1.18)        # 全力ダッシュ
-run_steps('steps', 100, 170, -14)
-for a, b in seg('interval')['bursts']: run_steps('steps', a, b + 0.6, -14, 1.25)   # 加速
-run_steps('steps', 170, 188.6, -10, 1.25)     # 全力ダッシュ
-run_steps('steps', 188.6, 190.3, -14)
-run_steps('steps', 170.3, 181, -19, 1.4, start=3.0)   # すぐ後ろの足音
-run_steps('steps', 207.6, 212, -14)
-run_steps('steps', 212, 223.5, -22, 0.85)     # 分かれ道：その場ランニング
-run_steps('steps', 302.8, 305, -13)
-run_steps('stairs', 305.4, 334.6, -12)        # 鉄の非常階段
-run_steps('steps', 335, 450, -15)
-# 倉庫：店員の足音「コツ、コツ」
-bed('clerk', [(234.4, OFF), (235, -22), (243, -14), (244.4, -12), (245, OFF)], start=2)
-# 階段の下から「カン、カン、カン」
-for k, t in enumerate([320.2, 320.95, 321.7, 322.45]): place(resample(cut('clang', 0, 1.2), 0.55), t, -22 + k * 2, -0.2)
+run_steps('steps', 12.8, 17.0, -24, 0.55)        # トンネルを歩く
+run_steps('wade', STORY['run'] - 0.3, 50, -13)   # 浸水したトンネルを、水をかき分けて
+run_steps('steps', 50, 75, -14, 1.15); run_steps('wade', 50, 75, -20, 1.15, start=2)
+run_steps('steps', 75, 110, -14); run_steps('steps', 110, 119.6, -11, 1.18)
+run_steps('metal', 120, 145, -14); run_steps('metal', 145, 170, -16)
+for a, b in [[148, 151.5], [154.5, 158], [161, 164.5], [166, 169.5]]: run_steps('metal', a, b + 0.6, -14, 1.25)
+run_steps('steps', 170, 196.5, -15, 1.0, start=3)
+run_steps('wade', 230, 247, -16, 0.85)           # 干潟の浅瀬
+run_steps('wade', 272.6, 275, -14)
+run_steps('steps', 275, 288.6, -11, 1.18)        # スタジアム：全力ダッシュ
+run_steps('steps', 310, 315, -12, 1.18)
+run_steps('wood', 315, 394, -14)                 # 桟橋
+run_steps('stairs', 395.4, 424.4, -12)           # 灯台のらせん階段
+# 怪物の濡れた足音（すぐ後ろ）
+def wet_steps(t0, t1, g, hz=3.2, pan=0.0):
+    for k, t in enumerate(np.arange(t0, t1, 1 / hz)): place(resample(cut('wet', 0, 0.6), rng.uniform(0.8, 1.1)), t + rng.uniform(-0.02, 0.02), g + 6 * (k / max(1, (t1 - t0) * hz)), pan)
+wet_steps(85, 95, -22); wet_steps(372, 394, -20, 3.4); wet_steps(398, 424, -24, 2.6)
+wet_steps(250, 268, -26, 1.2, 0.3)               # 干潟：岩の向こうを歩く
+for t in [258.6, 260.4]: place(cut('sniff', 0, 3.5), t, -9, 0.35)   # においを嗅ぐ
+place(cut('bigsplash', 0, 4), 266.0, -16, 0.4)   # 海へ戻る
 
 # ===================== アクション =====================
 WH = [onset('whoosh', length=0.45, nth=k) for k in range(4)]
 wh = lambda t, g=-12, pan=0.0: place(WH[int(rng.integers(0, 4))], t, g, pan)
 land = lambda t, g=-10: place(resample(onset('steps', length=0.3), 0.8), t, g)
-for name in ('skater', 'dodge'):
-    for i, e in enumerate(seg(name)['ev']): wh(e - 0.2, -15, -0.5 if i % 2 == 0 else 0.5); land(e + 0.1, -15)   # サイドステップ
-for e in seg('tuck')['ev']: wh(e - 0.25, -11); land(e + 0.35, -8)
-for e in seg('weave')['ev']: wh(e - 0.2, -12, rng.uniform(-0.3, 0.3))
-for i, e in enumerate(seg('hurdle')['ev']):
-    wh(e - 0.25, -11); land(e + 0.35, -9)
-    if i in (1, 4): place(cut('cat', 0, 2.5), e - 0.6, -9, 0.3 if i == 1 else -0.3)
-for e in seg('star')['ev']: wh(e - 0.25, -13); land(e + 0.35, -11)
-for e in seg('gap')['ev']: wh(e - 0.3, -9); land(e + 0.55, -6)
 PU = [onset('punch', length=0.4, nth=k) for k in range(4)]
-wh(188.35, -8, -0.5)   # 横から飛び出してくる
+SPL = cut('bigsplash', 0, 4)
+segs = lambda tp: [s for s in SEGS if s['type'] == tp]
+for s in segs('skater') + segs('dodge'):
+    for i, e in enumerate(s['ev']): wh(e - 0.2, -15, -0.5 if i % 2 == 0 else 0.5); land(e + 0.1, -15)
+for e in seg('tuck')['ev']: wh(e - 0.25, -11); land(e + 0.35, -8)
+ws = segs('weave')
+for e in ws[0]['ev']: place(cut('shutter', 0, 3.1), e - 2.6, -10, rng.uniform(-0.2, 0.2)); wh(e - 0.2, -12)   # 防水シャッター
+for k, e in enumerate(ws[1]['ev']): place(SPL, e - 1.0, -6, -0.6 if k % 2 == 0 else 0.6); wh(e - 0.1, -8); place(SPL, e + 0.7, -9, 0.6 if k % 2 == 0 else -0.6)   # 水から飛びかかる
+for e in seg('hurdle')['ev']: wh(e - 0.25, -11); land(e + 0.35, -9)
 for a, b in seg('interval')['bursts']: wh(a - 0.1, -11)
-# つかまれる → パンチ連打で振りほどく
-place(PU[1], 190.4, -5)
-def mash(g0, g1, step, gain, pitch=1.0, alt=0.25):
-    for k, t in enumerate(np.arange(g0, g1, step)):
-        x = PU[k % 4] if pitch == 1.0 else resample(PU[k % 4], pitch)
-        place(x, t + rng.uniform(-0.03, 0.03), gain + rng.uniform(-2.5, 1.0), alt if k % 2 else -alt)
-mash(192.5, 207.5, 0.31, -9)
-place(cut('failhit', 0, 3), 207.4, -10)
-# 分かれ道：カウントダウンの刻み
-for t in np.arange(214, 223.5, 1.0): place(resample(cut('clang', 0, 0.4), 2.2), t, -24)
-# 巻き戻し
-place(cut('rewind', 0, 4.2), 249, -6)
-# 冷蔵室：外から扉がガチャガチャ → 開けられる
-place(cut('rattle', 0, 3.0), 268, -11, 0.2)
-place(cut('slam', 0, 2.0), 282.55, -6)
-# ワンツー＋ハイキック：当たるたびに段ボールが飛ぶ
+for e in seg('gap')['ev']:
+    place(cut('wavecrash', 3.0, 7.0), e - 1.5, -6, 0.4)   # 波が打ち寄せる
+    wh(e - 0.3, -9); land(e + 0.55, -6)
+# ペンギンの岩場：つかまれる → サイドキックで振りほどく
+place(SPL, 212.55, -3); place(PU[1], 212.7, -6)
+for k, t in enumerate(np.arange(217.5, 228, 1.25)): wh(t + 0.2, -12); place(resample(PU[k % 4], 0.75), t + 0.45, -8, -0.3)
+place(cut('growl', 0, 3.3), 227.9, -8); place(SPL, 228.3, -4)
+# スタジアム：プールから跳び出す → 着地 → ワンツー＋ハイキック → プールへ落ちる
+place(SPL, 284.6, -2); place(cut('growl', 0, 3.3), 285.4, -3); place(cut('wet', 0, 0.6), 288.3, -4); place(resample(PU[2], 0.6), 288.35, -8)
 c = seg('combo')
 for r in c['reps_t']:
     for j, h in enumerate([0.28, 0.72, 1.38]):
         t = r + h
-        if j < 2: wh(t - 0.12, -15, -0.2 if j == 0 else 0.2); place(PU[(int(r) + j) % 4], t, -10)
-        else: wh(t - 0.22, -9); place(resample(PU[3], 0.85), t, -7)
-        place(cut('box', 0, 0.9), t + 0.02, -7, rng.uniform(-0.4, 0.4))                   # 蹴られた箱
-        place(resample(cut('box', 0, 0.9), 0.9), t + rng.uniform(0.55, 0.8), -11, rng.uniform(-0.6, 0.6))  # 箱が落ちる
-place(cut('slam', 0, 2.0), 304.5, -10)      # 裏口
-# サイドキックで扉を蹴り閉める
-for k, t in enumerate(np.arange(428, 447.5, 1.25)):
-    wh(t + 0.2, -12); place(resample(PU[k % 4], 0.75), t + 0.45, -8, 0.3 if k % 2 else -0.3)
-    if k % 3 == 0: place(resample(cut('clang', 0, 0.8), 0.8), t + 0.47, -16)
-place(cut('slam', 0, 2.0), 447.5, -4)
-# 閉まった扉を叩く音 → 止む
-for k, t in enumerate([448.3, 449.0, 449.9, 450.9]): place(resample(cut('slam', 0, 1.0), 0.9), t, -12 - 3 * k, 0.4)
+        if j < 2: wh(t - 0.12, -15, -0.2 if j == 0 else 0.2); place(PU[(int(r) + j) % 4], t, -9)
+        else: wh(t - 0.22, -9); place(resample(PU[3], 0.85), t, -6)
+        place(cut('wet', 0, 0.6), t + 0.02, -14, rng.uniform(-0.3, 0.3))
+place(cut('growl', 0, 3.3), 307.4, -6); place(SPL, 308.0, -2)
+# 桟橋：海から上がってくる
+place(SPL, 329.8, -5, 0.6); place(cut('growl', 0, 3.3), 330.6, -5, 0.4)
+# 灯台：頂上で追いつかれる → サイドキックで蹴り落とす → 灯台の光がつく → 海へ落ちる
+place(cut('growl', 0, 3.3), 425.2, -4)
+for k, t in enumerate(np.arange(428, 445.5, 1.25)): wh(t + 0.2, -12); place(resample(PU[k % 4], 0.75), t + 0.45, -8, 0.3 if k % 2 else -0.3)
+place(cut('lamp', 0, 6), 445.3, -4)
+place(resample(cut('growl', 0, 3.3), 0.8), 445.9, -5)
+place(cut('bigsplash', 0, 4), 448.3, -12)
 
-# ===================== 怖い瞬間（スティンガー） =====================
-STING_SKIP = {'猫！？', 'バケモノ！？'}
+# ===================== 怖い瞬間 =====================
 for cc in CUES:
-    if cc['kind'] == 'danger' and cc['big'] not in STING_SKIP: place(cut('sting', 0, 6), cc['t0'] - 0.05, -9)
-# DANGER 画面：警報（巨大生物版と同じ）＋低い衝撃
-alert = fade(cut('alert', 0.0, 0.9), 0.005, 0.3)
+    if cc['kind'] == 'danger' and cc['t0'] > 30: place(cut('sting', 0, 6), cc['t0'] - 0.05, -9)
+place(cut('sting', 0, 6), 23.35, -5)
 for cc in CUES:
     if cc['kind'] == 'alarm':
-        for k, tt in enumerate(np.arange(cc['t0'], cc['t1'] - 0.3, 0.95)): place(alert, tt, -9 - 1.5 * k)
-        place(cut('failhit', 0, 3), cc['t0'] - 0.03, -11)
-# 振り返ると、すぐ後ろ：迫る足音（だんだん大きく）＋スティンガー → 前を向いて全力で
-for a, d in [(51.4, 3), (91, 3), (175, 3), (410, 3)]:
-    x = resample(loop('steps', int(4 * SR), start=5.0), 1.5)[:int(2.8 * SR)]
-    env = np.interp(np.arange(len(x)) / SR, [0, 1.3, 2.2, 2.8], [db(-14), db(-4), db(-3), 0]).astype(np.float32)
-    place(x * env[:, None], a + 0.1)
-    place(cut('sting', 0, 5), a + 0.85, -7)
-    run_steps('steps', a + d - 0.5, a + d + 2.6, -11, 1.3)
-place(cut('bell', 0, 6), 244.6, -12)        # 倉庫『いらっしゃいませ』
-place(cut('sting', 0, 5), 246.6, -8)        # つかまれる
-place(cut('success', 0, 6), 461.1, -8)     # 逃走成功！
-place(cut('can', 0, 1.2), 26.75, -10, 0.2)  # 落とした缶
+        place(cut('sting', 0, 4), cc['t0'] - 0.03, -11)
+        place(fade(cut('alarm', 8, 8 + min(2.6, cc['t1'] - cc['t0'])), 0.05, 0.6), cc['t0'], -12)
+# 振り返ると、すぐ後ろ：迫る足音 → 前を向いて全力で
+for a, d in [(43.5, 3), (91, 3), (157, 3), (330, 2.6), (385.6, 3)]:
+    wet_steps(a - 0.4, a + 2.2, -16, 4.0)
+    place(cut('sting', 0, 5), a + 0.85, -8)
+place(cut('success', 0, 8), 461.1, -8)     # 逃走成功！
 
 # ===================== 仕上げ =====================
 out = np.tanh(out * 1.1) / 1.1

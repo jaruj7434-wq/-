@@ -155,7 +155,7 @@ const ctx = out.getContext('2d');
 const sky = nightSky();
 const ENVS = {
   T: { bg: 0x02060c, fog: [0x041a30, 10, 70], hemi: [0x4a8aff, 0x0a1420, 0.45], env: 0.45, exp: 1.15, bloom: [0.55, 0.82], moon: 0, tint: [0.9, 1.0, 1.1], sat: 1.0 },
-  K: { bg: 0x020403, fog: [0x0a1410, 8, 45], hemi: [0x8ab0a0, 0x141a18, 0.4], env: 0.4, exp: 1.15, bloom: [0.45, 0.85], moon: 0, tint: [0.96, 1.02, 1.0], sat: 0.92 },
+  K: { bg: 0x020403, fog: [0x0a1410, 10, 55], hemi: [0x9ac0b0, 0x2a3430, 1.0], env: 0.5, exp: 1.3, bloom: [0.45, 0.85], moon: 0, tint: [0.96, 1.02, 1.0], sat: 0.92 },
   W: { bg: 0x01040a, fog: [0x03142a, 14, 80], hemi: [0x3a7aff, 0x082440, 0.5], env: 0.45, exp: 1.2, bloom: [0.6, 0.8], moon: 0, tint: [0.9, 1.0, 1.12], sat: 1.05 },
   P: { bg: 'sky', fog: [0x0c1626, 30, 260], hemi: [0x5a6a90, 0x1a1e26, 0.9], env: 0.7, exp: 1.35, bloom: [0.55, 0.82], moon: 0.9, tint: [0.92, 0.98, 1.1], sat: 0.95 },
   F: { bg: 'sky', fog: [0x0c1626, 25, 200], hemi: [0x5a6a90, 0x1a1e26, 0.9], env: 0.7, exp: 1.35, bloom: [0.55, 0.82], moon: 0.9, tint: [0.92, 0.98, 1.1], sat: 0.95 },

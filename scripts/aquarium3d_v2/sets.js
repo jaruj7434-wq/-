@@ -175,10 +175,18 @@ export function buildWorld(scene, photos) {
   {
     const T = mk('T'), RT = 4.3, Z0 = 6, Z1 = T_GLASS_END, len = Z0 - Z1;
     // アクリルのアーチ（外は大水槽の写真）
-    const n = Math.ceil(len / 2), na = 24, pos = [], uv = [], idx = [];
-    for (let i = 0; i <= n; i++) { const z = lerp(Z0, Z1, i / n);
+    const zc = 2 - dAt('T', STORY.face) - 0.9, n = Math.ceil(len / 2), na = 24, pos = [], uv = [], idx = [];
+    const hole = (z, j) => Math.abs(z - zc) < 1.7 && j >= 8 && j < 16;   // 怪物が顔を押しつける所は、透明なガラス
+    const zs = [...Array(n + 1).keys()].map((i) => lerp(Z0, Z1, i / n)).concat([zc + 1.7, zc - 1.7]).sort((a, b) => b - a);
+    for (let i = 0; i < zs.length; i++) { const z = zs[i];
       for (let j = 0; j <= na; j++) { const a = (j / na) * PI; pos.push(RT * Math.cos(a), RT * Math.sin(a) * 0.92, z); uv.push(-z / 9, 1 - Math.abs((j / na) * 2 - 1)); }
-      if (i) for (let j = 0; j < na; j++) { const a = (i - 1) * (na + 1) + j, b = a + na + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } }
+      if (i) for (let j = 0; j < na; j++) { if (hole((zs[i - 1] + z) / 2, j)) continue; const a = (i - 1) * (na + 1) + j, b = a + na + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); } }
+    { const gl = new THREE.Mesh(new THREE.CylinderGeometry(RT, RT, 3.4, 16, 1, true, PI - PI * 4 / 24, PI * 8 / 24), new THREE.MeshStandardMaterial({ color: 0x88ccff, transparent: true, opacity: 0.16, roughness: 0.02, depthWrite: false, side: THREE.DoubleSide }));
+      gl.rotation.x = PI / 2; gl.scale.set(1, 1, 0.92); gl.position.set(0, 0, zc); gl.renderOrder = 5; T.add(gl);
+      const sky = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), new THREE.MeshBasicMaterial({ map: P.aq_surface, color: 0x6a9acc, fog: false })); sky.rotation.x = PI / 2; sky.position.set(0, 8.5, zc); T.add(sky);
+      for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(6, 8), new THREE.MeshBasicMaterial({ map: P.aq_big_tank, color: 0x8aa0b8, fog: false })); w.position.set(sx * 5.5, 5, zc); w.rotation.y = -sx * PI / 2; T.add(w); }
+      for (const dz of [-1.75, 1.75]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(12, 8), new THREE.MeshBasicMaterial({ map: P.aq_big_tank, color: 0x8aa0b8, fog: false, side: THREE.DoubleSide })); w.position.set(0, 7, zc + dz * 2.5); T.add(w); }
+      lamp('T', 0, 6.5, zc + 0.6, 0x6ab8ff, 14, 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const t = P.aq_big_tank.clone(); t.needsUpdate = true; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
     const tm = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 1.25, roughness: 0.06, side: THREE.DoubleSide });
@@ -204,7 +212,6 @@ export function buildWorld(scene, photos) {
     { const ph = grp(box(0.075, 0.008, 0.155, black, [0, 0.004, 0]), plane(0.066, 0.142, emis(0x9ad0ff, 1.6), [0, 0.0095, 0], [-PI / 2, 0, 0])); ph.position.set(PHONE.x, 0, PHONE.z); ph.rotation.y = 0.5; T.add(ph);
       lamp('T', PHONE.x, 0.3, PHONE.z, 0x9ad0ff, 0.8, 2.5); upd.push((tt) => { ph.visible = tt < STORY.grab + 0.35; }); }
     // ひび → 割れて、天井から水が流れ落ちる
-    const zc = 2 - dAt('T', STORY.face) - 0.9;
     const cr = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.MeshBasicMaterial({ map: crackTex(71), transparent: true, depthWrite: false, opacity: 0 }));
     cr.rotation.x = PI / 2; cr.position.set(0.1, RT * 0.92 - 0.05, zc); cr.renderOrder = 7; T.add(cr);
     upd.push((tt) => { const u = ss((tt - STORY.crack) / 0.4); cr.material.opacity = u; cr.scale.setScalar(0.35 + 0.35 * u + 0.6 * ss((tt - STORY.burst + 0.4) / 0.4)); });
@@ -231,7 +238,7 @@ export function buildWorld(scene, photos) {
     for (const s of [-1, 1]) { const w = plane(C0 - C1, CH, wallC, [s * CW, CH / 2, (C0 + C1) / 2], [0, -s * PI / 2, 0]); T.add(w); }
     // 天井の配管と蛍光灯
     for (const [x, y, r] of [[-1.3, 2.75, 0.09], [-0.9, 2.8, 0.06], [1.4, 2.7, 0.12]]) add(T, cyl(r, r, C0 - C1, STD({ color: 0x6a7480, metalness: 0.7, roughness: 0.4 }), [x, y, (C0 + C1) / 2], 10).rotateX(PI / 2));
-    for (let z = C0 - 6; z > C1; z -= 9) { add(T, box(0.12, 0.05, 1.4, emis(0xe8f0ff, 2.0), [0.2, CH - 0.04, z])); lamp('T', 0.2, CH - 0.3, z, 0xdde8f4, 4.5, 9); }
+    for (let z = C0 - 6; z > C1; z -= 7) { add(T, box(0.12, 0.05, 1.4, emis(0xe8f0ff, 2.4), [0.2, CH - 0.04, z])); lamp('T', 0.2, CH - 0.3, z, 0xdde8f4, 10, 12); }
     // 床の水と、壁のしま模様
     for (let z = C0 - 3; z > C1; z -= rng(Math.floor(-z))() * 4 + 2) puddle(T, rng(Math.floor(-z) + 3)() * 2.4 - 1.2, 0, z, 0.9, 0.6, z);
     for (const s of [-1, 1]) add(T, box(0.02, 0.15, C0 - C1, STD({ map: hazardTex(), roughness: 0.6 }), [s * (CW - 0.02), 0.9, (C0 + C1) / 2]));
@@ -251,7 +258,7 @@ export function buildWorld(scene, photos) {
   // ====================== K：バックヤード（飼育員の作業通路。曲がりくねる） ======================
   {
     const K = mk('K'), Lk = ROUTE.K.len, W2 = 2.4, H = 3.4;
-    const wallK = weathering(triM('plaster', 0.3, { color: 0x6a7a74, roughness: 0.75 }), { grime: 0.7, streak: 0.6, band: 0.8, crack: 0.2, wet: 0.6, ground: 0 });
+    const wallK = weathering(triM('plaster', 0.3, { color: 0xa8b8b0, roughness: 0.75 }), { grime: 0.7, streak: 0.6, band: 0.8, crack: 0.2, wet: 0.6, ground: 0 });
     meshTo(K, strip('K', -2, Lk, -W2, W2, 0, 0, { uvS: 2.4 }), concM);
     meshTo(K, strip('K', -2, Lk, W2, -W2, H, H), STD({ color: 0x2a2e30, roughness: 0.9 }));
     for (const s of [-1, 1]) { const g = strip('K', -2, Lk, s * W2, s * W2, 0, H, { vert: true }); const m = meshTo(K, g, wallK); m.material.side = THREE.DoubleSide; }
@@ -260,7 +267,7 @@ export function buildWorld(scene, photos) {
     // 天井の配管（道に沿って細かく）
     const pipeM = STD({ color: 0x7a848e, metalness: 0.7, roughness: 0.4 }), pipeB = STD({ color: 0x2a5a9a, metalness: 0.4, roughness: 0.5 });
     for (let d = 0; d < Lk; d += 2) for (const [lat, y, r, m] of [[-1.6, 3.0, 0.11, pipeM], [-1.2, 3.1, 0.07, pipeB], [1.7, 2.95, 0.14, pipeM]]) { const p = cyl(r, r, 2.05, m, [0, 0, 0], 10); p.rotation.x = PI / 2; at(K, grp(p), 'K', d + 1, lat, y); }
-    for (let d = 4; d < Lk; d += 7) { at(K, grp(box(0.14, 0.05, 1.3, emis(0xe8f4ea, 1.8))), 'K', d, 0.2, H - 0.04); lampR('K', d, 0.2, H - 0.3, 0xe4f0e8, 4.0, 9); }
+    for (let d = 4; d < Lk; d += 7) { at(K, grp(box(0.14, 0.05, 1.3, emis(0xe8f4ea, 1.8))), 'K', d, 0.2, H - 0.04); lampR('K', d, 0.2, H - 0.3, 0xe4f0e8, 10, 13); }
     // 壁ぎわの物：青いドラム缶・棚・水槽のろ過装置・ホワイトボード
     const R = rng(505), drumM = STD({ color: 0x1a4aa0, roughness: 0.45 }), shelfM = STD({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 }), tankM = STD({ color: 0x4a6a7a, roughness: 0.3, metalness: 0.3 });
     for (let d = 6; d < Lk - 4; d += R.r(4, 8)) { const s = R() < 0.5 ? -1 : 1, kind = Math.floor(R() * 4);
