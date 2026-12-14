@@ -36,19 +36,21 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 500.0           # 丸いわく
-BR = env("BR", 7.0)                          # 玉の半径(最後まで同じ)
+BR = env("BR", 7.5)                          # 玉の半径(最後まで同じ)
 V0 = env("V0", 230.0)                        # 玉の速さ(ずっと一定)
 OMEGA = env("OMEGA", 0.45)                   # うずまきの回る速さ(玉を内側へ運ぶ向き)
 ARM_OMEGA = env("ARM_OMEGA", -2.1)           # 真ん中の腕(うずまきと逆向きに速く回る)
 R_IN, R_OUT, TURNS = 48.0, 425.0, env("TURNS", 2.25)   # うずまきの内側・外側の半径と巻き数
 HW = 15.0                                    # レールの太さの半分
 AHW = 7.0                                    # 腕の太さの半分
+ARM_LEN = env("ARM_LEN", 300.0)              # 腕の長さ(真ん中から)
 HUB = 16.0                                   # 真ん中の軸の半径(玉がふれるとつぶされる)
 HOLE = HUB + BR + 2.0
-GROW = int(env("GROW", 8))                   # つぶされた1個から出てくる玉の数(かたまりで一度に出る)
+GROW = int(env("GROW", 20))                  # つぶされた1個から出てくる玉の数(かたまりで一度に出る)
 CRUSH = 0.5                                  # つぶされてから口から出てくるまでの時間
+SPAWN_GAP = env("SPAWN_GAP", 1.0)           # 口の先に、ほかの玉の中心からこれ×半径以上はなれた場所があれば出てこられる
 START = int(env("START", 1))
-TARGET = int(env("TARGET", 1100))
+TARGET = int(env("TARGET", 3000))
 TIME_LIMIT = env("TIME_LIMIT", 33.27)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -81,8 +83,8 @@ def arm_local():
     n = 160
     for k in range(n + 1):
         u = k / n
-        r = HUB + 4 + (R_OUT + 10 - HUB - 4) * u
-        th = -2.4 * u ** 1.3
+        r = HUB + 4 + (ARM_LEN - HUB - 4) * u
+        th = -1.7 * u ** 1.3
         pts.append((r * math.cos(th), r * math.sin(th)))
     pts = np.array(pts)
     seg = np.hypot(*np.diff(pts, axis=0).T)
@@ -240,7 +242,7 @@ class Game:
             ok = np.hypot(cand[:, 0] - CX, cand[:, 1] - CY) < R - BR - 1
             if len(self.p):
                 dmin, _ = cKDTree(self.p).query(cand)
-                ok &= dmin >= 2 * BR + 1
+                ok &= dmin >= SPAWN_GAP * BR
             free = cand[ok]
             due = [q for q in self.queue if q[0] <= self.t][:len(free)]
             if due:
