@@ -1,0 +1,157 @@
+{
+ "name": "20261214_gta6_shorefront",
+ "source": "https://www.youtube.com/watch?v=MjWQrodpaH4",
+ "source_clip": "01_download/src21/c21_590.mp4",
+ "narration": "VOICEVOX:四国めたん(ノーマル, speedScale 1.1)",
+ "style": "pro",
+ "narr_speed": 1.0,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "銀行強盗で8.5万ドル"
+ ],
+ "hook": [
+  "変装して",
+  "銀行強盗!"
+ ],
+ "hook_big": "8.5万ドル",
+ "hook_big_size": 200,
+ "hook_big_y": 1320,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY) / VOICEVOX:四国めたん",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr21/shorefront/line1.mp3",
+   "clips": [
+    [
+     118,
+     126
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line2.mp3",
+   "clips": [
+    [
+     8,
+     14
+    ],
+    [
+     18,
+     24
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ターゲット",
+   "l2": "銀行/ショアフロント"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line3.mp3",
+   "clips": [
+    [
+     36,
+     44
+    ],
+    [
+     48,
+     55
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "従業員を制圧/窓口の現金"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line4.mp3",
+   "clips": [
+    [
+     56,
+     64
+    ],
+    [
+     64,
+     70
+    ]
+   ],
+   "game_audio": false,
+   "l1": "注意",
+   "l2": "マーク付き/紙幣"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line5.mp3",
+   "clips": [
+    [
+     86,
+     92
+    ],
+    [
+     108,
+     114
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "金庫の扉を/爆破!"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line6.mp3",
+   "clips": [
+    [
+     114,
+     121
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "貸金庫を/根こそぎ"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line7.mp3",
+   "clips": [
+    [
+     124,
+     132
+    ],
+    [
+     132,
+     140
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "8万5千ドル/超え!"
+  },
+  {
+   "narr": "../../03_edit/narr21/shorefront/line8.mp3",
+   "clips": [
+    [
+     142,
+     150
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まさかの",
+   "l2": "外は/警察だらけ!"
+  }
+ ]
+}
