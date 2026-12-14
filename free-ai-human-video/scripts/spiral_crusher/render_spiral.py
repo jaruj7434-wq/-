@@ -245,7 +245,7 @@ def render(seed):
         ctx.restore()
         n = min(fr["n"], S.TARGET)
         chic(ctx, f"{n} / {S.TARGET}個", W / 2 - 150, INFO_Y, 74, rgb=(1, 1, 1), weight="Medium")
-        lft = min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - (tt - res["lead"])))   # はじめてつぶされた瞬間から減りはじめる
+        lft = min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt))   # 動画の始まりから減りはじめる
         chic(ctx, f"{lft:4.1f}秒", W / 2 + 290, INFO_Y, 74, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1640, 74, t)

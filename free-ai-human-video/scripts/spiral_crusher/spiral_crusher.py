@@ -46,12 +46,12 @@ AHW = 7.0                                    # 腕の太さの半分
 ARM_LEN = env("ARM_LEN", 300.0)              # 腕の長さ(真ん中から)
 HUB = 16.0                                   # 真ん中の軸の半径(玉がふれるとつぶされる)
 HOLE = HUB + BR + 2.0
-GROW = int(env("GROW", 16))                  # つぶされた1個から出てくる玉の数(かたまりで一度に出る)
-CRUSH = 0.5                                  # つぶされてから口から出てくるまでの時間
+GROW = int(env("GROW", 11))                  # つぶされた1個から出てくる玉の数(かたまりで一度に出る)
+CRUSH = 0.0                                  # つぶされてから口から出てくるまでの時間(すぐ出る)
 SPAWN_GAP = env("SPAWN_GAP", 1.0)           # 口の先に、ほかの玉の中心からこれ×半径以上はなれた場所があれば出てこられる
 START = int(env("START", 1))
-TARGET = int(env("TARGET", 3000))
-TIME_LIMIT = env("TIME_LIMIT", 34.46)
+TARGET = int(env("TARGET", 3300))
+TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -262,7 +262,7 @@ class Game:
         if self.n >= TARGET:
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
-        elif self.t0 is not None and self.t - self.t0 >= TIME_LIMIT:
+        elif self.t0 is not None and self.t - max(0.0, self.t0 - LEAD) >= TIME_LIMIT:   # タイマーは動画の始まりから
             self.result, self.result_t = "fail", self.t
             self.events.append(("fail", self.t, None))
 
@@ -307,7 +307,7 @@ def score(seed):
         r = simulate(seed)
     except RuntimeError:
         return seed, "none", 999.0, 1
-    return seed, r["result"], round(r["result_t"] - r["lead"], 2), r["n"]
+    return seed, r["result"], round(r["result_t"], 2), r["n"]
 
 
 def search(n):
