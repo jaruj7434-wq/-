@@ -21,6 +21,7 @@ from jumpscare import DURATION as SCARE_DUR, GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
 from flashy import chic, horror  # noqa: E402
 import rainbow_cutin as RC  # noqa: E402
+import rainbow_hype as RH  # noqa: E402
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R, BR, HW = S.CX, S.CY, S.R, S.BR, S.HW
@@ -182,7 +183,7 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    cut = None if fail else RC.RainbowCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
+    cut = None if fail else RH.HypeCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
     bg = make_bg()
     frozen = None
     rings = []      # (時刻, x, y, 色, 半径)
@@ -377,7 +378,7 @@ def synth(res, duration, path):
         put(scream(SR), end_t, 1.0)
         put(fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
     else:
-        put(RC.music(SR, PRE, WIN_DUR, 0), end_t, 1.25)
+        put(RH.music(SR, PRE, WIN_DUR, 0), end_t, 1.3)
     wet = wet + 0.95 * extra
     wet = wet[: int(duration * SR)]
     mag = np.abs(wet)
