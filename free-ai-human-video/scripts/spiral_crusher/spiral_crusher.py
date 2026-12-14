@@ -254,8 +254,8 @@ def simulate(seed, record=False):
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (PRE + WIN_DUR)
             if not record or g.t > g.result_t + extra:
                 break
-        if g.t0 is None and g.t > 1200:
-            raise RuntimeError("1200秒たっても真ん中に入らない")
+        if g.t0 is None and g.t > 300:
+            raise RuntimeError("300秒たっても真ん中に入らない")
     sh = max(0.0, g.t0 - LEAD)
     frames = [dict(f, t=f["t"] - sh) for f in frames if f["t"] - sh > 1e-6]
     events = [(k, t - sh, d) for k, t, d in g.events if t - sh > 0]
@@ -265,7 +265,10 @@ def simulate(seed, record=False):
 
 
 def score(seed):
-    r = simulate(seed)
+    try:
+        r = simulate(seed)
+    except RuntimeError:
+        return seed, "none", 999.0, 1
     return seed, r["result"], round(r["result_t"] - r["lead"], 2), r["n"]
 
 
