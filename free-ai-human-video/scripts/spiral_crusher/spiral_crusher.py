@@ -1,11 +1,13 @@
-"""「回るうずまきで玉がふえる!○秒で○個いける?」(74本目)
-丸いわく(すき間なし)の中で、うずまき形のレールが真ん中を軸にゆっくり回る。はじめは玉が1個。
-玉はわく・レール・ほかの玉に物理どおりにはね返りながら飛ぶ(重力なし・速さはずっと V0)。
-回るレールに押されたりして、玉が真ん中の穴に入ると「つぶされ」、少しあとにレールの外側の口から
-次の色の玉が GROW 個まとめて出てくる。TIME_LIMIT 秒以内に TARGET 個になれば成功。
+"""「回るうずまきで玉がふえる!○秒で○個いける?」(74本目・参考動画の仕組みを再現した版)
+黒い背景の白い丸わく(すき間なし)の中で、灰色の太いうずまきレール(2.25巻き・外側に四角い口)がゆっくり回り、
+真ん中の軸からは曲がった腕がうずまきと逆向きに速く回る。はじめは赤い玉が1個。
+うずまきの回る向きは「玉を内側へ運ぶ」向きなので、玉はレールに押されながらだんだん真ん中へ行く。
+玉が真ん中の軸にふれると「つぶされ」、少しあとにレールの外側の口から次の色の玉が GROW 個、かたまりで一度に出てくる
+(赤 → 青 → 緑 → オレンジ → 紫 …)。TIME_LIMIT 秒以内に画面の玉が TARGET 個になれば成功。
 
-- 物理は自前の剛体球の計算。玉どうしは同じ重さの完全弾性衝突。わくは鏡のような反射。
-  レールは回っているので、レールに当たった玉は「レールの動き」を加えた反射になる(向きが変わり、速さは V0 にそろえる)。
+- 物理は自前の剛体球の計算。重力なし。玉の速さはずっと V0 で一定(向きだけが物理どおりに変わる)。
+  玉どうしは同じ重さの完全弾性衝突。わくは鏡のような反射。回るレールと腕に当たった玉は
+  「その場所のレールの動き」を加えた反射になる。口の先がつまっていると、空くまで出てこられない。
   ねらい・補正なし。シードで変わるのは、はじめの玉の位置と向き、出てくる玉の向きのばらつきだけ。
 
 使い方:
@@ -34,17 +36,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 500.0           # 丸いわく
-BR = env("BR", 8.0)                          # 玉の半径(最後まで同じ)
-V0 = env("V0", 250.0)                        # 玉の速さ(ずっと一定)
-OMEGA = env("OMEGA", 0.9)                    # レールの回る速さ(ラジアン/秒)
-R_IN, R_OUT, TURNS = 60.0, 430.0, env("TURNS", 1.75)       # うずまきの内側・外側の半径と巻き数
-HW = 13.0                                    # レールの太さの半分
-HOLE = env("HOLE", 50.0)                     # 真ん中の穴(玉の中心がここに入るとつぶされる)
-GROW = int(env("GROW", 10))                   # つぶされた1個から出てくる玉の数
-CRUSH = 0.45                                 # つぶされてから口から出てくるまでの時間
+BR = env("BR", 7.0)                          # 玉の半径(最後まで同じ)
+V0 = env("V0", 230.0)                        # 玉の速さ(ずっと一定)
+OMEGA = env("OMEGA", 0.45)                   # うずまきの回る速さ(玉を内側へ運ぶ向き)
+ARM_OMEGA = env("ARM_OMEGA", -2.1)           # 真ん中の腕(うずまきと逆向きに速く回る)
+R_IN, R_OUT, TURNS = 48.0, 425.0, env("TURNS", 2.25)   # うずまきの内側・外側の半径と巻き数
+HW = 15.0                                    # レールの太さの半分
+AHW = 7.0                                    # 腕の太さの半分
+HUB = 16.0                                   # 真ん中の軸の半径(玉がふれるとつぶされる)
+HOLE = HUB + BR + 2.0
+GROW = int(env("GROW", 8))                   # つぶされた1個から出てくる玉の数(かたまりで一度に出る)
+CRUSH = 0.5                                  # つぶされてから口から出てくるまでの時間
 START = int(env("START", 1))
-TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 35.9)
+TARGET = int(env("TARGET", 2000))
+TIME_LIMIT = env("TIME_LIMIT", 35.44)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6      # rainbow_cutin.PRE
@@ -68,7 +73,31 @@ def spiral_local():
 
 
 SP_LOCAL = spiral_local()
-SLOTS = sorted([(f, l) for f in range(4) for l in (-1, 0, 1)], key=lambda q: q[0] + abs(q[1]) * 0.6)
+
+
+def arm_local():
+    """真ん中の軸から外へのびる、曲がった腕(半回転ほどの弓なり)。3px ごとの点。"""
+    pts = []
+    n = 160
+    for k in range(n + 1):
+        u = k / n
+        r = HUB + 4 + (R_OUT + 10 - HUB - 4) * u
+        th = -2.4 * u ** 1.3
+        pts.append((r * math.cos(th), r * math.sin(th)))
+    pts = np.array(pts)
+    seg = np.hypot(*np.diff(pts, axis=0).T)
+    s_ = np.concatenate([[0], np.cumsum(seg)])
+    ss = np.arange(0, s_[-1], 3.0)
+    return np.column_stack([np.interp(ss, s_, pts[:, 0]), np.interp(ss, s_, pts[:, 1])])
+
+
+ARM_LOCAL = arm_local()
+TREES = {id(SP_LOCAL): cKDTree(SP_LOCAL), id(ARM_LOCAL): cKDTree(ARM_LOCAL)}
+SLOTS = []                                       # 口の先にかたまりで並ぶ場所(六角形にぎっしり)
+for f_ in range(14):
+    for l_ in range(-6, 7):
+        SLOTS.append((f_ * 0.87, l_ + (0.5 if f_ % 2 else 0.0)))
+SLOTS.sort(key=lambda q: q[0] + abs(q[1]) * 0.9)
 
 
 def rot(pts, phi):
@@ -93,7 +122,8 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.t = 0.0
         self.phi = 0.0
-        sp = rot(SP_LOCAL, 0.0)
+        self.psi = 0.0          # 真ん中の腕の角度
+        sp = np.vstack([rot(SP_LOCAL, 0.0), rot(ARM_LOCAL, 0.0)])
         pts = []
         while len(pts) < START:
             rr, aa = rng.uniform(R_IN + 40, R - 3 * BR), rng.uniform(0, 2 * math.pi)
@@ -115,11 +145,12 @@ class Game:
 
     @property
     def n(self):
-        return len(self.p) + len(self.queue)
+        return len(self.p)      # 画面に出ている玉だけ数える
 
     def step(self, dt):
         self.t += dt
         self.phi += OMEGA * dt
+        self.psi += ARM_OMEGA * dt
         self.p += self.v * dt
         # わく:鏡のような反射
         d = self.p - (CX, CY)
@@ -134,46 +165,60 @@ class Game:
             vv[fix] -= 2 * vn[fix, None] * nrm[fix]
             self.v[out] = vv
         # 回るレール:レールの動きを加えた反射
-        sp = rot(SP_LOCAL, self.phi)
-        dist, idx = cKDTree(sp).query(self.p)
-        hit = np.nonzero(dist < HW + BR)[0]
-        for i in hit.tolist():
-            q = sp[idx[i]]
-            nn = self.p[i] - q
-            dl = math.hypot(nn[0], nn[1]) + 1e-9
-            nn = nn / dl
-            vw = OMEGA * np.array([-(q[1] - CY), q[0] - CX])
-            rel = self.v[i] - vw
-            rn = np.dot(rel, nn)
-            self.p[i] = q + nn * (HW + BR)
-            if rn < 0:
-                self.v[i] = vw + rel - 2 * rn * nn
-                self.v[i] *= V0 / (np.linalg.norm(self.v[i]) + 1e-9)
+        for pts_, om_, ang_, hw_ in ((SP_LOCAL, OMEGA, self.phi, HW), (ARM_LOCAL, ARM_OMEGA, self.psi, AHW)):
+            self._rail(pts_, ang_, om_, hw_)
+        self._after_rails()
+
+    def _rail(self, local, ang, om, hw):
+        if not len(self.p):
+            return
+        c, s_ = math.cos(-ang), math.sin(-ang)         # 玉をレールの向きに回して近い点をさがす
+        d = self.p - (CX, CY)
+        pl = np.column_stack([d[:, 0] * c - d[:, 1] * s_, d[:, 0] * s_ + d[:, 1] * c])
+        dist, idx = TREES[id(local)].query(pl, distance_upper_bound=hw + BR)
+        hit = np.nonzero(dist < hw + BR)[0]
+        if not len(hit):
+            return
+        q = rot(local[idx[hit]], ang)                  # いちばん近いレールの点(画面の位置)
+        nn = self.p[hit] - q
+        nn /= np.hypot(nn[:, 0], nn[:, 1])[:, None] + 1e-9
+        vw = om * np.column_stack([-(q[:, 1] - CY), q[:, 0] - CX])   # その点でのレールの動き
+        rel = self.v[hit] - vw
+        rn = np.sum(rel * nn, 1)
+        self.p[hit] = q + nn * (hw + BR)
+        k = rn < 0
+        if k.any():
+            nv = vw[k] + rel[k] - 2 * rn[k, None] * nn[k]
+            self.v[hit[k]] = nv * (V0 / (np.hypot(nv[:, 0], nv[:, 1]) + 1e-9))[:, None]
+
+    def _after_rails(self):
         # 玉どうし:近づきながら接したら弾性衝突
         if len(self.p) >= 2:
             pr = cKDTree(self.p).query_pairs(2 * BR, output_type="ndarray")
-            pr = pr[np.lexsort((pr[:, 1], pr[:, 0]))] if len(pr) else pr
-            for i, j in pr.tolist():
+            if len(pr):
+                i, j = pr[:, 0], pr[:, 1]
                 rel = self.p[j] - self.p[i]
-                dd = math.hypot(rel[0], rel[1]) + 1e-9
-                nn = rel / dd
-                over = 2 * BR - dd
-                if over > 0:
-                    self.p[i] -= nn * over / 2
-                    self.p[j] += nn * over / 2
-                vrel = np.dot(self.v[j] - self.v[i], nn)
-                if vrel >= 0:
-                    continue
-                self.v[i] += vrel * nn
-                self.v[j] -= vrel * nn
-                for k in (i, j):
-                    self.v[k] *= V0 / (np.linalg.norm(self.v[k]) + 1e-9)
-                if np.dot(self.v[j] - self.v[i], nn) < 0:
-                    a_, b_ = np.dot(self.v[i], nn), np.dot(self.v[j], nn)
-                    if a_ > 0:
-                        self.v[i] -= 2 * a_ * nn
-                    if b_ < 0:
-                        self.v[j] -= 2 * b_ * nn
+                dd = np.hypot(rel[:, 0], rel[:, 1]) + 1e-9
+                nn = rel / dd[:, None]
+                over = np.maximum(2 * BR - dd, 0)[:, None] * nn / 2       # 重なりは半分ずつ押し戻す
+                np.add.at(self.p, i, -over)
+                np.add.at(self.p, j, over)
+                vrel = np.sum((self.v[j] - self.v[i]) * nn, 1)
+                k = vrel < 0                                              # 近づいているペアだけ
+                if k.any():
+                    i, j, nn, vrel = i[k], j[k], nn[k], vrel[k]
+                    imp = vrel[:, None] * nn                              # 同じ重さの弾性衝突(法線成分を交換)
+                    np.add.at(self.v, i, imp)
+                    np.add.at(self.v, j, -imp)
+                    tk = np.unique(np.concatenate([i, j]))
+                    self.v[tk] *= (V0 / (np.hypot(self.v[tk, 0], self.v[tk, 1]) + 1e-9))[:, None]
+                    a_ = np.sum(self.v[i] * nn, 1)                        # それでもまだ近づくなら、法線の向きを鏡にする
+                    b_ = np.sum(self.v[j] * nn, 1)
+                    st = (b_ - a_) < 0
+                    fa = st & (a_ > 0)
+                    fb = st & (b_ < 0)
+                    self.v[i[fa]] -= 2 * a_[fa, None] * nn[fa]
+                    self.v[j[fb]] -= 2 * b_[fb, None] * nn[fb]
         # 真ん中の穴:入った玉はつぶされる
         d = self.p - (CX, CY)
         inh = np.hypot(d[:, 0], d[:, 1]) < HOLE
@@ -181,42 +226,33 @@ class Game:
             for i in np.nonzero(inh)[0].tolist():
                 g = int(self.g[i])
                 self.crushes.append((self.p[i, 0], self.p[i, 1], g))
-                for _ in range(GROW):
-                    self.queue.append((self.t + CRUSH, g + 1))
+                self.queue += [(self.t + CRUSH, g + 1)] * GROW
                 self.n_crush += 1
                 if self.t0 is None:
                     self.t0 = self.t
             keep = ~inh
             self.p, self.v, self.g = self.p[keep], self.v[keep], self.g[keep]
-        # 外側の口から出てくる(場所が空きしだい1個ずつ)
-        if self.queue:
+        # 外側の口から出てくる(口の先の空いている場所に、かたまりで一度に)
+        if self.queue and self.queue[0][0] <= self.t:
             m, dvec = mouth(self.phi)
-            self.queue.sort()
-            rest = []
-            for k, (te, g) in enumerate(self.queue):
-                if te > self.t:
-                    rest.append((te, g))
-                    continue
-                side = np.array([-dvec[1], dvec[0]])
-                pos = None
-                for f_, l_ in SLOTS:              # 口の先の、空いている場所(近い順)
-                    c_ = m + dvec * (HW + BR + 2 + f_ * 2.1 * BR) + side * (l_ * 2.1 * BR)
-                    if math.hypot(c_[0] - CX, c_[1] - CY) >= R - BR - 1:
-                        continue
-                    if len(self.p) and np.min(np.hypot(self.p[:, 0] - c_[0], self.p[:, 1] - c_[1])) < 2 * BR + 1:
-                        continue
-                    pos = c_
-                    break
-                if pos is None:
-                    rest.append((te, g))
-                    continue
-                a = math.atan2(dvec[1], dvec[0]) + self.rng.uniform(-0.7, 0.7)
-                self.p = np.vstack([self.p, pos]) if len(self.p) else pos[None, :].copy()
-                self.v = np.vstack([self.v, [V0 * math.cos(a), V0 * math.sin(a)]]) if len(self.v) else \
-                    np.array([[V0 * math.cos(a), V0 * math.sin(a)]])
-                self.g = np.append(self.g, g)
-                self.births.append((pos[0], pos[1], g))
-            self.queue = rest
+            side = np.array([-dvec[1], dvec[0]])
+            cand = np.array([m + dvec * (HW + BR + 2 + f_ * 2.1 * BR) + side * (l_ * 2.1 * BR) for f_, l_ in SLOTS])
+            ok = np.hypot(cand[:, 0] - CX, cand[:, 1] - CY) < R - BR - 1
+            if len(self.p):
+                dmin, _ = cKDTree(self.p).query(cand)
+                ok &= dmin >= 2 * BR + 1
+            free = cand[ok]
+            due = [q for q in self.queue if q[0] <= self.t][:len(free)]
+            if due:
+                self.queue = self.queue[len(due):]
+                newp = free[:len(due)]
+                a = math.atan2(dvec[1], dvec[0]) + self.rng.uniform(-0.7, 0.7, len(due))
+                newv = V0 * np.column_stack([np.cos(a), np.sin(a)])
+                gg = np.array([q[1] for q in due], int)
+                self.p = np.vstack([self.p, newp]) if len(self.p) else newp.copy()
+                self.v = np.vstack([self.v, newv]) if len(self.v) else newv
+                self.g = np.append(self.g, gg)
+                self.births += [(x, y, g_) for (x, y), g_ in zip(newp.tolist(), gg.tolist())]
 
     def check(self):
         if self.result is not None:
@@ -246,7 +282,7 @@ def simulate(seed, record=False):
         if g.births:
             g.events.append(("birth", g.t, len(g.births)))
         if record:
-            frames.append({"t": g.t, "n": g.n, "phi": g.phi, "crush": list(g.crushes), "birth": list(g.births),
+            frames.append({"t": g.t, "n": g.n, "phi": g.phi, "psi": g.psi, "crush": list(g.crushes), "birth": list(g.births),
                            "b": np.column_stack([g.p, g.g]).astype(np.float32) if len(g.p) else np.zeros((0, 3), np.float32)})
             if g.t0 is None:
                 frames = frames[-int(LEAD * FPS) - 2:]
@@ -292,7 +328,7 @@ if __name__ == "__main__":
         g = Game(a.seed)
         dt = 1 / FPS / SUBSTEPS
         last = -1
-        while g.t < TIME_LIMIT and g.n < TARGET:
+        while (g.t0 is None and g.t < 120) or (g.t0 is not None and g.t - g.t0 < TIME_LIMIT and g.n < TARGET):
             for _ in range(SUBSTEPS):
                 g.step(dt)
             if int(g.t) != last:

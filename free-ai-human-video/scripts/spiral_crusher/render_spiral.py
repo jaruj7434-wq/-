@@ -31,8 +31,12 @@ NCOL = 12
 
 
 def gcol(g):
-    """世代ごとの色(分かれるたびに虹の順に少しずつ変わる)。"""
-    return colorsys.hsv_to_rgb((0.55 + 0.083 * int(g)) % 1.0, 0.72, 1.0)
+    """世代ごとの色(赤 → 青 → 緑 → オレンジ → 紫 → 水色 → ピンク …)。"""
+    return GC[int(g) % len(GC)]
+
+
+GC = [(0.95, 0.2, 0.2), (0.25, 0.45, 1.0), (0.25, 0.85, 0.35), (1.0, 0.6, 0.15), (0.65, 0.35, 0.95),
+      (0.2, 0.85, 0.95), (1.0, 0.3, 0.75), (1.0, 0.9, 0.25)]
 
 
 _SPR = {}
@@ -67,145 +71,82 @@ def sprite(g, r=BR):
 def make_bg():
     bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(bg)
-    g = cairo.RadialGradient(CX, CY, 100, CX, CY, 1300)
-    g.add_color_stop_rgb(0, 0.09, 0.05, 0.16)
-    g.add_color_stop_rgb(1, 0.01, 0.01, 0.03)
-    c.set_source(g)
+    c.set_source_rgb(0.0, 0.0, 0.0)
     c.paint()
-    rng = np.random.default_rng(74)
-    for _ in range(160):     # 遠くの小さな光
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        c.arc(x, y, rng.uniform(0.6, 1.8), 0, 2 * math.pi)
-        c.set_source_rgba(0.8, 0.85, 1, rng.uniform(0.15, 0.5))
-        c.fill()
-    # わくの内側(少し明るい床)
-    ig = cairo.RadialGradient(CX, CY, 0, CX, CY, R)
-    ig.add_color_stop_rgb(0, 0.1, 0.08, 0.16)
-    ig.add_color_stop_rgb(1, 0.05, 0.04, 0.09)
-    c.arc(CX, CY, R, 0, 2 * math.pi)
-    c.set_source(ig)
-    c.fill()
     return bg
 
 
 def draw_ring(ctx, t, gc, gw, hits):
-    """光るネオンのわく(すき間の部分はない)。hits = かべの光(角度, 強さ)。"""
-    a0, a1 = gc + gw / 2, gc - gw / 2 + 2 * math.pi       # すき間なし(1周)
-    ctx.save()
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    ctx.set_operator(cairo.OPERATOR_ADD)
-    for wdt, al in ((44, 0.08), (26, 0.16), (14, 0.35)):
-        ctx.new_path()
-        ctx.arc(CX, CY, R + 7, a0, a1)
-        ctx.set_source_rgba(0.35, 0.75, 1.0, al)
-        ctx.set_line_width(wdt)
-        ctx.stroke()
-    ctx.set_operator(cairo.OPERATOR_OVER)
-    n = 90
-    for i in range(n):      # 虹色に流れるチューブ
-        u0, u1 = i / n, (i + 1) / n
-        b0, b1 = a0 + (a1 - a0) * u0, a0 + (a1 - a0) * u1 + 0.005
-        ctx.new_path()
-        ctx.arc(CX, CY, R + 7, b0, b1)
-        ctx.set_source_rgb(*colorsys.hsv_to_rgb((b0 / (2 * math.pi) - t * 0.15) % 1.0, 0.45, 1.0))
-        ctx.set_line_width(9)
-        ctx.stroke()
+    """白い丸わく(すき間なし)。"""
     ctx.new_path()
-    ctx.arc(CX, CY, R + 7, a0, a1)
-    ctx.set_source_rgba(1, 1, 1, 0.75)
-    ctx.set_line_width(2.5)
+    ctx.arc(CX, CY, R + 3, 0, 2 * math.pi)
+    ctx.set_source_rgb(0.95, 0.95, 0.95)
+    ctx.set_line_width(6)
     ctx.stroke()
-    if gw > 0.002:
-        for a in (a0, a1):
-            x, y = CX + (R + 7) * math.cos(a), CY + (R + 7) * math.sin(a)
-            g = cairo.RadialGradient(x, y, 0, x, y, 34)
-            g.add_color_stop_rgba(0, 1, 0.3, 0.3, 0.95)
-            g.add_color_stop_rgba(1, 1, 0.1, 0.1, 0)
-            ctx.set_source(g)
-            ctx.arc(x, y, 34, 0, 2 * math.pi)
-            ctx.fill()
-            ctx.arc(x, y, 9, 0, 2 * math.pi)
-            ctx.set_source_rgb(1, 0.85, 0.85)
-            ctx.fill()
-    # かべの当たったところが光る
-    ctx.set_operator(cairo.OPERATOR_ADD)
-    for a, k, col in hits:
-        x, y = CX + (R + 7) * math.cos(a), CY + (R + 7) * math.sin(a)
-        g = cairo.RadialGradient(x, y, 0, x, y, 40)
-        g.add_color_stop_rgba(0, 1, 1, 1, 0.6 * k)
-        g.add_color_stop_rgba(0.4, *col, 0.4 * k)
-        g.add_color_stop_rgba(1, *col, 0)
-        ctx.set_source(g)
-        ctx.arc(x, y, 40, 0, 2 * math.pi)
-        ctx.fill()
-    ctx.restore()
 
 
-def draw_spiral(ctx, phi, t):
-    """回るうずまきのレール(銀色の太いチューブ+虹色の光るふち)と、真ん中の穴・外側の口。"""
-    sp = S.rot(S.SP_LOCAL[::2], phi)
-    ctx.save()
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-
+def _tube(ctx, sp, hw, rivet):
     def path():
         ctx.new_path()
         ctx.move_to(*sp[0])
         for x, y in sp[1:]:
             ctx.line_to(x, y)
-    ctx.set_operator(cairo.OPERATOR_ADD)
-    for wdt, al in ((2 * HW + 26, 0.06), (2 * HW + 12, 0.12)):
-        path()
-        ctx.set_source_rgba(0.7, 0.6, 1.0, al)
-        ctx.set_line_width(wdt)
-        ctx.stroke()
-    ctx.set_operator(cairo.OPERATOR_OVER)
     path()
-    ctx.set_source_rgb(0.42, 0.44, 0.52)
-    ctx.set_line_width(2 * HW)
+    ctx.set_source_rgb(0.30, 0.31, 0.34)
+    ctx.set_line_width(2 * hw)
     ctx.stroke()
     path()
-    ctx.set_source_rgb(0.62, 0.64, 0.72)
-    ctx.set_line_width(2 * HW - 8)
+    ctx.set_source_rgb(0.56, 0.57, 0.60)
+    ctx.set_line_width(2 * hw - 6)
     ctx.stroke()
     path()
-    ctx.set_source_rgba(1, 1, 1, 0.35)
-    ctx.set_line_width(3)
+    ctx.set_source_rgba(1, 1, 1, 0.22)
+    ctx.set_line_width(2)
     ctx.stroke()
-    n = len(sp)
-    for k in range(0, n, 14):            # レールの小さなびょう(回っているのがわかるように)
+    for k in range(0, len(sp), rivet):   # 小さなびょう(回っているのがわかるように)
         x, y = sp[k]
-        ctx.arc(x, y, 2.2, 0, 2 * math.pi)
-        ctx.set_source_rgba(0.25, 0.26, 0.32, 0.9)
+        ctx.arc(x, y, 2.0, 0, 2 * math.pi)
+        ctx.set_source_rgba(0.22, 0.23, 0.26, 0.95)
         ctx.fill()
+
+
+def draw_spiral(ctx, phi, psi, t, glow=0.0):
+    """回るうずまきのレール(灰色の太いレール+びょう+外側の四角い口)と、逆向きに回る真ん中の腕と軸。"""
+    ctx.save()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    _tube(ctx, S.rot(S.SP_LOCAL[::2], phi), HW, 12)
     m, d = S.mouth(phi)                   # 外側の口(四角いふた)
     sd = np.array([-d[1], d[0]])
     ctx.new_path()
     for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        q = m + d * (a * 9) + sd * (b * (HW + 3))
-        ctx.line_to(*q)
+        ctx.line_to(*(m + d * (a * 10) + sd * (b * (HW + 3))))
     ctx.close_path()
-    ctx.set_source_rgb(0.3, 0.31, 0.38)
+    ctx.set_source_rgb(0.40, 0.41, 0.45)
     ctx.fill_preserve()
-    ctx.set_source_rgba(1, 1, 1, 0.5)
+    ctx.set_source_rgba(1, 1, 1, 0.45)
     ctx.set_line_width(2)
     ctx.stroke()
-    # 真ん中の穴(うずを巻いて光る)
-    g = cairo.RadialGradient(CX, CY, 0, CX, CY, S.HOLE + 14)
-    g.add_color_stop_rgb(0, 0.0, 0.0, 0.0)
-    g.add_color_stop_rgb(0.7, 0.04, 0.02, 0.08)
-    g.add_color_stop_rgba(1, 0.3, 0.2, 0.6, 0.0)
-    ctx.arc(CX, CY, S.HOLE + 14, 0, 2 * math.pi)
-    ctx.set_source(g)
+    _tube(ctx, S.rot(S.ARM_LOCAL[::2], psi), S.AHW, 10)   # 真ん中の腕
+    # 真ん中の軸(つぶすときに光る)
+    if glow > 0:
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        g = cairo.RadialGradient(CX, CY, 0, CX, CY, S.HUB * 4)
+        g.add_color_stop_rgba(0, 1, 0.9, 0.7, 0.8 * glow)
+        g.add_color_stop_rgba(1, 1, 0.5, 0.2, 0)
+        ctx.arc(CX, CY, S.HUB * 4, 0, 2 * math.pi)
+        ctx.set_source(g)
+        ctx.fill()
+        ctx.set_operator(cairo.OPERATOR_OVER)
+    ctx.arc(CX, CY, S.HUB, 0, 2 * math.pi)
+    ctx.set_source_rgb(0.62 + 0.38 * glow, 0.63 + 0.3 * glow, 0.66)
+    ctx.fill_preserve()
+    ctx.set_source_rgb(0.25, 0.26, 0.3)
+    ctx.set_line_width(3)
+    ctx.stroke()
+    ctx.arc(CX, CY, 4, 0, 2 * math.pi)
+    ctx.set_source_rgb(0.2, 0.2, 0.24)
     ctx.fill()
-    ctx.set_operator(cairo.OPERATOR_ADD)
-    for k in range(6):
-        a0 = phi * 2.5 + k * math.pi / 3
-        ctx.new_path()
-        ctx.arc(CX, CY, S.HOLE - 4, a0, a0 + 0.6)
-        ctx.set_source_rgba(*colorsys.hsv_to_rgb((k / 6 + t * 0.2) % 1, 0.5, 1), 0.55)
-        ctx.set_line_width(3)
-        ctx.stroke()
     ctx.restore()
 
 
@@ -274,7 +215,8 @@ def render(seed):
         flashes = [f for f in flashes if t - f[0] < 0.45][-30:]
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
-        draw_spiral(ctx, fr["phi"], tt)
+        glow = max([0.0] + [1 - (t - f[0]) / 0.45 for f in flashes])
+        draw_spiral(ctx, fr["phi"], fr["psi"], tt, glow)
         ctx.save()
         ctx.set_operator(cairo.OPERATOR_ADD)
         for t0, col in flashes:              # 真ん中でつぶされた光
