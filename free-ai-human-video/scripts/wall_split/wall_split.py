@@ -30,18 +30,19 @@ def env(k, d):
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = int(env("SUBSTEPS", 16))
+SUBSTEPS = int(env("SUBSTEPS", 4))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 515.0            # 丸いわく
-BR = env("BR", 5.0)                        # ボールの半径(最後まで同じ)
-V0 = env("V0", 1400.0)                       # すべてのボールの速さ(ずっと一定)
-TARGET = int(env("TARGET", 3000))
+BR = env("BR", 10.0)                        # ボールの半径(最後まで同じ)
+V0 = env("V0", 350.0)                       # すべてのボールの速さ(ずっと一定)
+TARGET = int(env("TARGET", 500))
 START = int(env("START", 2))                # はじめのボールの数
-TIME_LIMIT = env("TIME_LIMIT", 40.5)
+TIME_LIMIT = env("TIME_LIMIT", 37.9)
 OUTRO = 4.2
 SCARE_DUR = 1.25
+LEAD = 0.6     # 最初の衝突の何秒前から動画を始めるか
 PRE = 1.6      # rainbow_cutin.PRE
 WIN_DUR = 7.5  # rainbow_cutin.DURATION
 
@@ -64,6 +65,7 @@ class Game:
         self.splits = []
         self.pending = []      # ぶつかった場所 (x, y, 飛び出す向き, 色, 時刻)
         self.hits = 0
+        self.t0 = None         # 最初にボールどうしがぶつかった時刻(ここからスタート)
         self.result, self.result_t = None, None
 
     @property
@@ -111,6 +113,8 @@ class Game:
                         self.v[j] -= 2 * b_ * nn
                 if self.result is None:
                     self.hits += 1
+                    if self.t0 is None:
+                        self.t0 = self.t
                     tang = np.array([-nn[1], nn[0]])
                     side = -1.0 if np.dot(tang, self.v[i] + self.v[j]) > 0 else 1.0
                     mid = (self.p[i] + self.p[j]) / 2
@@ -133,12 +137,14 @@ class Game:
         if self.n >= TARGET:
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, None))
-        elif self.t >= TIME_LIMIT:
+        elif self.t0 is not None and self.t - self.t0 >= TIME_LIMIT:
             self.result, self.result_t = "fail", self.t
             self.events.append(("fail", self.t, None))
 
 
 def simulate(seed, record=False):
+    """動画は、最初にボールどうしがぶつかる LEAD 秒前から始まる(それまでの待ち時間はカット)。
+    制限時間は最初にぶつかった瞬間から数える。返す時刻はすべて動画の時刻(最初の衝突 = LEAD 秒)。"""
     g = Game(seed)
     frames = []
     dt = 1 / FPS / SUBSTEPS
@@ -158,12 +164,19 @@ def simulate(seed, record=False):
             frames.append({"t": g.t, "n": g.n,
                            "split": list(g.splits),
                            "b": np.column_stack([g.p, g.g, np.full(g.n, BR)]).astype(np.float32)})
+            if g.t0 is None:
+                frames = frames[-int(LEAD * FPS) - 2:]
         if g.result is not None:
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (PRE + WIN_DUR)
             if not record or g.t > g.result_t + extra:
                 break
-    return {"events": g.events, "frames": frames, "result": g.result, "result_t": g.result_t,
-            "n": n_end if n_end is not None else g.n, "peak": peak}
+        if g.t0 is None and g.t > 900:
+            raise RuntimeError("900秒たってもぶつからない")
+    sh = g.t0 - LEAD
+    frames = [dict(f, t=f["t"] - sh) for f in frames if f["t"] - sh > 1e-6]
+    events = [(k, t - sh, d) for k, t, d in g.events if t - sh > 0]
+    return {"events": events, "frames": frames, "result": g.result, "result_t": g.result_t - sh,
+            "n": n_end if n_end is not None else g.n, "peak": peak, "cut": g.t0 - LEAD}
 
 
 def score(seed):
