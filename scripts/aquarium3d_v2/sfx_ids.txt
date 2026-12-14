@@ -1,0 +1,30 @@
+# 水族館版 v1 用に新規ダウンロード（2026-12-13）。drone/failhit/bell/clang/dawn は取り込み不可のため代用（mix_audio.py の ALIAS）
+store   epidemic_sound:5fd6b9e4-40ae-4399-95a3-6c9d3f9f4239  Machines, Pump, Aquarium, Bubbles, Water, Calm, Machine Hum
+chime   epidemic_sound:6f45bbef-f79b-4cbe-824e-e7c35b306896  Announcement Tone, Dry Chime
+door    epidemic_sound:0a25e87c-8118-4281-8da5-e6b14628e22c  Doors, Electric, Automatic, Glass, Slide
+street  epidemic_sound:e65d3bf1-231a-4727-bd48-a2dbb7d1252b  Water, Underwater, Ambience, Heavy, Deep, Muffled
+steps   epidemic_sound:645adfb4-8138-4cd9-a68a-82470e72a6b2  Footsteps, Water Puddles, Sprint, Close
+stairs  epidemic_sound:99029095-594e-41ae-a9d4-478a1f95b6ce  Footsteps, Stairs, Metal, Running Up
+cat     epidemic_sound:4476f95e-c88f-4eb6-83c1-3e56636d1521  Footsteps, Animal, Claws, Walking（カニ）
+punch   epidemic_sound:823c4d7f-7212-4614-bc45-312cf841137c  Punch, Impact, Body
+box     epidemic_sound:094d7648-a721-4de2-a744-17d5fa93b14e  Plastic, Impact, Plastic Bin, Large（ケース）
+freezer epidemic_sound:18a00ae6-1565-4080-9e43-296bc20d9de0  Ambience, Underground, Sewer Lapping Light（クラゲ館・観覧席）
+roof    epidemic_sound:d959041a-e776-45ca-bc7e-984493581011  Water, Wave, Seaside, Night
+heart   epidemic_sound:c8e198d7-e5d4-4fe9-b333-65c9479ac11c  Heartbeat, Cinematic
+rewind  epidemic_sound:a5e859a8-50e9-406a-bc5b-851d658b9ce0  VHS, Tape, Rewind
+sting   epidemic_sound:271e6592-1aed-4f3c-ab4e-f68944d88797  Stinger, Jump Scare
+tension epidemic_sound:63101e88-53b8-4e53-a859-c77b4d3ba227  Loop, Cinematic Underscore, Pulse, Dark
+slam    epidemic_sound:9ca36a86-b3a7-4713-a167-2eb3a299d204  Doors, Metal, Slam
+rattle  epidemic_sound:a994001c-648a-4e73-a0cc-7f32548c09f5  Door Handle, Rattle
+whoosh  epidemic_sound:6d8700b5-553f-4daa-a3a5-f7fd37087161  Swish, Swing, Fast
+ending  epidemic_sound:499b79e3-06f4-43b7-bbd9-4e0b2153e252  Soft Piano, Strings, Calm
+clerk   epidemic_sound:99e44547-fc59-41b1-a0a8-09550f5b873e  Footsteps, Walking Through Water, Splashes
+success epidemic_sound:94f7ef43-2ca8-4007-9ab5-76572ebba391  Musical Stinger, Shimmering
+alert   epidemic_sound:39d47c71-a23a-4d5f-827e-b9eaadbfa6c0  Alarm
+growl   epidemic_sound:e1080320-7620-4627-83b6-6868702e64d3  Creatures, Monster, Scream, Roar
+flicker epidemic_sound:1e07aa32-4e63-4725-b069-db9d9705d977  Fluorescent Light Buzz
+can     epidemic_sound:2686c5c5-448f-460c-a8f2-c63f41e5f23c  Paper, Sheets, Drop On Floor（館内マップを落とす）
+rain    epidemic_sound:b2ef4b41-248d-4e99-abf2-1673fb466c59  Water, Drip, Leaking（あふれた水のしずく）
+splash  epidemic_sound:d5ebd64d-4bb2-4070-ae94-0a2746be6118  Footsteps, Water Puddles, Jog
+thunder epidemic_sound:54c0d06c-e43b-4390-8e24-b87a5f0e6b08  Glass Window, Cracking Slowly（大水槽のひび）
+scream  epidemic_sound:5f931c21-abaf-4563-ab25-83a138526fd1  Creatures, Zombie, Scream
