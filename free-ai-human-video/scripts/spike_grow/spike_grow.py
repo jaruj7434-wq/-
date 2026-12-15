@@ -47,12 +47,14 @@ VMAX = env("VMAX", 1500.0)                   # 緑の玉の速さの上限
 R0 = env("R0", 26.0)                         # 緑の玉の最初の半径
 DR = env("DR", 8.0)                          # かべに当たるたびに大きくなる分
 RMAX = env("RMAX", 200.0)
-PR = env("PR", 4.0)                          # つぶの半径
+PR = env("PR", 5.5)                          # つぶの半径
 E_P = 0.25                                   # つぶの反発係数
 FRIC = 0.15                                  # つぶのまさつ(ふれている間、横すべりの速さをこの割合へらす)
 PACK = env("PACK", 0.9)                      # 玉の面積をつぶの面積で分ける(すき間の分だけへらす)
 SP_L0, SP_DL = 60.0, env("SP_DL", 25.0)      # トゲの長さ(最初・はじけるたびにのびる分)
 SP_W0 = 22.0                                 # トゲの根もとの半分の幅
+TOOTH_MAX = 34.0                             # 横の小さなトゲの高さの上限
+TICK_V = 160.0                               # この速さ以上で当たったら「カチッ」と鳴らす
 TARGET = int(env("TARGET", 3350))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
@@ -73,12 +75,27 @@ def verts(phi):
 
 
 def spike_tri(phi, L):
-    """トゲの3点(根もと2点・先)。画面の座標。"""
+    """トゲの形(画面の座標の多角形)。根もと2点と先を結ぶ三角形の、左右の辺にそれぞれ小さなトゲが2本ずつ外向きに出ている(ギザギザ)。"""
     n = normals(phi)[0]
     t = np.array([-n[1], n[0]])
     m = np.array([CX, CY]) + AP * n
     w = SP_W0 + 0.12 * (L - SP_L0)
-    return np.array([m + w * t, m - w * t, m - (L) * n])
+    b1, b2, tip = m + w * t, m - w * t, m - L * n
+    cen = (b1 + b2 + tip) / 3
+    h = min(TOOTH_MAX, 9 + 0.12 * L)                   # 横の小さなトゲの高さ
+    pts = [b1]
+    for a_, b_ in ((b1, tip), (tip, b2)):
+        e = b_ - a_
+        el = math.hypot(*e)
+        out = np.array([-e[1], e[0]]) / el
+        if out @ ((a_ + b_) / 2 - cen) < 0:
+            out = -out
+        us = (0.3, 0.62) if a_ is b1 else (0.38, 0.7)
+        for u in us:
+            hw = min(0.09, 0.6 * h / el)
+            pts += [a_ + e * (u - hw), a_ + e * (u + 0.25 * hw) + out * h, a_ + e * (u + hw)]
+        pts.append(b_)
+    return np.array(pts)
 
 
 def seg_dist(p, a, b):
@@ -90,21 +107,21 @@ def seg_dist(p, a, b):
     return np.hypot(d[:, 0], d[:, 1]), q
 
 
-def tri_contact(p, tri):
-    """点(複数)からトゲ(三角形)までの距離(中なら負)と、外向きの向き。"""
+def tri_contact(p, poly):
+    """点(複数)からトゲ(多角形)までの距離(中なら負)と、外向きの向き。"""
     best_d = np.full(len(p), 1e9)
     best_q = np.zeros_like(p)
-    for i in range(3):
-        d, q = seg_dist(p, tri[i], tri[(i + 1) % 3])
+    inside = np.zeros(len(p), bool)
+    k_ = len(poly)
+    for i in range(k_):
+        a, b = poly[i], poly[(i + 1) % k_]
+        d, q = seg_dist(p, a, b)
         k = d < best_d
         best_d[k], best_q[k] = d[k], q[k]
-    # 中にあるか
-    s = []
-    for i in range(3):
-        a, b = tri[i], tri[(i + 1) % 3]
-        s.append((b[0] - a[0]) * (p[:, 1] - a[1]) - (b[1] - a[1]) * (p[:, 0] - a[0]))
-    s = np.array(s)
-    inside = np.all(s > 0, 0) | np.all(s < 0, 0)
+        # 中にあるか(横向きの線を引いて、辺を何回またぐか)
+        c = (a[1] > p[:, 1]) != (b[1] > p[:, 1])
+        xc = a[0] + (p[:, 1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1] + 1e-12)
+        inside ^= c & (p[:, 0] < xc)
     nv = p - best_q
     nv /= np.hypot(nv[:, 0], nv[:, 1])[:, None] + 1e-9
     nv[inside] *= -1
@@ -138,6 +155,7 @@ class Game:
         self.pops = []                       # このフレームではじけた (x, y, 半径, つぶの数)
         self.n_pop = 0
         self.cool = 0.0
+        self.ticks = 0                       # つぶが何かに強めに当たった回数(音のため)
         self.result, self.result_t = None, None
 
     @property
@@ -256,6 +274,7 @@ class Game:
         np.add.at(self.p, j, over)
         vr = self.v[j] - self.v[i]
         vn = np.sum(vr * n, 1)
+        self.ticks += int(np.count_nonzero(vn < -TICK_V))
         k = vn < 0
         if k.any():
             i, j, n, vn, vr = i[k], j[k], n[k], vn[k], vr[k]
@@ -278,6 +297,7 @@ class Game:
             vw = wall_vel(self.p[h])
             rel = self.v[h] - vw
             rn = rel @ n
+            self.ticks += int(np.count_nonzero(rn > TICK_V))
             rt = rel - rn[:, None] * n
             rn = np.where(rn > 0, -E_P * rn, rn)
             self.v[h] = vw + rn[:, None] * n + rt * (1 - FRIC)
@@ -318,6 +338,7 @@ def simulate(seed, record=False):
     n_end = None
     while True:
         g.bounces, g.pops = [], []
+        g.ticks = 0
         for _ in range(SUBSTEPS):
             g.step(dt)
             g.check()
@@ -327,6 +348,8 @@ def simulate(seed, record=False):
             g.events.append(("bounce", g.t, (x, y)))
         for x, y, r, m in g.pops:
             g.events.append(("pop", g.t, m))
+        if g.ticks and g.result is None:
+            g.events.append(("tick", g.t, g.ticks))
         if record:
             frames.append({"t": g.t, "n": g.n, "phi": g.phi, "L": g.L, "bp": g.bp.copy(), "br": g.br,
                            "bounce": list(g.bounces), "pop": list(g.pops),

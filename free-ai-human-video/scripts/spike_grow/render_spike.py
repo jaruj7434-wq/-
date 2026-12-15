@@ -104,10 +104,11 @@ def draw_spike(ctx, phi, L):
     ctx.save()
     ctx.new_path()
     ctx.move_to(*tri[0])
-    ctx.line_to(*tri[1])
-    ctx.line_to(*tri[2])
+    for q in tri[1:]:
+        ctx.line_to(*q)
     ctx.close_path()
-    g = cairo.LinearGradient(*((tri[0] + tri[1]) / 2), *tri[2])
+    tip = tri[len(tri) // 2]
+    g = cairo.LinearGradient(*((tri[0] + tri[-1]) / 2), *tip)
     g.add_color_stop_rgb(0, 0.75, 0.0, 0.05)
     g.add_color_stop_rgb(1, 1.0, 0.15, 0.15)
     ctx.set_source(g)
@@ -264,29 +265,44 @@ MELODY = [76, 79, 81, 84, 81, 79, 76, 74, 72, 74, 76, 79, 76, 74, 72, 69,
           72, 74, 76, 79, 81, 79, 84, 86, 88, 86, 84, 81, 79, 81, 76, 79]
 
 
-def note(m, dur=0.42):
-    """マリンバとベルの間のような、明るい1音。"""
+def note(m, dur=0.9):
+    """カリンバのような、やわらかくて丸い1音(はじめに小さな「コツッ」、あとはやさしく響く)。"""
     t = _t(dur)
     f = 440.0 * 2 ** ((m - 69) / 12)
-    y = (np.sin(2 * np.pi * f * t) * np.exp(-t * 7) + 0.35 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 12)
-         + 0.15 * np.sin(2 * np.pi * 3.01 * f * t) * np.exp(-t * 20))
-    return y * np.minimum(1, t / 0.002)
+    y = (np.sin(2 * np.pi * f * t) * np.exp(-t * 4.5)
+         + 0.25 * np.sin(2 * np.pi * 2.0 * f * t) * np.exp(-t * 9)
+         + 0.08 * np.sin(2 * np.pi * 5.4 * f * t) * np.exp(-t * 40))
+    y += 0.15 * np.sin(2 * np.pi * 3 * f * t) * np.exp(-t * 80)          # 当たった瞬間の「コツッ」
+    return y * np.minimum(1, t / 0.003)
 
 
 def pop_snd(rng, r):
-    """パーン!(大きい玉ほど低く大きく)+ つぶがパラパラ散る音。"""
-    t = _t(0.7)
+    """「ポコンッ」とはじける音:水のしずくのように高さがすっと上がる丸い音+軽い「パチッ」。大きい玉ほど低く深い。"""
+    t = _t(0.5)
+    f0 = 900 - 2.6 * r
+    f = f0 * (0.55 + 0.45 * (1 - np.exp(-t / 0.025)) * 1.6)
+    plop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 16)
     n = rng.normal(0, 1, len(t))
-    k = max(1, int(SR / (2500 - 10 * r)))
-    lo = np.convolve(n, np.ones(k) / k, mode="same")
-    f = (180 - 0.6 * r) * np.exp(-t / 0.05) + 50
-    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
-    y = 1.6 * lo * np.exp(-t * 22) + 0.9 * body
-    for _ in range(int(10 + r / 3)):
-        i = int(rng.uniform(0.02, 0.6) * SR)
-        tt = _t(0.03)
-        y[i:i + len(tt)] += rng.uniform(0.1, 0.35) * np.sin(2 * np.pi * rng.uniform(2500, 5000) * tt) * np.exp(-tt * 150)
-    return y * np.minimum(1, t / 0.001)
+    n = n - np.convolve(n, np.ones(3) / 3, mode="same")
+    snap = n * np.exp(-t * 400)
+    body = np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t / 0.08) + 60) / SR) * np.exp(-t * 12)
+    y = plop + 0.35 * snap + (0.25 + r / 400) * body
+    return y * np.minimum(1, t / 0.0015)
+
+
+_BEAD = None
+
+
+def beads(rng):
+    """小さなガラス玉が当たる「カチッ」(高さのちがうものを何種類か作っておく)。"""
+    global _BEAD
+    if _BEAD is None:
+        _BEAD = []
+        t = _t(0.06)
+        for f in np.geomspace(2200, 5200, 10):
+            y = (np.sin(2 * np.pi * f * t) * np.exp(-t * 110) + 0.4 * np.sin(2 * np.pi * f * 1.51 * t) * np.exp(-t * 160))
+            _BEAD.append(y * np.minimum(1, t / 0.0004))
+    return _BEAD[rng.integers(len(_BEAD))]
 
 
 def synth(res, duration, path):
@@ -305,10 +321,14 @@ def synth(res, duration, path):
         if t > end_t + 0.01:
             continue
         if kind == "bounce":
-            add(note(MELODY[k % len(MELODY)]), t, 0.5)
+            add(note(MELODY[k % len(MELODY)]), t, 0.45)
             k += 1
         elif kind == "pop":
-            add(pop_snd(rng, min(150, math.sqrt(d) * PR / 0.95)), t, 1.0)
+            add(pop_snd(rng, min(200, math.sqrt(d / S.PACK) * PR)), t, 0.9)
+        elif kind == "tick":                     # つぶがパラパラ当たる音(数が多いほどにぎやかに、でも大きくなりすぎない)
+            m = min(10, int(math.ceil(d ** 0.6)))
+            for _ in range(m):
+                add(beads(rng), t + rng.uniform(0, 1 / FPS), 0.11 * rng.uniform(0.5, 1.0) / m ** 0.25)
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
     u = np.clip(tt / S.TIME_LIMIT, 0, 1)
@@ -316,7 +336,7 @@ def synth(res, duration, path):
     ph = 2 * np.pi * np.cumsum(f) / SR
     drone = np.sin(ph) + 0.4 * np.sin(2.01 * ph) + 0.25 * np.sin(3.02 * ph)
     drone *= (0.2 + 0.8 * u) * np.minimum(1, tt / 0.8)
-    out[:i_end] += 0.08 * drone
+    out[:i_end] += 0.03 * drone
     wet = out.copy()
     for dd, g_ in ((0.021, 0.22), (0.043, 0.14), (0.071, 0.09), (0.113, 0.05)):
         kk = int(dd * SR)
