@@ -47,6 +47,8 @@ OM_P = env("OM_P", 0.35)                     # 全体がゆっくり回る速さ
 A0 = env("A0", -0.3)                         # はじめの開き(0で丸い輪)
 SPLIT = int(env("SPLIT", 3))
 IMMUNE = env("IMMUNE", 0.4)                  # 生まれたばかりの玉は少しのあいだはさまれない
+SPAWN_GAP = env("SPAWN_GAP", 1.0)            # はじけた玉は、ほかの玉の中心からこれ×半径はなれていれば出られる(少し重なってもすぐ押し合う)
+PINCH_TOL = env("PINCH_TOL", 1.0)             # 両方のアーチにこれだけ近ければ「はさまれた」
 HIT_V = 80.0                                 # これより速くぶつかったときだけ音を鳴らす
 HIT_COOL = 0.12
 TARGET = int(env("TARGET", 530))
@@ -147,15 +149,31 @@ class Game:
             vv[fix] -= 2 * vn[fix, None] * nrm[fix]
             self.v[ing] = vv
             self._snd(np.nonzero(ing)[0][fix], -vn[fix])
-        nA = self._arc(0, tA, oA)
-        nB = self._arc(1, tB, oB)
+        # はさまれた玉:2本のアーチの両側から同時にふれている(押し戻す前に調べる)
+        if self.result is None and len(self.p):
+            nA, dA = self._near(0, tA)
+            nB, dB = self._near(1, tB)
+            lim = HW + BR + PINCH_TOL
+            pin = np.nonzero((dA < lim) & (dB < lim) & (np.sum(nA * nB, 1) < -0.3) & (self.t - self.born > IMMUNE))[0]
+            if len(pin):
+                self._split(pin.tolist(), tA, tB)
+        self._arc(0, tA, oA)
+        self._arc(1, tB, oB)
         self._balls()
-        # はさまれた玉:2本のアーチの両側から同時に押されている
-        if self.result is None and nA and nB:
-            both = set(nA) & set(nB)
-            pin = [i for i in both if float(np.dot(nA[i], nB[i])) < -0.3 and self.t - self.born[i] > IMMUNE]
-            if pin:
-                self._split(sorted(pin), tA, tB)
+
+    def _near(self, k, th):
+        """アーチ k までのきょりと、アーチから玉への向き。"""
+        c, s_ = math.cos(-th), math.sin(-th)
+        d = self.p - (CX, CY)
+        pl = np.column_stack([d[:, 0] * c - d[:, 1] * s_, d[:, 0] * s_ + d[:, 1] * c])
+        dist, idx = TREES[k].query(pl, distance_upper_bound=HW + BR + 10)
+        nn = np.zeros_like(self.p)
+        ok = np.isfinite(dist)
+        if ok.any():
+            q = rot(ARCS[k][idx[ok]], th)
+            v = self.p[ok] - q
+            nn[ok] = v / (np.hypot(v[:, 0], v[:, 1])[:, None] + 1e-9)
+        return nn, dist
 
     def _snd(self, idx, speed):
         """わく・アーチ・歯車に「ぶつかった」玉を数える(音を鳴らす)。
@@ -228,7 +246,7 @@ class Game:
             self.pops.append((x, y, g))
             self.n_pop += 1
             cand = []
-            for ring in (1.15, 2.3, 3.45, 4.6, 5.75):
+            for ring in (1.15, 2.3, 3.45, 4.6, 5.75, 6.9, 8.05, 9.2):
                 ofs = self.rng.uniform(0, 2 * math.pi)
                 m = max(6, int(6 * ring))
                 for q in range(m):
@@ -241,10 +259,10 @@ class Game:
             ok &= arc_dist(cand, 1, tB) > HW + BR + 1
             if tree is not None:
                 dm, _ = tree.query(cand)
-                ok &= dm > 2 * BR
+                ok &= dm > SPAWN_GAP * BR
             got = []
             for c_ in cand[ok]:
-                if all(math.hypot(c_[0] - a_[0], c_[1] - a_[1]) > 2 * BR for a_ in got + newp):
+                if all(math.hypot(c_[0] - a_[0], c_[1] - a_[1]) > SPAWN_GAP * BR for a_ in got + newp):
                     got.append(c_)
                     if len(got) == SPLIT:
                         break
