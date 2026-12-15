@@ -1,10 +1,11 @@
 """完成動画の音ズレ確認: python3 -m src.episodes.oseba_ichioku.sync_check"""
 # 完成動画の全コマを順に読み、各カットの1コマ目・最終コマがカットMP4と一致するかを確認。音声も各カット開始位置で照合。
-import subprocess,numpy as np
+import subprocess,sys,numpy as np
 from pathlib import Path
 from src.stickman.render import _nb_frames,_read_wav
-FIN='assets/output/oseba_ichioku/part1_anim/oseba_ichioku_part1.mp4'
-lst=[Path(l.split("'")[1]) for l in open('assets/output/oseba_ichioku/part1_anim/oseba_ichioku_part1.txt')]
+PN=next((a.split('=')[1] for a in sys.argv if a.startswith('--part=')),'1')  # --part=2 で中編
+FIN=f'assets/output/oseba_ichioku/part{PN}_anim/oseba_ichioku_part{PN}.mp4'
+lst=[Path(l.split("'")[1]) for l in open(f'assets/output/oseba_ichioku/part{PN}_anim/oseba_ichioku_part{PN}.txt')]
 def allframes(src):
     o=subprocess.run(['ffmpeg','-v','error','-i',src,'-an','-vf','scale=64:36','-fps_mode','passthrough','-f','rawvideo','-pix_fmt','gray','-'],capture_output=True).stdout
     return np.frombuffer(o,np.uint8).reshape(-1,36,64).astype(float)

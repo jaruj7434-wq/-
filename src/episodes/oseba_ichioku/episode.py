@@ -321,10 +321,21 @@ def build():
     return CUTS
 
 
+def part():
+    """--part=2 で中編。"""
+    for a in sys.argv:
+        if a.startswith("--part="):
+            return int(a.split("=", 1)[1])
+    return 1
+
+
 def main():
     global OUT
+    pn = part()
+    if pn != 1:
+        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / f"part{pn}"
     if "--3d" in sys.argv or "--anim" in sys.argv:   # 3D 版(shots3d.py)。--anim は動く3D アニメ(anim3d.py)
-        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / ("part1_anim" if "--anim" in sys.argv else "part1_3d")
+        OUT = ROOT / "assets" / "output" / "oseba_ichioku" / (f"part{pn}_anim" if "--anim" in sys.argv else f"part{pn}_3d")
     if "--fig" in sys.argv:   # フィギュア風3D(src/figure3d/figure_anim.py の絵を使う)。--anim と一緒に使う
         OUT = ROOT / "assets" / "output" / "oseba_ichioku" / "part1_fig"
     if "--no-voice" in sys.argv:
@@ -339,6 +350,9 @@ def main():
                  if l.strip() and not l.startswith("#")]
         voice.AIVIS_YOMI = lambda t: tts_text(t, words)
     _build = build
+    if pn == 2:
+        from . import episode2
+        _build = episode2.build
     if "--anim" in sys.argv:
         from . import shots3d
         if "--fig" in sys.argv:
@@ -346,7 +360,7 @@ def main():
         build_ = lambda: shots3d.apply_anim(shots3d.apply(_build()))  # noqa: E731
         if "--anim-export" in sys.argv:   # 音声の長さでタイミングを決めて anim.json を書く
             cuts = _build()   # C() の中で layout 済み(--aivis なら AivisSpeech の音声の長さ)
-            shots3d.export_anim(cuts)
+            shots3d.export_anim(cuts, name="anim.json" if pn == 1 else f"anim{pn}.json")
             return
     elif "--3d" in sys.argv:
         from . import shots3d
@@ -379,7 +393,7 @@ def main():
             continue
         print(f"[{i + 1}/{len(cuts)}] {c.name} {c.dur:.1f}s", flush=True)
         mp4s.append(render_cut(c, CAST, OUT / "cuts"))
-    out = concat(mp4s, OUT / "oseba_ichioku_part1.mp4")
+    out = concat(mp4s, OUT / f"oseba_ichioku_part{pn}.mp4")
     print("done ->", out)
 
 

@@ -34,6 +34,9 @@ def setup():
     words = [tuple(l.split("\t")) for l in (episode.ROOT / "prompts" / "oseba_ichioku" / "yomi_words.tsv")
              .read_text().splitlines() if l.strip() and not l.startswith("#")]
     voice.AIVIS_YOMI = lambda t: tts_text(t, words)
+    if "--part=2" in sys.argv:
+        from . import episode2
+        return episode2.build()
     return episode.build()
 
 

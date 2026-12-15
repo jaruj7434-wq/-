@@ -185,9 +185,9 @@ def one(who, cam, pose="relaxed", expr="normal", extra=None, board=None, **kw):
 BOOTH_SIDE = dict(loc=[BX - 0.28, 0.72, 1.55], target=[BX + 0.12, 0.28, 1.08], lens=26, fstop=4.0)
 
 
-def booth(hand="rest", lit=False, expr="tense"):
-    cam = BOOTH_SIDE if hand != "rest" else POV_BOOTH
-    return shot({"Kaito": dict(pos=[BX, 0.02], rot=180, booth=hand, expr=expr)}, cam, lit=lit)
+def booth(hand="rest", lit=False, expr="tense", who="Kaito"):
+    cam = BOOTH_SIDE if hand != "rest" else dict(POV_BOOTH, pov=who)
+    return shot({who: dict(pos=[BX, 0.02], rot=180, booth=hand, expr=expr)}, cam, lit=lit)
 
 
 def define():
@@ -303,7 +303,108 @@ def define():
     S("a10_d", (0, one("Goto", close("Goto"), "relaxed", "down", board=B3, eyes="down"), None),
       (1.0, one("Goto", close("Goto"), "arms_cross", "smirk", board=B3), None), cam=((1.0, 960, 540), (1.2, 960, 470)))
     S("a10_e", (0, shot(group(), W_OVER, B3), None), cam=((1.0, 960, 600), (1.15, 960, 640)))
+    define_part2(B_DOTS, B3)
     return SHOTS
+
+
+def define_part2(B_DOTS, B3):
+    """中編(episode2.py)のカット。"""
+    from .episode2 import boards
+    _, b4, b5, b6 = boards()
+    B4, B5, B6 = board_png("b4", b4), board_png("b5", b5), board_png("b6", b6)
+
+    # B00 振り返り
+    S("b00_a", (0, booth("hover_black", True, "fear"), None), cam=((1.0, 1100, 600), (1.15, 1160, 640)))
+    S("b00_b", (0, shot(group(), W_FRONT, B_DOTS), None))
+
+    # B01 D は誰だ
+    S("b01_a", (0, one("Reika", medium("Reika"), "point", "stern", board=B3), "Reika"))
+    S("b01_b", (0, one("Goto", close("Goto"), "arms_cross", "smirk", board=B3), "Goto"))
+    S("b01_c", (0, one("Reika", close("Reika"), "arms_cross", "angry", board=B3), "Reika"))
+    S("b01_d", (0, one("Goto", medium("Goto"), "point", "smirk", board=B3), "Goto"))
+    S("b01_e", (0, one("Sawada", close("Sawada"), "slump", "sad", board=B3), "Sawada"))
+    S("b01_f", (0, shot(group({"Goto": dict(pose="arms_cross", expr="smirk")}), W_OVER, B3), None),
+      cam=((1.0, 960, 540), (1.1, 960, 560)))
+
+    # B02 カイトの計算
+    S("b02_a", (0, shot(group(), W_OVER, B3), None), cam=((1.0, 960, 540), (1.08, 960, 520)))
+    S("b02_c", (0, booth("rest", False, "tense"), None))
+    S("b02_d", (0, one("Goto", close("Goto", dist=2.3, lens=100), "arms_cross", "stern", board=B3, eyes="down"), None),
+      cam=((1.0, 960, 540), (1.12, 960, 500)))
+    S("b02_e", (0, shot(group({"Goto": dict(pose="arms_cross")}), W_OVER, B3), None), cam=((1.0, 960, 560), (1.12, 960, 600)))
+
+    # B03 ジンの手品(ロビーの隅で、ジンとカイトが2人だけ)
+    two = {"Jin": dict(pos=[-3.3, 2.0], rot=face_to(-3.3, 2.0, -0.9, -1.4) * 0.6), "Kaito": dict(pos=list(KAITO), rot=172)}
+    def jin(pose, expr, **kw):
+        p = {k: dict(v) for k, v in two.items()}
+        p["Jin"].update(pose=pose, expr=expr, **kw)
+        return shot(p, close("Jin", dist=2.2, side=0.25, lens=60), B3)
+    S("b03_a", (0, jin("cards", "smile"), "Jin"))
+    S("b03_c", (0, jin("shrug", "smile"), "Jin"))
+    S("b03_d", (0, jin("fist", "closed", head_tilt=12), None), cam=((1.0, 960, 540), (1.06, 960, 560)))
+    S("b03_f", (0, jin("relaxed", "stern"), "Jin"), cam=((1.0, 960, 540), (1.1, 960, 500)))
+
+    # B04 カイトの嘘
+    kclose = dict(rot=170)
+    S("b04_a", (0, one("Kaito", close("Kaito"), "relaxed", "tense", board=B3, **kclose), "Kaito"))
+    worry = {"Yuki": dict(pose="hands_up", expr="fear"), "Sawada": dict(expr="sad"), "Mako": dict(expr="sad"),
+             "Goto": dict(pose="arms_cross", expr="stern"), "Reika": dict(expr="sad")}
+    S("b04_b", (0, shot(group(worry), W_FRONT, B3), None))
+    S("b04_c", (0, one("Goto", close("Goto", dist=2.3, lens=100), "arms_cross", "stern", board=B3), "Goto"))
+    S("b04_d", (0, one("Kaito", close("Kaito", dist=1.5, lens=60), pose="cards", expr="stern", eyes="down", head_tilt=15), None))
+
+    # B05 4ターン目(赤は光っていない)
+    S("b05_a", (0, shot(group(), W_FRONT, board_png("turn4", lines=["TURN 4"])), None))
+    S("b05_b", (0, booth("rest", False, "tense"), None))
+    S("b05_c", (0, booth("rest", False, "tense"), None), (0.7, booth("hover_black", False, "tense"), None))
+    S("b05_d", (0, booth("hover_black", False, "fear"), None), cam=((1.05, 1100, 600), (1.2, 1160, 640)))
+    S("b05_e", (0, booth("hover_black", False, "fear"), None), (0.4, booth("press_black", False, "fear"), None))
+    out_ = {"Kaito": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 3.4, -1.6), expr="fear"),
+            "Goto": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 6.6, 3.4), expr="stern")}
+    S("b05_f", (0, shot(out_, DOOR, B3), None), cam=((1.0, 960, 540), (1.08, 1000, 540)))
+
+    # B06 4ターン目の結果
+    S("b06_b", (0, one("Goto", close("Goto"), "shout", "shout", board=B4), "Goto"), cam=((1.0, 960, 540), (1.06, 960, 520)))
+    S("b06_c", (0, one("Kaito", close("Kaito"), "relaxed", "stern", board=B4, **kclose), "Kaito"))
+    S("b06_d", (0, one("Haruki", medium("Haruki"), "hands_up", "grin", board=B4), "Haruki"))
+    S("b06_e", (0, one("Reika", close("Reika"), "arms_cross", "stern", board=B4), "Reika"))
+    S("b06_f", (0, one("Jin", close("Jin"), "cards", "smirk", board=B4), None))
+    S("b06_g", (0, shot(group({"Goto": dict(pose="arms_cross", expr="angry")}), W_OVER, B4), None),
+      cam=((1.0, 960, 540), (1.1, 960, 560)))
+
+    # B07 5ターン目(E が押さなかった。次は6億)
+    q5 = {"Reika": dict(expr="stern"), "Sawada": dict(expr="fear"), "Haruki": dict(pose="hands_up", expr="grin"),
+          "Mako": dict(expr="sad")}
+    S("b07_b", (0, shot(group(q5), W_FRONT, B5), None), coverage=True)
+    S("b07_c", (0, shot(group(), W_OVER, B5), None), cam=((1.0, 960, 540), (1.1, 960, 540)))
+
+    # B08 6ターン目の前。伏線#5: 奥でマコがサワダに耳打ち(遠くの小さな動き)
+    wh = {"Sawada": dict(pos=[-3.4, 3.4], rot=face_to(-3.4, 3.4, -3.0, 3.55) * 0.5, expr="normal"),
+          "Mako": dict(pos=[-3.05, 3.55], rot=face_to(-3.05, 3.55, -3.4, 3.4), head_tilt=10, expr="normal"),
+          "Haruki": dict(pose="shrug", expr="grin")}
+    S("b08_a", (0, shot(group(wh), W_FRONT, B5), "Haruki"))
+    S("b08_b", (0, one("Sawada", close("Sawada"), "slump", "fear", board=B5, head_tilt=14), "Sawada"))
+    S("b08_c", (0, one("Yuki", medium("Yuki"), "hands_up", "fear", board=B5), "Yuki"))
+    S("b08_d", (0, one("Yuki", close("Yuki"), "point", "tense", board=B5), "Yuki"))
+    S("b08_e", (0, shot(group({"Sawada": dict(pose="slump", expr="fear"), "Yuki": dict(pos=[-2.25, 0.3], expr="tense")}),
+                        W_FRONT, B_DOTS), None))
+
+    # B09 6ターン目の結果
+    S("b09_b", (0, one("Reika", close("Reika"), "arms_cross", "angry", board=B6), "Reika"))
+    S("b09_c", (0, one("Jin", close("Jin"), "relaxed", "stern", board=B6), "Jin"))
+    S("b09_d", (0, one("Haruki", medium("Haruki"), "hands_up", "wide", board=B6), "Haruki"))
+    S("b09_e", (0, one("Reika", close("Reika"), "arms_cross", "sad", board=B6, eyes="down"), "Reika"))
+    S("b09_f", (0, one("Haruki", close("Haruki"), "slump", "sad", board=B6), "Haruki"))
+    S("b09_g", (0, shot(group({"Haruki": dict(pose="slump", expr="sad")}), W_OVER, B6), None),
+      cam=((1.0, 960, 540), (1.12, 960, 560)))
+
+    # B11 7ターン目。サワダがブースから出てくる(娘の写真)→ ハルキがブースの中で光を見る
+    door7 = {"Sawada": dict(pos=[6.3, 2.5], rot=face_to(6.3, 2.5, 3.4, -1.6), pose="cards", expr="sad", eyes="down"),
+             "Haruki": dict(pos=[5.3, 1.6], rot=face_to(5.3, 1.6, 6.6, 3.2), expr="normal")}
+    S("b11_b", (0, shot(door7, DOOR, B6), None), cam=((1.0, 960, 540), (1.06, 1000, 540)))
+    S("b11_c", (0, booth("rest", True, "wide", who="Haruki"), None))
+    S("b11_d", (0, booth("rest", True, "fear", who="Haruki"), None), (1.0, booth("hover_black", True, "fear", who="Haruki"), None))
+    S("b11_e", (0, booth("hover_black", True, "fear", who="Haruki"), None), cam=((1.05, 1100, 600), (1.25, 1180, 650)))
 
 
 # ---- 書き出し ----------------------------------------------------------------------------------
@@ -443,7 +544,7 @@ def _speech(cut):
     return rows
 
 
-def export_anim(cuts, res=(1280, 720), samples=4):
+def export_anim(cuts, res=(1280, 720), samples=4, name="anim.json"):
     """anim3d.py 用の指示(anim.json)を書く。cuts は layout 済み(音声があれば音声の長さ)のカット。"""
     import subprocess
     subprocess.run([sys.executable, str(ROOT / "src" / "three_d" / "props_tex.py"), str(TEX)], check=True)
@@ -464,8 +565,8 @@ def export_anim(cuts, res=(1280, 720), samples=4):
     cfg = dict(tex_dir=str(TEX), board0=board_png("dots", lines=["……"]), fps=ANIM_FPS, res=list(res),
                samples=samples, cuts=out)
     D3.mkdir(parents=True, exist_ok=True)
-    (D3 / "anim.json").write_text(json.dumps(cfg, ensure_ascii=False))
-    print(f"{len(out)} カット / {sum(x['dur'] for x in out):.1f} 秒 -> {D3 / 'anim.json'}")
+    (D3 / name).write_text(json.dumps(cfg, ensure_ascii=False))
+    print(f"{len(out)} カット / {sum(x['dur'] for x in out):.1f} 秒 -> {D3 / name}")
 
 
 def apply_anim(cuts):

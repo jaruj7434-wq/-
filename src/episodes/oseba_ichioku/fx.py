@@ -176,8 +176,8 @@ def ins_order(order, title="ブースに入る順番", hl=(), order2=None, at=1.
 
 
 # ---- 主人公の手(POV) -------------------------------------------------------------
-def _arm(draw, p0, p1, k=1.0):
-    draw.line([p0, p1], fill=SLEEVE, width=int(70 * k))
+def _arm(draw, p0, p1, k=1.0, color=SLEEVE):
+    draw.line([p0, p1], fill=color, width=int(70 * k))
     ex, ey = p1
     draw.ellipse([ex - 34 * k, ey - 34 * k, ex + 34 * k, ey + 34 * k], fill=SKIN, outline=INK, width=int(7 * k))
 
@@ -478,3 +478,84 @@ def fx_plan(img, draw, t, cut):
     draw_board(draw, (300, 90, 1620, 820), b, k=0.8)
     if n >= 8:
         draw.text((W / 2, 870), "全員3億。誰も死なない。", font=font(64), fill=(255, 230, 120), anchor="mm")
+
+
+# ---- 中編の図(すべてコードで描く) ----------------------------------------------------------
+def _fist(draw, x, y, open_=False, k=1.0):
+    """手(上から見た握りこぶし / 開いた手のひら)。"""
+    if open_:
+        draw.ellipse([x - 95 * k, y - 70 * k, x + 95 * k, y + 80 * k], fill=(232, 196, 170), outline=INK, width=6)
+        for i in range(4):
+            fx_ = x - 66 * k + i * 44 * k
+            draw.rounded_rectangle([fx_ - 17 * k, y - 170 * k, fx_ + 17 * k, y - 50 * k], radius=16, fill=(232, 196, 170),
+                                   outline=INK, width=5)
+    else:
+        draw.rounded_rectangle([x - 90 * k, y - 80 * k, x + 90 * k, y + 80 * k], radius=48, fill=(226, 188, 160), outline=INK, width=6)
+        for i in range(3):
+            draw.line([(x - 45 * k + i * 45 * k, y - 78 * k), (x - 45 * k + i * 45 * k, y - 20 * k)], fill=INK, width=4)
+
+
+def _coin(draw, x, y, r=48):
+    draw.ellipse([x - r, y - r, x + r, y + r], fill=(232, 190, 80), outline=(120, 90, 30), width=6)
+    draw.ellipse([x - r * 0.62, y - r * 0.62, x + r * 0.62, y + r * 0.62], outline=(170, 130, 50), width=4)
+
+
+JIN_SLEEVE = (96, 74, 56)
+
+
+def ins_coin(img, draw, t, cut):
+    """ジンの手品: 右手に握ったコインが消え、左手から出てくる。"""
+    draw.rectangle([0, 0, W, H], fill=(34, 24, 22))
+    draw.rectangle([0, 700, W, H], fill=(70, 46, 34))
+    lx, rx, y = 640, 1280, 640
+    for x in (lx, rx):
+        _arm(draw, (x, 1180), (x, y + 60), k=1.3, color=JIN_SLEEVE)
+    if t < 0.9:          # 右手のひらにコイン
+        _fist(draw, rx, y, open_=True)
+        _coin(draw, rx, y)
+        _fist(draw, lx, y)
+    elif t < 1.9:        # 右手で握る
+        _fist(draw, rx, y)
+        _fist(draw, lx, y)
+    elif t < 2.7:        # 右手を開く……ない
+        _fist(draw, rx, y, open_=True)
+        _fist(draw, lx, y)
+    else:                # 左手を開くと、ある
+        _fist(draw, rx, y, open_=True)
+        _fist(draw, lx, y, open_=True)
+        _coin(draw, lx, y)
+
+
+def ins_hanky(img, draw, t, cut):
+    """ジンのハンカチ。赤いしみ。"""
+    draw.rectangle([0, 0, W, H], fill=(30, 22, 22))
+    draw.polygon([(640, 300), (1300, 260), (1340, 860), (600, 900)], fill=(236, 234, 226), outline=(160, 156, 150))
+    for i in range(5):
+        draw.line([(660 + i * 4, 330 + i * 120), (1310 - i * 3, 300 + i * 120)], fill=(222, 220, 212), width=3)
+    u = min(1.0, t / 0.8)
+    for dx, dy, r in ((0, 0, 70), (60, 30, 40), (-50, 40, 34), (20, -50, 28)):
+        rr = r * (0.5 + 0.5 * u)
+        draw.ellipse([980 + dx - rr, 580 + dy - rr, 980 + dx + rr, 580 + dy + rr], fill=(150, 20, 24))
+    for a, b in (((480, 1160), (640, 860)), ((1440, 1160), (1300, 840))):
+        _arm(draw, a, b, color=JIN_SLEEVE)
+
+
+CLUES = ["ルール説明の\nブースの見本", "封筒を受け取る列", "「ブースに入る順番は\n並び順と同じ」", "1ターン目、\nブースの中で見たもの",
+         "5ターン目、\nE は押さなかった", "サワダの過呼吸", "6ターン目の\nブースに入る順番", "6ターン目の結果"]
+
+
+def ins_challenge(img, draw, t, cut):
+    """視聴者への挑戦: これまでの手がかりをカードにして並べる。"""
+    draw.rectangle([0, 0, W, H], fill=(18, 12, 16))
+    draw.text((W / 2, 120), "E は、誰だ?", font=font(110), fill=GOLD, anchor="mm", stroke_width=6, stroke_fill=(10, 8, 8))
+    for i, s in enumerate(CLUES):
+        if t < 0.6 + i * 0.35:
+            continue
+        cx = 300 + (i % 4) * 440
+        cy = 400 + (i // 4) * 300
+        draw.rounded_rectangle([cx - 200, cy - 120, cx + 200, cy + 120], radius=18, fill=(236, 226, 200), outline=(120, 90, 50), width=6)
+        draw.text((cx, cy), s, font=font(40), fill=(40, 30, 24), anchor="mm", align="center", spacing=14)
+    if t > 4.2:
+        draw.text((W / 2, 900), "手がかりは、すべて出ています。", font=font(60), fill=(240, 240, 245), anchor="mm")
+    if t > 6.2:
+        draw.text((W / 2, 1000), "あなたの答えを、コメントに。", font=font(56), fill=(255, 200, 120), anchor="mm")
