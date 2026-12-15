@@ -55,7 +55,7 @@ const conj = (c, r) => Q().copy(c).invert().multiply(r).multiply(c);
 export function poseClerk(g, st, t) {
   const { J, C, body, side } = g.userData;
   g.visible = st.visible; if (!st.visible) return;
-  g.rotation.order = 'YXZ';
+  g.rotation.order = 'YXZ'; g.scale.setScalar(st.scale || 1);
   g.position.set(st.x, st.y + (st.fall ? 0.12 * Math.sin(PI * Math.min(1, st.fall)) : 0), st.z); g.rotation.set(-(st.fall || 0) * 1.45, st.yaw, 0);
   // 泳ぐ：体を水平に倒す（位置＝頭）。faceDown：真上から顔を下へ向ける
   const sw = st.swim || 0;

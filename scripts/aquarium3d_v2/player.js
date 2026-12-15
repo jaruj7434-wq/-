@@ -272,7 +272,10 @@ function chase(o, k, t, gap, cam, lat = 0, mode = 'run') {
   const d = dAt(k, t) - gap, [x, z, yaw] = onRoute(k, d, lat);
   o.x = x; o.z = z; o.yaw = yaw + PI; o.y = groundAt(k, x, z); o.mode = mode; o.ph = t * 2.5; o.visible = true; lunge(o, gap, cam);
 }
-export function clerkState(t) {
+// 怪物の大きさ（場面ごと）：天井の低い所は控えめ、外や水の中は大きく
+export const MSCALE = { T: 1.9, K: 1.75, W: 2.2, P: 2.0, F: 2.4, S: 2.0, R: 2.2, L: 1.35, Z: 2.0 };
+export function clerkState(t) { const o = clerkState0(t); o.scale = MSCALE[o.set] || 1; if (o.set === 'P' && o.mode === 'grab') o.scale = 1.5; return o; }
+function clerkState0(t) {
   const s = segAt(t), cam = cameraState(t);
   const o = { visible: false, set: s.set, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', ph: 0, reach: 0, lean: 0, headTilt: 0, fall: 0, swim: 0, faceUp: 0 };
   const S = STORY;
@@ -346,13 +349,13 @@ export function clerkState(t) {
       const P = POOL_S;
       if (t < 284.4) return o;
       if (t < 288.2) { // プールから大ジャンプ → 前のデッキに着地
-        const u = clamp((t - 284.6) / 2.6), [lx, lz] = onRoute('S', dAt('S', 288.4) + 3.6, 0);
+        const u = clamp((t - 284.6) / 2.6), [lx, lz] = onRoute('S', dAt('S', 288.4) + 6.2, 0);
         o.visible = u > 0; o.swim = 1 - ss((u - 0.6) / 0.35); o.x = lerp(lx + 3, lx, u); o.z = lerp(P.z0 - 6, lz, ss(u)); o.y = lerp(-1, 0, ss(u)) + 6.5 * Math.sin(PI * Math.min(1, u * 1.1)) * (u < 0.91 ? 1 : 0); o.yaw = face(0, 1) + PI * 0.0; o.swimPitch = lerp(-1.2, 0.8, u); o.reach = u; o.ph = t;
         if (u >= 0.91) { o.y = 0; o.swim = 0; o.mode = 'grab'; }
         return o;
       }
       if (t < 310.5) { // デッキの上：つかみかかる → 当たるたびによろける → プールへ落ちる
-        const [lx, lz] = onRoute('S', dAt('S', 288.4) + 3.6, 0);
+        const [lx, lz] = onRoute('S', dAt('S', 288.4) + 6.2, 0);
         o.visible = true; o.mode = 'walk'; o.ph = t * 0.9; o.reach = 1; o.lean = 0.2; o.headTilt = 0.3; o.x = lx; o.z = lz; o.yaw = face(cam.x - lx, cam.z - lz);
         const sc = seg1('combo'); let rec = 0;
         repTimes(sc).forEach((r0) => COMBO_HITS.forEach((h, j) => { rec += (j === 2 ? 1.3 : 0.7) * bell((t - r0 - h - 0.05) / 0.55); }));
