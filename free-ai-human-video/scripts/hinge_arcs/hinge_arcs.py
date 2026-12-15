@@ -130,6 +130,7 @@ class Game:
             fix = vn > 0
             vv[fix] -= 2 * vn[fix, None] * nrm[fix]
             self.v[out] = vv
+            self.bounces += int(fix.sum())          # 白いわくに当たった数(音を鳴らす)
         # 軸の歯車(止まっている丸)
         d = self.p - (CX, CY)
         r = np.hypot(d[:, 0], d[:, 1])
@@ -174,7 +175,6 @@ class Game:
         if kk.any():
             nv = vw[kk] + rel[kk] - 2 * rn[kk, None] * nn[kk]
             self.v[hit[kk]] = nv * (V0 / (np.hypot(nv[:, 0], nv[:, 1]) + 1e-9))[:, None]
-            self.bounces += int(kk.sum())
         for j, i in enumerate(hit.tolist()):
             hits[i] = nn[j]
         return hits
@@ -273,7 +273,7 @@ def simulate(seed, record=False):
         if g.pops:
             g.events.append(("pop", g.t, len(g.pops)))
         if g.bounces:
-            g.events.append(("bounce", g.t, g.bounces))
+            g.events.append(("wall", g.t, g.bounces))
         if record:
             tA, tB, _, _ = angles(g.t)
             frames.append({"t": g.t, "n": g.n, "tA": tA, "tB": tB, "pop": list(g.pops),
