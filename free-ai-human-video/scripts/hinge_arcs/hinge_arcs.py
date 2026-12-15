@@ -95,13 +95,13 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.t = 0.0
         tA, tB, _, _ = angles(0.0)
-        # はじめの赤い玉1個:これから閉じる輪の内側のどこか
-        cen = np.array([CX + RA * math.cos((tA + tB) / 2), CY + RA * math.sin((tA + tB) / 2)])
+        # はじめの赤い玉1個:わくの中の、2本のアーチの円の外側のどこか(はじめからはさまれる場所にはいない)
+        cA = np.array([CX + RA * math.cos(tA), CY + RA * math.sin(tA)])
+        cB = np.array([CX + RA * math.cos(tB), CY + RA * math.sin(tB)])
         while True:
-            rr, aa = rng.uniform(0, RA - 40), rng.uniform(0, 2 * math.pi)
-            p = cen + rr * np.array([math.cos(aa), math.sin(aa)])
-            if min(arc_dist(p[None], 0, tA)[0], arc_dist(p[None], 1, tB)[0]) > HW + BR + 6 and \
-                    math.hypot(p[0] - CX, p[1] - CY) > GEAR + BR + 10:
+            rr, aa = math.sqrt(rng.uniform(0, 1)) * (R - BR - 10), rng.uniform(0, 2 * math.pi)
+            p = np.array([CX + rr * math.cos(aa), CY + rr * math.sin(aa)])
+            if min(np.hypot(*(p - cA)), np.hypot(*(p - cB))) > RA + HW + BR + 6:
                 break
         a = rng.uniform(0, 2 * math.pi)
         self.p = p[None].astype(float)
