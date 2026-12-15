@@ -47,6 +47,8 @@ OM_P = env("OM_P", 0.35)                     # 全体がゆっくり回る速さ
 A0 = env("A0", -0.3)                         # はじめの開き(0で丸い輪)
 SPLIT = int(env("SPLIT", 3))
 IMMUNE = env("IMMUNE", 0.4)                  # 生まれたばかりの玉は少しのあいだはさまれない
+HIT_V = 80.0                                 # これより速くぶつかったときだけ音を鳴らす
+HIT_COOL = 0.12
 TARGET = int(env("TARGET", 530))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
@@ -104,6 +106,7 @@ class Game:
         self.v = np.array([[V0 * math.cos(a), V0 * math.sin(a)]])
         self.g = np.zeros(1, int)
         self.born = np.full(1, -9.0)
+        self.lh = np.full(1, -9.0)     # 最後に音が鳴った時刻(同じ玉が押されつづけて鳴りっぱなしにならないように)
         self.events = []
         self.pops = []          # このフレームではじけた (x, y, 世代)
         self.bounces = 0
@@ -130,7 +133,7 @@ class Game:
             fix = vn > 0
             vv[fix] -= 2 * vn[fix, None] * nrm[fix]
             self.v[out] = vv
-            self.bounces += int(fix.sum())          # 白いわくに当たった数(音を鳴らす)
+            self._snd(np.nonzero(out)[0][fix], vn[fix])
         # 軸の歯車(止まっている丸)
         d = self.p - (CX, CY)
         r = np.hypot(d[:, 0], d[:, 1])
@@ -143,6 +146,7 @@ class Game:
             fix = vn < 0
             vv[fix] -= 2 * vn[fix, None] * nrm[fix]
             self.v[ing] = vv
+            self._snd(np.nonzero(ing)[0][fix], -vn[fix])
         nA = self._arc(0, tA, oA)
         nB = self._arc(1, tB, oB)
         self._balls()
@@ -152,6 +156,16 @@ class Game:
             pin = [i for i in both if float(np.dot(nA[i], nB[i])) < -0.3 and self.t - self.born[i] > IMMUNE]
             if pin:
                 self._split(sorted(pin), tA, tB)
+
+    def _snd(self, idx, speed):
+        """わく・アーチ・歯車に「ぶつかった」玉を数える(音を鳴らす)。
+        ある程度の速さで当たったときだけ。押されつづけているだけの玉は鳴らさない(同じ玉は HIT_COOL 秒あける)。"""
+        if not len(idx):
+            return
+        ok = (speed > HIT_V) & (self.t - self.lh[idx] > HIT_COOL)
+        if ok.any():
+            self.lh[idx[ok]] = self.t
+            self.bounces += int(ok.sum())
 
     def _arc(self, k, th, om):
         hits = {}
@@ -175,6 +189,7 @@ class Game:
         if kk.any():
             nv = vw[kk] + rel[kk] - 2 * rn[kk, None] * nn[kk]
             self.v[hit[kk]] = nv * (V0 / (np.hypot(nv[:, 0], nv[:, 1]) + 1e-9))[:, None]
+            self._snd(hit[kk], -rn[kk])
         for j, i in enumerate(hit.tolist()):
             hits[i] = nn[j]
         return hits
@@ -240,12 +255,13 @@ class Game:
                 newg.append(g + 1)
         keep = np.ones(len(self.p), bool)
         keep[pin] = False
-        self.p, self.v, self.g, self.born = self.p[keep], self.v[keep], self.g[keep], self.born[keep]
+        self.p, self.v, self.g, self.born, self.lh = self.p[keep], self.v[keep], self.g[keep], self.born[keep], self.lh[keep]
         if newp:
             self.p = np.vstack([self.p, np.array(newp)])
             self.v = np.vstack([self.v, np.array(newv)])
             self.g = np.append(self.g, newg)
             self.born = np.append(self.born, np.full(len(newp), self.t))
+            self.lh = np.append(self.lh, np.full(len(newp), -9.0))
 
     def check(self):
         if self.result is not None:
@@ -273,7 +289,7 @@ def simulate(seed, record=False):
         if g.pops:
             g.events.append(("pop", g.t, len(g.pops)))
         if g.bounces:
-            g.events.append(("wall", g.t, g.bounces))
+            g.events.append(("hit", g.t, g.bounces))
         if record:
             tA, tB, _, _ = angles(g.t)
             frames.append({"t": g.t, "n": g.n, "tA": tA, "tB": tB, "pop": list(g.pops),

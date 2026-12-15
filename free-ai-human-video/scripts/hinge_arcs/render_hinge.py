@@ -1,4 +1,4 @@
-"""hinge_arcs の描画と音(はじける「ぷちっ」+ 白いわくに当たる「カチッ」+ だんだん高まるうなり)。"""
+"""hinge_arcs の描画と音(はじける「ぷちっ」+ わく・アーチにぶつかるたびの「カチッ」+ だんだん高まるうなり)。"""
 
 import math
 import os
@@ -245,7 +245,7 @@ _TOK = None
 
 
 def tok(rng):
-    """玉が白いわくに当たる「カチッ」(ガラス玉のような音・高さは何種類か)。"""
+    """玉がわく・アーチにぶつかる「カチッ」(ガラス玉のような音・高さは何種類か)。"""
     global _TOK
     if _TOK is None:
         _TOK = []
@@ -275,8 +275,8 @@ def synth(res, duration, path):
             for j in range(min(d, 6)):
                 add(pop_snd(rng, k), t + j * 0.03, 0.8 / min(d, 6) ** 0.5)
             k += 1
-        elif kind == "wall":                     # 白いわくに当たった玉1個につき1回「カチッ」(数が多いほどそのぶん重なる)
-            for _ in range(min(d, 24)):
+        elif kind == "hit":                      # わく・アーチ・歯車にぶつかった玉1個につき1回「カチッ」(数が多いほどそのぶん重なる)
+            for _ in range(min(d, 60)):
                 add(tok(rng), t + rng.uniform(0, 1 / FPS), 0.3 * rng.uniform(0.6, 1.0))
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
