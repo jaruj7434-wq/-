@@ -277,17 +277,35 @@ def note(m, dur=0.9):
 
 
 def pop_snd(rng, r):
-    """「ポコンッ」とはじける音:水のしずくのように高さがすっと上がる丸い音+軽い「パチッ」。大きい玉ほど低く深い。"""
-    t = _t(0.5)
-    f0 = 900 - 2.6 * r
-    f = f0 * (0.55 + 0.45 * (1 - np.exp(-t / 0.025)) * 1.6)
-    plop = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 16)
+    """はじける音(派手で気持ちいい版):
+    「パンッ!」と明るくはじける音 + 低い「ドゥン」 + キラキラと駆け上がるガラスの鈴 + しゅわっと広がる泡の音。
+    大きい玉ほど、低く・長く・キラキラが多い。"""
+    k = min(1.0, r / 200)
+    dur = 1.6 + 0.8 * k
+    t = _t(dur)
     n = rng.normal(0, 1, len(t))
-    n = n - np.convolve(n, np.ones(3) / 3, mode="same")
-    snap = n * np.exp(-t * 400)
-    body = np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t / 0.08) + 60) / SR) * np.exp(-t * 12)
-    y = plop + 0.35 * snap + (0.25 + r / 400) * body
-    return y * np.minimum(1, t / 0.0015)
+    hp = n - np.convolve(n, np.ones(3) / 3, mode="same")
+    # パンッ:はじける瞬間(高い音が一瞬鳴って、すぐ消える)
+    snap = hp * np.exp(-t * 260) * 1.2
+    f = (1400 - 500 * k) * np.exp(-t / 0.012) + (520 - 220 * k)
+    pang = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 28)
+    # ドゥン:おなかに響く低い音
+    thump = np.sin(2 * np.pi * np.cumsum(55 + 110 * np.exp(-t / 0.05)) / SR) * np.exp(-t * (9 - 3 * k)) * (0.6 + 0.6 * k)
+    # しゅわっ:泡がはじけるような細かい音が広がる
+    fizz = hp * np.exp(-t * (7 - 2 * k)) * (1 - np.exp(-t / 0.02)) * 0.18
+    y = snap + 0.9 * pang + thump + fizz
+    # キラキラ:ガラスの鈴が明るい和音で駆け上がる(1音ずつ少しずつ遅れて)
+    scale = [0, 4, 7, 12, 16, 19, 24, 28, 31, 36]
+    base = 79 - int(5 * k)
+    for j in range(int(5 + 5 * k)):
+        m = base + scale[j]
+        tt = _t(0.6)
+        ff = 440.0 * 2 ** ((m - 69) / 12)
+        bell = (np.sin(2 * np.pi * ff * tt) + 0.3 * np.sin(2 * np.pi * 2.76 * ff * tt) * np.exp(-tt * 10)) * np.exp(-tt * 6)
+        i0 = int((0.03 + j * 0.035) * SR)
+        m_ = min(len(bell), len(y) - i0)
+        y[i0:i0 + m_] += 0.22 * bell[:m_] * np.minimum(1, tt[:m_] / 0.002)
+    return y * np.minimum(1, t / 0.0008)
 
 
 _BEAD = None
@@ -324,11 +342,11 @@ def synth(res, duration, path):
             add(note(MELODY[k % len(MELODY)]), t, 0.45)
             k += 1
         elif kind == "pop":
-            add(pop_snd(rng, min(200, math.sqrt(d / S.PACK) * PR)), t, 0.9)
+            add(pop_snd(rng, min(260, math.sqrt(d / S.PACK) * PR)), t, 1.1)
         elif kind == "tick":                     # つぶがパラパラ当たる音(数が多いほどにぎやかに、でも大きくなりすぎない)
-            m = min(10, int(math.ceil(d ** 0.6)))
+            m = min(6, int(math.ceil(d ** 0.5)))
             for _ in range(m):
-                add(beads(rng), t + rng.uniform(0, 1 / FPS), 0.11 * rng.uniform(0.5, 1.0) / m ** 0.25)
+                add(beads(rng), t + rng.uniform(0, 1 / FPS), 0.07 * rng.uniform(0.5, 1.0) / m ** 0.3)
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
     u = np.clip(tt / S.TIME_LIMIT, 0, 1)
