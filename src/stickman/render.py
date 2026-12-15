@@ -423,8 +423,79 @@ def render_cut(cut: Cut, cast: dict, out_dir: Path, workers: int = 4, preview_fr
     return mp4
 
 
+def _nb_frames(mp4: Path) -> int:
+    o = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
+                        "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(mp4)],
+                       capture_output=True, text=True, check=True).stdout
+    return int(o.strip())
+
+
 def concat(mp4s: list[Path], out: Path):
+    """映像は -c copy で結合し、音声はカットごとの WAV を「そのカットの映像の長さ」ちょうどに
+    切り詰め/無音で埋めてから1本につなぎ、最後に1回だけ AAC に変換する。
+    (カット MP4 をそのまま concat すると AAC の前後パディングがカットごとに数十 ms ずつ溜まり、
+     後半ほど口と声がズレるため)"""
     lst = out.with_suffix(".txt")
     lst.write_text("".join(f"file '{p.resolve()}'\n" for p in mp4s))
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)], check=True)
+    # 映像: concat デマルチプレクサ(-c copy)はカットの長さを音声側に合わせてしまい、
+    # タイムスタンプが少しずつ後ろへずれる。各カットを1コマずつ取り出して1本の
+    # エンコーダに流し込み、30fps 固定・コマ数そのままで作り直す。
+    vid = out.with_name(out.stem + "_v.mp4")
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}",
+                            "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+                            "-pix_fmt", "yuv420p", str(vid)], stdin=subprocess.PIPE)
+    fsize = W * H * 3 // 2
+    for p in mp4s:
+        n = _nb_frames(p)
+        dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(p), "-an", "-f", "rawvideo", "-pix_fmt", "yuv420p",
+                                "-fps_mode", "passthrough", "-"], stdout=subprocess.PIPE)
+        got = 0
+        while True:
+            buf = dec.stdout.read(fsize)
+            if len(buf) < fsize:
+                break
+            if got < n:
+                enc.stdin.write(buf)
+                last = buf
+            got += 1
+        dec.wait()
+        for _ in range(n - got):  # 足りなければ最後のコマで埋める(コマ数を必ず合わせる)
+            enc.stdin.write(last)
+    enc.stdin.close()
+    enc.wait()
+    parts, total = [], 0
+    for p in mp4s:
+        n = _nb_frames(p)
+        ns = round(n * sound.SR / FPS)
+        x = _read_wav(p.with_suffix(".wav"))
+        if len(x) >= ns:
+            x = x[:ns]
+        else:
+            x = np.concatenate([x, np.zeros((ns - len(x),) + x.shape[1:], x.dtype)])
+        parts.append(x)
+        total += n
+    wav = out.with_name(out.stem + "_a.wav")
+    _write_wav(wav, np.concatenate(parts))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(vid), "-i", str(wav), "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total / FPS:.6f}", str(out)], check=True)
+    vid.unlink()
+    wav.unlink()
     return out
+
+
+def _read_wav(path: Path) -> np.ndarray:
+    import wave
+    with wave.open(str(path)) as w:
+        assert w.getframerate() == sound.SR and w.getsampwidth() == 2, path
+        ch = w.getnchannels()
+        x = np.frombuffer(w.readframes(w.getnframes()), np.int16)
+    return x.reshape(-1, ch)
+
+
+def _write_wav(path: Path, x: np.ndarray):
+    import wave
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(x.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(sound.SR)
+        w.writeframes(np.ascontiguousarray(x, np.int16).tobytes())

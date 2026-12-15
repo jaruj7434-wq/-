@@ -129,6 +129,7 @@ ffmpeg -y -framerate 30 -i assets/output/<作品名>/frames/%05d.png \
     `src/stickman/yomi.py` の `tts_text()` で置き換えてから送る。新しい読み違いが見つかったらこの表に追記する。
   - 台本を変えたら、変わったセリフだけ追加生成する(要許可・クレジット確認)。
   - **動画を渡す前に、全セリフの読みと音声を必ず自分でチェックする(ユーザー指示)。** ユーザーに読み違いを指摘させない。
+  - **音ズレも必ず確認する(ユーザー指示)。** 結合後に `python3 -m src.episodes.oseba_ichioku.sync_check` を実行し、映像ずれ0・音ずれ数ms以内を確かめてから渡す。
     `python3 -m src.episodes.oseba_ichioku.yomi_check`(カナ・アクセント・区切りの一覧。既定は VOICEVOX の配役)と
     `python3 -m src.episodes.oseba_ichioku.audio_check`(長すぎる間・音割れ・早口・語尾切れ)を実行し、
     1行ずつ読み違い・不自然なアクセント・区切りを確認して yomi_words.tsv で直す。
