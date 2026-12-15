@@ -27,8 +27,8 @@ CUTS: list[Cut] = []
 LOBBY, BOOTH, LINE, RULE = "BG_LOBBY", "BG_BOOTH_IN", "BG_LINE", "BG_RULE2"
 ALL = ["ゴトウ", "ハルキ", "レイカ", "ジン", "ユキ", "サワダ", "マコ"]
 SPOT = {"ゴトウ": 230, "ハルキ": 480, "レイカ": 730, "ジン": 960, "ユキ": 1190, "サワダ": 1440, "マコ": 1690}
-ORDER0 = ["ジン", "レイカ", "カイト", "ゴトウ", "マコ", "サワダ", "ハルキ", "ユキ"]
-ORDER = ["ジン", "レイカ", "カイト", "ゴトウ", "サワダ", "ハルキ", "マコ", "ユキ"]
+ORDER0 = ["レイカ", "ジン", "カイト", "マコ", "サワダ", "ゴトウ", "ハルキ", "ユキ"]
+ORDER = ["レイカ", "ジン", "カイト", "サワダ", "ゴトウ", "ハルキ", "マコ", "ユキ"]
 MONO = (200, 228, 255)
 
 
@@ -247,19 +247,19 @@ def build():
           drone=True, cam=((1.0, 960, 560), (1.1, 960, 600)))
 
     # ---- A07 1ターン目 ------------------------------------------------------------------------
-    title_card("a07_t", "1ターン目", "A の番")
+    title_card("a07_t", "1ターン目", "約束では、A が赤を押す番")
     lobby("a07_a", [V("第1ターンを始めます。順番に、ブースへお入りください。", pause=0.4)], wall=["TURN 1"],
           sfx=[(1.0, "door", 0.5), (2.4, "door", 0.5)])
-    ins("a07_b", fx.ins_order(ORDER, title="1ターン目", hl=("ジン",)), dur=2.4, lines=[M("1番目、ジンさん。2番目、レイカさん。", pause=0.4)], lead=0.4)
+    ins("a07_b", fx.ins_order(ORDER, title="1ターン目", hl=("レイカ", "ジン")), dur=2.4, lines=[M("1番目、レイカさん。2番目、ジンさん。", pause=0.4)], lead=0.4)
     booth("a07_c", [M("……光ってる。", pause=0.6)], hands="rest", lit=0.0, lead=0.8, sfx=[(0.0, "door", 0.5)],
           cam=((1.0, 960, 560), (1.15, 760, 640)))
-    booth("a07_d", [M("ジンさんが、赤を押したんだ。", pause=0.2), M("1ターン目は、Aの番。……ジンさんは、Aだ。", pause=0.3),
+    booth("a07_d", [M("誰かが、赤を押したんだ。", pause=0.2), M("約束では、1ターン目はAの番。……レイカさんか、ジンさん。どっちかが、Aだ。", pause=0.3),
                     M("光が見えれば、赤が押されたと分かる。", pause=0.3)], hands="rest", lit=0.0, timer_rate=0.6)
     booth("a07_e", [M("なら、今、黒を押せば……", pause=0.4), M("絶対に、死なない。", pause=0.3),
-                    M("ジンさんの3億が、俺のものになる。", pause=0.5)],
+                    M("Aの3億が、俺のものになる。", pause=0.5)],
           hands=dict(pose="rest", to="hover_black", at=0.6, dur=1.4), lit=0.0, timer_rate=0.6, drone=True,
           sfx=[(1.0, "heartbeat", 0.6), (2.0, "heartbeat", 0.6)])
-    booth("a07_f", [M("……ジンさんは、死ぬ。", pause=1.2)], hands=dict(pose="hover_black", shake=4), lit=0.0, drone=True,
+    booth("a07_f", [M("……Aの人は、死ぬ。", pause=1.2)], hands=dict(pose="hover_black", shake=4), lit=0.0, drone=True,
           cam=((1.1, 1150, 620), (1.25, 1200, 660)), sfx=[(0.3, "heartbeat", 0.9), (1.1, "heartbeat", 0.9)])
     booth("a07_g", [M("押せるわけ、ないだろ。", pause=0.6)], hands=dict(pose="hover_black", to="rest", at=0.3, dur=0.8), lit=0.0)
     b1 = b.copy().red(1, "A").add("A", 3)
@@ -272,7 +272,7 @@ def build():
 
     # ---- A08 2ターン目 ------------------------------------------------------------------------
     b2 = b1.copy().red(2, "B").add("B", 3)
-    title_card("a08_t", "2ターン目", "B の番", dur=1.8)
+    title_card("a08_t", "2ターン目", "約束では、B の番", dur=1.8)
     ins("a08_a", fx.ins_board(b2, "第2ターン 結果", turn_hl=2, hl=("B",)), dur=2.8, sfx=[(0.2, "tick", 0.8)],
         lines=[V("第2ターン、終了。", pause=1.0)], lead=0.3)
     close("a08_b", "レイカ", [L("レイカ", "……よし。", pause=0.6)], pose="arms_cross")
@@ -285,11 +285,11 @@ def build():
           cam=((1.0, 960, 560), (1.6, 260, 640)), drone=True)
 
     # ---- A09 3ターン目(カイトの番) ------------------------------------------------------------
-    title_card("a09_t", "3ターン目", "C の番")
-    ins("a09_a", fx.ins_order(ORDER, title="3ターン目", hl=("カイト", "ゴトウ")), dur=3.4,
-        lines=[M("3ターン目は、C。……俺の番だ。", pause=0.3), M("すぐ後ろは、ゴトウ。", pause=0.6)], lead=0.4)
-    booth("a09_b0", [M("押さなければ、俺の3億は次のターンへ繰り越し。", pause=0.2), M("次は……ゴトウの番だ。", pause=0.3),
-                     M("ゴトウの賞金が、6億になるだけだ。", pause=0.6)], hands="rest", lead=0.6, sfx=[(0.0, "door", 0.5)], drone=True)
+    title_card("a09_t", "3ターン目", "約束では、C の番")
+    ins("a09_a", fx.ins_order(ORDER, title="3ターン目", hl=("カイト",)), dur=3.4,
+        lines=[M("3ターン目は、C。……俺の番だ。", pause=0.3), M("俺の後ろには、まだ5人いる。", pause=0.6)], lead=0.4)
+    booth("a09_b0", [M("押さなければ、俺の3億は次のターンへ繰り越し。", pause=0.2), M("次は……Dの番だ。", pause=0.3),
+                     M("Dの賞金が、6億になるだけだ。", pause=0.6)], hands="rest", lead=0.6, sfx=[(0.0, "door", 0.5)], drone=True)
     booth("a09_b", [M("赤を押せば、3億。借金が、消える。", pause=0.5)], hands=dict(pose="rest", to="hover_red", at=1.6, dur=1.0))
     booth("a09_c", [M("……押した。", pause=0.8)], hands=dict(pose="hover_red", to="press_red", at=0.2, dur=0.25), red=0.45, lit=0.5,
           sfx=[(0.45, "tick", 1.0)], lead=1.0)
@@ -298,7 +298,7 @@ def build():
     K(gtp, 2.21, walk=False, eyes="closed")
     C("a09_d", LOBBY, actors={"ゴトウ": gtp}, stage_fx=[fx.fx_wall_board(b2)], post_fx=[fx.fx_hands("rest")],
       cam=((1.0, 1300, 600), (1.08, 1450, 600)), lead=1.6, sfx=[(0.0, "door", 0.5), (2.4, "door", 0.6)],
-      lines=[M("ブースを出る。入れ違いに、ゴトウが入っていく。", pause=0.3), M("……笑った?", pause=0.8)])
+      lines=[M("ブースを出る。後ろに並ぶゴトウと、目が合った。", pause=0.3), M("……笑った?", pause=0.8)])
 
     # ---- A10 3ターン目の結果 -------------------------------------------------------------------
     b3 = b2.copy().red(3, "C").black(3, "D").add("D", 3)

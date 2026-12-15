@@ -85,8 +85,8 @@ def group(mods=None, kaito=True):
     return ppl
 
 
-LINE_ORDER0 = ["Jin", "Reika", "Kaito", "Goto", "Mako", "Sawada", "Haruki"]
-LINE_ORDER = ["Jin", "Reika", "Kaito", "Goto", "Sawada", "Haruki", "Mako"]
+LINE_ORDER0 = ["Reika", "Jin", "Kaito", "Mako", "Sawada", "Goto", "Haruki"]
+LINE_ORDER = ["Reika", "Jin", "Kaito", "Sawada", "Goto", "Haruki", "Mako"]
 
 
 def queue(order, mods=None):
@@ -129,8 +129,25 @@ GENTLE = ((1.0, 960, 540), (1.05, 960, 540))
 
 def S(cut, *stills, cam=GENTLE, drop=(), coverage=False):
     """stills: (t, shot dict, 口パクする人(英名) or None)。
-    coverage=True: 3D アニメでは、話す人が変わるたびにその人の寄り(胸から上)へ切り替える(映画の切り返し)。"""
-    SHOTS[cut] = dict(stills=list(stills), cam=cam, drop=list(drop), coverage=coverage)
+    coverage=True: 3D アニメでは、話す人が変わるたびにその人の寄り(胸から上)へ切り替える(映画の切り返し)。
+    t は秒か "L<n>"(n 番目のセリフの頭)か "E<n>"(言い終わり)。カメラを替えるのはセリフの切れ目だけにする(セリフの途中で切らない)。"""
+    stills = list(stills)
+    # ブースで手を動かすカットは、最初から最後まで同じカメラ(ボタン台の向こう側)で撮り、
+    # 手の動きをなめらかにつなぐ(途中で主観→横に切り替えると、ジャンプカットに見える)
+    def hand(sh):
+        return sh.get("people", {}).get("Kaito", {}).get("booth")
+    if any(hand(sh) not in (None, "rest") for _, sh, _ in stills):
+        stills = [(t, dict(sh, cam=BOOTH_SIDE) if hand(sh) else sh, talk) for t, sh, talk in stills]
+    SHOTS[cut] = dict(stills=stills, cam=cam, drop=list(drop), coverage=coverage)
+
+
+def res_t(t, lines):
+    """still の時刻: 数値はそのまま、"L<n>" は n 番目のセリフの頭の少し前。"""
+    if isinstance(t, str) and t[0] == "E":   # "E<n>": n 番目のセリフが言い終わった少し後
+        return round(lines[int(t[1:])]["end"] + 0.15, 3)
+    if isinstance(t, str):
+        return round(max(0.0, lines[int(t[1:])]["start"] - 0.08), 3)
+    return t
 
 
 def talk_close(who, side=0.28):
@@ -264,7 +281,7 @@ def define():
     S("a08_d", (0, one("Mako", close("Mako"), "cards", "sad", board=B2, eyes="down", head_tilt=10), "Mako"))
     stare = {"Goto": dict(pose="arms_cross", expr="angry", head_turn=0)}
     S("a08_f", (0, shot(group(stare), W_FRONT, B2), None),
-      (1.4, one("Goto", close("Goto", dist=2.3, lens=100), "arms_cross", "angry", board=B2), None), cam=((1.0, 960, 540), (1.1, 960, 540)))
+      ("E0", one("Goto", close("Goto", dist=2.3, lens=100), "arms_cross", "angry", board=B2), None), cam=((1.0, 960, 540), (1.1, 960, 540)))
 
     # A09 3ターン目(カイトの番)
     S("a09_b0", (0, booth("rest", False, "tense"), None))
@@ -274,7 +291,7 @@ def define():
              "Kaito": dict(pos=[6.3, 2.5], rot=face_to(6.3, 2.5, 3.4, -1.6), expr="tense")}
     door1 = {"Goto": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6), expr="smirk"),
              "Kaito": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 3.4, -1.6), expr="tense")}
-    S("a09_d", (0, shot(door0, DOOR, B2), None), (2.2, shot(door1, close("Goto", dist=2.0, lens=70), B2), None),
+    S("a09_d", (0, shot(door0, DOOR, B2), None), ("L1", shot(door1, close("Goto", dist=2.0, lens=70), B2), None),
       cam=((1.0, 960, 540), (1.06, 1000, 540)))
 
     # A10 3ターン目の結果
@@ -340,7 +357,7 @@ def apply(cuts):
             missing += lack
             continue
         # 口パクの話者は日本語名で照合する
-        c.stills = [(t, p, alt, jp_en.get(talk) if talk else None) for t, p, alt, talk in rows]
+        c.stills = [(res_t(t, _speech(c)), p, alt, jp_en.get(talk) if talk else None) for t, p, alt, talk in rows]
         c.actors = {}
         drop = DROP_ALWAYS + tuple(spec["drop"])
         c.stage_fx = [f for f in c.stage_fx if f.__qualname__.split(".")[0] not in drop]
@@ -436,8 +453,8 @@ def export_anim(cuts, res=(1280, 720), samples=4):
         spec = SHOTS.get(c.name)
         if not spec:
             continue
-        segs = [dict(t=t, shot=sh) for t, sh, _ in spec["stills"]]
         lines = _speech(c)
+        segs = [dict(t=res_t(t, lines), shot=sh) for t, sh, _ in spec["stills"]]
         dolly = [spec["cam"][0][0], spec["cam"][1][0]]
         if spec.get("coverage"):
             segs = coverage_segments(spec["stills"][0][1], lines)
