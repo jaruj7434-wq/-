@@ -53,8 +53,8 @@
    "narr": "../../03_edit/narr21/store/line2.mp3",
    "clips": [
     [
-     558,
-     566
+     559,
+     567
     ]
    ],
    "game_audio": false,
@@ -71,7 +71,7 @@
    ],
    "game_audio": false,
    "l1": "ピンチ",
-   "l2": "撃たれて/負傷"
+   "l2": "店員が/撃たれた"
   },
   {
    "narr": "../../03_edit/narr21/store/line4.mp3",
@@ -83,7 +83,7 @@
    ],
    "game_audio": false,
    "l1": "コツ",
-   "l2": "救急キットで/回復"
+   "l2": "奥の/救急キット"
   },
   {
    "narr": "../../03_edit/narr21/store/line5.mp3",
