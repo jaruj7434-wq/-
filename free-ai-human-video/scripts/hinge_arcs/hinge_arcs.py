@@ -36,22 +36,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 500.0           # 丸いわく
-BR = env("BR", 8.0)                          # 玉の半径
+BR = env("BR", 10.0)                          # 玉の半径
 V0 = env("V0", 260.0)                        # 玉の速さ(ずっと一定)
-RA = env("RA", 223.0)                        # アーチの円の半径(軸はその円の上)
+RA = env("RA", 175.0)                        # アーチの円の半径(軸はその円の上)
 SPAN = math.radians(env("SPAN", 200.0))      # アーチの長さ(角度)
 HW = 9.0                                     # アーチの太さの半分
 GEAR = 20.0                                  # 軸の歯車の半径
-OM_S = env("OM_S", 2 * math.pi / 4.5)        # 2本が逆向きに回る速さ(開く/閉じる)
+OM_S = env("OM_S", 2 * math.pi / 3.8)        # 2本が逆向きに回る速さ(開く/閉じる)
 OM_P = env("OM_P", 0.35)                     # 全体がゆっくり回る速さ
 A0 = env("A0", -0.3)                         # はじめの開き(0で丸い輪)
+LAUNCH_SPREAD = env("LAUNCH_SPREAD", 0.5)    # はじめの玉を打ち出す向きのばらつき(まん中の方向から)
 SPLIT = int(env("SPLIT", 3))
 IMMUNE = env("IMMUNE", 0.1)                  # 生まれたばかりの玉は少しのあいだはさまれない
 SPAWN_GAP = env("SPAWN_GAP", 1.0)            # はじけた玉は、ほかの玉の中心からこれ×半径はなれていれば出られる(少し重なってもすぐ押し合う)
 PINCH_TOL = env("PINCH_TOL", 1.0)             # 両方のアーチにこれだけ近ければ「はさまれた」
 HIT_V = 80.0                                 # これより速くぶつかったときだけ音を鳴らす
 HIT_COOL = 0.12
-TARGET = int(env("TARGET", 2000))
+TARGET = int(env("TARGET", 1500))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -95,15 +96,16 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.t = 0.0
         tA, tB, _, _ = angles(0.0)
-        # はじめの赤い玉1個:わくの中の、2本のアーチの円の外側のどこか(はじめからはさまれる場所にはいない)
+        # はじめの赤い玉1個:わくのふちのどこかから、まん中のほうへ(ばらつき ±LAUNCH_SPREAD)打ち出す。
+        # アーチの円の外側から始まるので、はじめからはさまれる場所にはいない
         cA = np.array([CX + RA * math.cos(tA), CY + RA * math.sin(tA)])
         cB = np.array([CX + RA * math.cos(tB), CY + RA * math.sin(tB)])
         while True:
-            rr, aa = math.sqrt(rng.uniform(0, 1)) * (R - BR - 10), rng.uniform(0, 2 * math.pi)
-            p = np.array([CX + rr * math.cos(aa), CY + rr * math.sin(aa)])
+            aa = rng.uniform(0, 2 * math.pi)
+            p = np.array([CX + (R - BR - 4) * math.cos(aa), CY + (R - BR - 4) * math.sin(aa)])
             if min(np.hypot(*(p - cA)), np.hypot(*(p - cB))) > RA + HW + BR + 6:
                 break
-        a = rng.uniform(0, 2 * math.pi)
+        a = aa + math.pi + rng.uniform(-LAUNCH_SPREAD, LAUNCH_SPREAD)
         self.p = p[None].astype(float)
         self.v = np.array([[V0 * math.cos(a), V0 * math.sin(a)]])
         self.g = np.zeros(1, int)
