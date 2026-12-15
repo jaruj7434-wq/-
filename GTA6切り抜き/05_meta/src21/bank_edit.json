@@ -1,0 +1,177 @@
+{
+ "name": "20261214_gta6_bank",
+ "source": "https://www.youtube.com/watch?v=MjWQrodpaH4",
+ "source_clip": "01_download/src21/c21_8240.mp4",
+ "narration": "VOICEVOX:四国めたん(ノーマル, speedScale 1.1)",
+ "style": "pro",
+ "narr_speed": 1.0,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "輸送車を追って銀行へ"
+ ],
+ "hook": [
+  "現金輸送車を追ったら",
+  "銀行に着いた!"
+ ],
+ "hook_big": "銀行",
+ "hook_big_size": 200,
+ "hook_big_y": 1320,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY) / VOICEVOX:四国めたん",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr21/bank/line1.mp3",
+   "clips": [
+    [
+     128,
+     136
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line2.mp3",
+   "clips": [
+    [
+     33,
+     44
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発見",
+   "l2": "現金/輸送車"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line3.mp3",
+   "clips": [
+    [
+     75,
+     95
+    ]
+   ],
+   "game_audio": false,
+   "l1": "追跡",
+   "l2": "あとを/つける"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line4.mp3",
+   "clips": [
+    [
+     118,
+     128
+    ]
+   ],
+   "game_audio": false,
+   "l1": "到着",
+   "l2": "まさかの/銀行"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line5.mp3",
+   "clips": [
+    [
+     140,
+     152
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "裏の部屋へ/潜入"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line6.mp3",
+   "clips": [
+    [
+     160,
+     172
+    ]
+   ],
+   "game_audio": false,
+   "l1": "余裕",
+   "l2": "コーヒーを/一杯"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line7.mp3",
+   "clips": [
+    [
+     205,
+     215
+    ],
+    [
+     218,
+     228
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 2",
+   "l2": "警備員を/気絶"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line8.mp3",
+   "clips": [
+    [
+     262,
+     276
+    ]
+   ],
+   "game_audio": false,
+   "l1": "お宝",
+   "l2": "マーク付き/紙幣"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line9.mp3",
+   "clips": [
+    [
+     284,
+     294
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 3",
+   "l2": "ダイヤルで/金庫を開ける"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line10.mp3",
+   "clips": [
+    [
+     418,
+     430
+    ]
+   ],
+   "game_audio": false,
+   "l1": "ヒント",
+   "l2": "4章のあと/電話でヒント"
+  },
+  {
+   "narr": "../../03_edit/narr21/bank/line11.mp3",
+   "clips": [
+    [
+     455,
+     465
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "逃げ切り/成功!"
+  }
+ ]
+}

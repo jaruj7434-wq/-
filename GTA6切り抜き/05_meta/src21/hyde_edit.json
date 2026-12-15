@@ -1,0 +1,149 @@
+{
+ "name": "20261214_gta6_hyde",
+ "source": "https://www.youtube.com/watch?v=MjWQrodpaH4",
+ "source_clip": "01_download/src21/c21_1910.mp4",
+ "narration": "VOICEVOX:四国めたん(ノーマル, speedScale 1.1)",
+ "style": "pro",
+ "narr_speed": 1.0,
+ "gap": 0.22,
+ "game_vol": 0.0,
+ "x": 0.5,
+ "pre_crop": [
+  0,
+  81,
+  990,
+  557
+ ],
+ "title": [
+  "GTA6",
+  "謎の島で人間狩り"
+ ],
+ "hook": [
+  "一人で島に行ったら",
+  "まさかの誘拐!?"
+ ],
+ "hook_big": "人間狩り",
+ "hook_big_size": 200,
+ "hook_big_y": 1320,
+ "hook_scale": 0.62,
+ "hook_y": 1630,
+ "hook_big_size_h": 190,
+ "hook_big_y_h": 800,
+ "hook_scale_h": 0.7,
+ "hook_x_h": "right",
+ "hook_y_h": 70,
+ "outro": [
+  "元動画は",
+  "概要欄から!"
+ ],
+ "outro_sec": 0.01,
+ "credit": "素材: iRunYew (YouTube / CC BY) / VOICEVOX:四国めたん",
+ "segments": [
+  {
+   "narr": "../../03_edit/narr21/hyde/line1.mp3",
+   "clips": [
+    [
+     294,
+     302
+    ]
+   ],
+   "game_audio": false
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line2.mp3",
+   "clips": [
+    [
+     144,
+     150
+    ]
+   ],
+   "game_audio": false,
+   "l1": "発端",
+   "l2": "謎の島へ/行ってみる"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line3.mp3",
+   "clips": [
+    [
+     244,
+     262
+    ]
+   ],
+   "game_audio": false,
+   "l1": "STEP 1",
+   "l2": "ボートで/夜の島へ"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line4.mp3",
+   "clips": [
+    [
+     270,
+     290
+    ]
+   ],
+   "game_audio": false,
+   "l1": "異変",
+   "l2": "上陸したら/暗転"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line5.mp3",
+   "clips": [
+    [
+     302,
+     312
+    ]
+   ],
+   "game_audio": false,
+   "l1": "まさかの",
+   "l2": "真っ赤な/部屋"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line6.mp3",
+   "clips": [
+    [
+     324,
+     360
+    ]
+   ],
+   "game_audio": false,
+   "l1": "正体",
+   "l2": "まさかの/人間狩り"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line7.mp3",
+   "clips": [
+    [
+     366,
+     392
+    ]
+   ],
+   "game_audio": false,
+   "l1": "反撃",
+   "l2": "補給箱で/武器を確保"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line8.mp3",
+   "clips": [
+    [
+     396,
+     410
+    ]
+   ],
+   "game_audio": false,
+   "l1": "強敵",
+   "l2": "頭を撃っても/倒れない"
+  },
+  {
+   "narr": "../../03_edit/narr21/hyde/line9.mp3",
+   "clips": [
+    [
+     408,
+     418
+    ]
+   ],
+   "game_audio": false,
+   "l1": "結果",
+   "l2": "力尽きた…"
+  }
+ ]
+}
