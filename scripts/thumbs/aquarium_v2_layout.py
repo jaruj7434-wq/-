@@ -63,15 +63,17 @@ for i, ch in enumerate(big):
     d.text((x, y0), ch, font=FB, fill=(255, 235, 60, 255) if i in hs else (255, 255, 255, 255), stroke_width=SW, stroke_fill=(0, 30, 70, 255))
     x += d.textlength(ch, font=FB)
 # 走る人：「脱出せよ」の下あたりに、文字（タイトル・帯の文字）にかからない最大の大きさで置く
-LET = L().getchannel('A'); LET.paste(BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0), (W - 30 - BW, TB))
-LET = LET.filter(ImageFilter.MaxFilter(21))                      # 文字のまわりに少し余白
+# 文字の本体（白〜水色の部分）だけを見る：赤いしずくや水しぶきの粒には少しかかってもよい
+_a = BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0); _b = BOT.getchannel('B').point(lambda v: 255 if v > 150 else 0)
+LET = L().getchannel('A'); LET.paste(ImageChops.multiply(_a, _b).filter(ImageFilter.MinFilter(5)), (W - 30 - BW, TB))
+LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のまわりに少し余白
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
 R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
 best = None
 for RH in range(760, 200, -10):
     Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
     ry = FLOOR - RH
-    for cx in range(1180, 1700, 20):                           # 「脱出」の下（左寄り）から順に試す
+    for cx in range(1060, 1700, 20):                           # 人魚の尾びれのあたり（左寄り）から順に試す
         rx = cx - Rs.width // 2
         if rx < 30 or rx + Rs.width > W - 30: continue
         if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break

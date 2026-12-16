@@ -67,3 +67,8 @@ python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs
 - 走る人は「脱出せよ」の下に、文字（タイトルと帯の文字）にかからない最大の大きさで自動配置
   （文字のまわり約10pxの余白を見て、大きい順に試して最初に入った大きさ。今回は高さ420px、中心 x≈1520）。
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_5.jpg）
+
+## 修正（6案目・本番）
+- 走る人をさらに大きく（高さ420→490px）。文字にかからない判定を「文字の本体（白〜水色）」だけにし、
+  赤いしずくや水しぶきの粒には少しかかってもよいことにした（余白は約5px）。人魚の尾びれ側から順に置き場所を試す。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_6.jpg）
