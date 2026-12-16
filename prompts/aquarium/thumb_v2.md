@@ -54,3 +54,10 @@ python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs
   「真夜中の水族館」はその上に小さく。走る人は右下へ小さめに移動。
 - 全体に集中線（中心は怪物の顔と走る人のあいだ 1000,470）。水中の光の筋はやめた。
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_3.jpg）
+
+## 修正（4案目・本番）：ユーザー指定の4点
+- 「自宅でできるエクササイズ！」を前のフォント（Dela Gothic One、118px）に戻した。種目の札は見やすい Noto Sans CJK JP Bold のまま、左寄せ。
+- 「脱出せよ」をさらに大きく（幅950、縦に1.32倍）。「真夜中の水族館」の下にすき間をあけて置き、文字どうしが重ならないように。
+- 走る人は「脱出せよ」の文字の下端から帯の上端まで、文字にかからない範囲でいっぱいの大きさ（右下）。
+- 集中線を濃く（本数 220→340、白く・不透明に）。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_4.jpg）

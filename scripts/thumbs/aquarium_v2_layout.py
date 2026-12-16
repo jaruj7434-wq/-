@@ -19,7 +19,7 @@ for i in range(70):
     d.ellipse((x - r, y - r, x + r, y + r), outline=(210, 245, 255, 150), width=2)
 im = Image.alpha_composite(im, b)
 # 集中線（全体）：怪物の顔と走る人のあいだから外へ。中心付近は空ける
-def speed_lines(im, cx, cy, n=220, inner=380, seed=5):
+def speed_lines(im, cx, cy, n=340, inner=360, seed=5):
     random.seed(seed); SS = 2
     m = Image.new('L', (W * SS, H * SS), 0); d = ImageDraw.Draw(m); R = 2600 * SS
     for i in range(n):
@@ -30,33 +30,37 @@ def speed_lines(im, cx, cy, n=220, inner=380, seed=5):
     m = m.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2))
     rad = Image.radial_gradient('L').resize((W * 2, H * 2)).crop((W - cx, H - cy, 2 * W - cx, 2 * H - cy))
     m = ImageChops.multiply(m, rad.point(lambda v: min(255, max(0, int((v - 40) * 3.0)))))
-    return Image.alpha_composite(im, Image.merge('RGBA', (Image.new('L', (W, H), 225), Image.new('L', (W, H), 248), Image.new('L', (W, H), 255), m.point(lambda v: int(v * 0.85)))))
+    return Image.alpha_composite(im, Image.merge('RGBA', (Image.new('L', (W, H), 245), Image.new('L', (W, H), 252), Image.new('L', (W, H), 255), m.point(lambda v: min(255, int(v * 1.25))))))
 im = speed_lines(im, 1000, 470)
-# 走る人（右、こちらに向かって逃げてくる）。足元は帯の後ろへ
-R = Image.open(runner).convert('RGBA'); R = R.crop(R.getchannel('A').getbbox())
-RH = 430; R = R.resize((round(R.width * RH / R.height), RH), Image.LANCZOS)
-rx, ry = 1600 - R.width // 2, H - 190 - RH + 70
-gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), R.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
-t = L(); t.paste(R, (rx, ry), R); im = Image.alpha_composite(im, t)
 # タイトル（右上）：2行に分け、「脱出せよ」を人魚の髪・腕（x≈980 まで）にかからない範囲でいっぱいに
 T0 = Image.open(title).convert('RGBA')
 def cut(im, y0, y1):
     c = im.crop((0, y0, im.width, y1)); return c.crop(c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
 TOP, BOT = cut(T0, 0, 482), cut(T0, 482, T0.height)
-BW = 930; BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.22)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
+BW = 950; BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.32)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
 TPW = 600; TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
 def put(im, T, x, y):
     s = L(); s.paste((0, 6, 20, 255), (x + 8, y + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
     g = L(); g.paste((40, 200, 255, 255), (x, y), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(30)))
     t = L(); t.paste(T, (x, y), T); return Image.alpha_composite(im, t)
 im = put(im, TOP, W - 60 - TPW, 36)
-im = put(im, BOT, W - 34 - BW, 36 + TOP.height - 20)
+TB = 36 + TOP.height + 6                      # 「真夜中の水族館」の下にすき間をあけて置く
+im = put(im, BOT, W - 30 - BW, TB)
+TITLE_BOTTOM = TB + int(BOT.height * 0.84)   # 文字の下端（その下の赤いしずくは除く）
+
+# 走る人（右）：タイトルの下から帯の中まで、かぶらない範囲でいっぱいに（足元は帯の後ろへ）
+BH0 = 190
+R = Image.open(runner).convert('RGBA'); R = R.crop(R.getchannel('A').getbbox())
+ry = TITLE_BOTTOM + 4; RH = H - BH0 + 40 - ry; R = R.resize((round(R.width * RH / R.height), RH), Image.LANCZOS)
+rx = 1600 - R.width // 2
+gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), R.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
+t = L(); t.paste(R, (rx, ry), R); im = Image.alpha_composite(im, t)
 # 下いっぱいの水色の帯（真ん中に大きく）
 BH = 190; band = L(); d = ImageDraw.Draw(band)
 d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
 im = Image.alpha_composite(im, band); d = ImageDraw.Draw(im)
 big, hl = '自宅でできるエクササイズ！', 'エクササイズ'
-FB = ImageFont.truetype(FONT, 132, index=FI); SW = 10
+FB = ImageFont.truetype('/home/user/-/scripts/giant3d/assets/fonts/DelaGothicOne-Regular.ttf', 118); SW = 10   # 大きい行は前のフォント（Dela Gothic One）
 bb = d.textbbox((0, 0), big, font=FB, stroke_width=SW)
 x0 = (W - (bb[2] - bb[0])) // 2 - bb[0]
 y0 = H - BH // 2 + 4 - (bb[1] + bb[3]) // 2
@@ -68,7 +72,7 @@ for i, ch in enumerate(big):
 # 種目（帯の上、白い札）
 FS = ImageFont.truetype(FONT, 50, index=FI); small = 'ダッシュ・ジャンプ・サイドキック・空気椅子'
 sb = d.textbbox((0, 0), small, font=FS); sw = sb[2] - sb[0]
-sx = (W - sw) // 2 - sb[0]; sy = H - BH - 92
+sx = 360 - sb[0]; sy = H - BH - 92   # 左寄せ（右側は走る人の場所）
 d.rounded_rectangle((sx + sb[0] - 26, sy + sb[1] - 14, sx + sb[2] + 26, sy + sb[3] + 14), 34, fill=(255, 255, 255, 245), outline=(0, 120, 190, 255), width=4)
 d.text((sx, sy), small, font=FS, fill=(0, 80, 140, 255))
 # タイマー（左下、帯の左端に乗せる）
