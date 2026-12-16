@@ -105,3 +105,6 @@ RUN_CX=820 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/ou
 RUN_CX=780 SPEED_CX=560 SPEED_CY=360 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_10_780.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_10_780.jpg）
+
+## 10案目は取り消し（ユーザー：やりすぎ、元に戻して）
+- 9案目（thumb_9_820.jpg）に戻した。合成スクリプトも9案目の版に戻した。
