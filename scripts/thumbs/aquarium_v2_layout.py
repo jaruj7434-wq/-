@@ -2,7 +2,7 @@
 # 全体に集中線、下いっぱいの水色の帯の真ん中に大きく「自宅でできるエクササイズ！」、その上に種目、
 # タイマーは左下に小さく、青い枠。文字は読みやすい Noto Sans CJK JP Bold。
 # usage: aquarium_v2_layout.py bg.png runner.png title.png timer.png out.jpg
-import sys, math, random
+import sys, math, random, os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 bg, runner, title, timer, out = sys.argv[1:6]
 W, H = 1920, 1080
@@ -73,7 +73,7 @@ best = None
 for RH in range(760, 200, -10):
     Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
     ry = FLOOR - RH
-    for cx in range(1060, 1700, 20):                           # 人魚の尾びれのあたり（左寄り）から順に試す
+    for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(1060, 1700, 20)):   # RUN_CX で中心 x を固定
         rx = cx - Rs.width // 2
         if rx < 30 or rx + Rs.width > W - 30: continue
         if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break

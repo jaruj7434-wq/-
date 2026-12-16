@@ -72,3 +72,10 @@ python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs
 - 走る人をさらに大きく（高さ420→490px）。文字にかからない判定を「文字の本体（白〜水色）」だけにし、
   赤いしずくや水しぶきの粒には少しかかってもよいことにした（余白は約5px）。人魚の尾びれ側から順に置き場所を試す。
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_6.jpg）
+
+## 修正（7案目・本番）：走る人をもっと左へ
+- 人魚の尾びれのすぐ右（中心 x=1150）に固定し、その位置で文字にかからない最大の大きさ（高さ420px）。
+```
+RUN_CX=1150 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_7_1150.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_7_1150.jpg）
