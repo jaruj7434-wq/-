@@ -29,3 +29,20 @@ python3 -I $T/hazard_border.py $D/tmp3.jpg $D/thumb_1.jpg
   place_badge.py の X Y はバッジの左上の座標。
 - 走る人は runner_3 を左右反転し、左寄り（中心 x=620、高さ 640）。
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（1920×1080）
+
+## 作り直し（2案目・本番）：前回（コンビニ版）と見た目が同じすぎたため
+- ユーザー指摘：タイトルのサイズ・色・フォントの感じ・配置が前回と同じすぎる。
+- タイトルロゴを作り直し（Higgsfield, gpt_image_2_6, 2K, high, 透過, 2クレジット）
+  - job `c1c8bab8-9629-4541-88c6-df3a08a54f67` → assets/output/thumbs_aquarium_v2/title_2.png
+  - 「真夜中の水族館」（細い白の明朝体・シアンの光）／「脱出せよ」（荒々しい毛筆、氷のような白〜シアン、水しぶき、端に赤いにじみ）
+  - 黄色・金属・白い太ふちは使わない。文字は目で確認済み。
+- 構成も変更（費用なし）：`scripts/thumbs/aquarium_v2_layout.py`
+  - 背景を左右反転：怪物は左、走る人は右（シアンの光）、タイトルは右上
+  - 集中線の代わりに、上から差す水中の光の筋と泡
+  - 下いっぱいに水色の帯「自宅でできるエクササイズ！」、その上に白い札で種目
+  - タイマーは左下に小さく、黄黒の縁取りの代わりに青い枠
+```
+D=assets/output/thumbs_aquarium_v2
+python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_2.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（1案目 thumb_1.jpg は不採用）
