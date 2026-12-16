@@ -8,12 +8,12 @@ bg, runner, title, timer, out = sys.argv[1:6]
 W, H = 1920, 1080
 FONT, FI = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 0   # 日本語（JP）
 L = lambda: Image.new('RGBA', (W, H), (0, 0, 0, 0))
-ZOOM = float(os.environ.get('BG_ZOOM', 1.10))   # 背景を少し拡大し、右端を切り出して人魚を左へ寄せる
+ZOOM = float(os.environ.get('BG_ZOOM', 1.25))   # 背景を少し拡大し、右端を切り出して人魚を左へ寄せる
 _bg = Image.open(bg).convert('RGB').transpose(Image.FLIP_LEFT_RIGHT).resize((round(W * ZOOM), round(H * ZOOM)), Image.LANCZOS)
 _ox, _oy = _bg.width - W, (_bg.height - H) // 3
 im = _bg.crop((_ox, _oy, _ox + W, _oy + H)).convert('RGBA')
 # 右上（タイトルの下地）を深い紺に沈める
-sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((900, -100, 2700, 1000), fill=200)   # 右の真ん中（タイトルの下地）
+sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((1000, 60, 2500, 820), fill=int(os.environ.get('TITLE_DARK', 70)))   # 右の真ん中（タイトルの下地）：背景が消えないよう薄く
 im = Image.composite(Image.new('RGBA', (W, H), (2, 10, 28, 255)), im, sh.filter(ImageFilter.GaussianBlur(110)))
 # 泡
 b = L(); d = ImageDraw.Draw(b); random.seed(11)
@@ -84,7 +84,7 @@ LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のま�
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
 R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
 best = None
-for RH in range(int(os.environ.get('RUN_MAX', 660)), 200, -10):
+for RH in range(int(os.environ.get('RUN_MAX', 760)), 200, -10):
     Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
     ry = FLOOR - RH
     for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(860, 400, -20)):   # RUN_CX で中心 x を固定。なければタイトルの左側で右から順に試す

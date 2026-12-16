@@ -96,3 +96,12 @@ RUN_CX=880 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/ou
 RUN_CX=820 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_9_820.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_9_820.jpg）
+
+## 修正（10案目・本番）
+- 右側の背景が見えなくなっていた原因：タイトルの下地として重ねた紺色の影が濃すぎた → 薄く（TITLE_DARK=70）して背景を残す。
+- 背景を1.25倍に拡大し、右端を切り出して人魚をさらに左へ。集中線の中心は（560,360）。
+- 走る人を大きく（高さ700px）、中心 x=780。
+```
+RUN_CX=780 SPEED_CX=560 SPEED_CY=360 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_10_780.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_10_780.jpg）
