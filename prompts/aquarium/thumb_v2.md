@@ -1,0 +1,31 @@
+# 水族館から逃げろ v2 サムネイル（本番）
+
+手順はスキル escape-exercise-thumbnail のとおり：Higgsfield で背景 → 立体ロゴ → 走る人影と文字を手元で合成。
+
+## 1. 背景（Higgsfield, nano_banana_pro, 16:9, 4K, 4クレジット）
+- job `994ca86b-37c8-4d3c-ba04-334fcdb58976` → assets/output/thumbs_aquarium_v2/bg_1.png（git 管理外）
+- 参照画像は使わず（アップロード先がこの環境のネットワーク設定で使えなかった）、動画の人魚の怪物の特徴を言葉で指定：
+  青白い死人のような肌、濡れた長い黒髪、白く光る目、針のような歯、長い腕と鉤爪、破れた黒い上着、黒っぽい鱗の尾。
+- 要点：夜の水族館の海中トンネルのガラスが割れ、水とガラス片と一緒に巨大な人魚の怪物がカメラへ飛びかかる。
+  怪物は右側に大きく、頭は上から15〜40%。左下〜中央下は空いた床（走る人用）、左上は暗く簡素（タイトル用）。
+  青い水の光と赤い非常灯。文字・看板・ロゴなし。thumbnail-generation の house prompt structure で組み立て。
+
+## 2. 立体タイトルロゴ（Higgsfield, gpt_image_2_6, 2K, high, 透過, 2クレジット）
+- job `e28d8cd7-fd13-4dcb-96d2-b8c539e6614c` → assets/output/thumbs_aquarium_v2/title_1.png
+- 2行「人魚のバケモノから」（小・濡れた深海ブルーの金属）／「逃げろ！」（大・黄→赤のグラデーション）。
+  極太ゴシックの立体文字、ひび割れと3本の爪あと、水滴が垂れる、白と黒の外ふち、シアンの光、右上がり。
+- 文字は灰色の背景に載せて目で確認済み（間違いなし）。
+
+## 3〜4. 合成（費用なし）
+```
+D=assets/output/thumbs_aquarium_v2; T=scripts/thumbs
+SPEED_CX=1080 SPEED_CY=430 python3 -I $T/escape_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/tmp1.jpg 620 640 flip $D/title_1.png 900
+python3 -I $T/exercise_banner.py $D/tmp1.jpg $D/tmp2.jpg "ダッシュ・ジャンプ・サイドキック・空気椅子" "自宅でできるエクササイズ！" "エクササイズ"
+python3 -I $T/timer_badge.py $D/timer.png 8 520
+python3 -I $T/place_badge.py $D/tmp2.jpg $D/timer.png $D/tmp3.jpg 1480 610 330 -8
+python3 -I $T/hazard_border.py $D/tmp3.jpg $D/thumb_1.jpg
+```
+- 怪物が右側の中央を大きく占めるので、タイマーはいつもの右中央ではなく右下（左上の角が 1480,610、幅 330）に置いた。
+  place_badge.py の X Y はバッジの左上の座標。
+- 走る人は runner_3 を左右反転し、左寄り（中心 x=620、高さ 640）。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（1920×1080）
