@@ -43,11 +43,19 @@ def put(im, T, x, y):
     s = L(); s.paste((0, 6, 20, 255), (x + 8, y + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
     g = L(); g.paste((40, 200, 255, 255), (x, y), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(30)))
     t = L(); t.paste(T, (x, y), T); return Image.alpha_composite(im, t)
-im = put(im, TOP, W - 60 - TPW, 36)
-TB = 36 + TOP.height + 6                      # 「真夜中の水族館」の下にすき間をあけて置く
-im = put(im, BOT, W - 30 - BW, TB)
-TITLE_BOTTOM = TB + int(BOT.height * 0.84)   # 文字の下端（その下の赤いしずくは除く）
-
+# 「脱出せよ」をできるだけ上に。「真夜中の水族館」は「せよ」の上（右寄り）に小さく、文字の本体に重ならないところまで下げる
+def core(T):   # 文字の本体（白〜水色）
+    a = T.getchannel('A').point(lambda v: 255 if v > 150 else 0); b = T.getchannel('B').point(lambda v: 255 if v > 150 else 0)
+    return ImageChops.multiply(a, b).filter(ImageFilter.MinFilter(5))
+TPW = int(os.environ.get('TOP_W', 470)); TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
+BX = W - 30 - BW; TX = W - 40 - TPW; TY = 26; TC = core(TOP).filter(ImageFilter.MaxFilter(9))
+BCORE = core(BOT)
+TB = 20
+for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き、「せよ」の本体に重ならない一番上まで「脱出せよ」を上げる
+    BC = L().getchannel('A'); BC.paste(BCORE, (BX, tb))
+    if ImageChops.multiply(BC.crop((TX, TY, TX + TPW, TY + TOP.height)), TC).getbbox() is None: TB = tb; break
+im = put(im, BOT, BX, TB)
+im = put(im, TOP, TX, TY)
 # 下いっぱいの水色の帯（真ん中に大きく）
 BH = 190; band = L(); d = ImageDraw.Draw(band)
 d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
@@ -65,7 +73,7 @@ for i, ch in enumerate(big):
 # 走る人：「脱出せよ」の下あたりに、文字（タイトル・帯の文字）にかからない最大の大きさで置く
 # 文字の本体（白〜水色の部分）だけを見る：赤いしずくや水しぶきの粒には少しかかってもよい
 _a = BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0); _b = BOT.getchannel('B').point(lambda v: 255 if v > 150 else 0)
-LET = L().getchannel('A'); LET.paste(ImageChops.multiply(_a, _b).filter(ImageFilter.MinFilter(5)), (W - 30 - BW, TB))
+LET = L().getchannel('A'); LET.paste(ImageChops.multiply(_a, _b).filter(ImageFilter.MinFilter(5)), (BX, TB)); LET.paste(255, (TX, TY), core(TOP))
 LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のまわりに少し余白
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
 R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())

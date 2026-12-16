@@ -79,3 +79,11 @@ python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs
 RUN_CX=1150 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_7_1150.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_7_1150.jpg）
+
+## 修正（8案目・本番）
+- 「脱出せよ」をできるだけ上へ。「真夜中の水族館」（幅470）は右上の端に置き、その下の「せよ」の本体に重ならない一番上まで「脱出せよ」を上げる。
+- 空いた分、走る人を左（中心 x=880、人魚の尾びれと腕の前）へ動かし、文字にかからない最大の大きさ（高さ570px）に。
+```
+RUN_CX=880 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_8_880.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_8_880.jpg）
