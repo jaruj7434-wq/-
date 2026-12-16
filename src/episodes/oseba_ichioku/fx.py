@@ -500,7 +500,7 @@ def _coin(draw, x, y, r=48):
     draw.ellipse([x - r * 0.62, y - r * 0.62, x + r * 0.62, y + r * 0.62], outline=(170, 130, 50), width=4)
 
 
-JIN_SLEEVE = (96, 74, 56)
+JIN_SLEEVE = (66, 66, 70)   # ジンのグレーのスーツ
 
 
 def ins_coin(img, draw, t, cut):

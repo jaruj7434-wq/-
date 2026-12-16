@@ -379,13 +379,13 @@ def define_part2(B_DOTS, B3):
     S("b07_c", (0, shot(group(), W_OVER, B5), None), cam=((1.0, 960, 540), (1.1, 960, 540)))
 
     # B08 6ターン目の前。伏線#5: 奥でマコがサワダに耳打ち(遠くの小さな動き)
-    wh = {"Sawada": dict(pos=[-3.4, 3.4], rot=face_to(-3.4, 3.4, -3.0, 3.55) * 0.5, expr="normal"),
-          "Mako": dict(pos=[-3.05, 3.55], rot=face_to(-3.05, 3.55, -3.4, 3.4), head_tilt=10, expr="normal"),
+    wh = {"Sawada": dict(pos=[1.2, 3.8], rot=face_to(1.2, 3.8, 1.6, 3.95) * 0.5, expr="normal"),
+          "Mako": dict(pos=[1.55, 3.95], rot=face_to(1.55, 3.95, 1.2, 3.8), head_tilt=10, expr="normal"),
           "Haruki": dict(pose="shrug", expr="grin")}
     S("b08_a", (0, shot(group(wh), W_FRONT, B5), "Haruki"))
     S("b08_b", (0, one("Sawada", close("Sawada"), "slump", "fear", board=B5, head_tilt=14), "Sawada"))
     S("b08_c", (0, one("Yuki", medium("Yuki"), "hands_up", "fear", board=B5), "Yuki"))
-    S("b08_d", (0, one("Yuki", close("Yuki"), "point", "tense", board=B5), "Yuki"))
+    S("b08_d", (0, one("Yuki", close("Yuki"), "cards", "tense", board=B5), "Yuki"))
     S("b08_e", (0, shot(group({"Sawada": dict(pose="slump", expr="fear"), "Yuki": dict(pos=[-2.25, 0.3], expr="tense")}),
                         W_FRONT, B_DOTS), None))
 
@@ -394,7 +394,7 @@ def define_part2(B_DOTS, B3):
     S("b09_c", (0, one("Jin", close("Jin"), "relaxed", "stern", board=B6), "Jin"))
     S("b09_d", (0, one("Haruki", medium("Haruki"), "hands_up", "wide", board=B6), "Haruki"))
     S("b09_e", (0, one("Reika", close("Reika"), "arms_cross", "sad", board=B6, eyes="down"), "Reika"))
-    S("b09_f", (0, one("Haruki", close("Haruki"), "slump", "sad", board=B6), "Haruki"))
+    S("b09_f", (0, one("Haruki", close("Haruki"), "relaxed", "sad", board=B6), "Haruki"))
     S("b09_g", (0, shot(group({"Haruki": dict(pose="slump", expr="sad")}), W_OVER, B6), None),
       cam=((1.0, 960, 540), (1.12, 960, 560)))
 

@@ -127,7 +127,7 @@ def build():
     close("b08_b", "サワダ", [L("サワダ", "はっ……はっ……息が……。", emotion="sad", pause=0.4)], pose="slump", eyes="wide",
           shake=[(0.0, 2.0, 3)], sfx=[(0.1, "heartbeat", 0.7), (0.9, "heartbeat", 0.7)])
     close("b08_c", "ユキ", [L("ユキ", "サワダさん!? 過呼吸……! ゆっくり、ゆっくり息をして……!", pause=0.3)], pose="hands_up")
-    close("b08_d", "ユキ", [L("ユキ", "すみません! 私、先に入らせてください! すぐ戻って、看病したいんです!", pause=0.4)], pose="point")
+    close("b08_d", "ユキ", [L("ユキ", "すみません! 私、先に入らせてください! すぐ戻って、看病したいんです!", pause=0.4)], pose="cards")
     lobby("b08_e", [V("……承知しました。", pause=0.3), V("Hの方……失礼。8番目の方を、1番目にいたします。", pause=0.6)], wall=["……"])
     ins("b08_f", fx.ins_order(ORDER, title="6ターン目 ブースに入る順番", order2=ORDER6, at=0.8, hl=("ユキ",)), dur=3.4,
         sfx=[(0.8, "whoosh", 0.4)])
@@ -142,7 +142,7 @@ def build():
     close("b09_d", "ハルキ", [L("ハルキ", "……え。Fって……俺、なんだけど。", pause=0.3),
                              L("ハルキ", "待って。え? 俺、ちゃんと赤押したよ? 俺の番だよ?", pause=0.4)], pose="hands_up", eyes="wide")
     close("b09_e", "レイカ", [L("レイカ", "奪われたのよ。", pause=0.5)], pose="arms_cross", eyes="down")
-    close("b09_f", "ハルキ", [L("ハルキ", "……マジ? 俺、死ぬの?", emotion="sad", pause=1.2)], pose="slump", eyes="sad")
+    close("b09_f", "ハルキ", [L("ハルキ", "……マジ? 俺、死ぬの?", emotion="sad", pause=1.2)], pose="relaxed", eyes="sad")
     lobby("b09_g", [M("Eは、ハルキが赤を押したと、知っていた。", pause=0.4), M("……まさか。", pause=1.0)], board=b6, hands="receipt",
           drone=True)
 
