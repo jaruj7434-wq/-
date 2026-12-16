@@ -1,70 +1,84 @@
 # 水族館 v2 サムネ（前回と違う構成）：背景を左右反転 → 怪物は左、走る人は右、タイトルは右上（毛筆ロゴ）
-# 下いっぱいに水色の帯「自宅でできるエクササイズ！」＋種目、タイマーは左下に小さく、青い枠
+# 全体に集中線、下いっぱいの水色の帯の真ん中に大きく「自宅でできるエクササイズ！」、その上に種目、
+# タイマーは左下に小さく、青い枠。文字は読みやすい Noto Sans CJK JP Bold。
 # usage: aquarium_v2_layout.py bg.png runner.png title.png timer.png out.jpg
 import sys, math, random
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 bg, runner, title, timer, out = sys.argv[1:6]
 W, H = 1920, 1080
-FONT = '/home/user/-/scripts/giant3d/assets/fonts/DelaGothicOne-Regular.ttf'
+FONT, FI = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 0   # 日本語（JP）
 L = lambda: Image.new('RGBA', (W, H), (0, 0, 0, 0))
 im = Image.open(bg).convert('RGB').resize((W, H), Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT).convert('RGBA')
 # 右上（タイトルの下地）を深い紺に沈める
-sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((880, -560, 2600, 560), fill=215)
+sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((820, -600, 2650, 600), fill=220)
 im = Image.composite(Image.new('RGBA', (W, H), (2, 10, 28, 255)), im, sh.filter(ImageFilter.GaussianBlur(110)))
-# 集中線の代わりに、上から差す水中の光の筋と泡
-def rays(im):
-    m = Image.new('L', (W, H), 0); d = ImageDraw.Draw(m); random.seed(7)
-    for i in range(14):
-        x = random.uniform(-200, W); w = random.uniform(30, 120); sk = random.uniform(250, 520)
-        d.polygon([(x, -10), (x + w, -10), (x + w + sk, H), (x + sk - w * 0.5, H)], fill=random.randint(40, 90))
-    m = m.filter(ImageFilter.GaussianBlur(26))
-    fade = Image.linear_gradient('L').resize((W, H)).point(lambda v: 255 - v)
-    m = ImageChops.multiply(m, fade)
-    return Image.alpha_composite(im, Image.merge('RGBA', (Image.new('L', (W, H), 170), Image.new('L', (W, H), 235), Image.new('L', (W, H), 255), m)))
-im = rays(im)
+# 泡
 b = L(); d = ImageDraw.Draw(b); random.seed(11)
 for i in range(70):
     x, y, r = random.uniform(700, 1900), random.uniform(80, 900), random.uniform(3, 14)
     d.ellipse((x - r, y - r, x + r, y + r), outline=(210, 245, 255, 150), width=2)
 im = Image.alpha_composite(im, b)
+# 集中線（全体）：怪物の顔と走る人のあいだから外へ。中心付近は空ける
+def speed_lines(im, cx, cy, n=220, inner=380, seed=5):
+    random.seed(seed); SS = 2
+    m = Image.new('L', (W * SS, H * SS), 0); d = ImageDraw.Draw(m); R = 2600 * SS
+    for i in range(n):
+        a = (i + random.random() * 0.8) / n * 2 * math.pi
+        w = random.uniform(0.004, 0.016); r0 = (inner + random.uniform(-60, 280)) * SS
+        p = lambda ang, r: (cx * SS + math.cos(ang) * r, cy * SS + math.sin(ang) * r)
+        d.polygon([p(a, r0), p(a - w, R), p(a + w, R)], fill=random.randint(150, 255))
+    m = m.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2))
+    rad = Image.radial_gradient('L').resize((W * 2, H * 2)).crop((W - cx, H - cy, 2 * W - cx, 2 * H - cy))
+    m = ImageChops.multiply(m, rad.point(lambda v: min(255, max(0, int((v - 40) * 3.0)))))
+    return Image.alpha_composite(im, Image.merge('RGBA', (Image.new('L', (W, H), 225), Image.new('L', (W, H), 248), Image.new('L', (W, H), 255), m.point(lambda v: int(v * 0.85)))))
+im = speed_lines(im, 1000, 470)
 # 走る人（右、こちらに向かって逃げてくる）。足元は帯の後ろへ
 R = Image.open(runner).convert('RGBA'); R = R.crop(R.getchannel('A').getbbox())
-RH = 540; R = R.resize((round(R.width * RH / R.height), RH), Image.LANCZOS)
-rx, ry = 1500 - R.width // 2, H - 150 - RH + 50
+RH = 430; R = R.resize((round(R.width * RH / R.height), RH), Image.LANCZOS)
+rx, ry = 1600 - R.width // 2, H - 190 - RH + 70
 gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), R.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
 t = L(); t.paste(R, (rx, ry), R); im = Image.alpha_composite(im, t)
-# タイトル（右上）
-T = Image.open(title).convert('RGBA'); T = T.crop(T.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
-TW = 860; T = T.resize((TW, round(T.height * TW / T.width)), Image.LANCZOS)
-tx, ty = W - 70 - TW, 60
-s = L(); s.paste((0, 6, 20, 255), (tx + 8, ty + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
-g = L(); g.paste((40, 200, 255, 255), (tx, ty), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(30)).point(lambda v: v * 0.7 // 1 if False else v))
-t = L(); t.paste(T, (tx, ty), T); im = Image.alpha_composite(im, t)
-# 下いっぱいの水色の帯
-BH = 170; band = L(); d = ImageDraw.Draw(band)
-d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 235)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
+# タイトル（右上）：2行に分け、「脱出せよ」を人魚の髪・腕（x≈980 まで）にかからない範囲でいっぱいに
+T0 = Image.open(title).convert('RGBA')
+def cut(im, y0, y1):
+    c = im.crop((0, y0, im.width, y1)); return c.crop(c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
+TOP, BOT = cut(T0, 0, 482), cut(T0, 482, T0.height)
+BW = 930; BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.22)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
+TPW = 600; TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
+def put(im, T, x, y):
+    s = L(); s.paste((0, 6, 20, 255), (x + 8, y + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
+    g = L(); g.paste((40, 200, 255, 255), (x, y), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(30)))
+    t = L(); t.paste(T, (x, y), T); return Image.alpha_composite(im, t)
+im = put(im, TOP, W - 60 - TPW, 36)
+im = put(im, BOT, W - 34 - BW, 36 + TOP.height - 20)
+# 下いっぱいの水色の帯（真ん中に大きく）
+BH = 190; band = L(); d = ImageDraw.Draw(band)
+d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
 im = Image.alpha_composite(im, band); d = ImageDraw.Draw(im)
-FB, FS = ImageFont.truetype(FONT, 92), ImageFont.truetype(FONT, 40)
 big, hl = '自宅でできるエクササイズ！', 'エクササイズ'
-bw = d.textlength(big, font=FB); x0 = (W - bw) // 2 + 120; y0 = H - BH + 28
+FB = ImageFont.truetype(FONT, 132, index=FI); SW = 10
+bb = d.textbbox((0, 0), big, font=FB, stroke_width=SW)
+x0 = (W - (bb[2] - bb[0])) // 2 - bb[0]
+y0 = H - BH // 2 + 4 - (bb[1] + bb[3]) // 2
 hs = set(range(big.find(hl), big.find(hl) + len(hl)))
 x = x0
 for i, ch in enumerate(big):
-    d.text((x, y0), ch, font=FB, fill=(255, 235, 60, 255) if i in hs else (255, 255, 255, 255), stroke_width=8, stroke_fill=(0, 30, 70, 255))
+    d.text((x, y0), ch, font=FB, fill=(255, 235, 60, 255) if i in hs else (255, 255, 255, 255), stroke_width=SW, stroke_fill=(0, 30, 70, 255))
     x += d.textlength(ch, font=FB)
-small = 'ダッシュ・ジャンプ・サイドキック・空気椅子'
-sw = d.textlength(small, font=FS); sx, sy = x0 + 6, H - BH - 70
-d.rounded_rectangle((sx - 18, sy - 8, sx + sw + 18, sy + 56), 28, fill=(255, 255, 255, 240))
-d.text((sx, sy), small, font=FS, fill=(0, 90, 150, 255))
+# 種目（帯の上、白い札）
+FS = ImageFont.truetype(FONT, 50, index=FI); small = 'ダッシュ・ジャンプ・サイドキック・空気椅子'
+sb = d.textbbox((0, 0), small, font=FS); sw = sb[2] - sb[0]
+sx = (W - sw) // 2 - sb[0]; sy = H - BH - 92
+d.rounded_rectangle((sx + sb[0] - 26, sy + sb[1] - 14, sx + sb[2] + 26, sy + sb[3] + 14), 34, fill=(255, 255, 255, 245), outline=(0, 120, 190, 255), width=4)
+d.text((sx, sy), small, font=FS, fill=(0, 80, 140, 255))
 # タイマー（左下、帯の左端に乗せる）
-Tm = Image.open(timer).convert('RGBA'); TWm = 300; Tm = Tm.resize((TWm, round(Tm.height * TWm / Tm.width)), Image.LANCZOS).rotate(6, resample=Image.BICUBIC, expand=True)
-mx, my = 40, H - Tm.height - 20
+Tm = Image.open(timer).convert('RGBA'); TWm = 270; Tm = Tm.resize((TWm, round(Tm.height * TWm / Tm.width)), Image.LANCZOS).rotate(6, resample=Image.BICUBIC, expand=True)
+mx, my = 34, H - BH - Tm.height + 70
 s = L(); s.paste((0, 0, 0, 200), (mx + 10, my + 14), Tm.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(12)))
 t = L(); t.paste(Tm, (mx, my), Tm); im = Image.alpha_composite(im, t)
 # 青い枠（内側に光）
 fr = L(); d = ImageDraw.Draw(fr); B = 22
 d.rectangle((0, 0, W - 1, H - 1), outline=(10, 60, 140, 255), width=B)
-gl = fr.filter(ImageFilter.GaussianBlur(16))
-im = Image.alpha_composite(im, gl); im = Image.alpha_composite(im, fr)
+im = Image.alpha_composite(im, fr.filter(ImageFilter.GaussianBlur(16))); im = Image.alpha_composite(im, fr)
 d = ImageDraw.Draw(im); d.rectangle((B, B, W - B - 1, H - B - 1), outline=(120, 230, 255, 255), width=4)
 im.convert('RGB').save(out, quality=94)

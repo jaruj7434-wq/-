@@ -46,3 +46,11 @@ D=assets/output/thumbs_aquarium_v2
 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_2.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（1案目 thumb_1.jpg は不採用）
+
+## 修正（3案目・本番）：ユーザー指定の4点
+- 「自宅でできるエクササイズ！」を大きく（132px）、水色の帯の真ん中に（左右・上下とも中央）。
+- 帯の文字と種目の文字を、見やすい Noto Sans CJK JP Bold に変更（種目は白い札に紺の文字で中央）。
+- 「脱出せよ」を大きく：ロゴを2行に分け、「脱出せよ」を幅930で少し縦に伸ばし、人魚の髪と腕にかからない右上いっぱいに。
+  「真夜中の水族館」はその上に小さく。走る人は右下へ小さめに移動。
+- 全体に集中線（中心は怪物の顔と走る人のあいだ 1000,470）。水中の光の筋はやめた。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_3.jpg）
