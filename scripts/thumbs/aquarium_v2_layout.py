@@ -48,13 +48,6 @@ TB = 36 + TOP.height + 6                      # 「真夜中の水族館」の�
 im = put(im, BOT, W - 30 - BW, TB)
 TITLE_BOTTOM = TB + int(BOT.height * 0.84)   # 文字の下端（その下の赤いしずくは除く）
 
-# 走る人（右）：タイトルの下から帯の中まで、かぶらない範囲でいっぱいに（足元は帯の後ろへ）
-BH0 = 190
-R = Image.open(runner).convert('RGBA'); R = R.crop(R.getchannel('A').getbbox())
-ry = TITLE_BOTTOM + 4; RH = H - BH0 + 40 - ry; R = R.resize((round(R.width * RH / R.height), RH), Image.LANCZOS)
-rx = 1600 - R.width // 2
-gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), R.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
-t = L(); t.paste(R, (rx, ry), R); im = Image.alpha_composite(im, t)
 # 下いっぱいの水色の帯（真ん中に大きく）
 BH = 190; band = L(); d = ImageDraw.Draw(band)
 d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
@@ -69,12 +62,24 @@ x = x0
 for i, ch in enumerate(big):
     d.text((x, y0), ch, font=FB, fill=(255, 235, 60, 255) if i in hs else (255, 255, 255, 255), stroke_width=SW, stroke_fill=(0, 30, 70, 255))
     x += d.textlength(ch, font=FB)
-# 種目（帯の上、白い札）
-FS = ImageFont.truetype(FONT, 50, index=FI); small = 'ダッシュ・ジャンプ・サイドキック・空気椅子'
-sb = d.textbbox((0, 0), small, font=FS); sw = sb[2] - sb[0]
-sx = 360 - sb[0]; sy = H - BH - 92   # 左寄せ（右側は走る人の場所）
-d.rounded_rectangle((sx + sb[0] - 26, sy + sb[1] - 14, sx + sb[2] + 26, sy + sb[3] + 14), 34, fill=(255, 255, 255, 245), outline=(0, 120, 190, 255), width=4)
-d.text((sx, sy), small, font=FS, fill=(0, 80, 140, 255))
+# 走る人：「脱出せよ」の下あたりに、文字（タイトル・帯の文字）にかからない最大の大きさで置く
+LET = L().getchannel('A'); LET.paste(BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0), (W - 30 - BW, TB))
+LET = LET.filter(ImageFilter.MaxFilter(21))                      # 文字のまわりに少し余白
+FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
+R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
+best = None
+for RH in range(760, 200, -10):
+    Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+    ry = FLOOR - RH
+    for cx in range(1180, 1700, 20):                           # 「脱出」の下（左寄り）から順に試す
+        rx = cx - Rs.width // 2
+        if rx < 30 or rx + Rs.width > W - 30: continue
+        if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break
+    if best: break
+Rs, rx, ry = best
+gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), Rs.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
+t = L(); t.paste(Rs, (rx, ry), Rs); im = Image.alpha_composite(im, t)
+print('runner', Rs.size, rx, ry)
 # タイマー（左下、帯の左端に乗せる）
 Tm = Image.open(timer).convert('RGBA'); TWm = 270; Tm = Tm.resize((TWm, round(Tm.height * TWm / Tm.width)), Image.LANCZOS).rotate(6, resample=Image.BICUBIC, expand=True)
 mx, my = 34, H - BH - Tm.height + 70

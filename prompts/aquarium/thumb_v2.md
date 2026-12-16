@@ -61,3 +61,9 @@ python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs
 - 走る人は「脱出せよ」の文字の下端から帯の上端まで、文字にかからない範囲でいっぱいの大きさ（右下）。
 - 集中線を濃く（本数 220→340、白く・不透明に）。
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_4.jpg）
+
+## 修正（5案目・本番）
+- 種目の文（ダッシュ・ジャンプ…）を消した。
+- 走る人は「脱出せよ」の下に、文字（タイトルと帯の文字）にかからない最大の大きさで自動配置
+  （文字のまわり約10pxの余白を見て、大きい順に試して最初に入った大きさ。今回は高さ420px、中心 x≈1520）。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_5.jpg）
