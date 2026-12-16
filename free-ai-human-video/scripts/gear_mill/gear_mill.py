@@ -190,7 +190,8 @@ class Game:
             self.touch[b.collision_type].add(a)
         sp.on_collision(1, 2, post_solve=post)
         sp.on_collision(1, 3, post_solve=post)
-        self.balls = {}          # shape -> dict
+        self.balls = {}          # shape -> dict(作った順に並ぶ)
+        self.uid = 0
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
@@ -206,7 +207,8 @@ class Game:
         s.elasticity, s.friction = E_BALL, F_BALL
         s.collision_type = 1
         self.space.add(b, s)
-        self.balls[s] = {"b": b, "g": g, "born": self.t, "lh": -1.0}
+        self.uid += 1
+        self.balls[s] = {"b": b, "g": g, "born": self.t, "lh": -1.0, "id": self.uid}
 
     def free(self, x, y):
         q = self.space.point_query((x, y), BR * SPAWN_GAP, pymunk.ShapeFilter())
@@ -262,8 +264,9 @@ class Game:
                 if vn < 0:                          # 壁に向かう速さだけ消す
                     b.velocity = tuple(v - vn * nrm)
         if self.result is None:
-            both = [s for s in self.touch[2] & self.touch[3]
-                    if s in self.balls and self.t - self.balls[s]["born"] > IMMUNE]
+            both = sorted((s for s in self.touch[2] & self.touch[3]
+                           if s in self.balls and self.t - self.balls[s]["born"] > IMMUNE),
+                          key=lambda s: self.balls[s]["id"])     # 順番をいつも同じに(結果が毎回同じになるように)
             for s in both:
                 self.split(s)
             n = len(self.balls)
