@@ -8,9 +8,12 @@ bg, runner, title, timer, out = sys.argv[1:6]
 W, H = 1920, 1080
 FONT, FI = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 0   # 日本語（JP）
 L = lambda: Image.new('RGBA', (W, H), (0, 0, 0, 0))
-im = Image.open(bg).convert('RGB').resize((W, H), Image.LANCZOS).transpose(Image.FLIP_LEFT_RIGHT).convert('RGBA')
+ZOOM = float(os.environ.get('BG_ZOOM', 1.10))   # 背景を少し拡大し、右端を切り出して人魚を左へ寄せる
+_bg = Image.open(bg).convert('RGB').transpose(Image.FLIP_LEFT_RIGHT).resize((round(W * ZOOM), round(H * ZOOM)), Image.LANCZOS)
+_ox, _oy = _bg.width - W, (_bg.height - H) // 3
+im = _bg.crop((_ox, _oy, _ox + W, _oy + H)).convert('RGBA')
 # 右上（タイトルの下地）を深い紺に沈める
-sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((820, -600, 2650, 600), fill=220)
+sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((900, -100, 2700, 1000), fill=200)   # 右の真ん中（タイトルの下地）
 im = Image.composite(Image.new('RGBA', (W, H), (2, 10, 28, 255)), im, sh.filter(ImageFilter.GaussianBlur(110)))
 # 泡
 b = L(); d = ImageDraw.Draw(b); random.seed(11)
@@ -31,7 +34,7 @@ def speed_lines(im, cx, cy, n=340, inner=360, seed=5):
     rad = Image.radial_gradient('L').resize((W * 2, H * 2)).crop((W - cx, H - cy, 2 * W - cx, 2 * H - cy))
     m = ImageChops.multiply(m, rad.point(lambda v: min(255, max(0, int((v - 40) * 3.0)))))
     return Image.alpha_composite(im, Image.merge('RGBA', (Image.new('L', (W, H), 245), Image.new('L', (W, H), 252), Image.new('L', (W, H), 255), m.point(lambda v: min(255, int(v * 1.25))))))
-im = speed_lines(im, 1000, 470)
+im = speed_lines(im, int(os.environ.get('SPEED_CX', 640)), int(os.environ.get('SPEED_CY', 380)))   # 中心は人魚の顔の近く（顔は線で隠さない）
 # タイトル（右上）：2行に分け、「脱出せよ」を人魚の髪・腕（x≈980 まで）にかからない範囲でいっぱいに
 T0 = Image.open(title).convert('RGBA')
 def cut(im, y0, y1):
@@ -54,6 +57,9 @@ TB = 20
 for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き、「せよ」の本体に重ならない一番上まで「脱出せよ」を上げる
     BC = L().getchannel('A'); BC.paste(BCORE, (BX, tb))
     if ImageChops.multiply(BC.crop((TX, TY, TX + TPW, TY + TOP.height)), TC).getbbox() is None: TB = tb; break
+# 2行のまとまりを、帯より上の右側で上下の真ん中に
+_gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
+TY += _shift; TB += _shift
 im = put(im, BOT, BX, TB)
 im = put(im, TOP, TX, TY)
 # 下いっぱいの水色の帯（真ん中に大きく）
@@ -78,10 +84,10 @@ LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のま�
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
 R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
 best = None
-for RH in range(760, 200, -10):
+for RH in range(int(os.environ.get('RUN_MAX', 660)), 200, -10):
     Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
     ry = FLOOR - RH
-    for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(1060, 1700, 20)):   # RUN_CX で中心 x を固定
+    for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(860, 400, -20)):   # RUN_CX で中心 x を固定。なければタイトルの左側で右から順に試す
         rx = cx - Rs.width // 2
         if rx < 30 or rx + Rs.width > W - 30: continue
         if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break

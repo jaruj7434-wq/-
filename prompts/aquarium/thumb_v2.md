@@ -87,3 +87,12 @@ RUN_CX=1150 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/o
 RUN_CX=880 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_8_880.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_8_880.jpg）
+
+## 修正（9案目・本番）
+- 背景を1.10倍に拡大し、右端を切り出して人魚を左へ寄せた（BG_ZOOM）。集中線の中心は人魚の顔の近く（640,380）。
+- 「脱出せよ」は右側の上下の真ん中（帯より上の範囲で）。「真夜中の水族館」は「せよ」の上。
+- 走る人は左寄り（中心 x=820）で、文字にかからない最大（高さ540px）。人魚の顔は隠さない。
+```
+RUN_CX=820 python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_1.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_9_820.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_9_820.jpg）
