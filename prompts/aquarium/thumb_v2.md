@@ -120,3 +120,11 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top SPEED_CX=900 SPEED_CY=430 RUN_
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_11.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_11.jpg）
+
+## 修正（12案目・本番）：走る人を画面の真ん中に
+- 中心 x=960。上に「脱」の文字があるため、文字にかからない最大は高さ460px。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top SPEED_CX=900 SPEED_CY=430 RUN_CX=960 RUN_MAX=720 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_12_960.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_12_960.jpg）
