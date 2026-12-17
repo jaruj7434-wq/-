@@ -108,3 +108,15 @@ RUN_CX=780 SPEED_CX=560 SPEED_CY=360 python3 -I scripts/thumbs/aquarium_v2_layou
 
 ## 10案目は取り消し（ユーザー：やりすぎ、元に戻して）
 - 9案目（thumb_9_820.jpg）に戻した。合成スクリプトも9案目の版に戻した。
+
+## 背景の作り直し（11案目・本番）：走る人が入る構図の背景
+- Higgsfield, nano_banana_pro, 16:9, 4K, 4クレジット：job `9947de9f-cdac-4d96-b612-9b25aecf9599` → assets/output/thumbs_aquarium_v2/bg_2.png
+- 要点：人魚は最初から左側（画面の左40%）、中央〜右下は何もない濡れたトンネルの床（走る人用）、
+  右側は奥へ続く青いトンネル（暗くしすぎない、タイトル用）。割れたガラス・水しぶき・赤い非常灯。文字なし。
+- 合成：反転・拡大なし、タイトルは右上（TITLE_POS=top）、右側の影は薄く（TITLE_DARK=60）、
+  走る人はトンネルの床の上（中心 x=1400、高さ560px）、集中線の中心は人魚と走る人のあいだ（900,430）。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top SPEED_CX=900 SPEED_CY=430 RUN_CX=1400 RUN_MAX=720 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_11.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_11.jpg）

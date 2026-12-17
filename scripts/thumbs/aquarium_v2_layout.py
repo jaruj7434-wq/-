@@ -9,11 +9,13 @@ W, H = 1920, 1080
 FONT, FI = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', 0   # 日本語（JP）
 L = lambda: Image.new('RGBA', (W, H), (0, 0, 0, 0))
 ZOOM = float(os.environ.get('BG_ZOOM', 1.10))   # 背景を少し拡大し、右端を切り出して人魚を左へ寄せる
-_bg = Image.open(bg).convert('RGB').transpose(Image.FLIP_LEFT_RIGHT).resize((round(W * ZOOM), round(H * ZOOM)), Image.LANCZOS)
+_bg = Image.open(bg).convert('RGB')
+if os.environ.get('BG_FLIP', '1') == '1': _bg = _bg.transpose(Image.FLIP_LEFT_RIGHT)   # 新しい背景（人魚が最初から左）は BG_FLIP=0
+_bg = _bg.resize((round(W * ZOOM), round(H * ZOOM)), Image.LANCZOS)
 _ox, _oy = _bg.width - W, (_bg.height - H) // 3
 im = _bg.crop((_ox, _oy, _ox + W, _oy + H)).convert('RGBA')
 # 右上（タイトルの下地）を深い紺に沈める
-sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((900, -100, 2700, 1000), fill=200)   # 右の真ん中（タイトルの下地）
+sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((900, -100, 2700, 1000), fill=int(os.environ.get('TITLE_DARK', 200)))   # 右の真ん中（タイトルの下地）
 im = Image.composite(Image.new('RGBA', (W, H), (2, 10, 28, 255)), im, sh.filter(ImageFilter.GaussianBlur(110)))
 # 泡
 b = L(); d = ImageDraw.Draw(b); random.seed(11)
@@ -59,7 +61,7 @@ for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き�
     if ImageChops.multiply(BC.crop((TX, TY, TX + TPW, TY + TOP.height)), TC).getbbox() is None: TB = tb; break
 # 2行のまとまりを、帯より上の右側で上下の真ん中に
 _gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
-TY += _shift; TB += _shift
+if os.environ.get('TITLE_POS', 'mid') == 'mid': TY += _shift; TB += _shift   # TITLE_POS=top なら右上のまま
 im = put(im, BOT, BX, TB)
 im = put(im, TOP, TX, TY)
 # 下いっぱいの水色の帯（真ん中に大きく）
