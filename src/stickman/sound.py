@@ -251,9 +251,34 @@ def ambience_factory(dur, seed=21):
     return out + wind(dur, seed + 7, 0.12)
 
 
+def bell(seed=30):
+    """終わりのベル: 低めの鐘を2回(金属の倍音、長い余韻)。"""
+    n = int(3.2 * SR)
+    t = np.arange(n) / SR
+    y = np.zeros(n)
+    for t0 in (0.0, 0.9):
+        tt = np.clip(t - t0, 0, None)
+        on = (t >= t0).astype(float)
+        for f, a, d in ((420, 1.0, 1.4), (1010, 0.5, 2.2), (1660, 0.35, 3.0), (2380, 0.2, 4.0)):
+            y += on * a * np.sin(2 * np.pi * f * tt) * np.exp(-tt * d)
+    return norm(y, 0.5)
+
+
+def flame(seed=31):
+    """紙が燃える音: ボッという着火と、細かいパチパチ。"""
+    n = int(2.4 * SR)
+    r = _rng(seed)
+    t = np.arange(n) / SR
+    whoomp = band(r.normal(0, 1, n), 60, 600) * np.exp(-t * 3) * 0.8
+    crack = np.zeros(n)
+    for p in r.integers(int(0.2 * SR), n - 2000, 40):
+        crack[p:p + 400] += r.normal(0, 1, 400) * np.exp(-np.arange(400) / 60)
+    return norm(whoomp + band(crack, 1500, 7000) * 0.5 * np.exp(-t * 0.8), 0.45)
+
+
 SFX = {"siren": siren, "static": static, "punch": punch, "pour": pour, "engine": engine, "drip": drip, "clink": clink,
        "whoosh": whoosh, "heartbeat": heartbeat, "gust": gust, "door": door,
-       "boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter}
+       "boom": boom, "ghost": ghost_voice, "crash": crash, "thud": thud, "tick": tick, "shutter": shutter, "bell": bell, "flame": flame}
 
 
 # ---- ミックス -----------------------------------------------------------

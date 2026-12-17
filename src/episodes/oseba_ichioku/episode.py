@@ -353,6 +353,9 @@ def main():
     if pn == 2:
         from . import episode2
         _build = episode2.build
+    elif pn == 3:
+        from . import episode3
+        _build = episode3.build
     if "--anim" in sys.argv:
         from . import shots3d
         if "--fig" in sys.argv:

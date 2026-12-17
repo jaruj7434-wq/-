@@ -37,6 +37,9 @@ def setup():
     if "--part=2" in sys.argv:
         from . import episode2
         return episode2.build()
+    if "--part=3" in sys.argv:
+        from . import episode3
+        return episode3.build()
     return episode.build()
 
 

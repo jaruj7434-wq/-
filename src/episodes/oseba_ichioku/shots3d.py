@@ -304,6 +304,7 @@ def define():
       (1.0, one("Goto", close("Goto"), "arms_cross", "smirk", board=B3), None), cam=((1.0, 960, 540), (1.2, 960, 470)))
     S("a10_e", (0, shot(group(), W_OVER, B3), None), cam=((1.0, 960, 600), (1.15, 960, 640)))
     define_part2(B_DOTS, B3)
+    define_part3()
     return SHOTS
 
 
@@ -405,6 +406,109 @@ def define_part2(B_DOTS, B3):
     S("b11_c", (0, booth("rest", True, "wide", who="Haruki"), None))
     S("b11_d", (0, booth("rest", True, "fear", who="Haruki"), None), (1.0, booth("hover_black", True, "fear", who="Haruki"), None))
     S("b11_e", (0, booth("hover_black", True, "fear", who="Haruki"), None), cam=((1.05, 1100, 600), (1.25, 1180, 650)))
+
+
+def define_part3():
+    """後編(episode3.py)のカット。回想(fb)は前に描いたフレームを使うので、ここには書かない。"""
+    from .episode3 import boards3
+    _, b7, b8, bf = boards3()
+    B7, B8, BF = board_png("b7", b7), board_png("b8", b8), board_png("bf", bf)
+    kc = dict(rot=170)
+
+    def kaito(expr="stern", board=B8, **kw):
+        return one("Kaito", close("Kaito"), "relaxed", expr, board=board, **kc, **kw)
+
+    # C01 7ターン目の結果。ハルキがブースから出てくる
+    out0 = {"Haruki": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6), expr="normal"),
+            "Sawada": dict(pos=[4.6, 0.6], rot=face_to(4.6, 0.6, 6.4, 2.6), pose="cards", expr="tense")}
+    out1 = {"Haruki": dict(pos=[5.6, 1.8], rot=face_to(5.6, 1.8, 3.4, -1.6), expr="normal"),
+            "Sawada": dict(pos=[4.6, 0.6], rot=face_to(4.6, 0.6, 5.6, 1.8), pose="cards", expr="wide")}
+    S("c01_a", (0, shot(out0, DOOR, B7), None), (1.0, shot(out1, DOOR, B7), None), cam=((1.0, 960, 540), (1.06, 1000, 540)))
+    S("c01_c", (0, one("Sawada", close("Sawada"), "relaxed", "wide", board=B7), "Sawada"))
+    S("c01_d", (0, one("Haruki", close("Haruki"), "relaxed", "normal", board=B7), "Haruki"))
+    S("c01_e", (0, one("Sawada", close("Sawada"), "cards", "sad", board=B7), "Sawada"))
+    S("c01_f", (0, one("Haruki", medium("Haruki"), "shrug", "normal", board=B7), "Haruki"))
+    shock = mods_all([n for n in GROUP_POS if n != "Haruki"], expr="wide")
+    S("c01_g", (0, shot(group(shock), W_FRONT, B7), None), cam=((1.0, 960, 540), (1.06, 960, 520)))
+    S("c01_h", (0, one("Haruki", close("Haruki"), "relaxed", "down", board=B7, eyes="down"), "Haruki"),
+      ("L1", one("Haruki", close("Haruki"), "relaxed", "normal", board=B7), "Haruki"))
+    S("c01_i", (0, one("Haruki", close("Haruki"), "relaxed", "smile", board=B7), "Haruki"))
+    S("c01_j", (0, one("Sawada", close("Sawada"), "slump", "sad", board=B7, head_tilt=16), "Sawada"))
+
+    # C02 8ターン目
+    S("c02_a", (0, shot(group(), W_FRONT, B7), None))
+    q8 = {"Haruki": dict(expr="normal"), "Yuki": dict(expr="tense")}
+    S("c02_c", (0, shot(group(q8), W_OVER, B7), None), cam=((1.0, 960, 540), (1.1, 960, 560)))
+    in0 = {"Haruki": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 6.6, 3.2), expr="normal")}
+    in1 = {"Haruki": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 6.6, 3.4), expr="normal")}
+    S("c02_d", (0, shot(in0, DOOR, B7), None), (0.6, shot(in1, DOOR, B7), None), cam=((1.0, 960, 540), (1.06, 1000, 540)))
+    S("c02_e", (0, one("Haruki", medium("Haruki"), "shrug", "smile", board=B7), "Haruki"))
+    S("c02_g", (0, one("Yuki", close("Yuki"), "cards", "sad", board=B8, eyes="down", head_tilt=8), "Yuki"))
+
+    # C03 謎解き
+    S("c03_a", (0, kaito(), "Kaito"))
+    look = {n: dict(rot=face_to(x, y, *KAITO), expr="wide") for n, (x, y) in GROUP_POS.items()}
+    S("c03_b", (0, shot(group(look), W_FRONT, B8), None))
+    S("c03_e", (0, kaito(), "Kaito"))
+    S("c03_f", (0, one("Reika", close("Reika"), "arms_cross", "stern", board=B8), "Reika"))
+    S("c03_h", (0, one("Jin", close("Jin"), "relaxed", "stern", board=B8), "Jin"))
+    S("c03_i", (0, kaito(), "Kaito"))
+    mx, my = GROUP_POS["Mako"]
+    at_mako = {n: dict(rot=face_to(x, y, mx, my), expr="stern") for n, (x, y) in GROUP_POS.items() if n != "Mako"}
+    at_mako["Mako"] = dict(expr="fear", pose="hands_up")
+    at_mako["Kaito"] = dict(rot=180 + face_to(*KAITO, mx, my))
+    S("c03_m", (0, shot(group(at_mako), W_FRONT, B8), None), cam=((1.0, 960, 540), (1.15, 1200, 620)))
+    S("c03_n", (0, one("Mako", close("Mako"), "hands_up", "sad", board=B8), "Mako"))
+    S("c03_q", (0, one("Sawada", close("Sawada"), "slump", "sad", board=B8, head_tilt=10), "Sawada"))
+    S("c03_s", (0, kaito(), "Kaito"))
+    S("c03_t", (0, shot(group({"Mako": dict(expr="sad", eyes="down")}), W_OVER, B8), None), cam=((1.0, 960, 540), (1.12, 1100, 600)))
+
+    # C04 マコの本性
+    tense = mods_all([n for n in GROUP_POS if n != "Mako"], expr="tense")
+    tense["Mako"] = dict(expr="sad", eyes="down", head_tilt=12)
+    S("c04_a", (0, shot(group(tense), W_FRONT, B8), None), cam=((1.0, 960, 540), (1.08, 1100, 560)))
+    S("c04_b", (0, one("Mako", close("Mako", dist=1.7), "relaxed", "sad", board=B8, eyes="down", head_tilt=14), None),
+      (1.6, one("Mako", close("Mako", dist=1.7), "relaxed", "smirk", board=B8), None), cam=((1.0, 960, 540), (1.12, 960, 480)))
+    S("c04_c", (0, one("Mako", close("Mako"), "relaxed", "smile", board=B8), "Mako"))
+    S("c04_d", (0, one("Mako", medium("Mako"), "cards", "smile", board=B8), "Mako"))
+    S("c04_e", (0, one("Mako", close("Mako", dist=1.6), "relaxed", "smirk", board=B8), "Mako"))
+    S("c04_f", (0, one("Reika", close("Reika"), "arms_cross", "angry", board=B8), "Reika"))
+    S("c04_g", (0, one("Mako", close("Mako"), "relaxed", "smile", board=B8), "Mako"))
+    S("c04_i", (0, one("Jin", close("Jin"), "shrug", "stern", board=B8), "Jin"))
+
+    # C05 マコの動機
+    S("c05_a", (0, one("Reika", medium("Reika"), "point", "stern", board=B8), "Reika"))
+    S("c05_c", (0, shot(group({"Mako": dict(expr="sad")}), W_FRONT, B8), None), cam=((1.0, 960, 420), (1.2, 960, 300)))
+    S("c05_d", (0, one("Mako", close("Mako"), "cards", "sad", board=B8, eyes="down"), "Mako"))
+    S("c05_e", (0, one("Mako", close("Mako"), "relaxed", "stern", board=B8), "Mako"))
+
+    # C06 譲る
+    S("c06_b", (0, shot(group(), W_OVER, B8), None), cam=((1.0, 960, 540), (1.08, 960, 560)))
+    S("c06_c", (0, shot(group(), W_OVER, B8), None), cam=((1.08, 960, 560), (1.16, 960, 600)))
+    away = mods_all([n for n in GROUP_POS if n != "Haruki"], expr="down", eyes="down", head_tilt=10)
+    away["Haruki"] = dict(expr="normal")
+    S("c06_d", (0, shot(group(away), W_FRONT, B8), None))
+    S("c06_e", (0, one("Haruki", close("Haruki"), "relaxed", "smile", board=B8), "Haruki"))
+    S("c06_g", (0, one("Haruki", close("Haruki"), "relaxed", "normal", board=B8), "Haruki"))
+    S("c06_h", (0, kaito("sad", eyes="down"), None))
+    S("c06_i", (0, one("Haruki", close("Haruki"), "shrug", "grin", board=B8), "Haruki"))
+    trap_cam = dict(loc=[0.7, -2.4, 1.25], target=[0.6, 1.0, 0.75], lens=30, fstop=4.5)
+    fall0 = group({"Haruki": dict(pos=[0.6, 0.6], rot=face_to(0.6, 0.6, 0.7, -2.4), expr="smile"),
+                   "Goto": dict(pos=[1.3, 2.0])})
+    fall1 = group({"Haruki": None, "Goto": dict(pos=[1.3, 2.0], expr="wide")} | mods_all(["Sawada", "Yuki", "Mako", "Reika"], expr="fear"))
+    S("c06_l", (0, shot(fall0, trap_cam, B8), None), (0.6, shot(fall1, trap_cam, B8, trap=True), None),
+      cam=((1.0, 960, 560), (1.06, 960, 620)))
+
+    # C07 最後の一撃
+    S("c07_a", (0, shot(group({"Haruki": None}), W_FRONT, BF), None), cam=((1.0, 960, 420), (1.15, 960, 320)))
+    S("c07_b", (0, one("Mako", close("Mako", dist=1.5, side=0.5), "relaxed", "smirk", board=BF, extra={"Haruki": None}), "Mako"))
+    saw = {"Sawada": dict(pos=[0.6, -0.1], rot=face_to(0.6, -0.1, 0.6, 0.6), pose="cards", expr="sad", eyes="down", head_tilt=18),
+           "Haruki": None}
+    S("c07_c", (0, shot(group(saw), trap_cam, BF), None), cam=((1.0, 960, 540), (1.1, 960, 640)))
+    yx, yy = GROUP_POS["Yuki"]
+    S("c07_d", (0, one("Yuki", close("Yuki"), "cards", "normal", board=BF, rot=face_to(yx, yy, 0.0, 6.0), extra={"Haruki": None}), None),
+      ("E0", one("Yuki", close("Yuki"), "cards", "smile", board=BF, extra={"Haruki": None}), None), cam=((1.0, 960, 540), (1.1, 960, 500)))
+    S("c07_f", (0, shot(group({"Haruki": None}), W_OVER, BF), None), cam=((1.0, 960, 540), (1.15, 960, 600)))
 
 
 # ---- 書き出し ----------------------------------------------------------------------------------
@@ -573,6 +677,19 @@ def apply_anim(cuts):
     """描き終わった 3D アニメのカットを差し込む(フレームがそろっていないカットは静止画版か 2D のまま)。"""
     define()
     for c in cuts:
+        reuse = getattr(c, "reuse", None)
+        if reuse:   # 回想: 前に描いたカットのフレームを使う
+            src, start = reuse
+            d = ANIM / src
+            n = len(list(d.glob("*.png"))) if d.exists() else 0
+            if n == 0:
+                print(f"注意: 回想 {c.name} の元 {src} のフレームがありません")
+                continue
+            c.frames = (str(d), ANIM_FPS, n, int(round(start * ANIM_FPS)))
+            c.stills, c.actors, c.stage_fx = [], {}, []
+            c.cam = c.reuse_cam or ((1.0, 960, 540), (1.04, 960, 540))
+            c.vignette = 0.3
+            continue
         spec = SHOTS.get(c.name)
         d = ANIM / c.name
         if not spec or not d.exists():

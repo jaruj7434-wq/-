@@ -307,8 +307,9 @@ def render_frame(i: int) -> bytes:
 
 
 def _anim_frame(cut, t):
-    d, fps, n = cut.frames
-    i = max(0, min(n - 1, int(t * fps)))
+    d, fps, n, *rest = cut.frames
+    i0 = rest[0] if rest else 0          # 回想: 元カットの途中(i0 枚目)から使う
+    i = max(0, min(n - 1, i0 + int(t * fps)))
     im = Image.open(f"{d}/{i:05d}.png").convert("RGB")
     return im.resize((W * SS, H * SS), Image.BICUBIC)
 

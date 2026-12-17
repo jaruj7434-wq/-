@@ -559,3 +559,91 @@ def ins_challenge(img, draw, t, cut):
         draw.text((W / 2, 900), "手がかりは、すべて出ています。", font=font(60), fill=(240, 240, 245), anchor="mm")
     if t > 6.2:
         draw.text((W / 2, 1000), "あなたの答えを、コメントに。", font=font(56), fill=(255, 200, 120), anchor="mm")
+
+
+# ---- 後編 -----------------------------------------------------------------------------------
+def fx_count(text, x=W - 60, y=70, size=64):
+    """終わりのベルまでの残り時間(画面右上のモニター表示)。"""
+    def f(img, draw, t, cut):
+        w = size * 3.4
+        draw.rounded_rectangle([x - w, y - size * 0.75, x + 10, y + size * 0.75], radius=12, fill=(14, 10, 12),
+                               outline=(150, 40, 36), width=4)
+        draw.text((x - w / 2 + 5, y), text, font=font(size), fill=(255, 80, 70), anchor="mm")
+    return f
+
+
+def ins_count(start, end=None, step=1.0, tick_at=0.0):
+    """残り時間の大写し。start から1秒ごとに end まで数える(例: 3 → 1)。"""
+    def f(img, draw, t, cut):
+        draw.rectangle([0, 0, W, H], fill=(10, 6, 8))
+        s = start if end is None else max(end, start - int(max(0.0, t - tick_at) / step))
+        draw.rounded_rectangle([560, 360, 1360, 720], radius=30, fill=(18, 10, 12), outline=(150, 40, 36), width=8)
+        draw.text((W / 2, 540), f"{s // 60:02d}:{s % 60:02d}", font=font(220), fill=(255, 70, 60), anchor="mm")
+        draw.text((W / 2, 820), "終わりのベルまで", font=font(48), fill=(200, 190, 190), anchor="mm")
+    return f
+
+
+def ins_burn(at=0.6, dur=1.8):
+    """命札(胸に下げた木の札)が、下から燃えて灰になる。"""
+    def f(img, draw, t, cut):
+        draw.rectangle([0, 0, W, H], fill=(12, 8, 8))
+        u = min(1.0, max(0.0, (t - at) / dur))          # 燃えた割合(下から)
+        x0, y0, x1, y1 = 760, 200, 1160, 860
+        keep_y = y0 + (y1 - y0) * (1 - u)
+        if u < 1.0:
+            draw.rectangle([x0, y0, x1, keep_y], fill=(214, 190, 140), outline=(90, 60, 30), width=8)
+            if keep_y > y0 + 300:
+                draw.text((W / 2, 400), "命", font=font(200), fill=(150, 30, 26), anchor="mm")
+            if keep_y > y0 + 560:
+                draw.text((W / 2, 660), "札", font=font(200), fill=(150, 30, 26), anchor="mm")
+        if 0.0 < u < 1.0:
+            for i in range(14):                          # 炎
+                ph = t * 9 + i * 1.7
+                fx = x0 + 20 + i * (x1 - x0 - 40) / 13
+                hgt = 60 + 50 * (0.5 + 0.5 * math.sin(ph))
+                draw.polygon([(fx - 26, keep_y + 6), (fx + 26, keep_y + 6), (fx + 6 * math.sin(ph), keep_y - hgt)],
+                             fill=(255, int(140 + 80 * (0.5 + 0.5 * math.sin(ph * 1.3))), 40))
+            draw.line([(x0, keep_y), (x1, keep_y)], fill=(40, 20, 10), width=10)
+        if u > 0.05:                                      # 灰
+            k = min(1.0, u * 1.3)
+            for i in range(26):
+                ax = 700 + (i * 137) % 520
+                ay = 900 + (i * 53) % 40
+                r = 6 + (i % 4) * 3
+                c = int(70 + 40 * ((i * 7) % 3) / 2)
+                if i / 26 < k:
+                    draw.ellipse([ax - r, ay - r * 0.6, ax + r, ay + r * 0.6], fill=(c, c, c))
+    return f
+
+
+def ins_monitor(img, draw, t, cut):
+    """モニターに、帽子をかぶった大男の影(第2ゲームの新しい参加者)。"""
+    draw.rectangle([0, 0, W, H], fill=(8, 8, 10))
+    draw.rounded_rectangle([260, 110, W - 260, H - 150], radius=20, fill=(22, 26, 34), outline=(70, 70, 80), width=10)
+    k = min(1.0, t / 1.5)
+    g = int(26 + 12 * k)
+    draw.rectangle([280, 130, W - 280, H - 170], fill=(g, g + 6, g + 16))
+    for y in range(130, H - 170, 6):                     # 走査線
+        draw.line([(280, y), (W - 280, y)], fill=(g - 8, g - 4, g + 6), width=1)
+    sh = (6, 6, 8)
+    cx = 960
+    draw.ellipse([cx - 230, 560, cx + 230, 1060], fill=sh)               # 肩
+    draw.rectangle([cx - 230, 810, cx + 230, H - 170], fill=sh)
+    draw.ellipse([cx - 120, 330, cx + 120, 600], fill=sh)                # 頭
+    draw.ellipse([cx - 260, 340, cx + 260, 420], fill=sh)                # 帽子のつば
+    draw.rounded_rectangle([cx - 140, 210, cx + 140, 390], radius=30, fill=sh)
+    if t > 1.0:
+        draw.text((cx, H - 95), "NEXT GAME  ― 新しい参加者 ―", font=font(44), fill=(200, 190, 170), anchor="mm")
+
+
+def fx_ring(x, y, r, at=0.0, label=None, color=(255, 210, 70)):
+    """伏線回収: 赤い丸囲み(at 秒から描く)。label があれば横に添える。"""
+    def f(img, draw, t, cut):
+        if t < at:
+            return
+        u = min(1.0, (t - at) / 0.35)
+        rr = r * (1.4 - 0.4 * u)
+        draw.ellipse([x - rr, y - rr, x + rr, y + rr], outline=color, width=10)
+        if label:
+            draw.text((x + r + 30, y - r), label, font=font(52), fill=color, anchor="lm", stroke_width=5, stroke_fill=(10, 8, 8))
+    return f
