@@ -134,8 +134,11 @@ def S(cut, *stills, cam=GENTLE, drop=(), coverage=False):
     stills = list(stills)
     # ブースで手を動かすカットは、最初から最後まで同じカメラ(ボタン台の向こう側)で撮り、
     # 手の動きをなめらかにつなぐ(途中で主観→横に切り替えると、ジャンプカットに見える)
-    def hand(sh):
-        return sh.get("people", {}).get("Kaito", {}).get("booth")
+    def hand(sh):   # ブースにいる人(カイト以外も)の手
+        for p in sh.get("people", {}).values():
+            if p and p.get("booth"):
+                return p["booth"]
+        return None
     if any(hand(sh) not in (None, "rest") for _, sh, _ in stills):
         stills = [(t, dict(sh, cam=BOOTH_SIDE) if hand(sh) else sh, talk) for t, sh, talk in stills]
     SHOTS[cut] = dict(stills=stills, cam=cam, drop=list(drop), coverage=coverage)
