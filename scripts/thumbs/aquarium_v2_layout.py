@@ -44,7 +44,11 @@ def cut(im, y0, y1):
 SPLIT = int(os.environ.get('TITLE_SPLIT', 482)); TOP, BOT = cut(T0, 0, SPLIT), cut(T0, SPLIT, T0.height)
 BW = int(os.environ.get('TITLE_W', 950)); BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.32)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
 TPW = 600; TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
+STROKE = int(os.environ.get('TITLE_STROKE', 0))   # 文字のまわりに濃い紺の縁取り（px）。背景が明るくても読みやすく
 def put(im, T, x, y):
+    if STROKE:
+        _a = core(T).filter(ImageFilter.MaxFilter(STROKE * 2 + 1)).filter(ImageFilter.GaussianBlur(3))   # しずくには付けず、文字の本体だけ
+        o = L(); o.paste((0, 12, 40, 255), (x, y), _a); im = Image.alpha_composite(im, o)
     s = L(); s.paste((0, 6, 20, 255), (x + 8, y + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
     g = L(); g.paste((40, 200, 255, 255), (x, y), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(30)))
     t = L(); t.paste(T, (x, y), T); return Image.alpha_composite(im, t)

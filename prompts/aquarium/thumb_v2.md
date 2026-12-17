@@ -166,7 +166,7 @@ BG_FLIP=0 BG_ZOOM=1.12 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TIT
 - ユーザー判断で不採用（「やっぱ戻して」）→ 本番は 15案目に戻した。
 - （15案目の完成版は thumb_15_1000.jpg）
 
-## 修正（17案目・本番）：「逃げろ！」を右へ行くほど下がる斜めに、走る人に重ならないように
+## 修正（17案目）：「逃げろ！」を右へ行くほど下がる斜めに、走る人に重ならないように
 - 15案目（人魚の位置・走る人はそのまま）から。ロゴの下の行を1文字ずつのレイヤーに分ける：
 ```
 python3 -I scripts/thumbs/split_glyphs.py $D/title_3.png 444 976,1800/600:1480,2256 $D/g3
@@ -179,4 +179,15 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TITL
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_17_s140.jpg
 ```
 - もう1案（DIAG_STEP=90、傾きゆるめ）：thumb_17_s90.jpg。190 は帯にかかるため不可。
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_17_s140.jpg）
+- （17案目の完成版は thumb_17_s140.jpg）
+
+## 修正（18案目・本番）：もっと見やすく
+- 文字の本体（しずくは除く）のまわりに濃い紺の縁取り `TITLE_STROKE=9`（しずくまで縁取ると汚く見えたため本体だけ）。
+- 傾きを少しゆるめ（DIAG_STEP=90）、走る人を高さ 600px・中心 x=940 に少し小さくして、そのぶん「逃げろ！」を幅 860→1060 に拡大。
+  「真夜中の水族館から」も TOP_W=600 に。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=600 TITLE_DIAG=$D/g3 DIAG_STEP=90 TITLE_STROKE=9 RUN_PAD=11 SPEED_CX=900 SPEED_CY=430 RUN_FRONT=1 RUN_H=600 RUN_SINK=150 RUN_CX=940 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_18_d.jpg
+```
+- もう1案（走る人 640px・中心 960、文字幅 960）：thumb_18_c.jpg
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_18_d.jpg）
