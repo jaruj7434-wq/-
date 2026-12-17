@@ -142,4 +142,15 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_W=1150 SPEED_CX=900 SPEE
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_14_1000.jpg
 ```
 - もう1案（RUN_CX=1300、「出」の下）：thumb_14_1300.jpg。比較：front_compare.jpg
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_14_1000.jpg）
+- （14案目の完成版は thumb_14_1000.jpg）
+
+## 修正（15案目・本番）：「脱出せよ」→「逃げろ！」
+- ロゴを作り直し（gpt_image_2_6、2K、高品質、透過、2クレジット）。job `bc2fa5e5-4197-4bf3-8f21-6bc8da87c212` → `title_3.png`
+  - 上の行「真夜中の水族館から」（細い明朝・白＋水色の光）、下の行「逃げろ！」（荒い毛筆・氷の白〜水色・水しぶき・赤い墨）
+- 2行の切れ目が y≈444 なので、分割位置を `TITLE_SPLIT` で指定できるようにした（既定は 482）。「から」が増えたぶん TOP_W=560。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TITLE_W=1000 SPEED_CX=900 SPEED_CY=430 RUN_FRONT=1 RUN_H=700 RUN_SINK=150 RUN_CX=1000 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_15_1000.jpg
+```
+- 幅1150の案（thumb_15_1150.jpg）は「逃」が人魚の手と走る人にかかるため、幅1000を採用。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_15_1000.jpg）

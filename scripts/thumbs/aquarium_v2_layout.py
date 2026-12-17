@@ -41,7 +41,7 @@ im = speed_lines(im, int(os.environ.get('SPEED_CX', 640)), int(os.environ.get('S
 T0 = Image.open(title).convert('RGBA')
 def cut(im, y0, y1):
     c = im.crop((0, y0, im.width, y1)); return c.crop(c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
-TOP, BOT = cut(T0, 0, 482), cut(T0, 482, T0.height)
+SPLIT = int(os.environ.get('TITLE_SPLIT', 482)); TOP, BOT = cut(T0, 0, SPLIT), cut(T0, SPLIT, T0.height)
 BW = int(os.environ.get('TITLE_W', 950)); BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.32)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
 TPW = 600; TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
 def put(im, T, x, y):
