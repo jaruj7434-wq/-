@@ -72,6 +72,18 @@ def plain(text, size, maxw, color=(255, 255, 255), stroke=(0, 0, 0)):
                                  stroke_w=max(3, size // 10), glow=None, shear=0), maxw)
 
 
+def row(imgs, gap):
+    """横並び(縦中央揃え)。"""
+    W = sum(i.width for i in imgs) + gap * (len(imgs) - 1)
+    H = max(i.height for i in imgs)
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    x = 0
+    for i in imgs:
+        out.alpha_composite(i, (x, (H - i.height) // 2))
+        x += i.width + gap
+    return out
+
+
 def stack(imgs, gap):
     W = max(i.width for i in imgs)
     H = sum(i.height for i in imgs) + gap * (len(imgs) - 1)
@@ -94,6 +106,9 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
     segs = cfg["segments"]
     hook_end = times[0][1]
     logo = Image.open(LOGO).convert("RGBA") if os.path.exists(LOGO) else None
+    # v_compact: 映像を上に寄せ、テロップは映像の下に1行で(映像に重ねない・SNSの下部UIを避ける)
+    compact = cfg.get("v_compact", False)
+    vtop = 380 if compact else 555
 
     def layout(Wc, Hc, vertical):
         """[(png, x式, y基準, 開始, 終了, アニメするか)] を返す。"""
@@ -107,28 +122,49 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
                 head.append(big(cfg["title"][0], 110, maxw))
             head.append(big(cfg["title"][1], 78, maxw, bottom=CYAN))
             hp = stack(head, 14)
-            items.append((save(hp, tmp, "v_head"), (Wc - hp.width) // 2, 545 - hp.height - 40, 0, total, False))
-            # フック
-            # hook_scale / hook_y: 特大文字を下段に置くとき、フックを小さく下にずらす
-            k = cfg.get("hook_scale", 1.0)
-            hook = stack([big(cfg["hook"][0], round(84 * k), maxw, bottom=(255, 255, 255)),
-                          big(cfg["hook"][1], round(112 * k), maxw)], round(10 * k))
-            items.append((save(hook, tmp, "v_hook"), (Wc - hook.width) // 2, cfg.get("hook_y", 1410), 0.05, hook_end, True))
-            if cfg.get("hook_big"):
-                hb = big(cfg["hook_big"], cfg.get("hook_big_size", 260), 1040, bottom=YELLOW, glow=PINK)
-                y = cfg.get("hook_big_y", 960 - hb.height // 2)
-                items.append((save(hb, tmp, "v_hookbig"), (Wc - hb.width) // 2, y, 0.05, hook_end, True))
-            for i, s in enumerate(segs):
-                if not (s.get("l1") or s.get("l2")):
-                    continue
-                parts = []
-                if s.get("l1"):
-                    parts.append(ribbon(s["l1"], 56, maxw))
-                if s.get("l2"):  # 「/」で改行して2段に(長い文でも文字を小さくしない)
-                    lines = [x for x in s["l2"].split("/") if x]
-                    parts.append(stack([big(x, 98 if len(lines) == 1 else 86, maxw) for x in lines], 4))
-                lab = stack(parts, 8)
-                items.append((save(lab, tmp, f"v_l{i}"), (Wc - lab.width) // 2, cfg.get("label_y", 1400), times[i][0] + 0.03, times[i][1], True))
+            items.append((save(hp, tmp, "v_head"), (Wc - hp.width) // 2, vtop - 10 - hp.height - 40, 0, total, False))
+            if compact:
+                y0 = vtop + 810 + 30  # 映像の下端+余白
+                if cfg.get("hook_big"):
+                    hb = big(cfg["hook_big"], 116, 1000, bottom=YELLOW, glow=PINK)
+                    items.append((save(hb, tmp, "v_hookbig"), (Wc - hb.width) // 2, y0, 0.05, hook_end, True))
+                    hy = y0 + hb.height + 6
+                else:
+                    hy = y0
+                hk = big(" ".join(cfg["hook"]), 62, 1000, bottom=(255, 255, 255))
+                items.append((save(hk, tmp, "v_hook"), (Wc - hk.width) // 2, hy, 0.05, hook_end, True))
+                for i, s in enumerate(segs):
+                    if not (s.get("l1") or s.get("l2")):
+                        continue
+                    parts = []
+                    if s.get("l1"):
+                        parts.append(ribbon(s["l1"], 44, 360))
+                    if s.get("l2"):
+                        parts.append(big(s["l2"].replace("/", " "), 74, 1040 - sum(p.width for p in parts)))
+                    lab = fit_width(row(parts, 6), 1060)
+                    items.append((save(lab, tmp, f"v_l{i}"), (Wc - lab.width) // 2, y0 + 20, times[i][0] + 0.03, times[i][1], True))
+            else:
+                # フック
+                # hook_scale / hook_y: 特大文字を下段に置くとき、フックを小さく下にずらす
+                k = cfg.get("hook_scale", 1.0)
+                hook = stack([big(cfg["hook"][0], round(84 * k), maxw, bottom=(255, 255, 255)),
+                              big(cfg["hook"][1], round(112 * k), maxw)], round(10 * k))
+                items.append((save(hook, tmp, "v_hook"), (Wc - hook.width) // 2, cfg.get("hook_y", 1410), 0.05, hook_end, True))
+                if cfg.get("hook_big"):
+                    hb = big(cfg["hook_big"], cfg.get("hook_big_size", 260), 1040, bottom=YELLOW, glow=PINK)
+                    y = cfg.get("hook_big_y", 960 - hb.height // 2)
+                    items.append((save(hb, tmp, "v_hookbig"), (Wc - hb.width) // 2, y, 0.05, hook_end, True))
+                for i, s in enumerate(segs):
+                    if not (s.get("l1") or s.get("l2")):
+                        continue
+                    parts = []
+                    if s.get("l1"):
+                        parts.append(ribbon(s["l1"], 56, maxw))
+                    if s.get("l2"):  # 「/」で改行して2段に(長い文でも文字を小さくしない)
+                        lines = [x for x in s["l2"].split("/") if x]
+                        parts.append(stack([big(x, 98 if len(lines) == 1 else 86, maxw) for x in lines], 4))
+                    lab = stack(parts, 8)
+                    items.append((save(lab, tmp, f"v_l{i}"), (Wc - lab.width) // 2, cfg.get("label_y", 1400), times[i][0] + 0.03, times[i][1], True))
             out = stack([plain(cfg["outro"][0], 54, maxw), big(cfg["outro"][1], 64, maxw, bottom=CYAN)], 6)
             items.append((save(out, tmp, "v_outro"), (Wc - out.width) // 2, 1640,
                           total - cfg.get("outro_sec", 4), total, True))
@@ -184,7 +220,7 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
         for p, *_ in items:
             inputs += ["-loop", "1", "-t", f"{total:.3f}", "-i", p]
         # 進行バー(ピンク)
-        bar_y = 555 + 810 if vertical else Hc - 8
+        bar_y = vtop + 810 if vertical else Hc - 8
         inputs += ["-f", "lavfi", "-t", f"{total:.3f}", "-i", f"color=c=0xFF2E8C:s={Wc}x8:r=30"]
         g = [base_filter + "[b0]"]
         cur = "b0"
@@ -210,8 +246,8 @@ def render_pro(cfg, master, times, total, sw, ch, tmp, outdir, af, xexpr):
     vbase = ("[0:v]split[a][b];"
              "[a]scale=-2:1920:flags=bicubic,crop=1080:1920,boxblur=24:2,eq=brightness=-0.32:saturation=1.3[bg];"
              f"[b]crop={cw}:{ch}:'{xexpr(cw)}':0,scale=1080:810:flags=lanczos,unsharp=5:5:0.8[fg];"
-             "[bg][fg]overlay=0:555,drawbox=x=0:y=549:w=1080:h=6:color=0x5AEBFF@0.9:t=fill,"
-             "drawbox=x=0:y=1365:w=1080:h=8:color=0x3A1060@0.9:t=fill")
+             f"[bg][fg]overlay=0:{vtop},drawbox=x=0:y={vtop - 6}:w=1080:h=6:color=0x5AEBFF@0.9:t=fill,"
+             f"drawbox=x=0:y={vtop + 810}:w=1080:h=8:color=0x3A1060@0.9:t=fill")
     out_v = os.path.join(outdir, f"{name}_vertical.mp4")
     compose(vbase, 1080, 1920, True, out_v)
 

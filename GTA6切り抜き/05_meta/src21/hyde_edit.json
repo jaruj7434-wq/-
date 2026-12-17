@@ -24,9 +24,9 @@
  ],
  "hook_big": "人間狩り",
  "hook_big_size": 200,
- "hook_big_y": 1060,
+ "hook_big_y": 1320,
  "hook_scale": 0.62,
- "hook_y": 1340,
+ "hook_y": 1630,
  "hook_big_size_h": 190,
  "hook_big_y_h": 800,
  "hook_scale_h": 0.7,
@@ -146,5 +146,5 @@
    "l2": "力尽きた…"
   }
  ],
- "label_y": 1210
+ "v_compact": true
 }

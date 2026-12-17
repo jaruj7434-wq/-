@@ -213,7 +213,7 @@ short("trunk", 10580, "宝石バッグの保管術", ["盗んだバッグを", "
  ("これで安心して休めます。", [[96,110]], "最後に", "あとは/休むだけ"),
 ])
 # 縦型のテロップ位置(SNSの下部UIに被らないよう上寄せ)
-UPPER = {"label_y": 1210, "hook_big_y": 1060, "hook_y": 1340}
+UPPER = {"v_compact": True}
 OVR = {"hyde": UPPER}
 NARR_START, NARR_END = {}, {}
 
