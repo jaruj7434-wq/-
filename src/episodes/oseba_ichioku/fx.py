@@ -249,7 +249,22 @@ def fx_timer(start=30, rate=1.0, t0=0.0):
         v = max(0, start - int((t - t0) * rate))
         draw.rounded_rectangle([1640, 40, 1880, 150], radius=16, fill=(10, 10, 14), outline=(120, 120, 134), width=4)
         draw.text((1760, 95), f"00:{v:02d}", font=font(60), fill=(255, 90, 80) if v <= 5 else (240, 240, 245), anchor="mm")
+    f.start, f.rate = start, rate
     return f
+
+
+def chain_timers(cuts):
+    """続けて並んだブースのカットの残り時間を、つなげて数える(カットごとに 00:30 に戻らないように)。"""
+    remain = None
+    for c in cuts:
+        idx = [i for i, f in enumerate(c.post_fx) if getattr(f, "__qualname__", "").startswith("fx_timer")]
+        if not idx:
+            remain = None
+            continue
+        old = c.post_fx[idx[0]]
+        start = old.start if remain is None else remain
+        c.post_fx[idx[0]] = fx_timer(start, old.rate)
+        remain = max(1, start - int(c.dur * old.rate))
 
 
 # ---- 床の穴 ------------------------------------------------------------------------

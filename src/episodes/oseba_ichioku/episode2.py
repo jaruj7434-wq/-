@@ -161,6 +161,7 @@ def build():
           hands=dict(pose="rest", to="hover_black", at=0.3, dur=1.2), lit=0.0, drone=True, sfx=[(0.6, "heartbeat", 0.8)])
     booth("b11_e", [], hands=dict(pose="hover_black", shake=4), lit=0.0, dur=2.8, drone=True, fade_out=1.0,
           sfx=[(0.3, "heartbeat", 0.9), (1.2, "heartbeat", 0.9), (2.0, "heartbeat", 1.0)])
+    fx.chain_timers(CUTS)
     C("b11_f", "BLACK", ambience=None, dur=5.4, fade_in=0.4,
       post_fx=[fx_text("後編へ続く", size=90, y=420, color=(240, 200, 110)),
                fx_text("最後の黒は、誰のために。", at=1.0, size=76, y=600),
