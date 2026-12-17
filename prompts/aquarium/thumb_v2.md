@@ -128,3 +128,8 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top SPEED_CX=900 SPEED_CY=430 RUN_
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_12_960.jpg
 ```
 - 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_12_960.jpg）
+
+## 試し（13案目・未採用）：「脱出せよ」を上下中央でかなり大きく、その後ろに走る人を大きく
+- TITLE_W=1150 / 1300、TITLE_POS=mid、RUN_BEHIND=1 RUN_H=820 RUN_CX=1250
+- 結果：走る人は黒いシルエットなので、文字の影に溶けて頭と足先しか見えない。幅1300は人魚の顔にかかる。
+- 比較画像：assets/output/thumbs_aquarium_v2/try_behind_compare.jpg（本番のサムネは 12案目のまま）

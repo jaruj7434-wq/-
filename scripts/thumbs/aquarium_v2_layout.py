@@ -42,7 +42,7 @@ T0 = Image.open(title).convert('RGBA')
 def cut(im, y0, y1):
     c = im.crop((0, y0, im.width, y1)); return c.crop(c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
 TOP, BOT = cut(T0, 0, 482), cut(T0, 482, T0.height)
-BW = 950; BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.32)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
+BW = int(os.environ.get('TITLE_W', 950)); BOT = BOT.resize((BW, round(BOT.height * BW / BOT.width * 1.32)), Image.LANCZOS)   # 少し縦に伸ばして大きく見せる
 TPW = 600; TOP = TOP.resize((TPW, round(TOP.height * TPW / TOP.width)), Image.LANCZOS)
 def put(im, T, x, y):
     s = L(); s.paste((0, 6, 20, 255), (x + 8, y + 12), T.getchannel('A')); im = Image.alpha_composite(im, s.filter(ImageFilter.GaussianBlur(18)))
@@ -62,6 +62,13 @@ for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き�
 # 2行のまとまりを、帯より上の右側で上下の真ん中に
 _gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
 if os.environ.get('TITLE_POS', 'mid') == 'mid': TY += _shift; TB += _shift   # TITLE_POS=top なら右上のまま
+BEHIND = os.environ.get('RUN_BEHIND') == '1'   # 走る人をタイトルの後ろに大きく入れる（重なってよい）
+if BEHIND:
+    _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox())
+    _RH = int(os.environ.get('RUN_H', 820)); _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS)
+    _rx = int(os.environ.get('RUN_CX', 1300)) - _R.width // 2; _ry = H - 190 + 60 - _RH
+    _g = L(); _g.paste((80, 220, 255, 255), (_rx, _ry), _R.getchannel('A')); im = Image.alpha_composite(im, _g.filter(ImageFilter.GaussianBlur(22)))
+    _t = L(); _t.paste(_R, (_rx, _ry), _R); im = Image.alpha_composite(im, _t)
 im = put(im, BOT, BX, TB)
 im = put(im, TOP, TX, TY)
 # 下いっぱいの水色の帯（真ん中に大きく）
@@ -84,20 +91,21 @@ _a = BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0); _b = BOT.getcha
 LET = L().getchannel('A'); LET.paste(ImageChops.multiply(_a, _b).filter(ImageFilter.MinFilter(5)), (BX, TB)); LET.paste(255, (TX, TY), core(TOP))
 LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のまわりに少し余白
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
-R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
-best = None
-for RH in range(int(os.environ.get('RUN_MAX', 660)), 200, -10):
-    Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
-    ry = FLOOR - RH
-    for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(860, 400, -20)):   # RUN_CX で中心 x を固定。なければタイトルの左側で右から順に試す
-        rx = cx - Rs.width // 2
-        if rx < 30 or rx + Rs.width > W - 30: continue
-        if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break
-    if best: break
-Rs, rx, ry = best
-gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), Rs.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
-t = L(); t.paste(Rs, (rx, ry), Rs); im = Image.alpha_composite(im, t)
-print('runner', Rs.size, rx, ry)
+if not BEHIND:
+  R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
+  best = None
+  for RH in range(int(os.environ.get('RUN_MAX', 660)), 200, -10):
+      Rs = R0.resize((round(R0.width * RH / R0.height), RH), Image.LANCZOS); ra = Rs.getchannel('A').point(lambda v: 255 if v > 60 else 0)
+      ry = FLOOR - RH
+      for cx in ([int(os.environ['RUN_CX'])] if os.environ.get('RUN_CX') else range(860, 400, -20)):   # RUN_CX で中心 x を固定。なければタイトルの左側で右から順に試す
+          rx = cx - Rs.width // 2
+          if rx < 30 or rx + Rs.width > W - 30: continue
+          if ImageChops.multiply(LET.crop((rx, ry, rx + Rs.width, ry + RH)), ra).getbbox() is None: best = (Rs, rx, ry); break
+      if best: break
+  Rs, rx, ry = best
+  gl = L(); gl.paste((80, 220, 255, 255), (rx, ry), Rs.getchannel('A')); im = Image.alpha_composite(im, gl.filter(ImageFilter.GaussianBlur(22)))
+  t = L(); t.paste(Rs, (rx, ry), Rs); im = Image.alpha_composite(im, t)
+  print('runner', Rs.size, rx, ry)
 # タイマー（左下、帯の左端に乗せる）
 Tm = Image.open(timer).convert('RGBA'); TWm = 270; Tm = Tm.resize((TWm, round(Tm.height * TWm / Tm.width)), Image.LANCZOS).rotate(6, resample=Image.BICUBIC, expand=True)
 mx, my = 34, H - BH - Tm.height + 70
