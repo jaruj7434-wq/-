@@ -35,7 +35,7 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 470.0          # 丸いわく
 BR = env("BR", 9.0)                          # 玉の半径
-GRAV = env("GRAV", 1400.0)                   # 重力
+GRAV = env("GRAV", 450.0)                   # 重力
 MOD = env("MOD", 28.0)                       # 歯の大きさ(モジュール)
 NA, NB = 14, 10                              # 歯の数(大きい歯車・小さい歯車)
 RPA, RPB = MOD * NA / 2, MOD * NB / 2        # ピッチ円の半径
@@ -44,7 +44,7 @@ TIP_GAP = env("TIP_GAP", 7.0)                              # 大きな歯車の�
 GA = (CX, CY + R - (RPA + ADD) - TIP_GAP)    # 大きい歯車の中心
 PSI = math.radians(env("PSI", -38.0))        # 大きい歯車から見た小さい歯車の向き
 GB = (GA[0] + (RPA + RPB) * math.cos(PSI), GA[1] + (RPA + RPB) * math.sin(PSI))
-OMA = env("OMA", 1.0)                        # 大きい歯車の回る速さ(時計回り・ラジアン/秒)
+OMA = env("OMA", 1.75)                        # 大きい歯車の回る速さ(時計回り・ラジアン/秒)
 OMB = -OMA * NA / NB
 TH_A0 = PSI                                  # はじめの角度(歯がかみ合う向き)
 TH_B0 = PSI + math.pi + math.pi / NB
