@@ -63,7 +63,15 @@ for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き�
 _gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
 if os.environ.get('TITLE_POS', 'mid') == 'mid': TY += _shift; TB += _shift   # TITLE_POS=top なら右上のまま
 BEHIND = os.environ.get('RUN_BEHIND') == '1'   # 走る人をタイトルの後ろに大きく入れる（重なってよい）
-if BEHIND:
+FRONT = os.environ.get('RUN_FRONT') == '1'     # 走る人をタイトルの手前に大きく入れる（重なってよい）
+def runner_big(im):
+    _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox())
+    _RH = int(os.environ.get('RUN_H', 820)); _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS)
+    _rx = int(os.environ.get('RUN_CX', 1300)) - _R.width // 2; _ry = H - 190 + int(os.environ.get('RUN_SINK', 60)) - _RH
+    _g = L(); _g.paste((80, 220, 255, 255), (_rx, _ry), _R.getchannel('A')); im = Image.alpha_composite(im, _g.filter(ImageFilter.GaussianBlur(22)))
+    _t = L(); _t.paste(_R, (_rx, _ry), _R); return Image.alpha_composite(im, _t)
+if BEHIND: im = runner_big(im)
+if False:
     _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox())
     _RH = int(os.environ.get('RUN_H', 820)); _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS)
     _rx = int(os.environ.get('RUN_CX', 1300)) - _R.width // 2; _ry = H - 190 + 60 - _RH
@@ -71,6 +79,7 @@ if BEHIND:
     _t = L(); _t.paste(_R, (_rx, _ry), _R); im = Image.alpha_composite(im, _t)
 im = put(im, BOT, BX, TB)
 im = put(im, TOP, TX, TY)
+if FRONT: im = runner_big(im)
 # 下いっぱいの水色の帯（真ん中に大きく）
 BH = 190; band = L(); d = ImageDraw.Draw(band)
 d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
@@ -91,7 +100,7 @@ _a = BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0); _b = BOT.getcha
 LET = L().getchannel('A'); LET.paste(ImageChops.multiply(_a, _b).filter(ImageFilter.MinFilter(5)), (BX, TB)); LET.paste(255, (TX, TY), core(TOP))
 LET = LET.filter(ImageFilter.MaxFilter(11))                      # 文字のまわりに少し余白
 FLOOR = y0 + bb[1] - 6                                            # 帯の文字の上端（足元はここまで）
-if not BEHIND:
+if not (BEHIND or FRONT):
   R0 = Image.open(runner).convert('RGBA'); R0 = R0.crop(R0.getchannel('A').getbbox())
   best = None
   for RH in range(int(os.environ.get('RUN_MAX', 660)), 200, -10):

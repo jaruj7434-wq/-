@@ -133,3 +133,13 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top SPEED_CX=900 SPEED_CY=430 RUN_
 - TITLE_W=1150 / 1300、TITLE_POS=mid、RUN_BEHIND=1 RUN_H=820 RUN_CX=1250
 - 結果：走る人は黒いシルエットなので、文字の影に溶けて頭と足先しか見えない。幅1300は人魚の顔にかかる。
 - 比較画像：assets/output/thumbs_aquarium_v2/try_behind_compare.jpg（本番のサムネは 12案目のまま）
+
+## 修正（14案目・本番）：走る人をタイトルの手前に大きく
+- 後ろに入れると見えないため手前へ。「脱出せよ」は幅1150で上側（TITLE_POS=top）、走る人は高さ700pxで手前に置き、
+  文字の下端に少しだけ重ねる（下の方は帯の後ろへ沈める RUN_SINK=150）。中心 x=1000（人魚の爪が走る人へ伸びる形）。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_W=1150 SPEED_CX=900 SPEED_CY=430 RUN_FRONT=1 RUN_H=700 RUN_SINK=150 RUN_CX=1000 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_2.png $D/timer.png $D/thumb_14_1000.jpg
+```
+- もう1案（RUN_CX=1300、「出」の下）：thumb_14_1300.jpg。比較：front_compare.jpg
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_14_1000.jpg）
