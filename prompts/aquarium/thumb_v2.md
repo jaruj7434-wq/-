@@ -155,7 +155,7 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TITL
 - 幅1150の案（thumb_15_1150.jpg）は「逃」が人魚の手と走る人にかかるため、幅1000を採用。
 - （15案目の完成版は thumb_15_1000.jpg）
 
-## 修正（16案目・本番）：人魚をもう少し左へ、走る人と文字の重なりを減らす
+## 修正（16案目・不採用）：人魚をもう少し左へ、走る人と文字の重なりを減らす
 - 背景を 1.12 倍に拡大して右端基準で切り出し（人魚が左へ寄る。右側の背景は残る）。
 - 走る人は高さ 600px・中心 x=880 にして、「逃」の下端に頭が少しかかる程度に。
 ```
@@ -163,4 +163,5 @@ BG_FLIP=0 BG_ZOOM=1.12 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TIT
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_16_a.jpg
 ```
 - もう1案（BG_ZOOM=1.20、RUN_H=560、RUN_CX=860）：thumb_16_b.jpg。人魚の手が走る人に近く、走る人が小さく見えるため不採用。
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_16_a.jpg）
+- ユーザー判断で不採用（「やっぱ戻して」）→ 本番は 15案目に戻した。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_15_1000.jpg）
