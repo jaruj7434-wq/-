@@ -35,7 +35,7 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1000.0, 470.0          # 丸いわく
 BR = env("BR", 9.0)                          # 玉の半径
-GRAV = env("GRAV", 450.0)                   # 重力
+GRAV = env("GRAV", 0.0)                     # 重力(なし)
 MOD = env("MOD", 28.0)                       # 歯の大きさ(モジュール)
 NA, NB = 14, 10                              # 歯の数(大きい歯車・小さい歯車)
 RPA, RPB = MOD * NA / 2, MOD * NB / 2        # ピッチ円の半径
@@ -50,11 +50,14 @@ TH_A0 = PSI                                  # はじめの角度(歯がかみ�
 TH_B0 = PSI + math.pi + math.pi / NB
 SCOOP_A = math.radians(env("SCOOP_A", 205.0))   # すくい板が終わる角度(大きい歯車から見て)
 SCOOP_RIM = math.radians(env("SCOOP_RIM", 197.0))  # すくい板の上の辺がわくにつく角度(わくの中心から見て)
-SPLIT = int(env("SPLIT", 3))
+SPLIT = int(env("SPLIT", 5))
 SPAWN_GAP = env("SPAWN_GAP", 1.0)
-EXIT_V = env("EXIT_V", 250.0)                # 出口から出てくる速さ
+NIP_TOL = env("NIP_TOL", 9.0)                # かみ合わせの判定(歯先の円からのよゆう)
+V0 = env("V0", 400.0)                        # はじめの玉の速さ
+EXIT_V = env("EXIT_V", 400.0)                # 出口から出てくる速さ
 IMMUNE = env("IMMUNE", 0.15)                 # 生まれたばかりの玉は少しのあいだはさまれない
-E_BALL, F_BALL = env("E_BALL", 0.35), env("F_BALL", 0.4)
+E_BALL, F_BALL = env("E_BALL", 1.0), env("F_BALL", 0.0)   # 完全にはね返る・まさつなし
+E_WALL, F_WALL = 1.0, 0.0
 HIT_V = env("HIT_V", 140.0)                  # これより強くぶつかったときだけ音を鳴らす
 HIT_COOL = 0.12
 TARGET = int(env("TARGET", 2000))
@@ -155,7 +158,7 @@ class Game:
             a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1.3) / n
             q = [(CX + rr * math.cos(a), CY + rr * math.sin(a)) for rr, a in ((R, a0), (R + 40, a0), (R + 40, a1), (R, a1))]
             s = pymunk.Poly(st, q)
-            s.elasticity, s.friction = 0.3, 0.5
+            s.elasticity, s.friction = E_WALL, F_WALL
             sp.add(s)
         inner, rim = scoop_outline()             # すくい板(中までつまった板)
         rim = rim[::-1]
@@ -164,11 +167,11 @@ class Game:
             j0, j1 = int(i * (len(rim) - 1) / (m - 1)), int((i + 1) * (len(rim) - 1) / (m - 1) + 0.999)
             q = [inner[i], inner[i + 1]] + rim[j0:j1 + 1]
             s = pymunk.Poly(st, q)
-            s.elasticity, s.friction = 0.3, 0.5
+            s.elasticity, s.friction = E_WALL, F_WALL
             sp.add(s)
         top = [inner[-1], rim[-1], (rim[-1][0] - 30, rim[-1][1] + 30), (inner[-1][0] - 30, inner[-1][1] + 30)]
         s = pymunk.Poly(st, top)
-        s.elasticity, s.friction = 0.3, 0.5
+        s.elasticity, s.friction = E_WALL, F_WALL
         sp.add(s)
         self.gear = {}
         for key, c, rp, nn, om, th in (("A", GA, RPA, NA, OMA, TH_A0), ("B", GB, RPB, NB, OMB, TH_B0)):
@@ -179,7 +182,7 @@ class Game:
             shapes = [pymunk.Circle(gb, rp - DED + 6)]
             shapes += [pymunk.Poly(gb, tooth_poly(rp, nn, k)) for k in range(nn)]
             for s in shapes:
-                s.elasticity, s.friction = 0.3, 0.8
+                s.elasticity, s.friction = E_WALL, F_WALL
                 s.collision_type = 2 if key == "A" else 3
             sp.add(gb, *shapes)
             self.gear[key] = gb
@@ -195,8 +198,14 @@ class Game:
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
-        x0 = rng.uniform(CX - 250, CX + 60)    # はじめの玉を落とす位置(シードで変わる)
-        self.add(x0, CY - R + 60, 0.0, 0.0, 0)
+        while True:                            # はじめの玉:わくの中の空いている場所から、ばらばらの向きへ(シードで変わる)
+            a, d = rng.uniform(0, 2 * math.pi), R * math.sqrt(rng.uniform(0, 1))
+            x0, y0 = CX + d * math.cos(a), CY + d * math.sin(a)
+            if self.free(x0, y0) and math.dist((x0, y0), GA) > RPA + ADD + 30 and math.dist((x0, y0), GB) > RPB + ADD + 30 \
+                    and not inside_poly(np.array([[x0, y0]]), SC_POLY)[0] and ((np.array([x0, y0]) - SC_P0) @ SC_N) > 3 * BR:
+                break
+        b = rng.uniform(0, 2 * math.pi)
+        self.add(x0, y0, V0 * math.cos(b), V0 * math.sin(b), 0)
         self.pops_now = []
 
     def add(self, x, y, vx, vy, g):
@@ -264,9 +273,14 @@ class Game:
                 if vn < 0:                          # 壁に向かう速さだけ消す
                     b.velocity = tuple(v - vn * nrm)
         if self.result is None:
-            both = sorted((s for s in self.touch[2] & self.touch[3]
-                           if s in self.balls and self.t - self.balls[s]["born"] > IMMUNE),
-                          key=lambda s: self.balls[s]["id"])     # 順番をいつも同じに(結果が毎回同じになるように)
+            both = []                              # かみ合わせのところ(2つの歯車の歯先の円が重なる所)に入った玉
+            for s, o in self.balls.items():
+                if self.t - o["born"] <= IMMUNE:
+                    continue
+                x, y = o["b"].position
+                if math.dist((x, y), GA) < RPA + ADD + NIP_TOL and math.dist((x, y), GB) < RPB + ADD + NIP_TOL \
+                        and (x - NIP[0]) * EXIT_D[0] + (y - NIP[1]) * EXIT_D[1] < 0:   # 歯がとじていく側(入口)から入った時だけ
+                    both.append(s)
             for s in both:
                 self.split(s)
             n = len(self.balls)
