@@ -1,4 +1,4 @@
-"""gear_mill の描画と音(はじける「ぷちっ」+ ぶつかるたびの「カチッ」+ だんだん高まるうなり)。"""
+"""gear_mill の描画と音(はさまれた「ぐちゅっ」+ 出てくる玉の「ぽこっ」+ ぶつかるたびの「カチッ」+ だんだん高まるうなり)。"""
 
 import math
 import os
@@ -263,19 +263,34 @@ def _t(d):
     return np.arange(int(d * SR)) / SR
 
 
-def pop_snd(rng, g):
-    """はさまれてはじける「ぷちっ」+ 小さな鈴(世代が進むほど少し高く)。"""
-    t = _t(0.5)
+def squish(rng):
+    """歯車にはさまれてつぶれる「ぐちゅっ」:低い「ぐ」(音程が下がる手ごたえ)+ 水っぽい「ちゅっ」+ 小さな「ぱちっ」。音階なし。"""
+    t = _t(0.2)
+    f0 = rng.uniform(120, 170)
+    f = f0 * (0.45 + 0.55 * np.exp(-t / 0.03))
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 16)
+    body = np.tanh(2.0 * body) / np.tanh(2.0)
     n = rng.normal(0, 1, len(t))
-    hp = n - np.convolve(n, np.ones(3) / 3, mode="same")
-    snap = hp * np.exp(-t * 300)
-    f = 900 * np.exp(-t / 0.01) + 380 + 30 * (g % 8)
-    blob = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 35)
-    m = [79, 81, 84, 86, 88, 91, 93, 96][g % 8]
-    fb = 440.0 * 2 ** ((m - 69) / 12)
-    bell = (np.sin(2 * np.pi * fb * t) + 0.3 * np.sin(2 * np.pi * 2.76 * fb * t) * np.exp(-t * 12)) * np.exp(-t * 9)
-    y = 0.7 * snap + 0.9 * blob + 0.3 * bell
-    return y * np.minimum(1, t / 0.0008)
+    lo = np.convolve(n, np.ones(9) / 9, mode="same")
+    hi = lo - np.convolve(lo, np.ones(31) / 31, mode="same")
+    tc = rng.uniform(0.012, 0.024)
+    wet = hi * np.exp(-((t - tc) / 0.013) ** 2) * 1.6
+    fw = rng.uniform(650, 950) * (1 + 0.8 * (1 - np.exp(-t / 0.01)))
+    wet += 0.35 * np.sin(2 * np.pi * np.cumsum(fw) / SR) * np.exp(-((t - tc) / 0.009) ** 2)
+    click = n * np.exp(-t * 1500) * 0.4
+    y = 1.0 * body + 0.6 * wet + click
+    return y * np.minimum(1, t / 0.0015)
+
+
+def bubble(rng):
+    """新しい玉が出てくる「ぽこっ」:水の泡がはじけるような、音程が上がる丸い音(高さは毎回少しずつちがう・音階なし)。"""
+    t = _t(0.09)
+    f0 = rng.uniform(380, 620)
+    f = f0 * (1 + 1.1 * (1 - np.exp(-t / 0.018)))
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 45)
+    n = rng.normal(0, 1, len(t))
+    y += 0.25 * (n - np.convolve(n, np.ones(3) / 3, mode="same")) * np.exp(-t * 900)
+    return y * np.minimum(1, t / 0.002)
 
 
 _TOK = None
@@ -308,13 +323,15 @@ def synth(res, duration, path):
     for kind, t, d in events:
         if t > end_t + 0.01:
             continue
-        if kind == "pop":                        # はじけた数だけ「ぷちっ」(同じフレームなら少しずつずらして重ねる)
-            for j in range(min(d, 6)):
-                add(pop_snd(rng, k), t + j * 0.03, 0.8 / min(d, 6) ** 0.5)
+        if kind == "pop":                        # はさまれるたびに「ぐちゅっ」1回 + 出てきた玉の数(3個)だけ「ぽこっ」
+            t0 = t + rng.uniform(0, 1 / FPS)
+            add(squish(rng), t0, 0.75)
+            for j in range(S.SPLIT):
+                add(bubble(rng), t0 + 0.05 + j * rng.uniform(0.03, 0.05), 0.5)
             k += 1
         elif kind == "hit":                      # わく・アーチ・歯車にぶつかった玉1個につき1回「カチッ」(数が多いほどそのぶん重なる)
             for _ in range(min(d, 60)):
-                add(tok(rng), t + rng.uniform(0, 1 / FPS), 0.3 * rng.uniform(0.6, 1.0))
+                add(tok(rng), t + rng.uniform(0, 1 / FPS), 0.2 * rng.uniform(0.6, 1.0))
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
     u = np.clip(tt / S.TIME_LIMIT, 0, 1)
