@@ -52,8 +52,8 @@ SCOOP_RIM = math.radians(env("SCOOP_RIM", 197.0))  # すくい板の上の辺が
 SPLIT = int(env("SPLIT", 5))
 SPAWN_GAP = env("SPAWN_GAP", 1.0)
 NIP_TOL = env("NIP_TOL", 9.0)                # かみ合わせの判定(歯先の円からのよゆう)
-V0 = env("V0", 400.0)                        # はじめの玉の速さ
-EXIT_V = env("EXIT_V", 400.0)                # 出口から出てくる速さ
+V0 = env("V0", 250.0)                        # 玉の速さ(ずっと一定。はね返ると向きだけ変わる)
+EXIT_V = V0                                  # 出口から出てくる速さ
 IMMUNE = env("IMMUNE", 0.15)                 # 生まれたばかりの玉は少しのあいだはさまれない
 E_BALL, F_BALL = env("E_BALL", 1.0), env("F_BALL", 0.0)   # 完全にはね返る・まさつなし
 E_WALL, F_WALL = 1.0, 0.0
@@ -271,6 +271,12 @@ class Game:
                 vn = v @ nrm
                 if vn < 0:                          # 壁に向かう速さだけ消す
                     b.velocity = tuple(v - vn * nrm)
+        for o in self.balls.values():           # 速さはいつも V0(歯車にはじかれても速くならない)
+            b = o["b"]
+            v = b.velocity
+            ln = v.length
+            if ln > 1e-6:
+                b.velocity = v * (V0 / ln)
         if self.result is None:
             both = []                              # かみ合わせのところ(2つの歯車の歯先の円が重なる所)に入った玉
             for s, o in self.balls.items():
