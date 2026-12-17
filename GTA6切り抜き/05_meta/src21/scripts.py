@@ -41,7 +41,7 @@ short("garage", 1610, "隠しガレージ", ["タダで手に入る", "隠しガ
  ("バッグも置いておけるので、拠点として便利です。", [[205,215]], "ポイント", "バッグも/保管OK"),
 ])
 short("hyde", 1910, "謎の島で人間狩り", ["一人で島に行ったら", "まさかの誘拐!?"], "人間狩り", [
- ("一人で夜の島へ行ったら、いきなり誘拐!?", [[294,302]], None, None),
+ ("一人で夜の島へ行ったら、いきなり誘拐!?", [[351,357]], None, None),
  ("狩りの途中、配信者が、あの島に行ってみようと言い出します。", [[144,150]], "発端", "謎の島へ/行ってみる"),
  ("ボートで夜の島へ。", [[244,262]], "STEP 1", "ボートで/夜の島へ"),
  ("上陸したとたん、画面が暗転。", [[270,290]], "異変", "上陸したら/暗転"),
@@ -212,6 +212,9 @@ short("trunk", 10580, "宝石バッグの保管術", ["盗んだバッグを", "
  ("トランクには、バッグが5つ入りました。", [[66,82]], "結果", "トランクに/5つ"),
  ("これで安心して休めます。", [[96,110]], "最後に", "あとは/休むだけ"),
 ])
+# 縦型のテロップ位置(SNSの下部UIに被らないよう上寄せ)
+UPPER = {"label_y": 1210, "hook_big_y": 1060, "hook_y": 1340}
+OVR = {"hyde": UPPER}
 NARR_START, NARR_END = {}, {}
 
 def write_configs():
@@ -233,6 +236,7 @@ def write_configs():
                "hook_big_size_h": 190, "hook_big_y_h": 800, "hook_scale_h": 0.7, "hook_x_h": "right", "hook_y_h": 70,
                "outro": ["元動画は", "概要欄から!"], "outro_sec": 0.01,
                "credit": "素材: iRunYew (YouTube / CC BY) / VOICEVOX:四国めたん", "segments": segs}
+        cfg.update(OVR.get(key, {}))
         with open(os.path.join(D, f"{key}_edit.json"), "w", encoding="utf-8") as f:
             json.dump(cfg, f, ensure_ascii=False, indent=1)
 
