@@ -419,10 +419,8 @@ def define_part3():
         return one("Kaito", close("Kaito"), "relaxed", expr, board=board, **kc, **kw)
 
     # C01 7ターン目の結果。ハルキがブースから出てくる
-    out0 = {"Haruki": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6), expr="normal"),
-            "Sawada": dict(pos=[4.6, 0.6], rot=face_to(4.6, 0.6, 6.4, 2.6), pose="cards", expr="tense")}
-    out1 = {"Haruki": dict(pos=[5.6, 1.8], rot=face_to(5.6, 1.8, 3.4, -1.6), expr="normal"),
-            "Sawada": dict(pos=[4.6, 0.6], rot=face_to(4.6, 0.6, 5.6, 1.8), pose="cards", expr="wide")}
+    out0 = {"Haruki": dict(pos=[6.45, 2.75], rot=face_to(6.45, 2.75, 3.4, -1.6), expr="normal")}
+    out1 = {"Haruki": dict(pos=[5.4, 1.5], rot=face_to(5.4, 1.5, 3.4, -1.6), expr="normal")}
     S("c01_a", (0, shot(out0, DOOR, B7), None), (1.0, shot(out1, DOOR, B7), None), cam=((1.0, 960, 540), (1.06, 1000, 540)))
     S("c01_c", (0, one("Sawada", close("Sawada"), "relaxed", "wide", board=B7), "Sawada"))
     S("c01_d", (0, one("Haruki", close("Haruki"), "relaxed", "normal", board=B7), "Haruki"))
@@ -467,8 +465,9 @@ def define_part3():
     tense = mods_all([n for n in GROUP_POS if n != "Mako"], expr="tense")
     tense["Mako"] = dict(expr="sad", eyes="down", head_tilt=12)
     S("c04_a", (0, shot(group(tense), W_FRONT, B8), None), cam=((1.0, 960, 540), (1.08, 1100, 560)))
-    S("c04_b", (0, one("Mako", close("Mako", dist=1.7), "relaxed", "sad", board=B8, eyes="down", head_tilt=14), None),
-      (1.6, one("Mako", close("Mako", dist=1.7), "relaxed", "smirk", board=B8), None), cam=((1.0, 960, 540), (1.12, 960, 480)))
+    mk = close("Mako", dist=1.7, dz=-0.04, aim_dz=-0.05)
+    S("c04_b", (0, one("Mako", mk, "relaxed", "sad", board=B8, eyes="down", head_tilt=4), None),
+      (1.6, one("Mako", mk, "relaxed", "smirk", board=B8, head_tilt=-6), None), cam=((1.0, 960, 540), (1.12, 960, 480)))
     S("c04_c", (0, one("Mako", close("Mako"), "relaxed", "smile", board=B8), "Mako"))
     S("c04_d", (0, one("Mako", medium("Mako"), "cards", "smile", board=B8), "Mako"))
     S("c04_e", (0, one("Mako", close("Mako", dist=1.6), "relaxed", "smirk", board=B8), "Mako"))
@@ -502,8 +501,8 @@ def define_part3():
     # C07 最後の一撃
     S("c07_a", (0, shot(group({"Haruki": None}), W_FRONT, BF), None), cam=((1.0, 960, 420), (1.15, 960, 320)))
     S("c07_b", (0, one("Mako", close("Mako", dist=1.5, side=0.5), "relaxed", "smirk", board=BF, extra={"Haruki": None}), "Mako"))
-    saw = {"Sawada": dict(pos=[0.6, -0.1], rot=face_to(0.6, -0.1, 0.6, 0.6), pose="cards", expr="sad", eyes="down", head_tilt=18),
-           "Haruki": None}
+    saw = {"Sawada": dict(pos=[1.45, 0.45], rot=face_to(1.45, 0.45, 0.6, 0.6), pose="cards", expr="sad", eyes="down", head_tilt=18),
+           "Haruki": None, "Goto": dict(pos=[-0.5, 1.7])}
     S("c07_c", (0, shot(group(saw), trap_cam, BF), None), cam=((1.0, 960, 540), (1.1, 960, 640)))
     yx, yy = GROUP_POS["Yuki"]
     S("c07_d", (0, one("Yuki", close("Yuki"), "cards", "normal", board=BF, rot=face_to(yx, yy, 0.0, 6.0), extra={"Haruki": None}), None),
