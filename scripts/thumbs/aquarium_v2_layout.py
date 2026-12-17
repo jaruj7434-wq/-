@@ -59,6 +59,37 @@ TB = 20
 for tb in range(20, 400, 2):   # 「真夜中の水族館」を上端に置き、「せよ」の本体に重ならない一番上まで「脱出せよ」を上げる
     BC = L().getchannel('A'); BC.paste(BCORE, (BX, tb))
     if ImageChops.multiply(BC.crop((TX, TY, TX + TPW, TY + TOP.height)), TC).getbbox() is None: TB = tb; break
+# TITLE_DIAG=<1文字ずつのレイヤーの接頭辞>（split_glyphs.py の出力）：「逃げろ！」を右へ行くほど下がる斜めに並べる。
+# 走る人（RUN_FRONT の位置）と「真夜中の水族館から」に文字の本体が重ならない範囲で、一番大きく・一番上に置く。
+if os.environ.get('TITLE_DIAG'):
+    _G = []; _i = 0
+    while os.path.exists(f"{os.environ['TITLE_DIAG']}_{_i}.png"): _G.append(Image.open(f"{os.environ['TITLE_DIAG']}_{_i}.png").convert('RGBA')); _i += 1
+    _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox())
+    _RH = int(os.environ.get('RUN_H', 820)); _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS)
+    RUNM = L().getchannel('A'); RUNM.paste(_R.getchannel('A').point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.MaxFilter(int(os.environ.get('RUN_PAD', 21)))),
+        (int(os.environ.get('RUN_CX', 1300)) - _R.width // 2, H - 190 + int(os.environ.get('RUN_SINK', 60)) - _RH))
+    TOPM = L().getchannel('A'); TOPM.paste(TC, (TX, TY))
+    AVOID = ImageChops.lighter(RUNM, TOPM)
+    _steps = [int(v) for v in os.environ.get('DIAG_STEP', '70').split(',')]
+    _best = None
+    for bw in range(int(os.environ.get('DIAG_WMAX', 1300)), 600, -20):
+        _sx = bw / _G[0].width; _sy = _sx * 1.32
+        for st in _steps:
+            _h = round(_G[0].height * _sy) + st * (len(_G) - 1)
+            _B = Image.new('RGBA', (bw, _h), (0, 0, 0, 0))
+            for k, g in enumerate(_G):
+                g2 = g.resize((bw, round(g.height * _sy)), Image.LANCZOS); _B.alpha_composite(g2, (0, k * st))
+            _bc = core(_B); _bx = W - 30 - bw
+            if _bx < 380: continue   # 人魚の顔（左）にはかけない
+            for tb in range(14, H - 190 - _h + 160, 4):
+                _m = L().getchannel('A'); _m.paste(_bc, (_bx, tb))
+                if ImageChops.multiply(_m, AVOID).getbbox() is None:
+                    if tb + _h - 60 <= H - 190: _best = (_B, _bx, tb, bw, st)
+                    break
+            if _best: break
+        if _best: break
+    BOT, BX, TB = _best[0], _best[1], _best[2]
+    print('diag title', 'width', _best[3], 'step', _best[4], 'x', BX, 'y', TB)
 # 2行のまとまりを、帯より上の右側で上下の真ん中に
 _gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
 if os.environ.get('TITLE_POS', 'mid') == 'mid': TY += _shift; TB += _shift   # TITLE_POS=top なら右上のまま

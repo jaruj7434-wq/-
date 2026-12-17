@@ -164,4 +164,19 @@ BG_FLIP=0 BG_ZOOM=1.12 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TIT
 ```
 - もう1案（BG_ZOOM=1.20、RUN_H=560、RUN_CX=860）：thumb_16_b.jpg。人魚の手が走る人に近く、走る人が小さく見えるため不採用。
 - ユーザー判断で不採用（「やっぱ戻して」）→ 本番は 15案目に戻した。
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_15_1000.jpg）
+- （15案目の完成版は thumb_15_1000.jpg）
+
+## 修正（17案目・本番）：「逃げろ！」を右へ行くほど下がる斜めに、走る人に重ならないように
+- 15案目（人魚の位置・走る人はそのまま）から。ロゴの下の行を1文字ずつのレイヤーに分ける：
+```
+python3 -I scripts/thumbs/split_glyphs.py $D/title_3.png 444 976,1800/600:1480,2256 $D/g3
+```
+  （光で全部つながっているので、文字の本体を少し削った塊を重心で振り分け。「ろ」の左下の払いは y で区切りを変えて「ろ」側へ）
+- `TITLE_DIAG=$D/g3` で1文字ごとに DIAG_STEP px ずつ下げて並べ、走る人（＋余白 RUN_PAD）と「真夜中の水族館から」に
+  文字の本体が重ならない範囲で一番大きく・一番上に自動配置（結果：幅860、1文字140pxずつ下げる）。
+```
+BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=560 TITLE_DIAG=$D/g3 DIAG_STEP=140 SPEED_CX=900 SPEED_CY=430 RUN_FRONT=1 RUN_H=700 RUN_SINK=150 RUN_CX=1000 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_17_s140.jpg
+```
+- もう1案（DIAG_STEP=90、傾きゆるめ）：thumb_17_s90.jpg。190 は帯にかかるため不可。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_17_s140.jpg）
