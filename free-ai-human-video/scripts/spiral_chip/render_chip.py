@@ -383,6 +383,41 @@ def _pop(n, f0):
 
 MULT_SND = {2: _pop(2, 880), 3: _pop(3, 990)}
 
+_CRASH = None
+
+
+def crash(rng):
+    """ガラスが割れる「ガシャン」:割れた瞬間のするどい「ガッ」+ 中くらいの「シャッ」+ 破片がばらばら落ちる「シャラララ」。"""
+    global _CRASH
+    if _CRASH is None:
+        from scipy.signal import butter, sosfilt
+        _CRASH = []
+        r2 = np.random.default_rng(7878)
+        n_ = int(0.7 * SR)
+        t = np.arange(n_) / SR
+        hp = butter(4, 1800, "hp", fs=SR, output="sos")
+        bp = butter(2, [500, 3500], "bp", fs=SR, output="sos")
+        for _ in range(12):
+            nz = r2.normal(0, 1, n_)
+            hit = sosfilt(hp, nz) * np.exp(-t * 28) * 1.0             # 割れた瞬間の「ガッ」(高いザラザラ)
+            body = sosfilt(bp, r2.normal(0, 1, n_)) * np.exp(-t * 45) * 0.9   # 中の「シャッ」
+            f0 = r2.uniform(140, 210)
+            thump = np.sin(2 * np.pi * f0 * t * (1 - 0.3 * t)) * np.exp(-t * 38) * 0.55   # 重さの「ドッ」
+            y = hit + body + thump
+            for _ in range(int(r2.integers(35, 60))):                  # 破片がばらばら落ちる「シャラララ」
+                t0 = r2.exponential(0.09) + 0.01
+                i0 = int(t0 * SR)
+                if i0 >= n_ - 10:
+                    continue
+                tt = t[: n_ - i0]
+                f = r2.uniform(2800, 9500)
+                a = r2.uniform(0.08, 0.3) * np.exp(-t0 * 4)
+                y[i0:] += a * np.sin(2 * np.pi * f * tt + r2.uniform(0, 6)) * np.exp(-tt * r2.uniform(70, 160))
+            y *= np.minimum(1, t / 0.0004)
+            y /= np.max(np.abs(y))
+            _CRASH.append(y)
+    return _CRASH[rng.integers(len(_CRASH))]
+
 
 def synth(res, duration, path):
     events, end_t, fail = res["events"], res["result_t"], res["result"] == "fail"
@@ -403,10 +438,10 @@ def synth(res, duration, path):
             continue
         if kind == "chip":
             v = d[2]
-            g = min(1.0, 0.3 + v / 2500)
-            if t - last_g < 0.012:
-                g *= 0.5
-            add(RI.glass(rng), t, 0.42 * g)
+            if t - last_g < 0.045:                     # 同時にたくさん割れたときは、前のガシャンに重ねない
+                continue
+            g = min(1.0, 0.45 + v / 3000)
+            add(crash(rng), t, 0.5 * g)
             last_g = t
         elif kind == "drop":
             add(WH, t + 0.15, 0.45)
