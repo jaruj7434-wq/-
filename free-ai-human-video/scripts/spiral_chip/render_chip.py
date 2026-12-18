@@ -38,24 +38,45 @@ MARK_COL = {2: (0.3, 0.9, 1.0), 3: (1.0, 0.45, 0.85)}
 
 
 def mark(ctx, m, x, y, t, open_):
-    """×2・×3 の印(ガラスが割れる前は少し暗く、割れたあとは明るく光る)。"""
+    """×2・×3 の印。色つきの丸の、ちょうどまん中に白い太字で「×2」「×3」(ガラスにうまっているあいだは少し暗い)。"""
     col = MARK_COL[m]
     k = 0.5 + 0.5 * math.sin(t * 5 + x * 0.03)
-    al = 1.0 if open_ else 0.75
-    r = 24
-    g = cairo.RadialGradient(x, y, 0, x, y, r * 2.2)
-    g.add_color_stop_rgba(0, *col, (0.35 + (0.4 * k if open_ else 0)) * al)
+    al = 1.0 if open_ else 0.8
+    r = 29
+    g = cairo.RadialGradient(x, y, r * 0.8, x, y, r * 2.1)
+    g.add_color_stop_rgba(0, *col, (0.3 + (0.45 * k if open_ else 0)) * al)
     g.add_color_stop_rgba(1, *col, 0)
-    ctx.arc(x, y, r * 2.2, 0, 2 * math.pi)
+    ctx.arc(x, y, r * 2.1, 0, 2 * math.pi)
     ctx.set_source(g)
     ctx.fill()
     ctx.arc(x, y, r, 0, 2 * math.pi)
-    ctx.set_source_rgba(0.05, 0.04, 0.12, 0.85)
+    dk = 1.0 if open_ else 0.6
+    ctx.set_source_rgba(col[0] * dk, col[1] * dk, col[2] * dk, 0.95)
     ctx.fill_preserve()
-    ctx.set_source_rgba(*col, al)
-    ctx.set_line_width(3)
+    ctx.set_source_rgba(1, 1, 1, al)
+    ctx.set_line_width(3.5)
     ctx.stroke()
-    chic(ctx, f"×{m}", x, y + 1, 27, rgb=col, alpha=al)
+    # 「×」は少し小さく、数字は大きく。2つをすき間をあけて並べ、全体の形の中心を丸の中心にそろえる
+    ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    parts = [("×", 22), (str(m), 38)]
+    ext = []
+    for s_, fs in parts:
+        ctx.set_font_size(fs)
+        ext.append(ctx.text_extents(s_))
+    gap = 7.0
+    tw = sum(e.width for e in ext) + gap
+    x0 = x - tw / 2
+    for (s_, fs), e in zip(parts, ext):
+        ctx.set_font_size(fs)
+        ctx.move_to(x0 - e.x_bearing, y - e.height / 2 - e.y_bearing)
+        ctx.text_path(s_)
+        x0 += e.width + gap
+    ctx.set_source_rgba(0.05, 0.03, 0.12, 0.9 * al)
+    ctx.set_line_width(4)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.stroke_preserve()
+    ctx.set_source_rgba(1, 1, 1, al)
+    ctx.fill()
 
 
 def glass_base():
@@ -84,6 +105,7 @@ def glass_base():
 def glass_image(occ, base):
     """今のガラスの絵(マスの大きさの画像)。欠けたふちは白く光る。"""
     edge = occ & ~ndimage.binary_erosion(occ | ~S.OCC0, border_value=1)   # 欠けたふちだけ(壁ぎわは光らせない)
+    occ = occ | (ndimage.binary_dilation(occ, iterations=2) & ~S.OCC0)   # 描くときだけ壁の下までのばす(壁ぎわのすき間をなくす)
     a = occ * 0.88
     rgb = base * (~edge)[..., None] + (0.35 * base + 0.65) * edge[..., None]
     a = np.where(edge, 0.97, a)
@@ -162,10 +184,8 @@ def render(seed):
     sc.move_to(*wpts[0])
     for p in wpts[1:]:
         sc.line_to(*p)
-    sc.set_source_rgba(1, 1, 1, 0.92)
-    sc.set_line_width(4)
-    sc.set_line_cap(cairo.LINE_CAP_ROUND)
-    sc.stroke()
+    wall_path = sc.copy_path()
+    sc.new_path()
     prng = np.random.default_rng(seed + 9)
     shards = []
     trails = {}
@@ -228,6 +248,11 @@ def render(seed):
         ctx.get_source().set_filter(cairo.FILTER_BILINEAR)
         ctx.paint()
         ctx.restore()
+        ctx.append_path(wall_path)                          # 白いうずまきの壁はガラスの上に(壁ぎわをすっきり)
+        ctx.set_source_rgba(1, 1, 1, 0.95)
+        ctx.set_line_width(6)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.stroke()
         for mi_, (m, x, y) in enumerate(S.MARKS):            # ×2・×3 の印(消えない)
             mark(ctx, m, x, y, tt, fr["open"][mi_])
         flashes = [f_ for f_ in flashes if t - f_[0] < 0.25]

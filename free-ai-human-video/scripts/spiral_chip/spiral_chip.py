@@ -43,7 +43,7 @@ SUBSTEPS = 4
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 V_ENTER = env("V_ENTER", 1800.0)          # うずまきの口に入るときの速さ(px/秒)
 G = 3.0                                    # ガラスのマスの大きさ(px)
-CHIP_R = env("CHIP_R", 38.0)               # 1回で欠けるガラスの大きさ(半径・px)
+CHIP_R = env("CHIP_R", 38.25)               # 1回で欠けるガラスの大きさ(半径・px)
 PUSH = 0.5                                 # 欠ける中心:ふれたところから玉の半径×PUSH だけガラスの奥
 SPECK = int(env("SPECK", 40))              # これより小さい、はなれたかけらはこぼれ落ちる(マス)
 MARK_R = 26.0                              # 印にふれたとみなすきょり
@@ -196,7 +196,9 @@ class Game:
         ang = np.arctan2(py, px)
         rr = CHIP_R * (1 + sum(amp[q] * np.sin((q + 2) * ang + ph[q]) for q in range(4)))
         sub = self.occ[ja:jb, ia:ib]
-        cut = sub & (np.hypot(px, py) < rr)
+        th_b = float(lane_th(x, y)[0])                    # 玉がいる通路だけ欠ける(白いうずまきの壁の向こうは欠けない)
+        same = np.abs(TH_GRID[ja:jb, ia:ib] - th_b) < np.pi
+        cut = sub & same & (np.hypot(px, py) < rr)
         sub[cut] = False
         removed = [np.flatnonzero(cut.ravel()) // (ib - ia) + ja, np.flatnonzero(cut.ravel()) % (ib - ia) + ia]
         # はなれた小さなかけらはこぼれ落ちる(欠けたまわりだけ調べる)
@@ -232,7 +234,8 @@ class Game:
         bj = ((pos[:, 1] - Y0) / G).astype(int)
         jj = np.clip(bj[:, None] + HIT_DJ[None, :], 0, NG - 1)
         ii = np.clip(bi[:, None] + HIT_DI[None, :], 0, NG - 1)
-        hit = self.occ[jj, ii]
+        th_b, _ = lane_th(pos[:, 0], pos[:, 1])
+        hit = self.occ[jj, ii] & (np.abs(TH_GRID[jj, ii] - th_b[:, None]) < np.pi)   # 壁の向こうのガラスにはふれない
         for q in np.flatnonzero(hit.any(axis=1)):
             h = hit[q]
             if not self.occ[jj[q][h], ii[q][h]].any():   # 同じ瞬間の別の玉がもう欠いた
