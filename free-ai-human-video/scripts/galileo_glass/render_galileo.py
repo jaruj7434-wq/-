@@ -1,0 +1,476 @@
+"""galileo_glass の描画と音(床の「ドン」・玉どうしの「カーン」・飛び上がる「シュッ」・ガラスの「パリン」)。"""
+
+import colorsys
+import math
+import os
+import subprocess
+import sys
+import wave
+
+import cairo
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import galileo_glass as S  # noqa: E402
+
+sys.path.insert(0, os.path.join(HERE, "..", "press_one"))
+import press_one as P  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "common"))
+from jumpscare import DURATION as SCARE_DUR, GhostScare, scream  # noqa: E402
+from fail_bgm import fail_music  # noqa: E402
+from flashy import chic, horror  # noqa: E402
+import rainbow_giragira as RG  # noqa: E402
+
+W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
+PRE, WIN_DUR, OUTRO = S.PRE, S.WIN_DUR, S.OUTRO
+assert abs(PRE - RG.PRE) < 1e-9 and abs(WIN_DUR - RG.DURATION) < 1e-9 and abs(SCARE_DUR - S.SCARE_DUR) < 1e-9
+INFO_Y = 200
+# 重ねた玉の色(下から):むらさきの大玉 → 青 → 水色 → 金のロケット玉
+BALL_COL = [(0.55, 0.25, 0.95), (0.20, 0.50, 1.0), (0.20, 0.90, 0.95), (1.0, 0.80, 0.20)]
+
+
+def glass_hue(i, j):
+    return ((j / S.NC) * 0.85 + (i / S.NR) * 0.35) % 1.0
+
+
+def make_glass():
+    """ガラスの面(割れたところは消していく)。"""
+    sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    c = cairo.Context(sf)
+    for i in range(S.NR):
+        for j in range(S.NC):
+            x, y = S.GX0 + j * S.CW, S.GY0 + i * S.CH
+            col = colorsys.hsv_to_rgb(glass_hue(i, j), 0.75, 1.0)
+            g = cairo.LinearGradient(x, y, x + S.CW, y + S.CH)
+            g.add_color_stop_rgba(0, *[0.55 + 0.45 * v for v in col], 0.95)
+            g.add_color_stop_rgba(1, *[0.6 * v for v in col], 0.85)
+            c.rectangle(x + 0.5, y + 0.5, S.CW - 1, S.CH - 1)
+            c.set_source(g)
+            c.fill()
+            c.move_to(x + 3, y + S.CH - 4)
+            c.line_to(x + S.CW - 5, y + 3)
+            c.set_source_rgba(1, 1, 1, 0.35)
+            c.set_line_width(1.2)
+            c.stroke()
+    return sf, c
+
+
+def room(ctx, t):
+    """部屋のかべ(虹色のネオン)と床。"""
+    ctx.rectangle(S.XL, S.TOP, S.XR - S.XL, S.FLOOR - S.TOP)
+    g = cairo.LinearGradient(0, S.TOP, 0, S.FLOOR)
+    g.add_color_stop_rgb(0, 0.03, 0.02, 0.08)
+    g.add_color_stop_rgb(1, 0.06, 0.05, 0.14)
+    ctx.set_source(g)
+    ctx.fill()
+    pts = [(S.XL, S.FLOOR), (S.XL, S.TOP), (S.XR, S.TOP), (S.XR, S.FLOOR)]
+    n = 60
+    for a, b in zip(pts, pts[1:]):
+        for k in range(n):
+            u0, u1 = k / n, (k + 1.05) / n
+            col = colorsys.hsv_to_rgb((k / n * 0.33 + (pts.index(a)) * 0.33 - t * 0.08) % 1, 0.7, 1)
+            ctx.move_to(a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0)
+            ctx.line_to(a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1)
+            for lw, al in ((14, 0.15), (4, 0.9)):
+                ctx.set_source_rgba(*col, al)
+                ctx.set_line_width(lw)
+                ctx.stroke_preserve()
+            ctx.new_path()
+    ctx.rectangle(S.XL - 10, S.FLOOR, S.XR - S.XL + 20, 26)
+    g = cairo.LinearGradient(0, S.FLOOR, 0, S.FLOOR + 26)
+    g.add_color_stop_rgb(0, 0.85, 0.85, 0.95)
+    g.add_color_stop_rgb(1, 0.35, 0.35, 0.45)
+    ctx.set_source(g)
+    ctx.fill()
+
+
+def star(ctx, t, glow=0.0):
+    x, y = S.STAR
+    k = 0.5 + 0.5 * math.sin(t * 5)
+    rr = S.STAR_R * (2.4 + glow * 4)
+    g = cairo.RadialGradient(x, y, 0, x, y, rr)
+    g.add_color_stop_rgba(0, 1, 1, 0.8, 0.9)
+    g.add_color_stop_rgba(0.4, 1, 0.8, 0.2, 0.35 + 0.25 * k + glow)
+    g.add_color_stop_rgba(1, 1, 0.6, 0.1, 0)
+    ctx.arc(x, y, rr, 0, 2 * math.pi)
+    ctx.set_source(g)
+    ctx.fill()
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(t * 0.8)
+    for i in range(10):
+        a = i * math.pi / 5 - math.pi / 2
+        r = S.STAR_R * (1.15 if i % 2 == 0 else 0.5)
+        (ctx.move_to if i == 0 else ctx.line_to)(r * math.cos(a), r * math.sin(a))
+    ctx.close_path()
+    g = cairo.RadialGradient(-6, -8, 0, 0, 0, S.STAR_R * 1.2)
+    g.add_color_stop_rgb(0, 1, 1, 0.85)
+    g.add_color_stop_rgb(0.6, 1, 0.82, 0.15)
+    g.add_color_stop_rgb(1, 0.85, 0.5, 0.05)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(1, 1, 1, 0.9)
+    ctx.set_line_width(2.5)
+    ctx.stroke()
+    ctx.restore()
+
+
+def ball(ctx, x, y, r, col, alpha):
+    ctx.arc(x + r * 0.12, y + r * 0.18, r, 0, 2 * math.pi)
+    ctx.set_source_rgba(0, 0, 0, 0.35 * alpha)
+    ctx.fill()
+    g = cairo.RadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r)
+    g.add_color_stop_rgba(0, 1, 1, 1, alpha)
+    g.add_color_stop_rgba(0.3, *col, alpha)
+    g.add_color_stop_rgba(1, *[c * 0.4 for c in col], alpha)
+    ctx.arc(x, y, r, 0, 2 * math.pi)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(1, 1, 1, 0.6 * alpha)
+    ctx.set_line_width(2)
+    ctx.stroke()
+
+
+class Shards:
+    """割れたガラスのかけら(見た目だけ)。"""
+
+    def __init__(self, seed):
+        self.rng = np.random.default_rng(seed + 500)
+        self.p = []
+
+    def spawn(self, i, j, x, y, vx, vy, t):
+        sp0 = math.hypot(vx, vy)
+        base = math.atan2(vy, vx) if sp0 > 1 else -math.pi / 2
+        for _ in range(2):
+            a = base + self.rng.normal(0, 0.9)
+            sp = self.rng.uniform(150, 500) + 0.12 * sp0
+            self.p.append([x, y, sp * math.cos(a), sp * math.sin(a), self.rng.uniform(0, 6.28),
+                           self.rng.uniform(-14, 14), self.rng.uniform(6, 13), glass_hue(i, j), t])
+        self.p = self.p[-700:]
+
+    def draw(self, ctx, t, dt, move=True):
+        keep = []
+        for q in self.p:
+            age = t - q[8]
+            if age > 1.2:
+                continue
+            if move:
+                q[3] += 1600 * dt
+                q[0] += q[2] * dt
+                q[1] += q[3] * dt
+                q[4] += q[5] * dt
+            al = 1 - age / 1.2
+            s = q[6]
+            ctx.save()
+            ctx.translate(q[0], q[1])
+            ctx.rotate(q[4])
+            ctx.move_to(s, 0)
+            ctx.line_to(-s * 0.6, s * 0.7)
+            ctx.line_to(-s * 0.4, -s * 0.8)
+            ctx.close_path()
+            col = colorsys.hsv_to_rgb(q[7], 0.5, 1)
+            ctx.set_source_rgba(*col, 0.85 * al)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(1, 1, 1, 0.9 * al)
+            ctx.set_line_width(1.1)
+            ctx.stroke()
+            ctx.restore()
+            keep.append(q)
+        self.p = keep
+
+
+def render(seed):
+    res = S.simulate(seed, record=True)
+    frames, result, end_t = res["frames"], res["result"], res["result_t"]
+    fail = result == "fail"
+    os.makedirs(S.OUT_DIR, exist_ok=True)
+    silent = os.path.join(S.OUT_DIR, f"galileo_{seed}_video.mp4")
+    wav = os.path.join(S.OUT_DIR, f"galileo_{seed}.wav")
+    final = os.path.join(S.OUT_DIR, f"galileo_{seed}.mp4")
+    if os.environ.get("AUDIO_ONLY"):
+        tmp = final + ".tmp.mp4"
+        synth(res, len(frames) / FPS, wav)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", final, "-i", wav, "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+                        "-movflags", "+faststart", tmp], check=True)
+        os.replace(tmp, final)
+        os.remove(wav)
+        print(f"音を作り直した: {os.path.abspath(final)}")
+        return
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    ctx = cairo.Context(surf)
+    preview = [float(x) for x in os.environ.get("PREVIEW", "").split(",") if x]
+    if preview:
+        class _P:
+            def __init__(self):
+                self.stdin = self
+                self.fi = 0
+
+            def write(self, _):
+                t_ = (self.fi + 1) / FPS
+                for pt in preview:
+                    if abs(t_ - pt) < 0.5 / FPS:
+                        surf.write_to_png(os.path.join(S.OUT_DIR, f"gal_preview_{pt:.2f}.png"))
+                self.fi += 1
+        ff = _P()
+        frames = [f for f in frames if f["t"] <= max(preview) + 0.05]
+    else:
+        ff = subprocess.Popen(
+            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra",
+             "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264",
+             "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
+            stdin=subprocess.PIPE)
+    ghost = GhostScare(W, H, seed) if fail else None
+    cut = None if fail else RG.GiraCutin(W, H, seed, main="大成功!", sub="★に とどいた!", cy=S.STAR[1] + 500)
+    gsurf, gctx = make_glass()
+    gctx.set_operator(cairo.OPERATOR_CLEAR)
+    shards = Shards(seed)
+    trails = {}
+    tier_t = [e[1] for e in res["events"] if e[0] == "spawn" and e[2][0] in [k for k, _ in S.TIERS[1:]]]
+    frozen = None
+    for fi, fr in enumerate(frames):
+        t = fr["t"]
+        over = end_t is not None and t >= end_t
+        win_b = (t - end_t) if (cut is not None and over) else -1.0
+        if win_b >= PRE:
+            cut.draw(ctx, win_b - PRE)
+            ff.stdin.write(surf.get_data())
+            continue
+        if ghost is not None and over and t - end_t < SCARE_DUR:
+            ghost.draw(surf, t - end_t)
+            ff.stdin.write(surf.get_data())
+            continue
+        if over:
+            if frozen is None:
+                frozen = fr
+            fr = frozen
+        tt = min(t, end_t) if end_t is not None else t
+        if not over:
+            for i, j, x, y, vx, vy in fr["broken"]:
+                gctx.rectangle(S.GX0 + j * S.CW, S.GY0 + i * S.CH, S.CW, S.CH)
+                gctx.fill()
+                shards.spawn(i, j, x, y, vx, vy, t)
+        after = (t - end_t - SCARE_DUR) if (fail and over) else 0
+        ctx.set_source_rgb(0, 0, 0)
+        ctx.paint()
+        room(ctx, tt)
+        star(ctx, tt, min(1.0, (t - end_t) / 0.5) if (over and not fail) else 0.0)
+        ctx.set_source_surface(gsurf, 0, 0)
+        ctx.paint()
+        shards.draw(ctx, t, 1 / FPS, move=not over or not fail)
+        live = set()
+        for (x, y, r, vx, vy, fa, d, k, n, held, age) in fr["balls"]:
+            key = (d, k)
+            live.add(key)
+            col = BALL_COL[3 if k == n - 1 else k]
+            tr = trails.setdefault(key, [])
+            if not over:
+                tr.append((x, y))
+                del tr[:-14]
+            sp = math.hypot(vx, vy)
+            if sp > 1200 and len(tr) > 2:                 # 速い玉の光のすじ
+                for m in range(1, len(tr)):
+                    u = m / len(tr)
+                    ctx.move_to(*tr[m - 1])
+                    ctx.line_to(*tr[m])
+                    ctx.set_source_rgba(*col, 0.5 * u * fa)
+                    ctx.set_line_width(r * 1.6 * u)
+                    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+                    ctx.stroke()
+            s_ = min(1.0, age / 0.2) if held else 1.0
+            ball(ctx, x, y, r * (0.5 + 0.5 * s_), col, fa * s_)
+            if held and k == n - 1:
+                chic(ctx, f"{n}段", x + 140, y + 40, 70, rgb=(1, 0.9, 0.5), alpha=s_)
+        for key in list(trails):
+            if key not in live:
+                del trails[key]
+        for tu in tier_t:
+            u = (tt - tu) / 1.4
+            if 0 <= u < 1:
+                kk = math.sin(min(1, u / 0.15) * math.pi / 2)
+                n = S.tiers_for(next(e[2][0] for e in res["events"] if e[0] == "spawn" and e[1] == tu))
+                chic(ctx, f"{n}段に パワーUP!", W / 2, 1180, int(96 * (0.7 + 0.3 * kk)), rgb=(1, 0.55, 0.3), alpha=1 - u ** 3)
+        cur = S.tiers_for(max(0, fr["drops"] - 1))
+        chic(ctx, f"{cur}段 重ね", W / 2 - 220, INFO_Y, 74, rgb=(1, 1, 1), weight="Medium")
+        lft = min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt))
+        chic(ctx, f"{lft:4.1f}秒", W / 2 + 250, INFO_Y, 74, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
+        if not over:
+            horror(ctx, "失敗したら…", W / 2, 1770, 74, t)
+        if over and fail:
+            ctx.set_operator(cairo.OPERATOR_HSL_SATURATION)
+            ctx.set_source_rgba(0.5, 0.5, 0.5, min(1.0, after / 0.8))
+            ctx.paint()
+            ctx.set_operator(cairo.OPERATOR_OVER)
+            ctx.set_source_rgba(0, 0, 0, 0.6 * min(1.0, after / 1.2))
+            ctx.paint()
+            vg = cairo.RadialGradient(W / 2, H / 2, 300, W / 2, H / 2, 1150)
+            vg.add_color_stop_rgba(0, 0, 0, 0, 0)
+            vg.add_color_stop_rgba(1, 0, 0, 0, 0.85 * min(1.0, after / 1.2))
+            ctx.set_source(vg)
+            ctx.paint()
+            k = min(1.0, max(0.0, (after - 0.2) / 1.4))
+            k = k * k * (3 - 2 * k)
+            P.failed_text(ctx, "Failed...", W / 2, 1010 + 40 * (1 - k), 160, k)
+        if win_b >= 0:
+            cut.draw_pre(ctx, win_b)
+        ff.stdin.write(surf.get_data())
+        if fi % 300 == 0:
+            print(f"  描画 {fi}/{len(frames)}", file=sys.stderr)
+    if preview:
+        return
+    ff.stdin.close()
+    ff.wait()
+    duration = len(frames) / FPS
+    synth(res, duration, wav)
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav,
+         "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+         "-shortest", "-movflags", "+faststart", final], check=True)
+    os.remove(silent)
+    os.remove(wav)
+    print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} / {end_t:.2f}秒 / 長さ {duration:.1f}秒)")
+
+
+# ---------------------------------------------------------------- 音
+def _t(d):
+    return np.arange(int(d * SR)) / SR
+
+
+_GLASS = None
+
+
+def glass(rng):
+    """ガラスが割れる「パリン」(高さのちがう何種類か)。"""
+    global _GLASS
+    if _GLASS is None:
+        _GLASS = []
+        r2 = np.random.default_rng(78)
+        t = _t(0.16)
+        for _ in range(10):
+            y = np.zeros(len(t))
+            for f in r2.uniform(2200, 7000, 5):
+                y += np.sin(2 * np.pi * f * t + r2.uniform(0, 6)) * np.exp(-t * r2.uniform(25, 60))
+            n = r2.normal(0, 1, len(t))
+            hi = n - np.convolve(n, np.ones(5) / 5, mode="same")
+            y = 0.35 * y + 1.2 * hi * np.exp(-t * 70) + 0.8 * n * np.exp(-t * 900)
+            _GLASS.append(y * np.minimum(1, t / 0.0005))
+    return _GLASS[rng.integers(len(_GLASS))]
+
+
+def thud(r):
+    """床にぶつかる「ドン」(大きい玉ほど低い)。"""
+    t = _t(0.35)
+    f = 40 + 3000 / r
+    y = np.sin(2 * np.pi * f * t) * np.exp(-t * 12) + 0.5 * np.sin(2 * np.pi * 2.3 * f * t) * np.exp(-t * 25)
+    y += 0.3 * np.random.default_rng(int(r)).normal(0, 1, len(t)) * np.exp(-t * 200)
+    return y * np.minimum(1, t / 0.002)
+
+
+def clang(r):
+    """玉どうしの「カーン」(金属っぽい・小さい玉ほど高い)。"""
+    t = _t(0.5)
+    f = 300 + 18000 / r
+    y = np.zeros(len(t))
+    for m, g, d in ((1, 0.6, 9), (2.76, 0.3, 14), (5.4, 0.15, 22)):
+        y += g * np.sin(2 * np.pi * f * m * t) * np.exp(-t * d)
+    return y * np.minimum(1, t / 0.0008)
+
+
+def whoosh(dur=0.5):
+    """飛び上がる「シュッ」。"""
+    t = _t(dur)
+    n = np.random.default_rng(3).normal(0, 1, len(t))
+    y = np.zeros(len(t))
+    lp = 0.0
+    a = np.clip(0.05 + 0.6 * t / dur, 0, 0.9)
+    for i in range(len(t)):
+        lp += a[i] * (n[i] - lp)
+        y[i] = lp
+    return y * np.sin(np.pi * np.clip(t / dur, 0, 1)) ** 2
+
+
+def synth(res, duration, path):
+    events, end_t, fail = res["events"], res["result_t"], res["result"] == "fail"
+    rng = np.random.default_rng(78)
+    n_out = int((duration + 6) * SR)
+    out = np.zeros(n_out)
+
+    def add(sig, t0, g=1.0):
+        i = int(t0 * SR)
+        j = min(n_out, i + len(sig))
+        if 0 <= i < n_out:
+            out[i:j] += g * sig[: j - i]
+    WH = whoosh()
+    last_g = -1.0
+    last_w = -1.0
+    for kind, t, d in events:
+        if t > end_t + 0.01:
+            continue
+        if kind == "glass":
+            n, v, y = d
+            g = min(1.0, 0.25 + v / 3000) * min(1.6, 0.8 + 0.2 * n)
+            if t - last_g < 0.012:
+                g *= 0.45
+            add(glass(rng), t, 0.40 * g)
+            last_g = t
+        elif kind == "floor":
+            dv, r = d
+            add(thud(r), t, 0.5 * min(1.0, dv / 2500) * min(1.0, r / 50))
+        elif kind == "hit":
+            dv, r = d
+            add(clang(r), t, 0.22 * min(1.0, dv / 3000))
+            if dv > 2500 and r < 40 and t - last_w > 0.3:
+                add(WH, t, 0.35 * min(1.0, dv / 6000))
+                last_w = t
+        elif kind == "wall":
+            dv, r = d
+            add(thud(r * 2), t, 0.15 * min(1.0, dv / 2500))
+    i_end = int(end_t * SR)
+    tt = np.arange(i_end) / SR
+    u = np.clip(tt / S.TIME_LIMIT, 0, 1)
+    f = 62 * (1 + 0.8 * u ** 1.5)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    drone = np.sin(ph) + 0.4 * np.sin(2.01 * ph) + 0.25 * np.sin(3.02 * ph)
+    drone *= (0.2 + 0.8 * u) * np.minimum(1, tt / 0.8)
+    out[:i_end] += 0.03 * drone
+    wet = out.copy()
+    for dd, g_ in ((0.021, 0.22), (0.043, 0.14), (0.071, 0.09), (0.113, 0.05)):
+        kk = int(dd * SR)
+        wet[kk:] += out[:-kk] * g_
+    wet = wet[: int(duration * SR) + SR]
+    w = int(0.012 * SR)
+    env_ = np.sqrt(np.convolve(wet ** 2, np.ones(w) / w, mode="same")) + 1e-9
+    e_ = env_[:i_end]
+    e_ = e_[e_ > 0.05 * e_.max()]
+    thr = np.percentile(e_, 50)
+    gain = np.minimum(1.0, (thr / env_) ** 0.8)
+    gain = np.convolve(gain, np.ones(w // 3) / (w // 3), mode="same")
+    wet = wet * gain
+    body = wet[:i_end]
+    rms = np.sqrt(np.mean(body ** 2))
+    pk = np.percentile(np.abs(body), 99.9) + 1e-9
+    wet *= min(10 ** (-14.5 / 20) / rms, 1.0 / pk)
+    print(f"  音量: rms倍率 {10 ** (-14.5 / 20) / rms:.2f} / 山の倍率 {1.0 / pk:.2f}", file=sys.stderr)
+    wet[i_end:] *= np.exp(-np.arange(len(wet) - i_end) / SR / 0.08)
+    extra = np.zeros(len(wet))
+
+    def put(sig, t0, g):
+        i0 = int(t0 * SR)
+        m = min(len(sig), len(extra) - i0)
+        if m > 0:
+            extra[i0:i0 + m] += g * sig[:m]
+    if fail:
+        put(scream(SR), end_t, 1.0)
+        put(fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
+    else:
+        put(RG.music(SR, PRE, WIN_DUR, 0), end_t, 1.3)
+    wet = wet + 0.95 * extra
+    wet = wet[: int(duration * SR)]
+    mag = np.abs(wet)
+    wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
+    with wave.open(path, "wb") as wv:
+        wv.setnchannels(1)
+        wv.setsampwidth(2)
+        wv.setframerate(SR)
+        wv.writeframes((wet * 32767).astype(np.int16).tobytes())
