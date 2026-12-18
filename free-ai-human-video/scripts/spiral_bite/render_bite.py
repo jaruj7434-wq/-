@@ -26,7 +26,7 @@ W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, BR = S.CX, S.CY, S.BR
 PRE, WIN_DUR, OUTRO = S.PRE, S.WIN_DUR, S.OUTRO
 assert abs(PRE - RG.PRE) < 1e-9 and abs(WIN_DUR - RG.DURATION) < 1e-9 and abs(SCARE_DUR - S.SCARE_DUR) < 1e-9
-INFO_Y = 360
+INFO_Y = 200
 NG, CELL = S.NG, S.CELL
 TOK_COL = {2: (0.35, 0.85, 1.0), 3: (0.55, 1.0, 0.45), 4: (1.0, 0.75, 0.2), 5: (1.0, 0.35, 0.75)}
 
@@ -84,54 +84,59 @@ def bsprite(k, s=1.0):
     return _SPR[key]
 
 
-GAP = (S.MERGE_A[0] - 2, 128.0)          # 管が入ってくる所のわくのすき間(角度・度)
+def _gap():
+    """坂がルートに入ってくる所(わくのすき間)の角度のはんい(度)。"""
+    d = np.hypot(S.CH_X - S.RX, S.CH_Y - S.RY)
+    m = np.abs(d - S.R) < BR + 6
+    ang = np.degrees(np.arctan2(S.CH_Y[m] - S.RY, S.CH_X[m] - S.RX)) % 360
+    return float(ang.min()) - 1, float(ang.max()) + 1
+
+
+GAP = _gap()
 
 
 def ring(ctx, t, gate):
-    """外のわく(虹色に光るふち)。gate:入口のふた(0 = 開いている → 1 = 閉じた)。"""
+    """丸いルートのわく(虹色に光るふち)。gate:入口のふた(0 = 開いている → 1 = 閉じた)。"""
     n = 120
     for k in range(n):
         a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1.05) / n
         am = math.degrees((a0 + a1) / 2)
-        if GAP[0] < am < GAP[1] and (am - GAP[0]) / (GAP[1] - GAP[0]) > gate:
+        if GAP[0] < am < GAP[1] and (GAP[1] - am) / (GAP[1] - GAP[0]) > gate:
             continue
         col = colorsys.hsv_to_rgb((k / n + t * 0.06) % 1, 0.75, 1)
         for lw, al in ((14, 0.18), (5, 1.0)):
-            ctx.arc(CX, CY, S.R + 3, a0, a1)
+            ctx.arc(S.RX, S.RY, S.R + 3, a0, a1)
             ctx.set_source_rgba(*col, al)
             ctx.set_line_width(lw)
             ctx.stroke()
 
 
 def tube(ctx):
-    """左がわのガラスの管(わくの外から、下でわくの中へ入る)。"""
+    """左上からルートのてっぺんへ下りてくるガラスの坂(上と下に壁)。"""
+    x, y = S.CH_X[::10], S.CH_Y[::10]
+    dx, dy = np.gradient(x), np.gradient(y)
+    dl = np.hypot(dx, dy) + 1e-9
+    nx, ny = -dy / dl, dx / dl
     for side in (-1, 1):
-        pts = []
-        for a in np.linspace(S.MERGE_A[0], 236, 200):
-            rr = S.tube_rc(a) + side * (BR + 5)
-            if rr < S.R + 2 and side < 0:
-                pts.append(None)
-                continue
-            pts.append((CX + rr * math.cos(math.radians(a)), CY + rr * math.sin(math.radians(a))))
+        px, py = x + side * nx * (BR + 5), y + side * ny * (BR + 5)
+        out = np.hypot(px - S.RX, py - S.RY) > S.R + 4
         for lw, al in ((10, 0.15), (3, 0.75)):
             ctx.new_path()
             pen = False
-            for q in pts:
-                if q is None:
+            for q0, q1, o in zip(px, py, out):
+                if not o:
                     pen = False
                     continue
                 if pen:
-                    ctx.line_to(*q)
+                    ctx.line_to(q0, q1)
                 else:
-                    ctx.move_to(*q)
+                    ctx.move_to(q0, q1)
                     pen = True
             ctx.set_source_rgba(0.75, 0.9, 1.0, al)
             ctx.set_line_width(lw)
             ctx.stroke()
-    a = math.radians(236)                    # 管の上のはし(ふた)
-    r0, r1 = S.TUBE_R - BR - 5, S.TUBE_R + BR + 5
-    ctx.move_to(CX + r0 * math.cos(a), CY + r0 * math.sin(a))
-    ctx.line_to(CX + r1 * math.cos(a), CY + r1 * math.sin(a))
+    ctx.move_to(x[0] + nx[0] * (BR + 5), y[0] + ny[0] * (BR + 5))   # 坂の上のはし(ふた)
+    ctx.line_to(x[0] - nx[0] * (BR + 5), y[0] - ny[0] * (BR + 5))
     ctx.set_source_rgba(0.75, 0.9, 1.0, 0.75)
     ctx.set_line_width(3)
     ctx.stroke()
@@ -451,7 +456,7 @@ def synth(res, duration, path):
         elif kind == "wall":
             add(knock(rng), t, 0.12 * min(1.0, d / 1500))
         elif kind == "token":
-            add(chime(d), t, 0.7)
+            add(chime(d), t, 0.45)
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
     u = np.clip(tt / S.TIME_LIMIT, 0, 1)

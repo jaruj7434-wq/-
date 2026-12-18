@@ -1,13 +1,14 @@
 """「虹のうずまきをけずって中心まで」(78本目・参考動画の仕組みを再現)
-丸いわくの中に、虹色の固い円盤(うずまき模様)がある。玉は左上のガラスの管の中で止まった状態から転がり、
-わくの下から中へ入って、わくにそって流れる。そのあとは重力で落ちてはね返り、円盤にぶつかるたびに
+丸いルート(わく)の中に、虹色の固い円盤(うずまき模様)が左にずらして置いてあり、左がわではルートに
+かかっている。玉は左上の坂の上で止まった状態から転がってきて、ルートのてっぺんから中に入り、
+ルートにそってぐるぐる回る。左がわで円盤にぶつかり、そのあとは重力ではね返り、円盤にぶつかるたびに
 ぶつかった所が少しけずれて、ガラスのかけらになって飛ぶ。うずまきの線の部分は固く、2回ぶつからないと
 けずれない。円盤の中には「×2」「×3」「×4」「×5」の印がうまっていて、けずって玉が印にふれると、
 その玉が印の数に増える。TIME_LIMIT 秒(動画の始まりから)以内に、どれか1個の玉が中心の玉(ゴール)に
 ふれれば成功。
 
 - 自前の物理(重力あり・はね返り・玉どうしもぶつかる)。ねらい・補正なし。
-  円盤・印の位置はどのシードでも同じ。シードで変わるのは、はじめの玉を置く管の中の位置だけ
+  円盤・印の位置はどのシードでも同じ。シードで変わるのは、はじめの玉を置く坂の上の位置だけ
   (と、そのあとの物理の結果)。
 - はね返りでは勢いは落ちない(打ち出しはなし。勢いは転がりはじめの高さだけで決まる)。
   ずっと遅いままの玉は薄くなって消える。
@@ -35,14 +36,17 @@ SUBSTEPS = int(env("SUBSTEPS", 8))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-CX, CY, R = 540.0, 1000.0, 470.0           # 丸いわく
-RD = env("RD", 410.0)                        # 虹の円盤の半径
-RC = 34.0                                     # 中心のゴールの玉の半径
+RX, RY, R = 580.0, 1060.0, 480.0             # 丸いルート(わく)の中心と半径
+CX, CY = 470.0, 1060.0                        # 虹の円盤の中心(ルートより左にずれている)
+RD = env("RD", 360.0)                         # 虹の円盤の半径(左がわでルートにかかる)
+RC = 32.0                                     # 中心のゴールの玉の半径
 BR = env("BR", 22.0)                          # 玉の半径
 GRAV = env("GRAV", 1500.0)
-TUBE_R = R + BR + 12                          # わくの外の左がわを通るガラスの管(玉の中心が通る半径)
-TUBE_A0 = (env("TUBE_A0", 212.0), env("TUBE_A1", 228.0))   # はじめの玉を置く角度のはんい(左上・シードで変わる)
-MERGE_A = (100.0, 140.0)                      # 管がわくの中に入っていく角度(この間でだんだん内がわへ)
+DROP = env("DROP", 330.0)                     # 坂のはじめの高さ(ルートのてっぺんから)
+CH_E = (RX, RY - R + BR)                      # 坂の終わり(ルートのてっぺん・横向き)
+CH_C = (RX - 300.0, RY - R + BR)              # 坂の曲がり具合
+CH_S = (70.0, RY - R + BR - DROP)             # 坂のはじめ(左上)
+CH_U0 = (0.0, env("CH_U1", 0.12))             # はじめの玉を置く場所(坂の上のほう・シードで変わる)
 E_WALL = env("E_WALL", 1.0)                  # はね返り(わく)
 E_DISK = env("E_DISK", 1.0)                  # はね返り(円盤)
 E_BALL = 1.0
@@ -90,18 +94,31 @@ def spiral_dist(x, y):
     return best
 
 
-def tube_rc(a):
-    """管の中心の半径(角度 a 度)。左がわはわくの外、下に近づくとだんだんわくの内がわへ入る。"""
-    if a >= MERGE_A[1] or a < 0:
-        return TUBE_R
-    u = (MERGE_A[1] - a) / (MERGE_A[1] - MERGE_A[0])
-    u = min(1.0, max(0.0, u))
-    u = u * u * (3 - 2 * u)
-    return TUBE_R + (R - BR - TUBE_R) * u
+def _chute():
+    u = np.linspace(0, 1, 3000)
+    x = (1 - u) ** 2 * CH_S[0] + 2 * (1 - u) * u * CH_C[0] + u ** 2 * CH_E[0]
+    y = (1 - u) ** 2 * CH_S[1] + 2 * (1 - u) * u * CH_C[1] + u ** 2 * CH_E[1]
+    sl = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    return u, x, y, sl
+
+
+CH_UU, CH_X, CH_Y, CH_SL = _chute()
+CH_LEN = CH_SL[-1]
+
+
+def chute_at(sv):
+    """坂の上の長さ sv の所の (x, y, 向きx, 向きy)。"""
+    sv = min(max(sv, 0.0), CH_LEN)
+    k = min(int(np.searchsorted(CH_SL, sv)), len(CH_SL) - 1)
+    k0 = max(1, k)
+    dx, dy = CH_X[k0] - CH_X[k0 - 1], CH_Y[k0] - CH_Y[k0 - 1]
+    dl = math.hypot(dx, dy) + 1e-12
+    return CH_X[k], CH_Y[k], dx / dl, dy / dl
 
 
 def token_xy(tk):
     r, a, _ = tk
+    r = r * RD / 410.0
     return CX + r * math.cos(math.radians(a)), CY + r * math.sin(math.radians(a))
 
 
@@ -139,10 +156,13 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.hp = HP0.copy()
         self.tok_on = [True] * len(TOKENS)
-        a0 = math.radians(rng.uniform(*TUBE_A0))         # はじめの玉を置く場所(管の中・止まった状態から転がる)
-        self.P = np.array([[CX + TUBE_R * math.cos(a0), CY + TUBE_R * math.sin(a0)]], float)
+        u0 = rng.uniform(*CH_U0)                         # はじめの玉を置く場所(坂の上・止まった状態から転がる)
+        self.cs = float(np.interp(u0, CH_UU, CH_SL))     # 坂の上の位置(長さ)
+        self.cv = 0.0                                    # 坂の上の速さ
+        x, y, _, _ = chute_at(self.cs)
+        self.P = np.array([[x, y]], float)
         self.V = np.array([[0.0, 0.0]])
-        self.in_tube = True                              # 管の中を転がっている間(わく・円盤にはまだふれない)
+        self.in_tube = True                              # 坂を転がっている間(わく・円盤にはまだふれない)
         self.entered_t = None
         self.born = np.array([0.0])
         self.slow = np.array([0.0])                      # 遅いままの時間
@@ -231,39 +251,35 @@ class Game:
         self.fade = np.concatenate([self.fade, np.full(nb, -1.0)])
         self.born[k] = self.t
 
-    def tube_step(self):
-        """管の中の玉:管にそってだけ動く(管の壁で外向き・内向きの速さは消える)。"""
-        x, y = self.P[0]
-        a = math.degrees(math.atan2(y - CY, x - CX)) % 360
-        rc = tube_rc(a)
-        ux, uy = (x - CX), (y - CY)
-        ul = math.hypot(ux, uy)
-        ux, uy = ux / ul, uy / ul
-        self.P[0] = (CX + ux * rc, CY + uy * rc)
-        vr = self.V[0, 0] * ux + self.V[0, 1] * uy
-        self.V[0, 0] -= vr * ux
-        self.V[0, 1] -= vr * uy
-        if a <= MERGE_A[0]:
+    def tube_step(self, dt):
+        """坂の上の玉:坂にそってだけ動く(重力の坂にそった分で速くなる)。"""
+        x, y, tx, ty = chute_at(self.cs)
+        self.cv += GRAV * ty * dt
+        self.cs += self.cv * dt
+        x, y, tx, ty = chute_at(self.cs)
+        self.P[0] = (x, y)
+        self.V[0] = (self.cv * tx, self.cv * ty)
+        if self.cs >= CH_LEN:
             self.in_tube = False
             self.entered_t = self.t
             self.events.append(("enter", self.t, None))
 
     def step(self, dt):
         self.t += dt
+        if self.in_tube:
+            self.tube_step(dt)
+            return
         self.V[:, 1] += GRAV * dt
         self.P += self.V * dt
-        if self.in_tube:
-            self.tube_step()
-            return
         alive = self.fade < 0
         # わく
-        dx, dy = self.P[:, 0] - CX, self.P[:, 1] - CY
+        dx, dy = self.P[:, 0] - RX, self.P[:, 1] - RY
         d = np.hypot(dx, dy)
         m = d > R - BR
         if m.any():
             nx, ny = -dx[m] / d[m], -dy[m] / d[m]
-            self.P[m, 0] = CX - nx * (R - BR)
-            self.P[m, 1] = CY - ny * (R - BR)
+            self.P[m, 0] = RX - nx * (R - BR)
+            self.P[m, 1] = RY - ny * (R - BR)
             vn = self.V[m, 0] * nx + self.V[m, 1] * ny
             hit = vn < 0
             self.V[m, 0] -= np.where(hit, (1 + E_WALL) * vn * nx, 0)
