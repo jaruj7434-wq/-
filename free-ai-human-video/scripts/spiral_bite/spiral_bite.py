@@ -1,17 +1,13 @@
 """「虹のうずまきをけずって中心まで」(78本目・参考動画の仕組みを再現)
-丸いルート(わく)の中に、虹色の固い円盤(うずまき模様)が左にずらして置いてあり、左がわではルートに
-かかっている。玉は左上の坂の上で止まった状態から転がってきて、ルートのてっぺんから中に入り、
-ルートにそってぐるぐる回る。左がわで円盤にぶつかり、そのあとは重力ではね返り、円盤にぶつかるたびに
-ぶつかった所が少しけずれて、ガラスのかけらになって飛ぶ。うずまきの線の部分は固く、2回ぶつからないと
-けずれない。円盤の中には「×2」「×3」「×4」「×5」の印がうまっていて、けずって玉が印にふれると、
-その玉が印の数に増える。TIME_LIMIT 秒(動画の始まりから)以内に、どれか1個の玉が中心の玉(ゴール)に
-ふれれば成功。
+丸い円盤の中に、うずまきの通路がある。通路は虹色のガラスですき間なくうまっている。
+玉は左上のレーン(下り坂)を上から転がってきて、うずまきの外側の口から入り、ガラスを割りながら通路にそって
+内側へ進む(18本目・44本目と同じ「真上から見た水平な台」の転がり方。割るたびに少し遅くなり、転がり抵抗でも
+少しずつ遅くなる)。通路の中には「×2」「×3」「×4」「×5」の印があり、玉がふれるとその玉が印の数に増える。
+TIME_LIMIT 秒(動画の始まりから)以内に、どれか1個の玉が中心の★(ゴール)にふれれば成功。
+勢いがなくなった玉は薄くなって消え、全部消えたらその時点で失敗。
 
-- 自前の物理(重力あり・はね返り・玉どうしもぶつかる)。ねらい・補正なし。
-  円盤・印の位置はどのシードでも同じ。シードで変わるのは、はじめの玉を置く坂の上の位置だけ
-  (と、そのあとの物理の結果)。
-- はね返りでは勢いは落ちない(打ち出しはなし。勢いは転がりはじめの高さだけで決まる)。
-  ずっと遅いままの玉は薄くなって消える。
+- 自前の物理(玉どうしもぶつかる)。ねらい・補正なし。うずまき・印の位置はどのシードでも同じ。
+  シードで変わるのは、はじめの玉を置くレーンの上の位置だけ(と、そのあとの物理の結果)。
 
 使い方:
     python spiral_bite.py search [-n 40]
@@ -32,123 +28,113 @@ def env(k, d):
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = int(env("SUBSTEPS", 8))
+SUBSTEPS = int(env("SUBSTEPS", 6))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
-RX, RY, R = 580.0, 1060.0, 480.0             # 丸いルート(わく)の中心と半径
-CX, CY = 470.0, 1060.0                        # 虹の円盤の中心(ルートより左にずれている)
-RD = env("RD", 360.0)                         # 虹の円盤の半径(左がわでルートにかかる)
-RC = 32.0                                     # 中心のゴールの玉の半径
-BR = env("BR", 22.0)                          # 玉の半径
-GRAV = env("GRAV", 1500.0)
-DROP = env("DROP", 330.0)                     # 坂のはじめの高さ(ルートのてっぺんから)
-CH_E = (RX, RY - R + BR)                      # 坂の終わり(ルートのてっぺん・横向き)
-CH_C = (RX - 300.0, RY - R + BR)              # 坂の曲がり具合
-CH_S = (70.0, RY - R + BR - DROP)             # 坂のはじめ(左上)
-CH_U0 = (0.0, env("CH_U1", 0.12))             # はじめの玉を置く場所(坂の上のほう・シードで変わる)
-E_WALL = env("E_WALL", 1.0)                  # はね返り(わく)
-E_DISK = env("E_DISK", 1.0)                  # はね返り(円盤)
-E_BALL = 1.0
-CARVE_KEEP = env("CARVE_KEEP", 1.0)         # 円盤をけずると、そのぶん勢いが落ちる(こわすのに力を使う)
-CELL = 3.0                                    # けずれる単位(3px角)
-BITE = env("BITE", 28.0)                      # 1回でけずれる丸の半径
-HP_LINE = int(env("HP_LINE", 2))              # うずまきの線の固さ(ぶつかる回数)
-V_CARVE = env("V_CARVE", 160.0)               # これより強くぶつかったときだけけずれる
-TURNS = 4.0                                   # うずまきの巻き数
-LINE_W = 9.0                                  # うずまきの線の太さ
-TR = 25.0                                     # 印の半径
-# 印(半径, 角度[度・右が0で時計回り], 倍率)。外から中へだんだん大きくなる
-TOKENS = [(355, 210, 2), (350, 15, 2), (275, 120, 3), (270, 300, 3), (190, 230, 4), (185, 50, 4), (105, 150, 5)]
-SLOW_V = 70.0                                 # これより遅い時間が続くと薄くなって消える
-SLOW_T = 1.2
+CX, CY = 540.0, 1060.0                         # 円盤の中心
+RD = 400.0                                      # 円盤の半径(外のふち)
+RC = 30.0                                       # 中心のゴールの★の玉の半径
+BR = env("BR", 16.0)                            # 玉の半径
+TURNS = int(env("TURNS", 6))                                       # うずまきの巻き数
+R0 = RC + 34.0                                  # うずまきのかべの内がわのはし
+PITCH = (RD - R0) / TURNS                       # 1巻きで広がる長さ(通路のはば + かべ)
+WALL_W = 10.0                                   # かべの太さ
+RIM_W = 10.0                                    # 外のふちの太さ
+PH = math.pi                                    # うずまきのかべの外のはしの向き(左)
+CELL = 3.0
+LANE_X = CX - (RD - PITCH / 2)                  # 入口のレーン(上から下へまっすぐ)
+LANE_TOP = env("LANE_TOP", 300.0)               # レーンの上のはし
+LANE_ACC = env("LANE_ACC", 300.0)               # レーンの下り坂でつく加速
+START_Y = (LANE_TOP + 10, LANE_TOP + env("START_SPAN", 90.0))   # はじめの玉を置くはんい(シードで変わる)
+KEEP = env("KEEP", 0.999922)                      # ガラスを1マス(3px角)割るたびに残る速さの割合
+ROLL = env("ROLL", 4.0)                        # 転がり抵抗(1秒あたりに落ちる速さ px/秒)
+E_WALL = env("E_WALL", 0.5)                     # かべのはね返り
+E_BALL = 0.9
+TR = 16.0                                       # 印の半径
+# 印(通路の入口からの道のりの割合, 倍率)
+TOKENS_AT = [(0.10, 2), (0.24, 3), (0.37, 2), (0.50, 4), (0.62, 3), (0.74, 5), (0.85, 4)]
+SLOW_V = 35.0                                   # これより遅い時間が続くと薄くなって消える
+SLOW_T = 0.6
 FADE = 0.6
-IMMUNE = 0.25                                 # 増えたばかりの玉どうしは少しのあいだぶつからない
-MAX_BALLS = 400
+IMMUNE = 0.3                                    # 増えたばかりの玉どうしは少しのあいだぶつからない
+MAX_BALLS = 300
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6
 WIN_DUR = 7.5
+WALL = -1
+FILL = -2                                       # うめた所(かべと同じく通れない)
+CARVE_EV = 0.05                                 # 割れる音・かけらを出す間かく(玉1個ごと)
 
-NG = int(2 * RD / CELL) + 2                    # 円盤のマス目の数(1辺)
+NG = int(2 * RD / CELL) + 4
 GX0, GY0 = CX - NG * CELL / 2, CY - NG * CELL / 2
 
 
-def spiral_b():
-    return (RD - RC - 22) / (2 * math.pi * TURNS)
-
-
-def spiral_dist(x, y):
-    """うずまきの線までのきょり(配列で)。r = r0 + b·θ のアルキメデスのうずまき。"""
-    b = spiral_b()
-    r0 = RC + 22
-    dx, dy = x - CX, y - CY
-    r = np.hypot(dx, dy)
-    th = np.mod(np.arctan2(dy, dx), 2 * np.pi)
-    best = np.full(r.shape, 1e9)
-    for k in range(int(TURNS) + 2):
-        rr = r0 + b * (th + 2 * np.pi * k)
-        ok = rr <= r0 + b * 2 * np.pi * TURNS + 1e-6
-        best = np.where(ok, np.minimum(best, np.abs(r - rr)), best)
-    return best
-
-
-def _chute():
-    u = np.linspace(0, 1, 3000)
-    x = (1 - u) ** 2 * CH_S[0] + 2 * (1 - u) * u * CH_C[0] + u ** 2 * CH_E[0]
-    y = (1 - u) ** 2 * CH_S[1] + 2 * (1 - u) * u * CH_C[1] + u ** 2 * CH_E[1]
+def corridor_path(n=4000):
+    """通路のまん中の線(入口 → 中心)。かべ r = R0 + PITCH·θ/2π(画面の角度 = θ + PH)の半ピッチ外がわを、
+    θ を 2π(TURNS-1) → 0 へ(画面で反時計回りに内がわへ)。"""
+    th = np.linspace(2 * np.pi * (TURNS - 1), 0.0, n)
+    r = R0 + PITCH * (th / (2 * np.pi) + 0.5)
+    x = CX + r * np.cos(th + PH)
+    y = CY + r * np.sin(th + PH)
     sl = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
-    return u, x, y, sl
+    return x, y, sl
 
 
-CH_UU, CH_X, CH_Y, CH_SL = _chute()
-CH_LEN = CH_SL[-1]
-
-
-def chute_at(sv):
-    """坂の上の長さ sv の所の (x, y, 向きx, 向きy)。"""
-    sv = min(max(sv, 0.0), CH_LEN)
-    k = min(int(np.searchsorted(CH_SL, sv)), len(CH_SL) - 1)
-    k0 = max(1, k)
-    dx, dy = CH_X[k0] - CH_X[k0 - 1], CH_Y[k0] - CH_Y[k0 - 1]
-    dl = math.hypot(dx, dy) + 1e-12
-    return CH_X[k], CH_Y[k], dx / dl, dy / dl
+PX, PY, PSL = corridor_path()
+TOKENS = []
+for _f, _m in TOKENS_AT:
+    _k = int(_f * (len(PX) - 1))
+    TOKENS.append((float(PX[_k]), float(PY[_k]), _m))
 
 
 def token_xy(tk):
-    r, a, _ = tk
-    r = r * RD / 410.0
-    return CX + r * math.cos(math.radians(a)), CY + r * math.sin(math.radians(a))
+    return tk[0], tk[1]
+
+
+GAP_A = (math.radians(181), math.radians(232))   # 外のふちの入口(左上)
 
 
 def build_mask():
     j, i = np.meshgrid(np.arange(NG), np.arange(NG))
     x = GX0 + (j + 0.5) * CELL
     y = GY0 + (i + 0.5) * CELL
-    r = np.hypot(x - CX, y - CY)
+    dx, dy = x - CX, y - CY
+    r = np.hypot(dx, dy)
+    al = np.arctan2(dy, dx)
     hp = np.zeros((NG, NG), np.int16)
-    solid = (r < RD) & (r > RC)
-    hp[solid] = 1
-    line = solid & (spiral_dist(x, y) < LINE_W / 2)
-    hp[line] = HP_LINE
+    inside = r < RD
+    hp[inside] = 1                                          # ガラス
+    th = (al - PH) % (2 * np.pi)
+    wall = np.zeros_like(inside)
+    for k in range(TURNS + 1):
+        tt = th + 2 * np.pi * k
+        rr = R0 + PITCH * tt / (2 * np.pi)
+        wall |= (tt <= 2 * np.pi * TURNS) & (np.abs(r - rr) < WALL_W / 2)
+    a2 = al % (2 * np.pi)
+    gap = (a2 > GAP_A[0]) & (a2 < GAP_A[1])
+    ring = (r > RD - RIM_W) & (r < RD + 2)
+    wall |= ring & ~gap
+    hp[wall] = WALL
+    # 一番外の巻きとふちの間の行き止まり(入口より先)は、うめておく(通れない・見た目は暗い)
+    tl = R0 + PITCH * (th + 2 * np.pi * (TURNS - 1)) / (2 * np.pi)
+    fill = (r < RD + 2) & (th > (GAP_A[1] - PH) + 0.03) & (r > tl + WALL_W / 2)
+    hp[fill] = FILL
+    hp[r < RC + 4] = 0
+    for tk in TOKENS:                                       # 印のまわりは空どう
+        hp[(np.hypot(x - tk[0], y - tk[1]) < TR + 2) & (hp > 0)] = 0
+    return hp, gap & ring
 
-    for tk in TOKENS:                                   # 印のまわりは空どう
-        tx, ty = token_xy(tk)
-        hp[np.hypot(x - tx, y - ty) < TR + 1] = 0
-    hp[r < RC + 2] = 0
-    return hp
 
-
-HP0 = build_mask()
-_o = np.arange(-int(BR / CELL) - 1, int(BR / CELL) + 2)
+HP0, GATE = build_mask()
+GATE_IDX = np.where(GATE.ravel())[0]
+_o = np.arange(-int(BR / CELL) - 2, int(BR / CELL) + 3)
 _OI, _OJ = np.meshgrid(_o, _o, indexing="ij")
-_OB = (np.hypot(_OI, _OJ) * CELL <= BR + CELL * 0.5)
+_OB = (np.hypot(_OI, _OJ) * CELL <= BR + CELL)
 OFF_I, OFF_J = _OI[_OB], _OJ[_OB]
-_q = np.arange(-int(BITE / CELL) - 1, int(BITE / CELL) + 2)
-_QI, _QJ = np.meshgrid(_q, _q, indexing="ij")
-_QB = np.hypot(_QI, _QJ) * CELL <= BITE
-BITE_I, BITE_J = _QI[_QB], _QJ[_QB]
+LANE_END_Y = CY - math.sqrt(max(0.0, (RD + BR + 2) ** 2 - (LANE_X - CX) ** 2))   # レーンの下のはし(ふちの外)
 
 
 class Game:
@@ -156,80 +142,78 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.hp = HP0.copy()
         self.tok_on = [True] * len(TOKENS)
-        u0 = rng.uniform(*CH_U0)                         # はじめの玉を置く場所(坂の上・止まった状態から転がる)
-        self.cs = float(np.interp(u0, CH_UU, CH_SL))     # 坂の上の位置(長さ)
-        self.cv = 0.0                                    # 坂の上の速さ
-        x, y, _, _ = chute_at(self.cs)
-        self.P = np.array([[x, y]], float)
+        y0 = rng.uniform(*START_Y)                       # はじめの玉の位置(レーンの上・止まった状態から転がる)
+        self.P = np.array([[LANE_X, y0]], float)
         self.V = np.array([[0.0, 0.0]])
-        self.in_tube = True                              # 坂を転がっている間(わく・円盤にはまだふれない)
-        self.entered_t = None
+        self.in_lane = True
+        self.gate_closed = False
         self.born = np.array([0.0])
-        self.slow = np.array([0.0])                      # 遅いままの時間
-        self.fade = np.array([-1.0])                     # 消え始めた時刻(-1 = まだ)
+        self.slow = np.array([0.0])
+        self.fade = np.array([-1.0])
+        self.lc = np.array([-1.0])                       # 最後に割れる音を出した時刻
+        self.acc = np.array([0.0])                       # まだ音にしていない割れたマスの数
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
-        self.changed = []       # このフレームで変わったマス (平らな番号, 新しい値)
-        self.carves = []        # このフレームでけずれた (x, y, nx, ny, けずれたマス数)
-        self.pops = []          # このフレームで取った印 (番号, x, y)
+        self.changed = []
+        self.carves = []
+        self.pops = []
+        self.goal_xy = None
 
     def cell_of(self, x, y):
         return int((y - GY0) / CELL), int((x - GX0) / CELL)
 
-    def carve(self, cx, cy):
-        ci, cj = self.cell_of(cx, cy)
-        ii, jj = ci + BITE_I, cj + BITE_J
-        ok = (ii >= 0) & (ii < NG) & (jj >= 0) & (jj < NG)
-        ii, jj = ii[ok], jj[ok]
-        hv = self.hp[ii, jj]
-        m = hv > 0
-        if not m.any():
-            return 0
-        ii, jj = ii[m], jj[m]
-        nv = hv[m] - 1
-        self.hp[ii, jj] = nv
-        self.changed.append((ii * NG + jj, nv))
-        return int((nv == 0).sum())
-
-    def disk_hit(self, k, dt):
+    def collide_mask(self, k):
+        """玉 k と円盤のマス目:ガラスならふれた所を割って少し遅くなる(通りぬける)、かべならはね返る。"""
         x, y = self.P[k]
-        if math.hypot(x - CX, y - CY) > RD + BR + 2:
-            return
         ci, cj = self.cell_of(x, y)
         ii, jj = ci + OFF_I, cj + OFF_J
         ok = (ii >= 0) & (ii < NG) & (jj >= 0) & (jj < NG)
+        if not ok.any():
+            return
         ii, jj = ii[ok], jj[ok]
-        s = self.hp[ii, jj] > 0
-        if not s.any():
-            return
-        px = GX0 + (jj[s] + 0.5) * CELL
-        py = GY0 + (ii[s] + 0.5) * CELL
+        hv = self.hp[ii, jj]
+        px = GX0 + (jj + 0.5) * CELL
+        py = GY0 + (ii + 0.5) * CELL
         d = np.hypot(px - x, py - y)
-        inside = d < BR
-        if not inside.any():
-            return
-        mx, my = px[inside].mean(), py[inside].mean()
-        nx, ny = x - mx, y - my
-        nl = math.hypot(nx, ny)
-        if nl < 1e-6:
-            v = self.V[k]
-            vl = math.hypot(*v) + 1e-9
-            nx, ny = -v[0] / vl, -v[1] / vl
-        else:
-            nx, ny = nx / nl, ny / nl
-        depth = BR - d[inside].min()
-        self.P[k, 0] += nx * min(depth, 3.0) * 0.5
-        self.P[k, 1] += ny * min(depth, 3.0) * 0.5
-        vn = self.V[k, 0] * nx + self.V[k, 1] * ny
-        if vn < 0:
-            self.V[k, 0] -= (1 + E_DISK) * vn * nx
-            self.V[k, 1] -= (1 + E_DISK) * vn * ny
-            if -vn > V_CARVE:
-                n = self.carve(x - nx * BR, y - ny * BR)
-                self.V[k] *= CARVE_KEEP
-                self.carves.append((x - nx * BR, y - ny * BR, nx, ny, n, -vn))
-                self.events.append(("carve", self.t, (n, -vn)))
+        g = (hv > 0) & (d < BR + 1)
+        if g.any():
+            gi, gj = ii[g], jj[g]
+            self.hp[gi, gj] = 0
+            self.changed.append((gi * NG + gj, np.zeros(len(gi), np.int16)))
+            n = int(g.sum())
+            sp = math.hypot(*self.V[k])
+            self.V[k] *= KEEP ** n
+            self.acc[k] += n
+            if self.t - self.lc[k] > CARVE_EV:           # 音とかけらは少しまとめて出す
+                self.lc[k] = self.t
+                self.carves.append((float(px[g].mean()), float(py[g].mean()), self.V[k, 0] / (sp + 1e-9),
+                                    self.V[k, 1] / (sp + 1e-9), int(self.acc[k]), sp))
+                self.events.append(("carve", self.t, (int(self.acc[k]), sp)))
+                self.acc[k] = 0
+        w = (hv < 0) & (d < BR)
+        if w.any():
+            mx, my = px[w].mean(), py[w].mean()
+            rb = math.hypot(x - CX, y - CY)
+            rw = math.hypot(mx - CX, my - CY)
+            if abs(rw - rb) > BR * 0.45 and rb > 1:     # うずまきのかべ・ふち:かべの向きは円にそっている(はね返りは半径の向き)
+                s_ = -1.0 if rw > rb else 1.0
+                nx, ny = s_ * (x - CX) / rb, s_ * (y - CY) / rb
+            else:                                        # かべのはし(入口の先のうめた所など)
+                nx, ny = x - mx, y - my
+                nl = math.hypot(nx, ny)
+                if nl < 1e-6:
+                    return
+                nx, ny = nx / nl, ny / nl
+            depth = BR - d[w].min()
+            self.P[k, 0] += nx * depth * 0.8
+            self.P[k, 1] += ny * depth * 0.8
+            vn = self.V[k, 0] * nx + self.V[k, 1] * ny
+            if vn < 0:
+                self.V[k, 0] -= (1 + E_WALL) * vn * nx
+                self.V[k, 1] -= (1 + E_WALL) * vn * ny
+                if -vn > 120:
+                    self.events.append(("wall", self.t, -vn))
 
     def add_balls(self, k, m):
         """k 番の玉を m 個にする(同じ速さで、向きを少しずつ散らす)。"""
@@ -238,56 +222,42 @@ class Game:
         base = math.atan2(v[1], v[0])
         newP, newV = [], []
         for j in range(1, m):
-            a = base + (j - (m - 1) / 2) * 0.55 + self.rng.uniform(-0.15, 0.15)
-            newP.append(self.P[k] + np.array([math.cos(a), math.sin(a)]) * 2.0)
+            a = base + (j - (m - 1) / 2) * 0.5 + self.rng.uniform(-0.1, 0.1)
+            newP.append(self.P[k] + np.array([math.cos(a), math.sin(a)]) * 3.0)
             newV.append([sp * math.cos(a), sp * math.sin(a)])
         if not newP:
             return
+        nb = len(newP)
         self.P = np.vstack([self.P, newP])
         self.V = np.vstack([self.V, newV])
-        nb = len(newP)
         self.born = np.concatenate([self.born, np.full(nb, self.t)])
         self.slow = np.concatenate([self.slow, np.zeros(nb)])
         self.fade = np.concatenate([self.fade, np.full(nb, -1.0)])
+        self.lc = np.concatenate([self.lc, np.full(nb, -1.0)])
+        self.acc = np.concatenate([self.acc, np.zeros(nb)])
         self.born[k] = self.t
-
-    def tube_step(self, dt):
-        """坂の上の玉:坂にそってだけ動く(重力の坂にそった分で速くなる)。"""
-        x, y, tx, ty = chute_at(self.cs)
-        self.cv += GRAV * ty * dt
-        self.cs += self.cv * dt
-        x, y, tx, ty = chute_at(self.cs)
-        self.P[0] = (x, y)
-        self.V[0] = (self.cv * tx, self.cv * ty)
-        if self.cs >= CH_LEN:
-            self.in_tube = False
-            self.entered_t = self.t
-            self.events.append(("enter", self.t, None))
 
     def step(self, dt):
         self.t += dt
-        if self.in_tube:
-            self.tube_step(dt)
+        if self.in_lane:                                   # レーンの下り坂を転がる
+            self.V[0, 1] += LANE_ACC * dt
+            self.P[0, 1] += self.V[0, 1] * dt
+            if self.P[0, 1] >= LANE_END_Y:
+                self.in_lane = False
+                self.events.append(("enter", self.t, None))
             return
-        self.V[:, 1] += GRAV * dt
+        if not self.gate_closed:                          # 入口のふたは、玉が中に入ったら閉じる
+            if math.hypot(self.P[0, 0] - CX, self.P[0, 1] - CY) < RD - RIM_W - BR - 4:
+                self.gate_closed = True
+                hv = self.hp.reshape(-1)
+                hv[GATE_IDX] = WALL
+                self.changed.append((GATE_IDX.copy(), np.full(len(GATE_IDX), WALL, np.int16)))
+                self.events.append(("gate", self.t, None))
         self.P += self.V * dt
+        sp = np.hypot(self.V[:, 0], self.V[:, 1])          # 転がり抵抗
+        f = np.maximum(0.0, sp - ROLL * dt) / (sp + 1e-9)
+        self.V *= f[:, None]
         alive = self.fade < 0
-        # わく
-        dx, dy = self.P[:, 0] - RX, self.P[:, 1] - RY
-        d = np.hypot(dx, dy)
-        m = d > R - BR
-        if m.any():
-            nx, ny = -dx[m] / d[m], -dy[m] / d[m]
-            self.P[m, 0] = RX - nx * (R - BR)
-            self.P[m, 1] = RY - ny * (R - BR)
-            vn = self.V[m, 0] * nx + self.V[m, 1] * ny
-            hit = vn < 0
-            self.V[m, 0] -= np.where(hit, (1 + E_WALL) * vn * nx, 0)
-            self.V[m, 1] -= np.where(hit, (1 + E_WALL) * vn * ny, 0)
-            for k, v_ in zip(np.where(m)[0][hit], -vn[hit]):
-                if v_ > 250:
-                    self.events.append(("wall", self.t, v_))
-        # 玉どうし
         n = len(self.P)
         if n > 1:
             D = self.P[:, None, :] - self.P[None, :, :]
@@ -296,7 +266,7 @@ class Game:
             for a, b in zip(iu, ju):
                 if not (alive[a] and alive[b]):
                     continue
-                if self.t - self.born[a] < IMMUNE and self.t - self.born[b] < IMMUNE:
+                if self.t - self.born[a] < IMMUNE or self.t - self.born[b] < IMMUNE:
                     continue
                 dl = dd[a, b]
                 if dl < 1e-6:
@@ -310,26 +280,22 @@ class Game:
                     j_ = -(1 + E_BALL) * rv / 2
                     self.V[a] += (j_ * nx, j_ * ny)
                     self.V[b] -= (j_ * nx, j_ * ny)
-        # 円盤・印・ゴール
         for k in range(n):
             if not alive[k]:
                 continue
-            self.disk_hit(k, dt)
+            self.collide_mask(k)
             x, y = self.P[k]
             if self.result is None and math.hypot(x - CX, y - CY) < RC + BR:
                 self.result, self.result_t = "success", self.t
                 self.events.append(("success", self.t, None))
                 self.goal_xy = (x, y)
             for ti, tk in enumerate(TOKENS):
-                if self.tok_on[ti]:
-                    tx, ty = token_xy(tk)
-                    if math.hypot(x - tx, y - ty) < TR + BR:
-                        self.tok_on[ti] = False
-                        m_ = min(tk[2], MAX_BALLS - len(self.P) + 1)
-                        self.add_balls(k, max(1, m_))
-                        self.pops.append((ti, tx, ty))
-                        self.events.append(("token", self.t, tk[2]))
-        # 遅い玉は薄くなって消える
+                if self.tok_on[ti] and math.hypot(x - tk[0], y - tk[1]) < TR + BR:
+                    self.tok_on[ti] = False
+                    m_ = min(tk[2], MAX_BALLS - len(self.P) + 1)
+                    self.add_balls(k, max(1, m_))
+                    self.pops.append((ti, tk[0], tk[1]))
+                    self.events.append(("token", self.t, tk[2]))
         sp = np.hypot(self.V[:, 0], self.V[:, 1])
         self.slow = np.where(sp < SLOW_V, self.slow + dt, 0.0)
         st = (self.fade < 0) & (self.slow > SLOW_T)
@@ -339,11 +305,9 @@ class Game:
             keep = ~gone
             self.P, self.V, self.born, self.slow, self.fade = (self.P[keep], self.V[keep], self.born[keep],
                                                                self.slow[keep], self.fade[keep])
+            self.lc, self.acc = self.lc[keep], self.acc[keep]
         if self.result is None:
-            if (self.fade < 0).sum() == 0:
-                self.result, self.result_t = "fail", self.t
-                self.events.append(("fail", self.t, None))
-            elif self.t >= TIME_LIMIT:
+            if (self.fade < 0).sum() == 0 or self.t >= TIME_LIMIT:
                 self.result, self.result_t = "fail", self.t
                 self.events.append(("fail", self.t, None))
 
@@ -365,7 +329,7 @@ def simulate(seed, record=False, until=None):
             ch = (np.concatenate([c[0] for c in g.changed]), np.concatenate([c[1] for c in g.changed])) if g.changed else None
             fa = np.where(g.fade < 0, 1.0, np.clip(1 - (g.t - g.fade) / FADE, 0, 1))
             frames.append({"t": g.t, "n": int((g.fade < 0).sum()), "ch": ch, "carves": list(g.carves),
-                           "pops": list(g.pops), "tok": list(g.tok_on), "tube": g.in_tube,
+                           "pops": list(g.pops), "tok": list(g.tok_on), "gate": g.gate_closed,
                            "b": np.column_stack([g.P, fa, g.t - g.born]).astype(np.float32)})
         if until is not None and g.t >= until:
             break
@@ -377,17 +341,29 @@ def simulate(seed, record=False, until=None):
             "n": int((g.fade < 0).sum()), "game": g}
 
 
+def progress(g):
+    """いちばん進んだ玉の、通路の道のりの割合(0 = 入口、1 = 中心)。"""
+    if not len(g.P):
+        return 0.0
+    best = 0.0
+    for x, y in g.P:
+        k = int(np.argmin((PX - x) ** 2 + (PY - y) ** 2))
+        best = max(best, PSL[k] / PSL[-1])
+    return best
+
+
 def score(seed):
     g = Game(seed)
     dt = 1 / FPS / SUBSTEPS
-    TL = TIME_LIMIT
-    while g.result is None or (g.result == "fail" and g.t < TL and len(g.P)):
+    far = 0.0
+    k = 0
+    while g.result is None:
         g.step(dt)
-        if g.result == "fail" and g.t >= TIME_LIMIT:
-            break
+        k += 1
+        if k % (FPS * SUBSTEPS // 2) == 0:
+            far = max(far, progress(g))
     toks = sum(1 for e in g.events if e[0] == "token")
-    rd = min(math.hypot(x - CX, y - CY) for x, y in g.P) if len(g.P) else None
-    return seed, g.result, round(g.result_t, 2), int((g.fade < 0).sum()), toks, (round(rd) if rd else None)
+    return seed, g.result, round(g.result_t, 2), int((g.fade < 0).sum()), toks, round(float(far), 2)
 
 
 def search(n):
@@ -413,15 +389,14 @@ if __name__ == "__main__":
         g = Game(a.seed)
         dt = 1 / FPS / SUBSTEPS
         k = 0
-        while g.t < TIME_LIMIT and g.result is None:
+        while g.result is None:
             g.step(dt)
             k += 1
-            if k % (FPS * SUBSTEPS * 3) == 0:
-                rr = min(math.hypot(x - CX, y - CY) for x, y in g.P) if len(g.P) else -1
-                ke = float((0.5 * (g.V ** 2).sum(1) - GRAV * g.P[:, 1]).mean()) if len(g.P) else 0
+            if k % (FPS * SUBSTEPS * 2) == 0:
+                sp = np.hypot(g.V[:, 0], g.V[:, 1])
                 print(f"t={g.t:5.1f} n={len(g.P)} tok={sum(1 for e in g.events if e[0]=='token')} "
-                      f"carve={sum(1 for e in g.events if e[0]=='carve')} r_min={rr:.0f} E={ke:.0f} wall={time.time()-t0:.0f}s", flush=True)
-        print(g.result, g.result_t, len(g.P))
+                      f"prog={progress(g):.2f} vmax={sp.max() if len(sp) else 0:.0f} wall={time.time()-t0:.0f}s", flush=True)
+        print(g.result, round(g.result_t, 2), len(g.P))
     else:
         import render_bite
         render_bite.render(a.seed)

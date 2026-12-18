@@ -38,17 +38,16 @@ ANG = (np.arctan2(_Y, _X) / (2 * np.pi)) % 1.0
 RAD = np.hypot(_X, _Y) / S.RD
 SHADE = (0.55 + 0.25 * np.sin(np.clip(RAD, 0, 1) * np.pi * 3.2 + 0.4) * 0.5 + 0.15 * np.cos(ANG * 4 * np.pi))
 LUT = np.array([colorsys.hsv_to_rgb(h / 720, 0.78, 1.0) for h in range(720)])
-LINE = (HP0 := S.HP0) > 1
 
 
 def disk_rgba(hp, t):
-    """今のけずれ具合の円盤(BGRA・マス目の大きさ)。"""
+    """今の円盤(BGRA・マス目の大きさ)。ガラスは虹色(うずまきにそって色が変わる)、かべは白く光る線。"""
     h = ((ANG + 0.5 * (RAD * 0.35) - t * 0.06) % 1.0 * 720).astype(int) % 720
     col = LUT[h] * SHADE[..., None]
-    w = np.clip((hp.astype(float) - 1) / max(1, S.HP_LINE - 1), 0, 1)       # 線はのこりの固さで明るさが変わる
-    lc = 0.55 + 0.45 * w
-    col = np.where(LINE[..., None], (0.35 * LUT[h] + 0.65) * lc[..., None], col)
-    a = (hp > 0).astype(float)
+    wall = hp == S.WALL
+    col = np.where(wall[..., None], 0.3 * LUT[h] + 0.7, col)
+    col = np.where((hp == S.FILL)[..., None], 0.10, col)
+    a = np.where(wall | (hp == S.FILL), 1.0, np.where(hp > 0, 0.92, 0.0))
     out = np.zeros((NG, NG, 4), np.uint8)
     out[..., 0] = (col[..., 2] * a * 255).astype(np.uint8)
     out[..., 1] = (col[..., 1] * a * 255).astype(np.uint8)
@@ -84,60 +83,34 @@ def bsprite(k, s=1.0):
     return _SPR[key]
 
 
-def _gap():
-    """坂がルートに入ってくる所(わくのすき間)の角度のはんい(度)。"""
-    d = np.hypot(S.CH_X - S.RX, S.CH_Y - S.RY)
-    m = np.abs(d - S.R) < BR + 6
-    ang = np.degrees(np.arctan2(S.CH_Y[m] - S.RY, S.CH_X[m] - S.RX)) % 360
-    return float(ang.min()) - 1, float(ang.max()) + 1
-
-
-GAP = _gap()
-
-
-def ring(ctx, t, gate):
-    """丸いルートのわく(虹色に光るふち)。gate:入口のふた(0 = 開いている → 1 = 閉じた)。"""
+def rim_glow(ctx, t):
+    """円盤の外のふちの光(入口のすき間はあける)。"""
     n = 120
     for k in range(n):
         a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1.05) / n
-        am = math.degrees((a0 + a1) / 2)
-        if GAP[0] < am < GAP[1] and (GAP[1] - am) / (GAP[1] - GAP[0]) > gate:
+        if S.GAP_A[0] < (a0 + a1) / 2 < S.GAP_A[1]:
             continue
         col = colorsys.hsv_to_rgb((k / n + t * 0.06) % 1, 0.75, 1)
-        for lw, al in ((14, 0.18), (5, 1.0)):
-            ctx.arc(S.RX, S.RY, S.R + 3, a0, a1)
-            ctx.set_source_rgba(*col, al)
-            ctx.set_line_width(lw)
-            ctx.stroke()
+        ctx.arc(CX, CY, S.RD + 4, a0, a1)
+        ctx.set_source_rgba(*col, 0.35)
+        ctx.set_line_width(12)
+        ctx.stroke()
 
 
-def tube(ctx):
-    """左上からルートのてっぺんへ下りてくるガラスの坂(上と下に壁)。"""
-    x, y = S.CH_X[::10], S.CH_Y[::10]
-    dx, dy = np.gradient(x), np.gradient(y)
-    dl = np.hypot(dx, dy) + 1e-9
-    nx, ny = -dy / dl, dx / dl
+def lane(ctx):
+    """左上の入口のレーン(上からまっすぐ下へ・ガラスの2本のかべ)。"""
+    y1 = S.LANE_END_Y + 30
     for side in (-1, 1):
-        px, py = x + side * nx * (BR + 5), y + side * ny * (BR + 5)
-        out = np.hypot(px - S.RX, py - S.RY) > S.R + 4
-        for lw, al in ((10, 0.15), (3, 0.75)):
-            ctx.new_path()
-            pen = False
-            for q0, q1, o in zip(px, py, out):
-                if not o:
-                    pen = False
-                    continue
-                if pen:
-                    ctx.line_to(q0, q1)
-                else:
-                    ctx.move_to(q0, q1)
-                    pen = True
+        x = S.LANE_X + side * (BR + 6)
+        for lw, al in ((10, 0.15), (3, 0.8)):
+            ctx.move_to(x, S.LANE_TOP - 10)
+            ctx.line_to(x, y1 if side < 0 else y1 - 40)
             ctx.set_source_rgba(0.75, 0.9, 1.0, al)
             ctx.set_line_width(lw)
             ctx.stroke()
-    ctx.move_to(x[0] + nx[0] * (BR + 5), y[0] + ny[0] * (BR + 5))   # 坂の上のはし(ふた)
-    ctx.line_to(x[0] - nx[0] * (BR + 5), y[0] - ny[0] * (BR + 5))
-    ctx.set_source_rgba(0.75, 0.9, 1.0, 0.75)
+    ctx.move_to(S.LANE_X - BR - 6, S.LANE_TOP - 10)
+    ctx.line_to(S.LANE_X + BR + 6, S.LANE_TOP - 10)
+    ctx.set_source_rgba(0.75, 0.9, 1.0, 0.8)
     ctx.set_line_width(3)
     ctx.stroke()
 
@@ -180,7 +153,7 @@ def token(ctx, tk, t):
     ctx.arc(x, y, S.TR, 0, 2 * math.pi)
     ctx.set_source(g)
     ctx.fill()
-    chic(ctx, f"×{tk[2]}", x, y + 1, 30, rgb=(0.05, 0.05, 0.1))
+    chic(ctx, f"×{tk[2]}", x, y + 1, 22, rgb=(0.05, 0.05, 0.1))
 
 
 class Shards:
@@ -191,7 +164,7 @@ class Shards:
         self.p = []
 
     def spawn(self, x, y, nx, ny, n, t):
-        m = int(min(7, 2 + n // 12))
+        m = int(min(5, 1 + n // 25))
         for _ in range(m):
             a = math.atan2(ny, nx) + self.rng.normal(0, 0.8)
             sp = self.rng.uniform(150, 650)
@@ -325,9 +298,8 @@ def render(seed):
         ctx.restore()
         goal_glow = min(1.0, (t - end_t) / 0.5) if (over and not fail) else 0.0
         core(ctx, tt, goal_glow)
-        gate = 0.0 if (enter_t is None or tt < enter_t + 0.15) else min(1.0, (tt - enter_t - 0.15) / 0.35)
-        tube(ctx)
-        ring(ctx, tt, gate)
+        lane(ctx)
+        rim_glow(ctx, tt)
         shards.draw(ctx, t, 1 / FPS, move=not over or not fail)
         for k, (x, y, fa, age) in enumerate(fr["b"]):
             s_ = min(1.0, 0.5 + age / 0.15) if age < 0.15 else 1.0
