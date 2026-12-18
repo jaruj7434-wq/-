@@ -403,6 +403,27 @@ def _swoosh(dur, f_a, f_b, seed):
     return y / np.max(np.abs(y))
 
 
+def _clunk():
+    """玉が落とされるときの「ガコン」:金属のとめ具が外れる低い音+鉄の玉のにぶい響き(風の音やガラスの音とまぎれないように)。"""
+    n = int(0.45 * SR)
+    t = np.arange(n) / SR
+    r = np.random.default_rng(55)
+    y = np.sin(2 * np.pi * 95 * t * (1 - 0.25 * t)) * np.exp(-t * 22)              # 低い「ゴン」
+    y += 0.5 * np.sin(2 * np.pi * 210 * t) * np.exp(-t * 30)
+    for f, a, d in ((1180, 0.22, 14), (1730, 0.15, 18), (2610, 0.1, 22)):          # 鉄の響き(ひくめ)
+        y += a * np.sin(2 * np.pi * f * t + r.uniform(0, 6)) * np.exp(-t * d)
+    nz = r.normal(0, 1, n)
+    y += 0.6 * (nz - np.convolve(nz, np.ones(8) / 8, mode="same")) * np.exp(-t * 160)   # とめ具の「カッ」
+    t2 = t - 0.055                                                                   # すぐあとの2回目の「コッ」
+    m = t2 > 0
+    y[m] += 0.45 * np.sin(2 * np.pi * 130 * t2[m]) * np.exp(-t2[m] * 40)
+    y *= np.minimum(1, t / 0.0005)
+    return y / np.max(np.abs(y))
+
+
+CLUNK = _clunk()
+
+
 MULT_SND = {2: _swoosh(0.32, 500, 4200, 2), 3: _swoosh(0.38, 400, 5600, 3)}
 
 _CRASH = None
@@ -452,7 +473,6 @@ def synth(res, duration, path):
         j = min(n_out, i + len(sig))
         if 0 <= i < n_out:
             out[i:j] += g * sig[: j - i]
-    WH = RI.whoosh(0.35)
     last_g = -1.0
     last_m = -1.0
     for kind, t, d in events:
@@ -466,7 +486,7 @@ def synth(res, duration, path):
             add(crash(rng), t, 0.5 * g)
             last_g = t
         elif kind == "drop":
-            add(WH, t + 0.15, 0.45)
+            add(CLUNK, t, 0.5)
         elif kind == "mult":
             if t - last_m > 0.03:
                 add(MULT_SND[d[1]], max(0.0, t - (0.27 if d[1] == 2 else 0.32)), 0.32)   # いちばん強いところが印を通った瞬間にくる
