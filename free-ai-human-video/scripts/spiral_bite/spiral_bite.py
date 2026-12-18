@@ -1,14 +1,15 @@
 """「虹のうずまきをけずって中心まで」(78本目・参考動画の仕組みを再現)
-丸いわくの中に、虹色の固い円盤(うずまき模様)がある。玉は重力で落ちてはね返り、円盤にぶつかるたびに
-ぶつかった所が少しけずれて、ガラスのかけらになって飛ぶ。うずまきの線の部分は固く、3回ぶつからないと
+丸いわくの中に、虹色の固い円盤(うずまき模様)がある。玉は左上のガラスの管の中で止まった状態から転がり、
+わくの下から中へ入って、わくにそって流れる。そのあとは重力で落ちてはね返り、円盤にぶつかるたびに
+ぶつかった所が少しけずれて、ガラスのかけらになって飛ぶ。うずまきの線の部分は固く、2回ぶつからないと
 けずれない。円盤の中には「×2」「×3」「×4」「×5」の印がうまっていて、けずって玉が印にふれると、
 その玉が印の数に増える。TIME_LIMIT 秒(動画の始まりから)以内に、どれか1個の玉が中心の玉(ゴール)に
 ふれれば成功。
 
 - 自前の物理(重力あり・はね返り・玉どうしもぶつかる)。ねらい・補正なし。
-  円盤・印の位置はどのシードでも同じ。シードで変わるのは、はじめの玉を落とす位置だけ
+  円盤・印の位置はどのシードでも同じ。シードで変わるのは、はじめの玉を置く管の中の位置だけ
   (と、そのあとの物理の結果)。
-- わく・玉どうしのはね返りでは勢いは落ちない。円盤をけずるたびに勢いが少し落ち(こわすのに力を使う)、
+- はね返りでは勢いは落ちない(打ち出しはなし。勢いは転がりはじめの高さだけで決まる)。
   ずっと遅いままの玉は薄くなって消える。
 
 使い方:
@@ -39,14 +40,16 @@ RD = env("RD", 410.0)                        # 虹の円盤の半径
 RC = 34.0                                     # 中心のゴールの玉の半径
 BR = env("BR", 22.0)                          # 玉の半径
 GRAV = env("GRAV", 1500.0)
-V0 = env("V0", 1400.0)                        # はじめの玉の速さ(向きはシードでばらばら)
+TUBE_R = R + BR + 12                          # わくの外の左がわを通るガラスの管(玉の中心が通る半径)
+TUBE_A0 = (env("TUBE_A0", 212.0), env("TUBE_A1", 228.0))   # はじめの玉を置く角度のはんい(左上・シードで変わる)
+MERGE_A = (100.0, 140.0)                      # 管がわくの中に入っていく角度(この間でだんだん内がわへ)
 E_WALL = env("E_WALL", 1.0)                  # はね返り(わく)
 E_DISK = env("E_DISK", 1.0)                  # はね返り(円盤)
 E_BALL = 1.0
 CARVE_KEEP = env("CARVE_KEEP", 1.0)         # 円盤をけずると、そのぶん勢いが落ちる(こわすのに力を使う)
 CELL = 3.0                                    # けずれる単位(3px角)
-BITE = env("BITE", 22.5)                      # 1回でけずれる丸の半径
-HP_LINE = int(env("HP_LINE", 3))              # うずまきの線の固さ(ぶつかる回数)
+BITE = env("BITE", 28.0)                      # 1回でけずれる丸の半径
+HP_LINE = int(env("HP_LINE", 2))              # うずまきの線の固さ(ぶつかる回数)
 V_CARVE = env("V_CARVE", 160.0)               # これより強くぶつかったときだけけずれる
 TURNS = 4.0                                   # うずまきの巻き数
 LINE_W = 9.0                                  # うずまきの線の太さ
@@ -85,6 +88,16 @@ def spiral_dist(x, y):
         ok = rr <= r0 + b * 2 * np.pi * TURNS + 1e-6
         best = np.where(ok, np.minimum(best, np.abs(r - rr)), best)
     return best
+
+
+def tube_rc(a):
+    """管の中心の半径(角度 a 度)。左がわはわくの外、下に近づくとだんだんわくの内がわへ入る。"""
+    if a >= MERGE_A[1] or a < 0:
+        return TUBE_R
+    u = (MERGE_A[1] - a) / (MERGE_A[1] - MERGE_A[0])
+    u = min(1.0, max(0.0, u))
+    u = u * u * (3 - 2 * u)
+    return TUBE_R + (R - BR - TUBE_R) * u
 
 
 def token_xy(tk):
@@ -126,9 +139,11 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         self.hp = HP0.copy()
         self.tok_on = [True] * len(TOKENS)
-        a0 = rng.uniform(0, 2 * math.pi)                 # はじめの玉の向き(シードで変わる・ねらいなし)
-        self.P = np.array([[CX, CY - R + 32]], float)    # 位置(てっぺん)
-        self.V = np.array([[V0 * math.cos(a0), V0 * math.sin(a0)]])
+        a0 = math.radians(rng.uniform(*TUBE_A0))         # はじめの玉を置く場所(管の中・止まった状態から転がる)
+        self.P = np.array([[CX + TUBE_R * math.cos(a0), CY + TUBE_R * math.sin(a0)]], float)
+        self.V = np.array([[0.0, 0.0]])
+        self.in_tube = True                              # 管の中を転がっている間(わく・円盤にはまだふれない)
+        self.entered_t = None
         self.born = np.array([0.0])
         self.slow = np.array([0.0])                      # 遅いままの時間
         self.fade = np.array([-1.0])                     # 消え始めた時刻(-1 = まだ)
@@ -216,10 +231,30 @@ class Game:
         self.fade = np.concatenate([self.fade, np.full(nb, -1.0)])
         self.born[k] = self.t
 
+    def tube_step(self):
+        """管の中の玉:管にそってだけ動く(管の壁で外向き・内向きの速さは消える)。"""
+        x, y = self.P[0]
+        a = math.degrees(math.atan2(y - CY, x - CX)) % 360
+        rc = tube_rc(a)
+        ux, uy = (x - CX), (y - CY)
+        ul = math.hypot(ux, uy)
+        ux, uy = ux / ul, uy / ul
+        self.P[0] = (CX + ux * rc, CY + uy * rc)
+        vr = self.V[0, 0] * ux + self.V[0, 1] * uy
+        self.V[0, 0] -= vr * ux
+        self.V[0, 1] -= vr * uy
+        if a <= MERGE_A[0]:
+            self.in_tube = False
+            self.entered_t = self.t
+            self.events.append(("enter", self.t, None))
+
     def step(self, dt):
         self.t += dt
         self.V[:, 1] += GRAV * dt
         self.P += self.V * dt
+        if self.in_tube:
+            self.tube_step()
+            return
         alive = self.fade < 0
         # わく
         dx, dy = self.P[:, 0] - CX, self.P[:, 1] - CY
@@ -314,7 +349,7 @@ def simulate(seed, record=False, until=None):
             ch = (np.concatenate([c[0] for c in g.changed]), np.concatenate([c[1] for c in g.changed])) if g.changed else None
             fa = np.where(g.fade < 0, 1.0, np.clip(1 - (g.t - g.fade) / FADE, 0, 1))
             frames.append({"t": g.t, "n": int((g.fade < 0).sum()), "ch": ch, "carves": list(g.carves),
-                           "pops": list(g.pops), "tok": list(g.tok_on),
+                           "pops": list(g.pops), "tok": list(g.tok_on), "tube": g.in_tube,
                            "b": np.column_stack([g.P, fa, g.t - g.born]).astype(np.float32)})
         if until is not None and g.t >= until:
             break

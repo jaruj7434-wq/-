@@ -84,17 +84,57 @@ def bsprite(k, s=1.0):
     return _SPR[key]
 
 
-def ring(ctx, t):
-    """外のわく(虹色に光るふち)。"""
+GAP = (S.MERGE_A[0] - 2, 128.0)          # 管が入ってくる所のわくのすき間(角度・度)
+
+
+def ring(ctx, t, gate):
+    """外のわく(虹色に光るふち)。gate:入口のふた(0 = 開いている → 1 = 閉じた)。"""
     n = 120
     for k in range(n):
         a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1.05) / n
+        am = math.degrees((a0 + a1) / 2)
+        if GAP[0] < am < GAP[1] and (am - GAP[0]) / (GAP[1] - GAP[0]) > gate:
+            continue
         col = colorsys.hsv_to_rgb((k / n + t * 0.06) % 1, 0.75, 1)
         for lw, al in ((14, 0.18), (5, 1.0)):
             ctx.arc(CX, CY, S.R + 3, a0, a1)
             ctx.set_source_rgba(*col, al)
             ctx.set_line_width(lw)
             ctx.stroke()
+
+
+def tube(ctx):
+    """左がわのガラスの管(わくの外から、下でわくの中へ入る)。"""
+    for side in (-1, 1):
+        pts = []
+        for a in np.linspace(S.MERGE_A[0], 236, 200):
+            rr = S.tube_rc(a) + side * (BR + 5)
+            if rr < S.R + 2 and side < 0:
+                pts.append(None)
+                continue
+            pts.append((CX + rr * math.cos(math.radians(a)), CY + rr * math.sin(math.radians(a))))
+        for lw, al in ((10, 0.15), (3, 0.75)):
+            ctx.new_path()
+            pen = False
+            for q in pts:
+                if q is None:
+                    pen = False
+                    continue
+                if pen:
+                    ctx.line_to(*q)
+                else:
+                    ctx.move_to(*q)
+                    pen = True
+            ctx.set_source_rgba(0.75, 0.9, 1.0, al)
+            ctx.set_line_width(lw)
+            ctx.stroke()
+    a = math.radians(236)                    # 管の上のはし(ふた)
+    r0, r1 = S.TUBE_R - BR - 5, S.TUBE_R + BR + 5
+    ctx.move_to(CX + r0 * math.cos(a), CY + r0 * math.sin(a))
+    ctx.line_to(CX + r1 * math.cos(a), CY + r1 * math.sin(a))
+    ctx.set_source_rgba(0.75, 0.9, 1.0, 0.75)
+    ctx.set_line_width(3)
+    ctx.stroke()
 
 
 def core(ctx, t, glow=0.0):
@@ -230,6 +270,7 @@ def render(seed):
     ghost = GhostScare(W, H, seed) if fail else None
     cut = None if fail else RG.GiraCutin(W, H, seed, main="大成功!", sub="中心に とどいた!", cy=CY)
     hp = S.HP0.copy().ravel()
+    enter_t = next((e[1] for e in res["events"] if e[0] == "enter"), None)
     shards = Shards(seed)
     pops = []
     dsurf = None
@@ -279,7 +320,9 @@ def render(seed):
         ctx.restore()
         goal_glow = min(1.0, (t - end_t) / 0.5) if (over and not fail) else 0.0
         core(ctx, tt, goal_glow)
-        ring(ctx, tt)
+        gate = 0.0 if (enter_t is None or tt < enter_t + 0.15) else min(1.0, (tt - enter_t - 0.15) / 0.35)
+        tube(ctx)
+        ring(ctx, tt, gate)
         shards.draw(ctx, t, 1 / FPS, move=not over or not fail)
         for k, (x, y, fa, age) in enumerate(fr["b"]):
             s_ = min(1.0, 0.5 + age / 0.15) if age < 0.15 else 1.0
