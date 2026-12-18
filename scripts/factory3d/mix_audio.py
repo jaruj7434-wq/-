@@ -1,4 +1,4 @@
-# 効果音ミックス（暴走ロボの工場 v1：組立ライン→倉庫→溶鉱炉の上→搬出通路→制御室→貨物ヤード）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（ブチギレ工場長から逃げろ v2：組立ライン→倉庫→溶鉱炉の上→搬出通路→制御室→貨物ヤード）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、sfx_ids.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import os, json, subprocess, sys
@@ -16,14 +16,14 @@ ALIAS = {}
 def load(name, af=None):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
-NAMES = ['machine', 'alarm', 'steps', 'metal', 'stairs', 'servo', 'tread', 'powerup', 'shatter', 'crack', 'drums', 'clang', 'heavy', 'crank', 'fire',
-         'steam', 'sparks', 'explosion', 'powerdown', 'press', 'gate', 'shutter', 'lever', 'clear', 'birds', 'punch', 'whoosh', 'sting', 'tension',
+NAMES = ['machine', 'alarm', 'steps', 'metal', 'stairs', 'boots', 'bootsfar', 'shout', 'growl', 'pump', 'cage', 'zap', 'shatter', 'crack', 'drums', 'clang', 'heavy', 'fire',
+         'steam', 'sparks', 'explosion', 'powerdown', 'gate', 'shutter', 'lever', 'clear', 'birds', 'punch', 'whoosh', 'sting', 'tension',
          'heart', 'drone', 'ending', 'success']
 S = {n: load(n) for n in NAMES}
 S['machine_far'] = load('machine', 'lowpass=f=700')
 S['alarm_far'] = load('alarm', 'lowpass=f=1500')
-S['tread_far'] = load('tread', 'lowpass=f=900')
-for n in ['machine', 'machine_far', 'alarm', 'alarm_far', 'steps', 'metal', 'stairs', 'tread', 'tread_far', 'fire', 'tension', 'heart', 'ending', 'birds', 'drone']:
+S['boots_far'] = load('bootsfar', 'lowpass=f=1200')
+for n in ['machine', 'machine_far', 'alarm', 'alarm_far', 'steps', 'metal', 'stairs', 'boots', 'boots_far', 'cage', 'fire', 'tension', 'heart', 'ending', 'birds', 'drone']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -70,22 +70,27 @@ A = {s['type']: s for s in SEGS if s['type'].startswith('a_')}
 segs = lambda tp: [s for s in SEGS if s['type'] == tp]
 
 # ===================== 環境音 =====================
-bed('machine', [(0, OFF), (1.5, -30), (11.5, -26), (13, -20), (ST['alarm'], -20), (ST['run'], -24), (100, -26), (148, -26), (174, -28), (248, -26), (336, -26), (BO['boom'], -24), (BO['boom'] + 0.8, OFF)])   # 工場の機械音
+aP, aK, aC, aR, aH, aU = A['a_punch'], A['a_kick'], A['a_crank'], A['a_row'], A['a_chop'], A['a_rush']
+bed('machine', [(0, OFF), (1.5, -30), (11.5, -26), (13, -20), (ST['alarm'], -20), (ST['run'], -24), (aP['t1'], -26), (aK['t1'], -28), (aC['t1'], -26), (aH['t0'], -26), (BO['boom'], -24), (BO['boom'] + 0.8, OFF)])   # 工場の機械音
 bed('machine_far', [(BO['boom'] + 0.5, OFF), (362, OFF), (363, -36), (446, -36), (450, OFF)])
-bed('alarm', [(ST['alarm'], OFF), (ST['alarm'] + 0.4, -24), (74, -27), (100, -29), (174, -30), (292, -30), (BO['boom'], -28), (BO['boom'] + 0.6, OFF)], start=3)
+bed('alarm', [(ST['alarm'], OFF), (ST['alarm'] + 0.4, -24), (aP['t0'] + 4, -27), (aP['t1'], -29), (aK['t1'], -30), (aR['t1'], -30), (BO['boom'], -28), (BO['boom'] + 0.6, OFF)], start=3)
 bed('alarm_far', [(362, OFF), (363, -36), (440, -36), (442, OFF)], start=20)
-bed('fire', [(174, OFF), (175, -22), (248, -24), (248.6, OFF)])                       # 溶鉱炉
+bed('fire', [(aK['t1'], OFF), (aK['t1'] + 1, -22), (aC['t1'], -24), (aC['t1'] + 0.6, OFF)])                       # 溶鉱炉
 bed('fire', [(BO['boom'] + 0.2, OFF), (BO['boom'] + 0.6, -22), (362, -26), (362.4, OFF)], start=30)   # 配電盤の火
 bed('birds', [(449, OFF), (455, -30), (462, -22), (493, -23), (495, OFF)])            # 夜明け
 
-# ===================== ロボの走る音（キャタピラ） =====================
-tread = [(ST['alarm'], OFF), (ST['alarm'] + 1.5, -22), (30, -18)]
-bed('tread', [(ST['alarm'], OFF), (ST['alarm'] + 1, -20), (74, -18), (80, -22), (95, -16), (100, -18), (148, -18), (152, -24), (170, -16), (174, -18), (222, -18), (226, -24), (244, -16), (248, -18), (268, -18), (272, -24), (289, -16), (292, -19), (336, -18), (340, -22), (BO['boom'], -14), (BO['boom'] + 1.2, OFF)])
-bed('tread', [(BO['wake'] + 0.8, OFF), (BO['wake'] + 1.5, -18), (418, -18), (422, -22), (PT - 0.3, -14), (PT, OFF)], start=40)
-for a, dd in d['LOOKS']:
-    bed('tread_far', [(a - 0.5, OFF), (a + 0.3, -10), (a + dd, -12), (a + dd + 1.5, OFF)], start=a % 30)
-    place(cut('sting', 0, 5), a + 0.85, -10)
-    place(onset('servo', length=1.2), a + 0.4, -10, 0.3)
+# ===================== 工場長の足音（重い安全靴でドスドス） =====================
+keys = [(ST['alarm'], OFF), (ST['alarm'] + 1, -18)]
+for a in (aP, aK, aC, aR, aH):
+    keys += [(a['t0'] + 4, -16), (a['t0'] + 8, -22), (a['brk'] - 5, -22), (a['brk'], -13), (a['t1'], -16)]
+keys[-1] = (BO['boom'], -13); keys.append((BO['boom'] + 1.2, OFF))
+bed('boots', keys)
+bed('boots', [(BO['wake'] + 0.8, OFF), (BO['wake'] + 1.5, -16), (aU['t0'] + 4, -16), (aU['t0'] + 8, -21), (PT - 4, -18), (PT - 0.3, -12), (PT, OFF)], start=3)
+SH = [onset('shout', length=1.6, nth=k) for k in range(4)]; GR = [onset('growl', length=1.4, nth=k) for k in range(3)]
+for i, (a, dd) in enumerate(d['LOOKS']):
+    bed('boots_far', [(a - 0.5, OFF), (a + 0.3, -8), (a + dd, -10), (a + dd + 1.5, OFF)], start=a % 6)
+    place(cut('sting', 0, 5), a + 0.85, -11)
+    place(SH[i % 4] if i % 2 == 0 else GR[i % 3], a + 0.45, -7, 0.2)       # 「待てーー！」
 
 # ===================== 音楽 =====================
 bed('drone', [(0, OFF), (2, -30), (12, -28), (ST['look'], -24), (ST['eye'], -18), (ST['run'], -22), (30, -27), (446, -25), (452, -32), (455, OFF)])
@@ -98,10 +103,11 @@ x = loop('ending', int(40 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR
 
 # ===================== 導入：ロボが起きる =====================
 place(cut('clang', 0, 1.6), ST['look'] - 0.4, -14, -0.3)        # 後ろで物音
-place(cut('powerup', 0, 12), ST['eye'] - 0.3, -6)              # 目が光る（起動）
+place(fade(cut('steam', 0, 3), 0.05, 1.0), ST['eye'] - 0.2, -10)  # 頭から湯気
 place(cut('sting', 0, 6), ST['eye'] - 0.05, -7)
-place(onset('servo', length=2.0), ST['turn'], -6); place(onset('servo', length=2.0, nth=1), ST['arm'], -4)
-place(cut('heavy', 0, 4), ST['alarm'] - 0.05, -4)
+place(GR[0], ST['eye'] + 0.3, -9)                               # うなり声
+place(fade(cut('shout', 0, 3.2), 0.02, 0.4), 23.8, -3)           # 「残業してけーーー！！」
+place(cut('heavy', 0, 4), ST['alarm'] - 0.05, -6)
 
 # ===================== 足音 =====================
 def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
@@ -138,7 +144,7 @@ for s in segs('hurdle'):
     for e in s['ev']: wh(e - 0.25, -11); land(e + 0.35, -9)
 for s in segs('weave'):
     for e in s['ev']:
-        if s['set'] == 'A': place(onset('servo', length=1.6), e - 1.3, -8, 0.4); wh(e - 0.1, -6)
+        if s['set'] == 'A': place(GR[1], e - 1.2, -10, 0.4); wh(e - 0.1, -6)
         if s['set'] == 'C': wh(e - 0.4, -6, 0.5); place(CL[1], e + 0.9, -18, -0.4)
         if s['set'] == 'E': place(fade(cut('steam', 0.2, 2.4), 0.03, 0.5), e - 1.0, -8, -0.5)
 for s in segs('interval'):
@@ -158,23 +164,27 @@ act('a_punch', lambda h, k: (wh(h - 0.12, -16, 0.2 if k % 2 else -0.2), place(PU
 # 2 キック：ドラム缶が揺れる → 崩れて転がる
 act('a_kick', lambda h, k: (wh(h - 0.2, -13), place(PU[(k + 1) % 4], h, -9), place(CL[k % 4], h + 0.02, -12)),
     lambda b: (place(PU[3], b, -6), place(cut('drums', 0, 8), b + 0.05, -2), place(resample(cut('drums', 0, 8), 0.8), b + 0.35, -5, 0.3), place(cut('heavy', 0, 4), b + 0.3, -8)))
-# 3 腕回し：ハンドルを回す（ラチェット）→ 橋が下りて、ドン
-s = A['a_crank']; place(fade(cut('crank', 0, 9), 0.1, 0.5), s['t0r'] - 0.1, -10); place(fade(cut('crank', 0, 9), 0.1, 0.5), s['t0r'] + 8.8, -10); place(fade(cut('crank', 0.5, 4), 0.1, 0.5), s['t0r'] + 17.6, -10)
-act('a_crank', lambda h, k: place(CL[k % 4], h + 0.1, -16, 0.2),
+# 3 もも上げ連打：ペダルを踏む（ポンプ）→ 橋が下りて、ドン
+PM = [onset('pump', length=0.5, nth=k) for k in range(4)]
+act('a_crank', lambda h, k: (place(PM[k % 4], h, -9, 0.25 if k % 2 else -0.25), place(onset('steps', length=0.3), h - 0.02, -14)),
     lambda b: (place(cut('heavy', 0, 6), b + 0.28, 0), place(cut('clang', 0, 3), b + 0.3, -6)))
-# 4 ロウイング：レバー → シャッターが上がる
-act('a_row', lambda h, k: (place(onset('lever', length=0.8), h - 0.05, -10), place(fade(cut('shutter', 0.3, 1.4)), h, -10)),
-    lambda b: (place(cut('shutter', 0, 4), b, -4), place(cut('clang', 0, 2), b + 0.5, -10)))
+# 4 スクワット持ち上げ：シャッターを押し上げる → 一気に開く
+act('a_row', lambda h, k: (place(fade(cut('shutter', 0.3, 1.4)), h, -8), place(CL[k % 4], h + 0.05, -16)),
+    lambda b: (place(cut('shutter', 0, 4), b, -3), place(cut('clang', 0, 2), b + 0.5, -10)))
 # 5 ウッドチョップ：配電盤がへこむ・火花 → 爆発 → 停電
-act('a_chop', lambda h, k: (wh(h - 0.18, -12), place(CL[k % 4], h, -8), place(fade(cut('sparks', 0.1 * k, 1.2 + 0.1 * k)), h + 0.02, -10)),
+LV = onset('lever', length=1.0)
+act('a_chop', lambda h, k: (wh(h - 0.4, -12), place(LV, h - 0.05, -8), place(fade(cut('zap', 0, 1.2)), h + 0.05, -12), place(fade(cut('sparks', 0.1 * k, 1.2 + 0.1 * k)), h + 0.02, -12)),
     lambda b: (place(cut('explosion', 0, 8), b - 0.02, 0), place(cut('sparks', 0, 9), b + 0.2, -8), place(cut('powerdown', 0, 8), b + 0.4, -4)))
-place(cut('sting', 0, 6), BO['wake'] - 0.05, -5); place(cut('powerup', 0, 12), BO['wake'] - 0.5, -4)       # 再起動！
+place(cut('zap', 0, 3), BO['boom'] + 0.1, -4)      # 工場長がしびれる
+place(cut('sting', 0, 6), BO['wake'] - 0.05, -5); place(SH[1], BO['wake'] + 0.2, -4)       # 工場長、復活！
 # 6 パンチ連打：非常ボタン → ゲートが開く・プレス機が落ちる
 act('a_rush', lambda h, k: (place(PU[k % 4], h, -11, 0.15 if k % 2 else -0.15), place(onset('lever', length=0.25), h + 0.01, -16)),
     lambda b: (place(PU[2], b, -7), place(cut('gate', 0, 6), b + 0.6, -10)))
-place(cut('press', 0, 9), PT - 0.4, -4); place(cut('heavy', 0, 6), PT - 0.02, 2); place(cut('explosion', 0, 6), PT + 0.05, -6)
-place(cut('sparks', 0, 9), PT + 0.4, -10); place(cut('powerdown', 0, 8), PT + 0.6, -6)
-place(fade(cut('steam', 0, 6), 0.1, 2), PT + 1.0, -12)
+# おりが落ちる → 工場長が閉じこめられて、柵をガタガタ揺らす
+place(cut('gate', 0, 3), PT - 0.6, -8); place(cut('heavy', 0, 6), PT - 0.02, 2); place(CL[0], PT + 0.02, -4)
+place(GR[2], PT + 0.5, -6)
+bed('cage', [(PT + 0.8, OFF), (PT + 1.4, -14), (450, -18), (453, OFF)])
+place(fade(cut('steam', 0, 6), 0.1, 2), PT + 1.0, -14)
 
 # ===================== 危険・警報 =====================
 for cc in CUES:

@@ -7,7 +7,7 @@ export const BODY_KG = 60;
 const METS = {
   guide: 1.3, intro: 2.0, march: 3.5, escape: 7, skater: 7.0, tuck: 8.0, weave: 5.0, dash: 9.0, interval: 8.0, hurdle: 8.0, highknee: 8.0,
   sprint: 10.0, punch: 7.0, jog: 7.0, calf: 2.8, rewind: 0, airchair: 4.0, combo: 7.5, stairs: 8.5, star: 6.0, gap: 8.0, dodge: 7.0,
-  sidekick: 6.5, a_punch: 7.0, a_kick: 7.0, a_crank: 5.0, a_row: 5.5, a_chop: 6.5, a_rush: 8.5, safe: 2.5, success: 1.8, cooldown: 2.3,
+  sidekick: 6.5, a_punch: 7.0, a_kick: 7.0, a_crank: 8.0, a_row: 6.0, a_chop: 8.0, run: 8.0, a_rush: 8.5, safe: 2.5, success: 1.8, cooldown: 2.3,
 };
 const rate = (type) => (METS[type] ?? 2) * BODY_KG * 1.05 / 3600;
 export function kcalAt(t) { let k = 0; for (const s of SEGS) { if (t <= s.t0) break; k += rate(s.type) * (Math.min(t, s.t1) - s.t0); } return k; }
@@ -21,8 +21,8 @@ export function stats() {
   const run = Math.round(SEGS.filter((s) => !['guide', 'intro', 'safe', 'success', 'cooldown'].includes(s.type)).reduce((a, s) => a + s.t1 - s.t0, 0));
   return [
     ['逃げ続けた時間', `${Math.floor(run / 60)}分${run % 60}秒`], ['逃げ切った距離', `${DIST} m`], ['壊した仕掛け', '6 個'],
-    ['パンチ', `${cnt('a_punch') + cnt('a_rush')} 回`], ['フロントキック', `${cnt('a_kick')} 回`], ['ハンドル回し', `${cnt('a_crank')} 回`],
-    ['ロウイング', `${cnt('a_row')} 回`], ['ウッドチョップ', `${cnt('a_chop')} 回`], ['サイドステップ', `${cnt('skater')} 回`],
+    ['パンチ', `${cnt('a_punch') + cnt('a_rush')} 回`], ['フロントキック', `${cnt('a_kick')} 回`], ['もも上げ連打', `${cnt('a_crank')} 回`],
+    ['スクワット持ち上げ', `${cnt('a_row')} 回`], ['ジャンプチョップ', `${cnt('a_chop')} 回`], ['サイドステップ', `${cnt('skater')} 回`],
     ['ジャンプ', `${cnt('hurdle')} 回`], ['スクワット', `${cnt('weave')} 回`], ['全力ダッシュ', `${sec('dash')} 秒`],
     ['インターバル走', `${sec('interval')} 秒`], ['もも上げ', `${sec('highknee')} 秒`], ['前屈ストレッチ', `${cnt('cooldown')} 回`],
   ];
@@ -155,9 +155,13 @@ export function poseFor(type, s, t, sideDir = () => 1) {
       return keys(p, [[0, POSE.guard], [h - 0.18, POSE.guard], [h, A], [h + 0.14, A], [Math.min(0.98, h + 0.4), POSE.guard]]); }
     case 'a_kick': { if (t < s.t0r - 0.2) return POSE.guard; const p = repPh(s, t), h = s.hit, K = repK(s, t) % 2 ? mirror(POSE.kick) : POSE.kick;
       return keys(p, [[0.05, POSE.guard], [h - 0.2, POSE.kickPrep], [h, K], [h + 0.12, K], [h + 0.3, POSE.kickPrep], [0.95, POSE.guard]]); }
-    case 'a_crank': { const a = 2 * Math.PI * repPh(s, t), c = POSE.crankA; return { ...c, an: [95 + 32 * Math.sin(a), -30 - 30 * Math.cos(a)], af: [95 + 32 * Math.sin(a), -30 - 30 * Math.cos(a)] }; }
-    case 'a_row': { const p = repPh(s, t); return keys(p, [[0.05, POSE.rowReach], [0.5, POSE.rowPull], [0.62, POSE.rowPull], [0.98, POSE.rowReach]]); }
-    case 'a_chop': { const p = repPh(s, t), h = s.hit; return keys(p, [[0.0, POSE.stand], [h - 0.18, POSE.chopUp], [h, POSE.chopDown], [h + 0.15, POSE.chopDown], [0.98, POSE.stand]]); }
+    case 'run': return cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
+    case 'a_crank': { const p = repPh(s, t), h = s.hit, K = repK(s, t) % 2 ? mirror(POSE.knee) : POSE.knee;   // もも上げ連打（左右交互）
+      return keys(p, [[0.0, POSE.stand], [h, K], [h + 0.12, K], [0.98, POSE.stand]]); }
+    case 'a_row': { const p = repPh(s, t), h = s.hit;   // スクワットで持ち上げる：しゃがむ → 立ちながら両手を突き上げる
+      return { ...keys(p, [[0.0, POSE.stand], [0.35, POSE.thLow], [0.42, POSE.thLow], [h, POSE.thUp], [h + 0.18, POSE.thUp], [0.98, POSE.stand]]), vArrow: p > 0.38 && p < h ? 1 : 0 }; }
+    case 'a_chop': { const p = repPh(s, t), h = s.hit;   // ジャンプチョップ：腕を上げて跳ぶ → しゃがんで振り下ろす
+      return keys(p, [[0.0, POSE.stand], [0.14, POSE.jrUp], [0.32, POSE.jrUp], [h, POSE.jrDown], [h + 0.15, POSE.jrDown], [0.98, POSE.stand]]); }
     case 'cooldown': { const p = repPh(s, t); return keys(p, [[0, POSE.stand], [0.35, POSE.fold], [0.75, POSE.fold], [1, POSE.stand]]); }
   }
   return POSE.stand;

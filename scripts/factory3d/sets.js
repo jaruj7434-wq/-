@@ -7,7 +7,7 @@ import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar } from './l
 import { lavaFlow, lightShaft } from './textures.js';
 import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, ACTPOS, elevAt, STAIR_E, robotState, pressD, bell } from './player.js';
 import { segAt, seg1, segsOf, STORY, hitTimes, breakAt, BLACKOUT, PRESS } from './timeline.js';
-import { makeRobot, poseRobot } from './robot.js';
+import { makeManager, poseManager, MGR_H } from './manager.js';
 import { makeShards, makeSparks, makeSmoke, crackTextures, wobble, pulse, steps, warp } from './fx.js';
 import { weathering } from './weather.js';
 
@@ -183,9 +183,14 @@ export function buildWorld(scene, photos) {
   const mk = (k) => { const g = new THREE.Group(); g.position.set(...ORIGIN[k]); scene.add(g); roots[k] = g; lights[k] = []; return g; };
   const lamp = (k, x, y, z, col, I, dist) => { const [wx, wy, wz] = toWorld(k, x, y, z); lights[k].push({ p: new THREE.Vector3(wx, wy, wz), col: new THREE.Color(col), I, dist }); };
   const lampR = (k, d, lat, y, col, I, dist) => { const [x, z] = onRoute(k, d, lat); lamp(k, x, y, z, col, I, dist); };
-  const robot = makeRobot(); scene.add(robot);
-  // ロボの目の赤い光・当たった瞬間の光（フラッシュ）
-  const eyeL = new THREE.PointLight(0xff2010, 0, 16, 1.6); scene.add(eyeL);
+  const robot = makeManager(); scene.add(robot);
+  // 工場長の頭から噴き出す湯気（怒り）
+  const steamT = (() => { const c = canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return tex(c, { wrap: false }); })();
+  const steam = [...Array(10).keys()].map((i) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamT, color: 0xe8ecf0, transparent: true, depthWrite: false, opacity: 0 })); sp.frustumCulled = false; scene.add(sp); return { sp, ph: i / 10, sd: i % 2 ? 1 : -1 }; });
+  // 工場長の目の赤い光・当たった瞬間の光（フラッシュ）
+  const eyeL = new THREE.PointLight(0xff2010, 0, 9, 1.6); scene.add(eyeL);
+  // 工場長を照らす光（暗がりでも全身が見えるように）
+  const mgrL = new THREE.PointLight(0xffe6cc, 0, 14, 1.4); scene.add(mgrL);
   const flash = new THREE.PointLight(0xffe0b0, 0, 12, 1.5); scene.add(flash);
   const FX = [];   // { set, update(t) }
   const fx = (k, o) => { FX.push({ k, o }); return o; };
@@ -205,7 +210,7 @@ export function buildWorld(scene, photos) {
     add(A, plane(2 * W, H, M.wallC, [0, H / 2, 25], [0, PI, 0]));
     add(A, plane(2 * W, 24, M.darkSteel, [0, H, 13], [PI / 2, 0, 0]));
     add(A, plane(5.6, 4.0, M.hz, [0, 0.003, 13], [-PI / 2, 0, 0])).material = STD({ map: (() => { const t = hazardTex().clone(); t.needsUpdate = true; t.repeat.set(10, 7); return t; })(), roughness: 0.7, transparent: true, opacity: 0.55 });
-    { const sg = plate(['整備中', { t: 'KT-07　立入禁止', size: 40 }], 3.2, 1.1, '#c8141a'); sg.position.set(0, 6.2, 24.9); sg.rotation.y = PI; A.add(sg); }
+    { const sg = plate(['工場長室', { t: '定時退社　禁止', size: 40 }], 3.2, 1.1, '#c8141a'); sg.position.set(0, 6.2, 24.9); sg.rotation.y = PI; A.add(sg); }
     for (const s of [-1, 1]) { add(A, box(0.5, 7, 0.5, M.yellow, [s * 4.2, 3.5, 13])); add(A, box(8.9, 0.5, 0.5, M.yellow, [0, 7, 13])); }
     lamp(k, 0, 8, 13, 0xffe8c8, 14, 18); lamp(k, -4, 3, 18, 0x9ab8ff, 4, 10);
     // 床の黄色い線・天井のトラス・柱・水銀灯
@@ -324,7 +329,7 @@ export function buildWorld(scene, photos) {
   // ====================== C：溶鉱炉の上の通路 ======================
   {
     const k = 'C', C = mk(k), AP = ACTPOS.a_crank, Wc = 1.3, LV = -16;
-    const s3 = seg1('a_crank'), H3 = hitTimes(s3), b = breakAt(s3), GAP0 = AP.obj + 0.5, GAP1 = GAP0 + 7.0;
+    const s3 = seg1('a_crank'), H3 = hitTimes(s3), b = breakAt(s3), GAP0 = AP.obj + 1.4, GAP1 = GAP0 + 7.0;
     // 通路の床（ジャンプの所は切れ目。アクション 3 の先は橋が架かるまで穴）
     const hu = segsOf('hurdle').find((s) => s.set === 'C'), gaps = evD(hu, 0.0).map((dE) => [dE + 0.1, dE + 1.0]).concat([[GAP0, GAP1]]);
     let d0 = -2; for (const [a, c] of gaps.concat([[1e9, 1e9]])) { const e = Math.min(c === 1e9 ? GAP1 + 60 : a, GAP1 + 60); if (e > d0) { meshTo(C, strip(k, d0, e, -Wc, Wc, 0), M.plateF); meshTo(C, strip(k, d0, e, -Wc, Wc, -0.15), M.darkSteel); for (const s of [-1, 1]) meshTo(C, strip(k, d0, e, s * Wc, s * Wc, -0.15, 0, { vert: true }), M.yellow); } d0 = c; if (a === 1e9) break; }
@@ -354,15 +359,19 @@ export function buildWorld(scene, photos) {
       const pend = new THREE.Group(); pend.position.y = 12; g.add(pend); pend.add(cyl(0.025, 0.025, 10.4, M.darkSteel, [0, -5.2, 0], 6));
       pend.add(box(0.5, 0.6, 0.4, M.yellow, [0, -10.5, 0])); pend.add(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.07, 8, 16, PI * 1.4), M.shiny)).position.set(0, -11.0, 0);
       upd.push((t) => { pend.rotation.z = 0.42 * Math.cos(clamp((t - e + 1.6) / 3.2) * PI); }); });
-    // アクション 3：ハンドル（目の前）と跳ね橋（穴の向こう）
-    lampR(k, AP.obj + 3, 0, 4.5, 0xffd8b0, 10, 14);
-    const hw = new THREE.Group(); at(C, hw, k, AP.obj, 0, 0);
-    hw.add(cyl(0.12, 0.16, 0.8, M.darkSteel, [0, 0.4, -0.1], 12)); hw.add(box(0.5, 0.35, 0.3, M.yellow, [0, 0.82, -0.1]));
-    const wheel = new THREE.Group(); wheel.position.set(0, 0.95, -0.25); wheel.rotation.x = -0.5; hw.add(wheel);
-    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 10, 36), M.red)); for (let i = 0; i < 4; i++) { const sp = box(0.66, 0.04, 0.03, M.red); sp.rotation.z = i * PI / 4; wheel.add(sp); } wheel.add(cyl(0.06, 0.06, 0.12, M.shiny, [0, 0, 0], 12, [PI / 2, 0, 0]));
-    const knob = cyl(0.03, 0.03, 0.14, M.black, [0.3, 0, 0.07], 8, [PI / 2, 0, 0]); wheel.add(knob);
-    const gear = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 20), M.shiny); gear.rotation.z = PI / 2; gear.position.set(-1.5, 0.9, -1.0); hw.add(gear);
-    { const sg = plate(['跳ね橋　操作ハンドル', { t: '←　下げる', size: 34 }], 1.2, 0.36, '#f0ece2', '#111', 0.7); sg.position.set(0, 0.55, 0.06); hw.add(sg); }
+    // アクション 3（v2）：もも上げで踏む、左右 2 つのペダル（目の前）と跳ね橋（穴の向こう）
+    lampR(k, AP.obj + 3, 0, 4.5, 0xffd8b0, 12, 16);
+    const hw = new THREE.Group(); at(C, hw, k, AP.obj + 0.75, 0, 0);
+    hw.add(box(1.3, 0.32, 0.9, M.darkSteel, [0, 0.16, 0])); hw.add(box(1.32, 0.05, 0.92, M.hz, [0, 0.33, 0]));
+    const pedals = [-1, 1].map((sd) => { const pv = new THREE.Group(); pv.position.set(sd * 0.32, 0.36, -0.3); hw.add(pv);
+      pv.add(box(0.42, 0.07, 0.62, STD({ color: 0x22252a, roughness: 0.6, metalness: 0.7 }), [0, 0.04, 0.3])); for (let z = 0.08; z < 0.6; z += 0.1) pv.add(box(0.4, 0.02, 0.025, M.yellow, [0, 0.085, z]));
+      pv.add(cyl(0.05, 0.05, 0.5, M.shiny, [0, -0.15, 0.45], 10)); return pv; });
+    { const sg = plate(['跳ね橋　ポンプ', { t: '左右交互に　踏め', size: 34 }], 1.3, 0.38, '#3a3a3a', '#f0d000', 0.25); sg.position.set(0, 0.26, 0.46); hw.add(sg); }
+    // ペダルから橋へのびる油圧ホース
+    meshTo(C, strip(k, AP.obj + 0.4, GAP1, 0.62, 0.66, 0.05), STD({ color: 0x111214, roughness: 0.5 }));
+    const gauge = new THREE.Group(); gauge.position.set(0.55, 0.85, -0.45); hw.add(gauge); gauge.add(cyl(0.03, 0.03, 0.5, M.steel, [0, -0.25, 0], 8));
+    gauge.add(cyl(0.16, 0.16, 0.06, M.black, [0, 0.1, 0], 20, [PI / 2 - 0.4, 0, 0]));
+    const needle = box(0.012, 0.13, 0.01, M.red, [0, 0.06, 0]); const nd = new THREE.Group(); nd.position.set(0, 0.1, 0.04); nd.rotation.x = -0.4; gauge.add(nd); const nd2 = new THREE.Group(); nd.add(nd2); nd2.add(needle);
     const bridge = new THREE.Group(); at(C, bridge, k, GAP1, 0, 0);
     const deck = new THREE.Group(); bridge.add(deck);
     deck.add(box(2.4, 0.18, 7.0, M.plateF, [0, -0.09, 3.5])); for (const s of [-1, 1]) { deck.add(box(0.12, 0.35, 7.0, M.yellow, [s * 1.2, 0.1, 3.5])); deck.add(box(0.06, 0.06, 7.0, M.hz, [s * 1.2, 0.3, 3.5])); }
@@ -375,7 +384,9 @@ export function buildWorld(scene, photos) {
       // 1 回ごとに少しずつ下がる（最後の 1 回で、ドンと倒れる）
       const ang = t >= b ? lerp(PI / 2 * (1 - (s3.reps - 1) / s3.reps), 0, slam) + 0.05 * Math.sin((t - b) * 18) * Math.exp(-(t - b) * 5) * (slam >= 1 ? 1 : 0) : PI / 2 * (1 - Math.min(prog, (s3.reps - 1) / s3.reps));
       deck.rotation.x = -ang;
-      const cr = t > s3.t0r - 0.2 && t < b + 0.2 ? -2 * PI * (t - s3.t0r) / s3.period : -2 * PI * s3.reps; wheel.children.forEach(() => 0); wheel.rotation.set(-0.5, 0, cr); gear.rotation.x = cr * 0.5;
+      // ペダル：k 回目は左右交互に踏みこまれる
+      pedals.forEach((pv, i) => { let dn = 0; H3.forEach((h, j) => { if (j % 2 === i) dn = Math.max(dn, bell((t - h + 0.12) / 0.45)); }); pv.rotation.x = 0.22 - 0.3 * dn; });
+      nd2.rotation.z = 1.2 - 2.4 * clamp(prog) + 0.1 * Math.sin(t * 20) * pulse(H3, t, 0.3);
       chainL.forEach((c, i) => { const s = i ? 1 : -1, tip = new THREE.Vector3(s * 1.2, 7 * Math.sin(ang), 7 * Math.cos(ang)), top = new THREE.Vector3(s * 1.6, 5.4, -0.3), mid = tip.clone().add(top).multiplyScalar(0.5), L = tip.distanceTo(top);
         c.position.copy(mid); c.scale.y = L; c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.clone().sub(tip).normalize()); c.visible = ang > 0.05; });
     });
@@ -386,7 +397,7 @@ export function buildWorld(scene, photos) {
 
   // ====================== D：搬出通路 ======================
   {
-    const k = 'D', D = mk(k), W = 3.4, H = 5.6, AP = ACTPOS.a_row, SH = AP.obj + 2.4;
+    const k = 'D', D = mk(k), W = 3.4, H = 5.6, AP = ACTPOS.a_row, SH = AP.obj + 0.35;
     hall(k, -2, SH + 0.1, W, H, { wall: M.corr, ceil: M.darkSteel });
     hall(k, SH, SH + 40, W + 2, H + 3, { floor: M.floor, wall: M.wallC, ceil: null });
     // 天井の蛍光灯（ちらつく）
@@ -406,10 +417,7 @@ export function buildWorld(scene, photos) {
     for (let d = 6; d < SH - 4; d += 11) { at(D, palletStack(d * 3, 2), k, d, -2.6); }
     // アクション 4：レバー（目の前）とシャッター（その先）
     const s4 = seg1('a_row'), H4 = hitTimes(s4), b = breakAt(s4);
-    const lv = new THREE.Group(); at(D, lv, k, AP.obj, 0, 0);
-    lv.add(box(0.7, 0.7, 0.5, M.yellow, [0, 0.35, -0.1])); lv.add(box(0.72, 0.06, 0.52, M.hz, [0, 0.72, -0.1]));
-    const arm = new THREE.Group(); arm.position.set(0, 0.7, -0.1); lv.add(arm); arm.add(cyl(0.035, 0.035, 0.9, M.shiny, [0, 0.45, 0], 10)); arm.add(cyl(0.05, 0.05, 0.42, M.black, [0, 0.92, 0], 12, [0, 0, PI / 2]));
-    { const sg = plate(['シャッター　開', { t: '手前に引く', size: 32 }], 0.7, 0.24, '#f0ece2', '#111', 0.7); sg.position.set(0, 0.5, 0.16); lv.add(sg); }
+    // アクション 4（v2）：レバーはなし。しゃがんで下の取っ手をつかみ、立ち上がるたびにシャッターを押し上げる
     const shut = new THREE.Group(); at(D, shut, k, SH, 0, 0);
     const slatT = (() => { const c = canvas(64, 256), g = c.getContext('2d'); g.fillStyle = '#7a8086'; g.fillRect(0, 0, 64, 256); for (let y = 0; y < 256; y += 16) { g.fillStyle = '#545a60'; g.fillRect(0, y, 64, 3); g.fillStyle = '#9aa0a6'; g.fillRect(0, y + 4, 64, 2); } return tex(c, { repeat: [1, 4] }); })();
     const curtain = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, H), STD({ map: slatT, roughness: 0.5, metalness: 0.7, normalMap: P.plaster_nor })); curtain.position.y = H / 2; shut.add(curtain);
@@ -422,11 +430,9 @@ export function buildWorld(scene, photos) {
     lampR(k, SH + 3, 0, 4, 0xcfe0ff, 16, 18);
     upd.push((t) => {
       const prog = clamp(steps(H4, t, s4.reps, 0.45)), up = t >= b ? lerp((s4.reps - 1) / s4.reps, 1, ss((t - b) / 0.5)) : Math.min(prog, (s4.reps - 1) / s4.reps);
-      const h = up * (H - 0.4); curtain.scale.y = Math.max(0.02, 1 - h / H); curtain.position.y = H - curtain.scale.y * H / 2; bottom.position.y = h + 0.06;
+      const h = t < b ? 0.75 + 1.7 * Math.min(prog, 0.9) : lerp(0.75 + 1.7 * 0.9, H - 0.4, ss((t - b) / 0.7));   /* 取っ手が手の高さを上がっていく */ curtain.scale.y = Math.max(0.02, 1 - h / H); curtain.position.y = H - curtain.scale.y * H / 2; bottom.position.y = h + 0.06;
       slatT.offset.y = h / H * 4;
-      shafts.forEach((c, i) => { c.material.opacity = 0.12 * up; });
-      const A = (() => { const T0 = s4.t0r, on = t > T0 - 0.5 && t < b + 0.4; if (!on) return t >= b ? 0.9 : -0.35; const p = (t - T0) / s4.period - Math.floor((t - T0) / s4.period); return lerp(-0.35, 0.9, bell((p - 0.05) / 0.9) > 0 ? ss(Math.min(1, (p - 0.05) / 0.45)) * (1 - ss((p - 0.6) / 0.4)) : 0); })();
-      arm.rotation.x = A;
+      shafts.forEach((c, i) => { c.material.opacity = 0.05 + 0.12 * up; });
       shut.position.y = 0.02 * wobble(H4, t, { amp: 1, f: 6, damp: 5 });
     });
     fx(k, makeSparks(D, H4.map((h) => ({ t: h + 0.05, n: 10, at: route3(k, SH, (h * 7 % 2 ? 1 : -1) * W * 0.9, H - 0.2), dir: [0, -1, 0], speed: [0.3, 1.5], spread: 1.5, life: 1.1 })), { seed: 61 }));
@@ -473,7 +479,7 @@ export function buildWorld(scene, photos) {
     // 制御室：窓・モニター・操作卓・配電盤（アクション 5）
     const room = new THREE.Group(); at(E, room, k, AP.obj, 0, TOPY);
     room.add(box(9, 0.2, 10, M.floorDark, [0, -0.1, -1.0]));
-    room.add(box(9, 4.2, 0.3, M.wallC, [0, 2.1, -1.0])).visible = false;
+    // （手前の壁は置かない）
     for (const s of [-1, 1]) { room.add(box(0.3, 4.2, 10, M.wallC, [s * 4.5, 2.1, -1.0])); }
     room.add(box(9, 0.3, 10, M.darkSteel, [0, 4.3, -1.0]));
     // 配電盤（正面の壁にはめこむ）
@@ -485,10 +491,16 @@ export function buildWorld(scene, photos) {
     { const sg = plate(['高圧危険', { t: '主電源　配電盤', size: 34 }], 0.9, 0.42, '#f0d000', '#111', 0.6); sg.position.set(0.85, 1.7, 0.03); doorP.add(sg);
       const sg2 = plate(['⚡', { t: 'DANGER', size: 40 }], 0.42, 0.42, '#111', '#f0d000', 0.6); sg2.position.set(0.85, 0.9, 0.03); doorP.add(sg2); }
     const dpos = doorM.geometry.attributes.position, d0p = dpos.array.slice();
+    // v2：配電盤の上の大きな主電源レバー（跳んでつかみ、しゃがんで引き下ろす）
+    const lvP = new THREE.Group(); lvP.position.set(0, 2.05, 0.3); cab.add(lvP);
+    cab.add(box(0.9, 0.22, 0.4, M.darkSteel, [0, 2.05, 0.25])); cab.add(box(0.92, 0.04, 0.42, M.hz, [0, 2.17, 0.25]));
+    for (const sd of [-1, 1]) lvP.add(box(0.05, 0.55, 0.05, M.shiny, [sd * 0.22, 0.27, 0]));
+    lvP.add(cyl(0.05, 0.05, 0.62, STD({ color: 0xd01010, roughness: 0.5, emissive: 0x400000 }), [0, 0.55, 0], 12, [0, 0, PI / 2]));
+    { const sg = plate(['主電源', { t: '引き下ろせ', size: 34 }], 0.7, 0.24, '#f0d000', '#111', 0.6); sg.position.set(-0.6, 1.95, 0.32); sg.scale.setScalar(0.7); cab.add(sg); }
     // 操作卓とモニター（赤い警告）
     const scr = (lines, seed) => { const c = canvas(512, 320), g = c.getContext('2d'); g.fillStyle = '#0a0e14'; g.fillRect(0, 0, 512, 320); g.strokeStyle = '#ff3030'; g.lineWidth = 3; g.beginPath(); const R2 = rng(seed); for (let x = 0; x < 512; x += 8) g.lineTo(x, 220 - R2() * 80 - x * 0.2); g.stroke(); g.fillStyle = '#ff3a30'; g.font = `900 52px ${SANS}`; g.textAlign = 'center'; g.fillText(lines[0], 256, 70); g.font = `700 30px ${SANS}`; g.fillStyle = '#ffd0c0'; g.fillText(lines[1], 256, 120); return tex(c, { wrap: false }); };
     const screens = [];
-    for (const [x, ry, lines] of [[-3.2, 0.5, ['暴走', 'KT-07　制御不能']], [3.2, -0.5, ['警告', '緊急停止　失敗']]]) { const g = grp(box(1.6, 0.9, 0.9, M.darkSteel, [0, 0.45, 0]), box(1.6, 0.05, 0.9, M.black, [0, 0.92, 0])); const m = signMesh(1.2, 0.75, scr(lines, x > 0 ? 3 : 4), 1.6); m.position.set(0, 1.45, -0.2); m.rotation.x = -0.15; g.add(m); screens.push(m); g.position.set(x, 0, -2.2); g.rotation.y = ry; room.add(g); }
+    for (const [x, ry, lines] of [[-3.2, 0.5, ['残業命令', '全員　帰るな']], [3.2, -0.5, ['警告', '定時退社　検知']]]) { const g = grp(box(1.6, 0.9, 0.9, M.darkSteel, [0, 0.45, 0]), box(1.6, 0.05, 0.9, M.black, [0, 0.92, 0])); const m = signMesh(1.2, 0.75, scr(lines, x > 0 ? 3 : 4), 1.6); m.position.set(0, 1.45, -0.2); m.rotation.x = -0.15; g.add(m); screens.push(m); g.position.set(x, 0, -2.2); g.rotation.y = ry; room.add(g); }
     lampR(k, AP.obj - 1.5, 0, TOPY + 3.6, 0xdcecff, 7, 10);
     const s5 = seg1('a_chop'), H5 = hitTimes(s5), b = breakAt(s5);
     const flicker = (t) => (t > b ? 0.1 : 1 - 0.7 * pulse(H5, t, 0.15));
@@ -499,6 +511,8 @@ export function buildWorld(scene, photos) {
       dpos.needsUpdate = true; doorM.geometry.computeVertexNormals();
       if (t >= b) { const dt = t - b; doorP.position.set(-0.85 - 0.6 * dt, Math.max(-TOPY + 0.1, 3.2 * dt - 4.9 * dt * dt), 0.27 + 5 * dt); doorP.rotation.set(-dt * 3, dt * 1.2, dt * 2); }
       else { doorP.position.set(-0.85, 0, 0.27); doorP.rotation.set(0, -0.06 * dent, 0); }
+      { const T0 = s5.t0r, P5 = s5.period; let ang = 0.35; if (t > T0 - 0.3 && t < b + 0.3) { const pp = (t - T0) / P5 - Math.floor((t - T0) / P5); ang = 0.35 + 1.9 * ss((pp - 0.3) / (s5.hit - 0.3)) * (1 - ss((pp - s5.hit - 0.05) / 0.3)); } else if (t >= b) ang = 2.0;
+        lvP.rotation.x = ang; }
       screens.forEach((m) => { m.material.emissiveIntensity = t > b ? (frac(t * 6) < 0.5 ? 0.1 : 0.6) * (1 - ss((t - b - 2) / 1)) : 1.6 * flicker(t); });
     });
     const PC = route3(k, AP.obj - 0.2, 0, TOPY + 1.2), [dx, , dz] = routeDir(k, AP.obj);
@@ -535,7 +549,7 @@ export function buildWorld(scene, photos) {
     con.add(box(0.8, 1.0, 0.6, M.yellow, [0, 0.5, -0.1])); con.add(box(0.82, 0.08, 0.62, M.hz, [0, 1.0, -0.1]));
     const btnBase = cyl(0.2, 0.22, 0.08, M.black, [0, 1.06, 0.0], 20, [PI / 2 - 0.5, 0, 0]); con.add(btnBase);
     const btn = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 12, 0, PI * 2, 0, PI / 2), STD({ color: 0xa00a0a, emissive: 0xff1a10, emissiveIntensity: 0.6, roughness: 0.3 })); btn.position.set(0, 1.1, 0.04); btn.rotation.x = -0.5; con.add(btn);
-    { const sg = plate(['非常停止', { t: 'プレス作動', size: 32 }], 0.7, 0.26, '#f0ece2', '#b01010', 0.7); sg.position.set(0, 0.7, 0.21); con.add(sg); }
+    { const sg = plate(['非常ボタン', { t: 'おり　落下', size: 32 }], 0.7, 0.26, '#f0ece2', '#b01010', 0.7); sg.position.set(0, 0.7, 0.21); con.add(sg); }
     // 正面のゲート（最後の 1 回で開く）
     const gate = new THREE.Group(); at(Y, gate, k, AP.obj + 3.2, 0, 0);
     const mesh = (() => { const c = canvas(256), g = c.getContext('2d'); g.strokeStyle = 'rgba(190,196,204,0.9)'; g.lineWidth = 3; for (let i = -256; i < 512; i += 24) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 256, 256); g.stroke(); g.beginPath(); g.moveTo(i + 256, 0); g.lineTo(i, 256); g.stroke(); } return tex(c, { repeat: [5, 2] }); })();
@@ -547,20 +561,30 @@ export function buildWorld(scene, photos) {
     const pr = new THREE.Group(); at(Y, pr, k, PRD, 0, 0);
     for (const s of [-1, 1]) { pr.add(box(1.2, 11, 1.6, M.yellow, [s * 4.2, 5.5, 0])); pr.add(box(1.25, 11, 0.2, M.hz, [s * 4.2, 5.5, 0.82])); }
     pr.add(box(9.6, 1.6, 2.0, M.yellow, [0, 11.2, 0])); pr.add(box(9.65, 0.3, 2.05, M.hz, [0, 10.3, 0]));
+    // v2：プレスではなく、巨大な鉄のおり（落ちてきて工場長を閉じこめる）
     const ram = new THREE.Group(); pr.add(ram);
-    ram.add(box(7.0, 2.2, 3.2, M.darkSteel, [0, 0, 0])); ram.add(box(7.05, 0.35, 3.25, M.hz, [0, -1.0, 0])); for (const s of [-1, 1]) ram.add(cyl(0.3, 0.3, 6, M.shiny, [s * 2, 4, 0], 14));
-    { const sg = plate(['大型プレス', { t: '200t PRESS', size: 30 }], 2.4, 0.7, '#111', '#f0c000', 0.6); sg.position.set(0, 0.2, 1.62); ram.add(sg); }
-    lampR(k, PRD, 0, 9, 0xffe0b0, 10, 14);
+    { const CW = 4.4, CD = 3.6, CH = 4.4, bar = STD({ color: 0x3a3e44, roughness: 0.35, metalness: 0.9 });
+      ram.add(box(CW + 0.3, 0.3, CD + 0.3, M.yellow, [0, CH, 0])); ram.add(box(CW + 0.32, 0.08, CD + 0.32, M.hz, [0, CH - 0.18, 0]));
+      ram.add(box(CW + 0.2, 0.18, CD + 0.2, M.darkSteel, [0, 0.09, 0]));
+      const bars = []; for (let x = -CW / 2; x <= CW / 2 + 1e-3; x += 0.36) for (const z of [-CD / 2, CD / 2]) bars.push(M4(x, CH / 2, z, 0)); for (let z = -CD / 2 + 0.36; z < CD / 2 - 0.1; z += 0.36) for (const x of [-CW / 2, CW / 2]) bars.push(M4(x, CH / 2, z, 0));
+      const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, CH, 8), bar, bars.length); bars.forEach((m4, i) => im.setMatrixAt(i, m4)); im.castShadow = true; im.frustumCulled = false; ram.add(im);
+      for (const y of [1.4, 2.9]) { ram.add(box(CW, 0.08, 0.08, bar, [0, y, CD / 2])); ram.add(box(CW, 0.08, 0.08, bar, [0, y, -CD / 2])); ram.add(box(0.08, 0.08, CD, bar, [CW / 2, y, 0])); ram.add(box(0.08, 0.08, CD, bar, [-CW / 2, y, 0])); }
+      for (const s2 of [-1, 1]) ram.add(cyl(0.03, 0.03, 6, M.darkSteel, [s2 * 1.6, CH + 3, 0], 6));
+      const sg = plate(['残業部屋', { t: '反省するまで出られません', size: 26 }], 2.4, 0.7, '#111', '#f0c000', 0.6); sg.position.set(0, CH - 0.45, CD / 2 + 0.08); ram.add(sg); }
+    lampR(k, PRD, 0, 9, 0xffe0b0, 22, 16);
+    // おりの中を照らす光（閉じこめた工場長がよく見えるように）
+    const cageL = new THREE.PointLight(0xfff0dc, 0, 7, 1.2); cageL.position.set(0, 3.6, 1.2); ram.add(cageL);
+    upd.push((t) => { cageL.intensity = t > PRESS.t ? 26 * ss((t - PRESS.t - 0.3) / 0.8) : 0; });
     beacon(pr, 3.6, 12.2, 0, upd, 418);
-    const RAM_UP = 8.6, RAM_DN = 1.1 + 1.65 * 0.38 + 0.4;
+    const RAM_UP = 5.6, RAM_DN = 0;
     upd.push((t) => {
       const pr2 = pulse(H6, t, 0.18); btn.position.y = 1.1 - 0.05 * pr2; btn.material.emissiveIntensity = 0.6 + 6 * pr2 + (t > b ? 3 : 0);
-      ram.position.y = t < PRESS.t - 0.22 ? RAM_UP + 0.04 * wobble(H6, t, { amp: 1, f: 5, damp: 4 }) : lerp(RAM_UP, RAM_DN + 1.1, ss((t - PRESS.t + 0.22) / 0.22)) + 0.08 * Math.exp(-(t - PRESS.t) * 6) * Math.sin((t - PRESS.t) * 30) * (t > PRESS.t ? 1 : 0);
+      ram.position.y = t < PRESS.t - 0.22 ? RAM_UP + 0.04 * wobble(H6, t, { amp: 1, f: 5, damp: 4 }) : lerp(RAM_UP, RAM_DN, ss((t - PRESS.t + 0.22) / 0.22)) + 0.08 * Math.exp(-(t - PRESS.t) * 6) * Math.sin((t - PRESS.t) * 30) * (t > PRESS.t ? 1 : 0);
       gl.position.x = t > b ? -9.6 * ss((t - b - 0.6) / 4) : 0;
     });
     const PP = route3(k, PRD, 0, 0.3);
     fx(k, makeSparks(Y, [{ t: PRESS.t, n: 300, at: [PP[0], 1.2, PP[2]], dir: [0, 0.5, 0], speed: [3, 10], spread: 10, life: 1.6, r: 2.5 }, { t: PRESS.t + 0.6, n: 80, at: [PP[0], 1.4, PP[2]], dir: [0, 1, 0], speed: [1, 4], spread: 4, life: 1.2, r: 1.5 }], { seed: 90 }));
-    fx(k, makeSmoke(Y, [{ t: PRESS.t, at: PP, n: 22, rise: 0.4, grow: 2.6, life: 6, col: 0x7a746a, op: 0.6, spread: 7 }, { t: PRESS.t + 1, at: [PP[0], 1.5, PP[2]], n: 30, loop: 9, rise: 1.2, grow: 1.6, life: 8, col: 0x1e1e20, op: 0.55, spread: 1.5, jitter: 6 }], { seed: 91 }));
+    fx(k, makeSmoke(Y, [{ t: PRESS.t, at: PP, n: 22, rise: 0.4, grow: 2.6, life: 6, col: 0x7a746a, op: 0.28, spread: 7 }], { seed: 91 }));
     fx(k, makeShards(Y, [{ t: PRESS.t, n: 70, at: [PP[0], 1.6, PP[2]], span: [3, 1.5, 2], dir: [0, 1, 0], speed: [2, 7], spread: 8, size: [0.08, 0.3], thick: 0.03 }], M.chip, { seed: 92 }));
     for (let d = AP.obj + 6; d < END; d += 14) lampR(k, d, 0, 6, 0xfff0d8, 8, 16);
   }
@@ -569,14 +593,20 @@ export function buildWorld(scene, photos) {
   // ====================== 毎フレームの更新 ======================
   const tq = new THREE.Vector3();
   upd.unshift((t, cam) => {
-    const s = robotState(t); const [x, y, z] = toWorld(s.set, s.x, s.y, s.z); poseRobot(robot, { ...s, x, y, z }, t);
+    const s = robotState(t); const [x, y, z] = toWorld(s.set, s.x, s.y, s.z); poseManager(robot, { ...s, x, y, z }, t);
     robot.visible = s.visible && s.set === cam.set;
-    // 目の光：頭の前
-    tq.set(0, 4.0, -0.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); eyeL.position.set(x + tq.x, y + tq.y * (1 - 0.62 * (s.crush || 0)), z + tq.z); eyeL.intensity = robot.visible ? 22 * (s.eye ?? 1) : 0;
+    // 目の光：顔の前
+    const hy = robot.userData.head.y;
+    tq.set(0, hy + 0.05, -0.45).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); eyeL.position.set(x + tq.x, y + tq.y, z + tq.z); eyeL.intensity = robot.visible ? 5 * (s.eye ?? 1) : 0;
+    // 正面から照らす光（カメラ側・顔と体）
+    tq.set(0, hy * 0.7, -3.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.yaw); mgrL.position.set(x + tq.x, y + tq.y, z + tq.z); mgrL.intensity = robot.visible ? 16 : 0;
+    // 湯気：怒っている間ずっと（感電中・おりの中も）
+    const rage = robot.visible ? (s.mode === 'idle' ? (t > STORY.eye ? 1 : 0) : 1) * (s.mode === 'stunned' ? 1.4 : 1) : 0;
+    for (const p of steam) { const u = frac(t * 0.9 + p.ph), sc = 0.25 + 0.9 * u; p.sp.position.set(x + p.sd * 0.12 * (1 + u), y + hy + 0.3 + 0.9 * u, z + 0.05 * Math.sin(t * 3 + p.ph * 9)); p.sp.scale.set(sc, sc, 1); p.sp.material.opacity = rage * 0.4 * ss(u / 0.15) * (1 - ss((u - 0.4) / 0.6)); p.sp.material.color.setHex(s.mode === 'stunned' ? 0x9a9a9e : 0xe8ecf0); p.sp.visible = rage > 0; }
     // 当たった瞬間のフラッシュ（アクション中の物の前）
     const sg = segAt(t); flash.intensity = 0;
     if (sg.type.startsWith('a_')) { const A = ACTPOS[sg.type], H = hitTimes(sg), b = breakAt(sg), [fx2, fy, fz] = toWorld(A.set, ...route3(A.set, A.obj - 0.6, 0, sg.set === 'E' ? STAIR_E.rise + 1.4 : 1.4));
-      flash.position.set(fx2, fy, fz); flash.intensity = 10 * pulse(H, t, 0.12) + 40 * Math.max(0, 1 - (t - b) / 0.6) * (t >= b ? 1 : 0); flash.color.setHex(sg.type === 'a_chop' ? 0xffa050 : 0xffe0b0);
+      flash.position.set(fx2, fy, fz); flash.intensity = (sg.type === 'a_crank' ? 2 : 10) * pulse(H, t, 0.12) + 40 * Math.max(0, 1 - (t - b) / 0.6) * (t >= b ? 1 : 0); flash.color.setHex(sg.type === 'a_chop' ? 0xffa050 : 0xffe0b0);
       if (sg.type === 'a_chop' && t > b + 0.5) flash.intensity = Math.max(flash.intensity, 9 + 4 * Math.sin(t * 17) * Math.sin(t * 5.3)); }
     if (sg.type === 'a_rush' || sg.type === 'safe') { const [px, , pz] = toWorld('Y', ...route3('Y', pressD(), 0, 0)); const u = Math.max(0, 1 - (t - PRESS.t) / 0.8) * (t >= PRESS.t ? 1 : 0); if (u > 0) { flash.position.set(px, 2, pz); flash.intensity = 60 * u; flash.color.setHex(0xffb060); } }
   });

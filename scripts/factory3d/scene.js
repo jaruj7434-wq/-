@@ -14,6 +14,7 @@ import { cameraState, toWorld, GROUP, onRoute, dAt, ACTPOS, STAIR_E } from './pl
 import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbModels } from './sets.js';
 import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
+import { loadManagerModel } from './manager.js';
 import { WX, makeRain, VOL, VOL_UNIFORMS, VOL_GLSL, RAIN_LIGHTS } from './weather.js';
 
 const W = window.RW || 960, H = window.RH || 540;
@@ -81,7 +82,7 @@ class MotionBlurPass extends Pass {
 }
 const mblur = new MotionBlurPass(); mblur.needsSwap = false; composer.addPass(mblur);
 // 接地・隅の陰影（アンビエントオクルージョン）：半分の解像度で計算して重ねる
-const AO = new URLSearchParams(location.search).get('ao') === '1';   // 空が暗くなるので標準では使わない
+const AO = new URLSearchParams(location.search).get('ao') !== '0';   // v2：屋内では使う（接地感・奥行き）。空のある Y では切る
 const gtao = new GTAOPass(scene, camera, W, H); gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 }); gtao.updatePdMaterial({ radius: 6, rings: 2, samples: 12 }); gtao.blendIntensity = 0.85;
 if (AO) composer.addPass(gtao);
 class ClearDepthPass extends Pass { constructor() { super(); this.needsSwap = false; } render(renderer, w, readBuffer) { renderer.setRenderTarget(readBuffer); renderer.clearDepth(); } }
@@ -93,7 +94,7 @@ composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, verte
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.6, 0.5, 0.85); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.5 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 }, uDrops: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 }, uDrops: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed,uCA,uDrops; uniform vec3 uTint; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -141,13 +142,13 @@ const ctx = out.getContext('2d');
 
 // ---------- 舞台ごとの空気 ----------
 const sky = nightSky();
-const ENVS = {
-  A: { bg: 0x020304, fog: [0x0a0c10, 12, 90], hemi: [0x8a96a8, 0x1a1c20, 0.55], env: 0.5, exp: 1.25, bloom: [0.55, 0.82], moon: 0, tint: [1.0, 0.98, 0.96], sat: 0.9 },
-  B: { bg: 0x020304, fog: [0x0c0e12, 12, 80], hemi: [0x9aa4b0, 0x1c1e22, 0.6], env: 0.5, exp: 1.25, bloom: [0.5, 0.84], moon: 0, tint: [1.0, 0.99, 0.95], sat: 0.9 },
-  C: { bg: 0x0a0402, fog: [0x2a1208, 14, 110], hemi: [0xffa070, 0x401808, 0.5], env: 0.5, exp: 1.2, bloom: [0.75, 0.78], moon: 0, tint: [1.06, 0.97, 0.9], sat: 1.0 },
-  D: { bg: 0x020304, fog: [0x0a0e14, 8, 60], hemi: [0x9ab0c8, 0x1a1c22, 0.55], env: 0.45, exp: 1.25, bloom: [0.55, 0.82], moon: 0, tint: [0.96, 1.0, 1.04], sat: 0.9 },
-  E: { bg: 0x020304, fog: [0x0c1014, 12, 80], hemi: [0x8a9ab0, 0x1a1c20, 0.55], env: 0.5, exp: 1.25, bloom: [0.55, 0.82], moon: 0, tint: [0.98, 1.0, 1.02], sat: 0.9 },
-  Y: { bg: 'sky', fog: [0x0c1220, 30, 320], hemi: [0x5a6a90, 0x1a1e26, 0.8], env: 0.6, exp: 1.3, bloom: [0.55, 0.82], moon: 0.7, tint: [0.94, 0.98, 1.08], sat: 0.95 },
+const ENVS = {   // v2：全体を明るく（露出・環境光・霧の色を上げる）
+  A: { bg: 0x0a0c10, fog: [0x1c2028, 16, 120], hemi: [0xb0bccc, 0x3a3c42, 1.35], env: 0.8, exp: 1.75, bloom: [0.5, 0.86], moon: 0, tint: [1.0, 0.99, 0.97], sat: 1.0 },
+  B: { bg: 0x0a0c10, fog: [0x1e2228, 16, 110], hemi: [0xbcc4d0, 0x3c3e44, 1.4], env: 0.8, exp: 1.75, bloom: [0.45, 0.86], moon: 0, tint: [1.0, 0.99, 0.96], sat: 1.0 },
+  C: { bg: 0x1a0a04, fog: [0x3a1c0e, 18, 140], hemi: [0xffb88a, 0x502410, 1.1], env: 0.8, exp: 1.6, bloom: [0.7, 0.8], moon: 0, tint: [1.05, 0.98, 0.92], sat: 1.05 },
+  D: { bg: 0x0a0c10, fog: [0x1c2230, 12, 90], hemi: [0xbcd0e4, 0x3a3e46, 1.35], env: 0.75, exp: 1.75, bloom: [0.5, 0.86], moon: 0, tint: [0.98, 1.0, 1.03], sat: 1.0 },
+  E: { bg: 0x0a0c10, fog: [0x1e242c, 16, 110], hemi: [0xb0c0d4, 0x3a3c42, 1.35], env: 0.8, exp: 1.75, bloom: [0.5, 0.86], moon: 0, tint: [0.99, 1.0, 1.02], sat: 1.0 },
+  Y: { bg: 'sky', fog: [0x1a2236, 40, 380], hemi: [0x8090b8, 0x2c3040, 1.5], env: 0.9, exp: 1.65, bloom: [0.5, 0.85], moon: 1.2, tint: [0.96, 0.99, 1.06], sat: 1.0 },
   Z: { bg: 0x000000, fog: [0x000000, 1, 2], hemi: [0, 0, 0], env: 0, exp: 1, bloom: [0, 1], moon: 0, tint: [1, 1, 1], sat: 1 },
 };
 // 夜明け（ヤードの外・逃げ切ったあと）
@@ -179,7 +180,7 @@ function applyAtmo(e, cam) {
 }
 function placeLights(group, wx, wy, wz) {
   const L = (GLIGHTS[group] || []).map((l) => [l, l.p.distanceToSquared(tmpV.set(wx, wy, wz))]).sort((a, b) => a[1] - b[1]);
-  pool.forEach((p, i) => { const l = L[i]; if (l) { p.position.copy(l[0].p); p.color.copy(l[0].col); p.intensity = l[0].I; p.distance = l[0].dist; } else p.intensity = 0; });
+  pool.forEach((p, i) => { const l = L[i]; if (l) { p.position.copy(l[0].p); p.color.copy(l[0].col); p.intensity = l[0].I * 1.7; p.distance = l[0].dist * 1.25; } else p.intensity = 0; });
   return L;
 }
 // 反射用の環境マップ：舞台ごとに、その場所から 360° を撮っておく
@@ -212,7 +213,7 @@ function atmosphere(t, cam) {
   if (!DBG.includes('nofl')) {
     const isRed = (p) => p.color.r > 0.9 && p.color.g < 0.35;
     if (cam.set === 'E' && t > BLACKOUT.boom) { const u = ss((t - BLACKOUT.boom - 0.15) / 0.3), k = Math.floor(t * 15), r = frac(Math.sin(k * 91.7) * 4375.5);
-      const fl = t < BLACKOUT.boom + 1.2 ? (r < 0.4 ? 0.1 : 1) : 0.06; pool.forEach((p) => { if (!isRed(p)) p.intensity *= lerp(1, fl, u); }); hemi.intensity *= lerp(1, 0.35, u); }
+      const fl = t < BLACKOUT.boom + 1.2 ? (r < 0.4 ? 0.15 : 1) : 0.35; pool.forEach((p) => { if (!isRed(p)) p.intensity *= lerp(1, fl, u); }); hemi.intensity *= lerp(1, 0.65, u); }
     const s = cam.seg; if (s && s.type.startsWith('a_') && t < breakAt(s)) { const k = Math.floor(t * 15), r = frac(Math.sin(k * 77.1) * 4375.5); if (r < 0.06) pool.forEach((p) => { if (!isRed(p)) p.intensity *= 0.5; }); }
   }
   weatherFrame(t, cam);
@@ -221,7 +222,7 @@ function atmosphere(t, cam) {
 }
 
 // ---------- v7：雨・霧の光・街灯の影 ----------
-const VOLD = { A: 0.004, B: 0.0035, C: 0.005, D: 0.004, E: 0.0035, Y: 0.0012, Z: 0 };
+const VOLD = { A: 0.0028, B: 0.0025, C: 0.0035, D: 0.0028, E: 0.0025, Y: 0.001, Z: 0 };
 const OUTDOOR = { Y: 1 };
 // 見やすさ用のやわらかい補助光（進む先の地面と障害物を照らす。屋外だけ）
 const fill = new THREE.PointLight(0xe4e8f4, 0, 16, 1.2); scene.add(fill); const fwd = new THREE.Vector3();
@@ -256,13 +257,15 @@ function firstPerson(t, cam) {
         if (mv === 'a_punch' || mv === 'a_rush') { // 左右交互にまっすぐ突く
           const me = (cam.actK % 2) === i, ext = me ? bell((p - hit + 0.26) / 0.55) : 0;
           x = s * (0.17 - 0.13 * ext); y = -0.21 + 0.05 * ext; z = -0.32 - 0.36 * ext; rx = 0.08 * ext; ry = -s * 0.18 * ext; rz = s * 0.3 * (1 - ext);
-        } else if (mv === 'a_crank') { // 両手でハンドルを回す（円を描く）
-          const ang = -2 * PI * p + PI / 2; x = s * 0.08 + 0.1 * Math.cos(ang); y = -0.33 + 0.08 * Math.sin(ang); z = -0.52; rx = 0.3; rz = s * 0.9;
-        } else if (mv === 'a_row') { // 前へ伸ばしてつかむ → 胸へ引く
-          const pull = ss((p - 0.1) / 0.4) * (1 - ss((p - 0.7) / 0.3)); x = s * lerp(0.12, 0.2, pull); y = -0.27 + 0.04 * pull; z = lerp(-0.62, -0.26, pull); rx = 0.15; rz = s * lerp(1.2, 0.6, pull);
-        } else if (mv === 'a_chop') { // 両手を組んで頭の上 → 斜めに振り下ろす
-          const up = ss((p - 0.02) / 0.35) * (1 - ss((p - hit + 0.12) / 0.12)), dn = bell((p - hit + 0.08) / 0.45);
-          x = s * 0.05 + 0.12 * up - 0.06 * dn; y = -0.25 + 0.34 * up - 0.12 * dn; z = -0.4 - 0.12 * dn; rx = 0.6 * up - 0.5 * dn; rz = s * 0.6;
+        } else if (mv === 'a_crank') { // もも上げ連打：腕を前後に大きく振る（膝と反対の腕が前）
+          const me = (cam.actK % 2) !== i, sw = bell(p / 0.9) * (me ? 1 : -0.6);
+          x = s * 0.2; y = -0.3 + 0.12 * sw; z = -0.36 - 0.1 * sw; rx = 0.5 * sw; rz = s * 0.35;
+        } else if (mv === 'a_row') { // スクワット持ち上げ：しゃがんで取っ手をつかむ → 立ちながら頭の上へ押し上げる
+          const dn = ss(p / 0.35) * (1 - ss((p - 0.38) / (hit - 0.33))), push = ss((p - 0.38) / (hit - 0.3)) * (1 - ss((p - 0.85) / 0.25));
+          x = s * lerp(0.3, 0.34, push); y = lerp(-0.16, 0.12, push) - 0.06 * dn; z = -0.5 - 0.04 * push; rx = lerp(0.8, 1.2, push); rz = s * 0.15;
+        } else if (mv === 'a_chop') { // ジャンプチョップ：両腕を頭の上へ上げて跳ぶ → しゃがみながら振り下ろす
+          const up = ss((p - 0.02) / 0.25) * (1 - ss((p - hit + 0.22) / 0.18)), dn = bell((p - hit + 0.15) / 0.5);
+          x = s * (0.18 + 0.14 * up); y = -0.24 + 0.36 * up - 0.1 * dn; z = -0.48 - 0.06 * dn; rx = 1.15 * up - 0.4 * dn; rz = s * (0.3 - 0.2 * up);
         }
       }
       a.position.set(x, y, z); a.rotation.set(rx, ry, rz); a.visible = true;
@@ -309,6 +312,7 @@ function renderAt(t, withHud = true) {
   mblur.mat.uniforms.uAmt.value = jump ? 0 : rewinding ? 0.8 : 0.5;
   mblur.mat.uniforms.uInvVP.value.copy(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert());
   mblur.mat.uniforms.uPrevVP.value.multiplyMatrices(prevCam.projectionMatrix, prevCam.matrixWorldInverse);
+  gtao.enabled = AO && cam.set !== 'Y' && cam.set !== 'Z';
   firstPerson(tv, cam);
   grade.uniforms.uTime.value = t; grade.uniforms.uRew.value = rewinding ? 1 : 0; grade.uniforms.uCold.value = cam.cold;
   grade.uniforms.uDrops.value = 0;
@@ -329,6 +333,7 @@ await loadUI();
 await loadEnv();
 const photos = await loadPhotos();
 await loadLimbModels();
+await loadManagerModel();
 world = buildWorld(scene, photos);
 fists = makeFists(); fpRoot.add(fists); leg = makeLeg(); fpRoot.add(leg); fists.visible = leg.visible = false;
 for (const [k, list] of Object.entries(world.lights)) (GLIGHTS[GROUP[k]] ||= []).push(...list);

@@ -25,11 +25,11 @@ function mkRoute(pts, round = true) {
 }
 // 曲がり角はアクションの場所（壊す物の前）から離しておく
 export const ROUTE = {
-  A: mkRoute([[0, 2], [0, -96], [18, -114], [18, -240]]),
-  B: mkRoute([[0, 2], [0, -46], [-16, -62], [-16, -150], [0, -166], [0, -300]]),
-  C: mkRoute([[0, 2], [0, -80], [20, -100], [20, -260]]),
+  A: mkRoute([[0, 2], [0, -96], [18, -114], [18, -360]]),
+  B: mkRoute([[0, 2], [0, -46], [-16, -62], [-16, -150], [0, -166], [0, -380]]),
+  C: mkRoute([[0, 2], [0, -80], [20, -100], [20, -380]]),
   D: mkRoute([[0, 2], [0, -160]], false),
-  E: mkRoute([[0, 2], [0, -56], [-14, -70], [-14, -240]]),
+  E: mkRoute([[0, 2], [0, -56], [-14, -70], [-14, -300]]),
   Y: mkRoute([[0, 2], [0, -90], [22, -112], [22, -440]]),
 };
 // 舞台ごとの速さ（m/秒）
@@ -37,10 +37,17 @@ const actStop = (s, t, vIn = 4.6) => {
   const b = breakAt(s), out = s.type === 'a_chop' || s.type === 'a_rush' ? 0 : 1;   // 5・6 は壊したあとも、その場で振り返る
   return vIn * (1 - ss((t - s.t0) / 1.1)) + out * 3.6 * ss((t - b - 1.25) / 0.9);
 };
+// v2：走る区間は 1.4 倍の速さ
+export const SPD = 1.4;
 function speed(t, s) {
+  const v = speed0(t, s);
+  return s.type === 'intro' || s.type === 'safe' ? v : v * SPD;
+}
+function speed0(t, s) {
   switch (s.type) {
     case 'intro': return 1.1 * ss((t - STORY.walk) / 0.5) * (1 - ss((t - STORY.look + 0.6) / 0.7)) + 3.4 * ss((t - STORY.run) / 0.8);
     case 'highknee': return s.set === 'E' ? 2.0 : 2.6;
+    case 'run': return 3.8;
     case 'dash': {
       if (s.set === 'Y') return lerp(3.6, 5.2, ss((t - s.t0) / 1.2));
       return 5.2 * ss((t - s.t0 + 0.6) / 1.0);
@@ -124,18 +131,19 @@ export function actPhase(s, t) {
 function routeCam(t, s, c) {
   const k = s.set, d = dAt(k, t);
   let lat = 0;
-  const runG = (hz = 2.8, a = 0.055) => gait(c, t, hz, a);
+  const runG = (hz = 3.3, a = 0.06) => gait(c, t, hz, a);
   c.act = 1; c.fov = 74;
   if (isAct(s)) { actCam(t, s, c); }
   else switch (s.type) {
     case 'guide': case 'intro': introCam(t, s, c); break;
-    case 'highknee': runG(3.2, 0.075); c.act = 1.3; c.fov = 72; if (k === 'E') { c.pitch += 0.16; gait(c, t, 3.4, 0.03); } lookAll(c, t); break;
+    case 'run': runG(3.3, 0.06); c.fov = 74; lookAll(c, t); break;
+    case 'highknee': runG(3.4, 0.075); c.act = 1.3; c.fov = 72; if (k === 'E') { c.pitch += 0.16; gait(c, t, 3.4, 0.03); } lookAll(c, t); break;
     case 'dash':
-      runG(3.4, 0.06 * (speed(t, s) > 0.5 ? 1 : 0.3)); c.fov = 74 + 6 * ss((t - s.t0) / 1.5) * (speed(t, s) > 1 ? 1 : 0); c.roll += 0.01 * Math.sin(t * 2.1);
+      runG(3.9, 0.065 * (speed(t, s) > 0.5 ? 1 : 0.3)); c.fov = 74 + 6 * ss((t - s.t0) / 1.5) * (speed(t, s) > 1 ? 1 : 0); c.roll += 0.01 * Math.sin(t * 2.1);
       lookAll(c, t);
       if (k === 'Y' && t < 366) c.pitch += 0.05 * Math.sin(t * 1.3);
       break;
-    case 'weave': { const dd = t - nearest(s.ev, t), u = (dd + 0.55) / 1.1; runG(2.7, 0.045 * (1 - bell(u))); c.y += -0.62 * bell(u); c.pitch += 0.1 * bell(u) - 0.05 * bell((dd + 1.2) / 0.7);
+    case 'weave': { const dd = t - nearest(s.ev, t), u = (dd + 0.55) / 1.1; runG(3.2, 0.05 * (1 - bell(u))); c.y += -0.62 * bell(u); c.pitch += 0.1 * bell(u) - 0.05 * bell((dd + 1.2) / 0.7);
       c.yaw += (k === 'A' ? 0.16 : 0) * bell((dd + 1.4) / 1.2); break; }
     case 'skater': {
       s.ev.forEach((e, i) => { const target = i % 2 === 0 ? -1.2 : 1.2; if (t > e - 0.3) lat = lerp(lat, target, ss((t - e + 0.3) / 0.5)); });
@@ -145,7 +153,7 @@ function routeCam(t, s, c) {
       break;
     }
     case 'hurdle': { const dd = t - nearest(s.ev, t); runG(); c.y += 0.72 * bell((dd + 0.32) / 0.7) - 0.14 * bell((dd + 0.55) / 0.25) - 0.12 * bell((dd - 0.38) / 0.28); c.pitch += -0.3 * bell((dd + 0.95) / 0.85); break; }
-    case 'interval': { const b = burstAt(s, t); runG(2.6 + 0.8 * b, 0.045 + 0.02 * b); c.fov = 72 + 8 * b; c.act = 1 + 0.4 * b; lookAll(c, t);
+    case 'interval': { const b = burstAt(s, t); runG(3.1 + 0.9 * b, 0.05 + 0.02 * b); c.fov = 72 + 8 * b; c.act = 1 + 0.4 * b; lookAll(c, t);
       if (k === 'C') c.pitch -= 0.08 * Math.max(0, Math.sin((t - 174) * 0.35));   // 下の溶けた鉄をのぞく
       break; }
     case 'safe': {
@@ -185,12 +193,16 @@ function actCam(t, s, c) {
     case 'a_kick':
       if (on) { c.fists = 'guard'; if (A.p >= 0 && A.p <= 1.2) c.leg = { kind: 'front', p: clamp((A.p - s.hit + 0.45) / 0.9) }; }
       hit(0.9); c.pitch = -0.16; c.y -= 0.03 * bell((A.p - s.hit + 0.3) / 0.6); break;
-    case 'a_crank':
-      if (on) c.fists = 'act'; hit(0.35); c.pitch = -0.1; c.y -= 0.04 * Math.sin(2 * PI * Math.max(0, A.p)); break;
-    case 'a_row':
-      if (on) c.fists = 'act'; hit(0.6); c.pitch = -0.06; c.y -= 0.05 * bell((A.p - 0.1) / 0.6); c.z += 0.06 * bell((A.p - 0.1) / 0.6); break;
-    case 'a_chop':
-      if (on) c.fists = 'act'; hit(1.0); c.pitch = -0.08 + 0.12 * bell((A.p - 0.05) / 0.45) - 0.1 * bell((A.p - s.hit + 0.05) / 0.4); c.y -= 0.12 * bell((A.p - s.hit + 0.1) / 0.5); break;
+    case 'a_crank': // もも上げ連打：膝を上げて、ペダルを踏み込む（左右交互）
+      if (on) c.fists = 'act'; hit(0.45); c.pitch = -0.24; if (A.p >= 0 && A.p <= 1.2) { c.y += 0.07 * bell((A.p - 0.05) / 0.4) - 0.03 * bell((A.p - s.hit + 0.05) / 0.25); c.roll += (A.k % 2 ? 1 : -1) * 0.025 * bell(A.p / 0.6); } break;
+    case 'a_row': // スクワットで持ち上げる：しゃがむ → 立ち上がりながら、シャッターを頭の上へ押し上げる
+      if (on) c.fists = 'act'; hit(0.6);
+      { const dn = A.p >= 0 && A.p <= 1.2 ? ss(A.p / 0.35) * (1 - ss((A.p - 0.38) / (s.hit - 0.38 + 0.05))) : 0; c.y -= 0.72 * dn; c.pitch = 0.02 - 0.1 * dn + 0.05 * bell((A.p - s.hit + 0.1) / 0.5); }
+      break;
+    case 'a_chop': // ジャンプチョップ：腕を上げて跳ぶ → しゃがみながら腕を振り下ろす（レバーを引き下ろす）
+      if (on) c.fists = 'act'; hit(1.0);
+      if (A.p >= 0 && A.p <= 1.2) { const jp = bell((A.p - 0.12) / 0.36), sq = bell((A.p - s.hit + 0.16) / 0.5); c.y += 0.38 * jp - 0.62 * sq; c.pitch = 0.02 + 0.12 * jp - 0.1 * sq; }
+      break;
   }
   // 壊れた瞬間：大きく揺れて、少し引く
   c.shake += 1.6 * bell((t - b + 0.02) / 0.9); c.fov += 6 * bell((t - b) / 1.4);
@@ -225,7 +237,7 @@ function chase(o, k, t, gap, lat = 0) {
   o.arm = Math.max(o.arm, ss((6 - gap) / 3)); o.claw = 0.5 + 0.5 * Math.sin(t * 5);
 }
 // アクション中：遠くから少しずつ近づく（距離メーター用にも使う）
-export const ACT_GAP = { a_punch: [30, 7.5], a_kick: [32, 7], a_crank: [30, 6.5], a_row: [28, 6.5], a_chop: [26, 5.5], a_rush: [34, 7] };
+export const ACT_GAP = { a_punch: [30, 7.5], a_kick: [32, 7], a_crank: [30, 6.5], a_row: [28, 6.5], a_chop: [26, 8], a_rush: [34, 9] };
 export function actGap(s, t) { const [g0, g1] = ACT_GAP[s.type], b = breakAt(s); return lerp(g0, g1, ss((t - s.t0) / (b - s.t0))) + (t > b ? 3 * (t - b) : 0); }
 export const RSCALE = 1.0;
 export function robotState(t) {
@@ -235,7 +247,7 @@ export function robotState(t) {
   if (k === 'Z') return o;
   if (s.type === 'guide' || s.type === 'intro') {
     // 組立ラインの奥（スタート地点の後ろ）に止まっている
-    o.visible = true; o.mode = 'idle'; const [x, z] = onRoute('A', 0, 0); o.x = x - 0.6; o.z = z + 13; o.yaw = 0;
+    o.visible = true; o.mode = 'idle'; const [x, z] = onRoute('A', 0, 0); o.x = x - 0.3; o.z = z + 10 - 3.2 * ss((t - S.eye) / 3.5); o.yaw = 0;
     o.eye = t < S.eye ? 0 : ss((t - S.eye) / 0.4) * (0.6 + 0.4 * (frac(Math.sin(t * 37) * 99) > 0.15 ? 1 : 0.3));
     o.head = t < S.turn ? 0.5 : lerp(0.5, 0, ss((t - S.turn) / 1.2));
     o.arm = ss((t - S.arm) / 1.6) * 0.8; o.claw = 0.3 + 0.4 * ss((t - S.arm - 0.6) / 0.8) * (0.5 + 0.5 * Math.sin(t * 6));
@@ -250,7 +262,7 @@ export function robotState(t) {
       return o;
     }
     if (s.type === 'a_rush') { // プレス機の下まで来て、つぶされる
-      const PR = pressD(); const d = Math.min(dAt(k, t) - gap, PR), [x, z, yaw] = onRoute(k, d, 0);
+      const PR = pressD(); const d = t > PRESS.t - 0.3 ? PR : Math.min(dAt(k, t) - gap, PR), [x, z, yaw] = onRoute(k, d, 0);
       o.visible = true; o.x = x; o.z = z; o.yaw = yaw; o.mode = 'drive'; o.ph = d; o.arm = ss((t - 430) / 4); o.claw = 0.5 + 0.5 * Math.sin(t * 6);
       if (t > PRESS.t) { o.mode = 'crushed'; o.crush = ss((t - PRESS.t) / 0.25); o.eye = (1 - ss((t - PRESS.t) / 1.5)) * (frac(t * 11) > 0.5 ? 1 : 0.1); o.spark = 1 - ss((t - PRESS.t - 1) / 3); o.smoke = 1; }
       return o;
@@ -262,8 +274,9 @@ export function robotState(t) {
     const [x, z, yaw] = onRoute('Y', pressD(), 0); o.visible = true; o.x = x; o.z = z; o.yaw = yaw; o.mode = 'crushed'; o.crush = 1; o.eye = 0; o.smoke = 1 - ss((t - 470) / 20) * 0.6; return o;
   }
   // 走る区間：すぐ後ろを追ってくる。振り返ると近い
-  let gap = 14;
-  for (const [a, d] of LOOKS) gap = Math.min(gap, lin([[a - 4, 14], [a + 0.3, 5.5], [a + 1.2, 3.4], [a + d, 3.6], [a + d + 2.5, 9], [a + d + 5, 14]], t));
+  let gap = 16;
+  // v2：振り返ったとき全身が見えるよう、近づいても 8.5m 前後まで
+  for (const [a, d] of LOOKS) gap = Math.min(gap, lin([[a - 4, 16], [a + 0.3, 10.5], [a + 1.2, 8.6], [a + d, 8.4], [a + d + 2.5, 12], [a + d + 5, 16]], t));
   if (k === 'A' && t < 34) gap = lin([[S.run, 10], [34, 14]], t);
   if (k === 'Y' && t < BLACKOUT.wake + 6) { // 爆発で止まっていた → 再起動して追ってくる
     const [x, z, yaw] = onRoute('Y', 0, 0); o.visible = t > BLACKOUT.wake - 1; o.x = x; o.z = z + 6; o.yaw = yaw; o.eye = ss((t - BLACKOUT.wake) / 0.3); o.mode = 'idle';

@@ -1,27 +1,21 @@
-# 暴走ロボの工場 v1 用に新規ダウンロード（2026-12-18）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# ブチギレ工場長の工場 v2 用に全曲を新規ダウンロードし直し（2026-12-18）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 machine   c372d845-0dec-4220-a460-9d7309227d79  Ambience, Industrial, Factory, Machinery, Production, Hum 04
 alarm     6b551999-6689-4be0-b8cf-4fe05849e1fe  Alarms, Siren, Evacuation Alarm
 steps     de7bc4a9-dd7c-464c-a1f7-ebaa04f121ed  Footsteps, Sneakers, Concrete, Sprint, Close
 metal     6976389d-c330-442d-8c43-ff85118389f2  Footsteps, Sneakers, Metal, Resonant, Sprint
 stairs    d7550813-c727-4b07-8c55-c4c9f465925f  Footsteps, Stairs, Running Up
-servo     f8b205fd-66ef-4193-ac12-de5b15729041  Motors, Servo, Robot Movement, Medium, Electric
-tread     ecf64539-c221-4496-a6dc-45d4b16b23aa  Vehicles, Military, Tank, BMP 1, Driving, Tracks
-powerup   629ced72-d31c-4c83-bbbf-6eee89859d69  Robots, Movement, Transforming Startups
 shatter   dae168e4-8b0f-4b28-abf1-763ee7795be0  Glass, Big Window Breaking, Heavy Glass Debris
 crack     07c48a7a-2e55-4e14-b688-b784cacdbbe5  Glass Friction, Pressing Slowly, Crack 01
 drums     42b604de-c4e0-469d-b454-90279b31b214  Metal, Movement, Oil Drum, Roll Over x3
 clang     5a1faeb7-9252-43d6-b440-52883feb54aa  Metal, Impact, Hard Clangs x4
 heavy     43187c64-9296-460c-92da-548b6fcd4015  Metal, Impact, Large, Loud, Heavy
-crank     288fec70-2d77-496a-a879-7179b5204a73  Mechanical, Ratchet, Winch, Spin Crank Handle
 fire      2b804650-42e0-4f5e-8b5c-517de9791fff  Fire, Burning, Stove, Roar, Gusts
 steam     85ec20ed-0f48-40a9-be92-465ab15075d4  Air, Burst, Steam Release, Hiss, Big
 sparks    18f77888-c2aa-4565-b14d-f8f89987413d  Electricity, Sparks, Short Complex Sparks 06
 explosion a9255da9-cb94-435a-95a2-7d632184fcd9  Explosions, Designed, Futuristic Explosion 04
 powerdown 3cdba942-a444-4633-af84-1a30edc648e0  Designed, Misc, Power Down, Machine 01
-press     ced5f8aa-d9ea-43d4-b34f-593477fd1b86  Mechanical, Hydraulic & Pneumatic, Door, Big, Steam
 gate      868cd65a-4017-480d-be73-225eaa70ec64  Doors, Sliding Metal Gate, Close, Open, Lock
 shutter   3e9d78c7-3db7-4794-82a5-2fda8ce7bfb0  Mechanical, Roller, Shutter, Metal
-lever     4cfd04bb-4abf-4012-aed5-09d0275da3b2  Switch, Spotlight, Lever Pull, Electric Buzz
 clear     34f017b0-ae53-44f4-b0d1-02f22028b793  Games, Video, Retro, Musical, Success, Orchestral Horns 02
 birds     feaf0580-371f-463b-a156-301cf10af688  Ambience, Birdsong, Sunrise, Morning Chorus
 punch     131d6755-aadd-4242-85af-ab785e113569  Punch, Fist, Hard, Body Impact 02
@@ -32,3 +26,11 @@ heart     3b450a60-4050-425a-b757-edb650ce881e  Heartbeat, Cinematic, 100 BPM
 drone     806254fa-1e99-4d70-8ddd-05c5c0d33b13  Drone, Deep, Dark, Horror, Suspense
 ending    d654d091-472a-4ab6-8877-3b2a2cc800f9  Loop, Logo, Calm, Piano 01
 success   1af25229-e1cc-4049-92e1-a3e9eb5ef959  Stinger, Shimmering 02
+boots     b9bbe34e-1456-4e14-b65a-95268602ec12  工場長の足音（重い靴・走る・近い）
+bootsfar  341f8fd8-6379-4184-982a-e0bc8dd5d050  工場長の足音（遠い）
+shout     63daf92a-db9f-4c50-a11b-faebb5559391  Scream, Male, Shout, Angry（「残業してけー！」）
+growl     afd19aa4-016f-419c-9436-342ab523c9bc  Male yell / growl（うなり声）
+pump      02222fe2-dd6d-4089-8e8a-24d233bcc716  Pneumatic Pressure Canister Pumping（ペダル）
+cage      f8f0f25c-f983-463c-a061-3281636b1de2  Metal Cage Shaking（おりを揺らす）
+lever     504ce80c-3e53-4f4f-8011-67cfd7fecb44  Lever Pull Huge Powerful Metallic Impact
+zap       0a85fcd7-7e03-47f9-9270-b0e01666af22  Zap Shock Impact Heavy（感電）

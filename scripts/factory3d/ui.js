@@ -75,20 +75,20 @@ function lineFigure(ctx, pose, gx, gy, sc, col, lw, ghost = 0) {
 // ---------- ことば ----------
 export const LABEL = {
   skater: ['サイドステップ', '走りながら、合図の方へ横に一歩'], weave: ['スクワット', 'お尻を引いて、頭を下げる'], dash: ['全力ダッシュ', 'その場で、腕を大きく速く振る'],
-  interval: ['インターバル走', '合図で加速、あとは軽く走る'], hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'],
-  a_punch: ['パンチ', '左右交互に、まっすぐ突く'], a_kick: ['フロントキック', '膝を上げて、前へ蹴り出す'], a_crank: ['腕回し', '両腕で、大きな円を描く'],
-  a_row: ['ロウイング', '前へ伸ばして、胸へ引く'], a_chop: ['ウッドチョップ', '頭の上から、斜めに振り下ろす'], a_rush: ['パンチ連打', '左右交互に、速く突く'],
+  interval: ['インターバル走', '合図で加速、あとは軽く走る'], hurdle: ['ジャンプ', '両足で、前へ跳び越える'], highknee: ['もも上げ', '膝を腰の高さまで、交互に'], run: ['ランニング', '腕を振って、リズムよく'],
+  a_punch: ['パンチ', '左右交互に、まっすぐ突く'], a_kick: ['フロントキック', '膝を上げて、前へ蹴り出す'], a_crank: ['もも上げ連打', '膝を高く上げて、交互に踏みこむ'],
+  a_row: ['スクワット持ち上げ', 'しゃがんで、立ちながら両手を突き上げる'], a_chop: ['ジャンプチョップ', '腕を上げて跳ぶ → しゃがんで腕を振り下ろす'], a_rush: ['パンチ連打', '左右交互に、速く突く'],
   cooldown: ['前屈ストレッチ', '息を吐きながら、ゆっくり'],
 };
-const SIG = { skater: 'fStand', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', a_punch: 'punchA', a_kick: 'kick', a_crank: 'crankA', a_row: 'rowPull', a_chop: 'chopDown', a_rush: 'punchB', cooldown: 'fold' };
+const SIG = { run: 'runB', skater: 'fStand', weave: 'sjDown', dash: 'runB', interval: 'runB', hurdle: 'hop', highknee: 'knee', a_punch: 'punchA', a_kick: 'kick', a_crank: 'knee', a_row: 'thUp', a_chop: 'jrUp', a_rush: 'punchB', cooldown: 'fold' };
 export const EXC = new Set(Object.keys(LABEL));
-const ACC = { skater: MINT, weave: MINT, hurdle: GOLD, interval: GOLD, dash: RED, a_punch: ORANGE, a_kick: ORANGE, a_crank: ORANGE, a_row: ORANGE, a_chop: ORANGE, a_rush: RED };
+const ACC = { run: MINT, skater: MINT, weave: MINT, hurdle: GOLD, interval: GOLD, dash: RED, a_punch: ORANGE, a_kick: ORANGE, a_crank: ORANGE, a_row: ORANGE, a_chop: ORANGE, a_rush: RED };
 const CHAPTER = { A: '第1ライン　組立工場', B: '第3倉庫', C: '溶鉱炉の上', D: '搬出通路', E: '制御室へ', Y: '貨物ヤード', Z: '' };
 export const sideDir = (i) => (i % 2 === 0 ? -1 : 1);
 
 // タイトルなどのカード
 export const CARDS = [
-  { t0: 12.0, t1: 15.2, top: '逃走POV', big: '深夜の自動車部品工場', sub: '夜勤の見回り。止まっているはずのロボが……' },
+  { t0: 12.0, t1: 15.2, top: '逃走POV', big: '深夜の自動車部品工場', sub: '定時はとっくに過ぎた。やっと帰れる……' },
 ];
 const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 
@@ -102,22 +102,22 @@ const SG = (type, set) => SEGS.find((s) => s.type === type && s.set === set);
 const evCues = (s, big, sub = '', kind = 'ev') => s.ev.forEach((e) => (kind === 'danger' ? danger(e - 0.9, e + 0.4, big, sub) : cue(e - 0.9, e + 0.35, big, sub, 'ev')));
 const sideCues = (s) => s.ev.forEach((e, i) => cue(e - 0.85, e + 0.35, '', '', 'side', { i }));
 // --- 導入：組立ライン ---
-say(15.4, 16.6, '……見回り、異常なし');
-cue(16.6, 18.4, '……今の音、なに？', '', 'rv');
-danger(19.4, 21.4, '目が、光った……');
-say(21.8, 23.6, '……こっちを、見てる');
-cue(23.8, 25.8, 'アームが、動いた', '', 'rv');
-alarm(26.0, 29.8, '大型ロボが、暴走した！', '出口まで、走れ');
+say(15.2, 16.6, '「お疲れ様でーす……」');
+cue(16.6, 18.6, '「……もう帰るの？」', '後ろから、工場長の声', 'rv');
+danger(19.4, 21.4, '工場長の目が、光った', '頭から、湯気が出ている');
+say(21.8, 23.6, '「……え、帰りますけど」');
+cue(23.8, 25.8, '「残業してけーーー！！」', 'ブチギレた工場長', 'rv');
+alarm(26.0, 29.8, 'ブチギレ工場長が、追ってくる！', '出口まで、走れ');
 // --- 組立ライン ---
-cue(30, 32.4, 'ラインに沿って、逃げろ', '膝を高く上げて、走る', 'rv');
-cue(32.4, 40.4, 'もも上げ', '膝を、腰の高さまで', 'seg', { remain: 46 });
-alarm(40.6, 43.4, 'すぐ後ろに、来ている', '止まるな');
-cue(43.4, 46, 'もも上げ', 'あと少し', 'seg', { remain: 46 });
+cue(30, 32.4, 'ラインに沿って、逃げろ', 'その場で、軽く走る', 'rv');
+cue(32.4, 40.4, 'ランニング', '腕を振って、リズムよく', 'seg', { remain: 46 });
+alarm(40.6, 43.4, '工場長が、追ってくる', '止まるな、走れ');
+cue(43.4, 46, 'ランニング', 'あと少し', 'seg', { remain: 46 });
 cue(46, 47.6, '溶接アームが、暴れている', 'しゃがんで、くぐれ', 'rv');
 evCues(SG('weave', 'A'), 'しゃがめ');
 cue(58, 60, '非常口が見えた', '全力で、走れ', 'rv');
-cue(60, 74, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 74 });
-cue(74, 77.0, '防火扉が、閉まっている！', 'パンチで、ガラスを割れ', 'rv');
+cue(60, 70, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 70 });
+cue(70, 72.6, '防火扉が、閉まっている！', '速いパンチで、ガラスを割れ', 'rv');
 cue(97.6, 100, '割れた！', '扉をくぐって、走れ', 'rv');
 // --- 倉庫 ---
 cue(100, 101.8, '第3倉庫', 'フォークリフトを、横にステップでよけろ', 'rv');
@@ -125,27 +125,27 @@ sideCues(SG('skater', 'B'));
 cue(122, 123.6, '荷物が、崩れてきた', '跳び越えろ', 'rv');
 evCues(SG('hurdle', 'B'), '跳べ');
 cue(134, 136, '搬出口へ', '全力で、走れ', 'rv');
-cue(136, 140, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 148 });
-alarm(140.1, 142.9, 'ラックを、なぎ倒してくる', '腕を大きく振れ');
-cue(142.9, 148, '全力ダッシュ', 'あと少し', 'seg', { remain: 148 });
-cue(148, 151.0, 'ドラム缶で、道がふさがれた', 'フロントキックで、蹴り倒せ', 'rv');
+cue(136, 140, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 144 });
+alarm(140.1, 142.6, '棚を、なぎ倒してくる', '腕を大きく振れ');
+cue(142.6, 144, '全力ダッシュ', 'あと少し', 'seg', { remain: 144 });
+cue(144, 146.6, 'ドラム缶で、道がふさがれた', '速いキックで、蹴り倒せ', 'rv');
 cue(172.2, 174, '道が、開いた！', '走れ', 'rv');
 // --- 溶鉱炉の上 ---
 cue(174, 176.4, '溶鉱炉の、真上', '軽く走って、合図で加速', 'rv');
 const IC = SG('interval', 'C');
-IC.bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', 'ロボが、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.4, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
+IC.bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '工場長が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.4, 'ペースを戻せ', '軽く走って、息を整える', 'ev'); });
 cue(176.4, 198, 'インターバル走', '軽く走って、合図で加速', 'seg', { remain: 198 });
 alarm(186.6, 189.4, '通路が、揺れている', '落ちるな、走れ');
 cue(198, 199.6, '足場が、切れている', '跳び越えろ', 'rv');
 evCues(SG('hurdle', 'C'), '跳べ');
 cue(210, 211.6, 'クレーンのフックが、来る', 'しゃがんで、よけろ', 'rv');
 evCues(SG('weave', 'C'), 'しゃがめ！', '', 'danger');
-cue(222, 225.0, '跳ね橋が、上がっている！', 'ハンドルを回して、橋を下ろせ', 'rv');
+cue(222, 225.0, '跳ね橋が、上がっている！', 'もも上げで、ペダルを踏め', 'rv');
 cue(246.6, 248, '橋が、かかった！', '渡れ', 'rv');
 // --- 搬出通路 ---
 cue(248, 249.8, '搬出通路', '落ちてくる箱を、横にステップでよけろ', 'rv');
 sideCues(SG('skater', 'D'));
-cue(268, 271.0, 'シャッターが、閉まっている', 'レバーを引いて、こじ開けろ', 'rv');
+cue(268, 271.0, 'シャッターが、ほとんど閉まっている', 'スクワットで、押し上げろ', 'rv');
 cue(290.6, 292, '開いた！', 'くぐれ', 'rv');
 // --- 制御室へ ---
 cue(292, 294.4, '制御室へ、階段を駆け上がれ', '膝を高く上げて', 'rv');
@@ -156,23 +156,23 @@ cue(322, 324, '制御室だ', '全力で、走れ', 'rv');
 cue(324, 328, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 336 });
 alarm(328.1, 330.8, '階段を、上ってくる', '止まるな');
 cue(330.8, 336, '全力ダッシュ', 'あと少し', 'seg', { remain: 336 });
-cue(336, 339.0, '主電源の、配電盤', 'ウッドチョップで、叩き壊せ', 'rv');
-cue(361.0, 362, 'ロボが、止まった……？', '', 'rv');
+cue(336, 339.0, '主電源の、大きなレバー', '跳んでつかみ、しゃがんで引き下ろせ', 'rv');
+cue(361.0, 362, '工場長が、しびれて止まった……？', '', 'rv');
 // --- 貨物ヤード ---
 cue(362, 364.4, '外へ出た', '今のうちに、走れ', 'rv');
 cue(364.4, 371.4, '全力ダッシュ', '腕を大きく、速く振れ', 'seg', { remain: 380 });
-danger(371.5, 374.2, '再起動した！', '走れ！');
+danger(371.5, 374.2, '工場長が、復活した！', '走れ！');
 cue(374.2, 380, '全力ダッシュ', 'ゲートまで、逃げろ', 'seg', { remain: 380 });
 cue(380, 381.8, 'コンテナの間を、抜けろ', '横にステップで、よける', 'rv');
 sideCues(SG('skater', 'Y'));
 cue(400, 401.8, 'ゲートまで、あと少し', '合図で、加速', 'rv');
 const IY = SG('interval', 'Y');
-IY.bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', 'ロボが、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.4, 'ペースを戻せ', '', 'ev'); });
+IY.bursts.forEach(([a, b]) => { cue(a - 0.6, a + 1.0, '加速！', '工場長が、近い', 'ev'); cue(a + 1.0, b, '全力で', '腕を大きく振れ', 'seg', { remain: b }); cue(b, b + 1.4, 'ペースを戻せ', '', 'ev'); });
 cue(401.8, 418, 'インターバル走', '軽く走って、合図で加速', 'seg', { remain: 418 });
-alarm(410.1, 412.9, 'すぐ後ろだ', '振り返るな、走れ');
+alarm(410.1, 412.9, '「残業してけーー！」', '振り返るな、走れ');
 cue(418, 421.0, 'ゲートが、閉まっている！', '非常ボタンを、パンチ連打', 'rv');
-cue(441.6, 446, 'プレス機で、止めた！', '', 'rv');
-say(447, 450, '……止まった');
+cue(441.6, 446, 'おりに、閉じこめた！', '', 'rv');
+say(447, 450, '「……お疲れ様でした」');
 cue(456, 460.5, '夜が、明ける', '', 'rv');
 cue(466.5, 476, '朝日を見ながら、クールダウン', '前屈で、息を吐きながらゆっくり', 'seg', { remain: 476 });
 // 種目ごとのほめ言葉
@@ -237,7 +237,7 @@ function ring(ctx, x, y, r, label, u, { prog = null, pulse = 0, col = GOLD, a = 
 // 危険（巨大生物版と同じ）：赤いふち＋黒赤のしま帯＋「▲ WARNING ▲ / DANGER」
 function alarmUI(ctx, t, c, age, a, W, H, u) {
   ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(70,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(70,0,0,0.12)'; ctx.fillRect(0, 0, W, H);
   const pulse = 0.85 + 0.15 * Math.sin(t * 6);
   const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
   g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(215,10,15,${0.75 * pulse})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -250,13 +250,15 @@ function alarmUI(ctx, t, c, age, a, W, H, u) {
     ctx.restore();
     ctx.fillStyle = 'rgba(205,20,25,0.9)'; ctx.fillRect(0, y0 - 8 * u, W, 2 * u); ctx.fillRect(0, y0 + h + 6 * u, W, 2 * u);
   };
-  band(H * 0.17); band(H * 0.83);
+  band(H * 0.06); band(H * 0.95);   // v2：真ん中（追ってくる工場長）をあけて、文字は下へ
   const sh = age < 0.4 ? Math.sin(t * 70) * 6 * u * (1 - age / 0.4) : 0;
-  txt(ctx, '▲　WARNING　▲', W / 2, H * 0.33, 26 * u, { sp: 0.45, alpha: 0.85 });
+  txt(ctx, '▲　WARNING　▲', W / 2, H * 0.15, 26 * u, { sp: 0.45, alpha: 0.85 });
   ctx.save(); ctx.shadowColor = 'rgba(255,0,0,0.7)'; ctx.shadowBlur = 30 * u;
-  txt(ctx, 'DANGER', W / 2 + sh, H * 0.47, 176 * u, { w: 800, fill: RED, sp: 0.14, shadow: 0 }); ctx.restore();
-  txt(ctx, c.sub, W / 2, H * 0.6, 50 * u, { sp: 0.1, maxW: W * 0.8 });
-  if (c.sub2) txt(ctx, c.sub2, W / 2, H * 0.69, 42 * u, { w: 800, fill: GOLD, sp: 0.1, maxW: W * 0.8 });
+  txt(ctx, 'DANGER', W / 2 + sh, H * 0.25, 120 * u, { w: 800, fill: RED, sp: 0.14, shadow: 0 }); ctx.restore();
+  // v2：説明は大きく、黒い帯の上に
+  const nb = c.sub2 ? 2 : 1; ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fillRect(W * 0.08, H * (nb === 2 ? 0.64 : 0.7), W * 0.84, (nb === 2 ? 0.25 : 0.14) * H);
+  txt(ctx, c.sub, W / 2, H * (nb === 2 ? 0.71 : 0.77), 84 * u, { w: 800, sp: 0.06, maxW: W * 0.82 });
+  if (c.sub2) txt(ctx, c.sub2, W / 2, H * 0.83, 68 * u, { w: 800, fill: GOLD, sp: 0.06, maxW: W * 0.82 });
   ctx.restore();
 }
 // 振り返って怪物が迫っている間：赤く脈打つふち
@@ -280,7 +282,7 @@ function headline(ctx, t, s, u, W, H) {
     const sh = age < 0.4 ? Math.sin(t * 70) * 7 * u * (1 - age / 0.4) : 0;
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); vg.addColorStop(0, 'rgba(120,0,0,0)'); vg.addColorStop(1, `rgba(150,0,0,${0.55 * (0.85 + 0.15 * Math.sin(t * 8))})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.shadowColor = 'rgba(255,20,20,0.8)'; ctx.shadowBlur = 40 * u; head(ctx, c.big, W / 2 + sh, H * 0.3, 104 * u, age, { fill: '#ff3a32', sp: 0.08 }); ctx.restore();
-    if (c.sub) txt(ctx, c.sub, W / 2, H * 0.3 + 92 * u, 40 * u, { sp: 0.14 });
+    if (c.sub) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W * 0.12, H * 0.3 + 52 * u, W * 0.76, 84 * u); txt(ctx, c.sub, W / 2, H * 0.3 + 108 * u, 64 * u, { w: 800, sp: 0.06, maxW: W * 0.74 }); }
     ctx.restore(); return;
   }
   if (c.kind === 'tut') {
@@ -334,8 +336,8 @@ function card(ctx, t, c, a, W, H, u) {
 
 // ---------- 冒頭：これは体を動かすエクササイズ。こんな動きをします ----------
 const GUIDE_DESC = { skater: '合図の方へ、横に一歩', hurdle: '両足で、前へ跳ぶ', weave: 'お尻を引いて、しゃがむ', dash: 'その場で、腕を速く振る',
-  a_punch: '左右交互に、まっすぐ', a_kick: '膝を上げて、前へ蹴る', a_crank: '両腕で、大きく円を描く', a_chop: '頭上から、斜めに振り下ろす' };
-const GUIDE_NAME = { a_crank: '腕回し' };
+  a_punch: '左右交互に、速く', a_kick: '膝を上げて、前へ蹴る', a_crank: '膝を高く、交互に', a_row: 'しゃがんで、突き上げる', a_chop: '跳んで、しゃがむ' };
+const GUIDE_NAME = { a_crank: 'もも上げ連打', a_row: 'スクワット', a_chop: 'ジャンプチョップ' };
 function guideUI(ctx, t, W, H, u) {
   const end = ss((11.9 - t) / 0.6); if (end <= 0) return;
   ctx.save(); ctx.globalAlpha = end;
@@ -384,7 +386,7 @@ function successUI(ctx, t, W, H, u) {
   const vg = ctx.createLinearGradient(0, H * 0.3, 0, H * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.5, 'rgba(0,0,0,0.38)'); vg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   txt(ctx, 'ESCAPED', W / 2, H * 0.33, 28 * u, { sp: 0.5, alpha: 0.85 }); accent(ctx, W / 2, H * 0.37, u, ss((t - 461.5) / 0.5));
   ctx.save(); ctx.shadowColor = 'rgba(255,190,90,0.7)'; ctx.shadowBlur = 40 * u; head(ctx, '逃走成功！', W / 2, H * 0.45, 132 * u, t - 461.2, { fill: GOLD, sp: 0.1 }); ctx.restore();
-  txt(ctx, '暴走ロボの工場から、逃げ切った。', W / 2, H * 0.57, 36 * u, { sp: 0.16, alpha: ss((t - 462.2) / 0.8) });
+  txt(ctx, 'ブチギレ工場長から、逃げ切った。定時退社！', W / 2, H * 0.57, 36 * u, { sp: 0.16, alpha: ss((t - 462.2) / 0.8) });
   txt(ctx, `消費 ${KCAL_TOTAL.toFixed(0)} kcal ／ このあと、クールダウン`, W / 2, H * 0.63, 28 * u, { sp: 0.14, alpha: 0.85 * ss((t - 463.0) / 0.8) });
   ctx.restore();
 }
@@ -419,10 +421,10 @@ function result(ctx, t, s, t0, W, H, u) {
 const ACT = {
   a_punch: { title: 'パンチで、ガラスを割れ！', obj: '防火扉のガラス', btn: 'パンチ', clear: 'ガラス、粉砕！' },
   a_kick: { title: 'フロントキックで、蹴り倒せ！', obj: 'ドラム缶の山', btn: 'キック', clear: '山が、崩れた！' },
-  a_crank: { title: '腕を回して、橋を下ろせ！', obj: '跳ね橋', btn: '回せ', clear: '橋が、かかった！' },
-  a_row: { title: 'レバーを引いて、こじ開けろ！', obj: 'シャッター', btn: '引け', clear: 'シャッター、全開！' },
-  a_chop: { title: 'ウッドチョップで、叩き壊せ！', obj: '配電盤', btn: '振り下ろせ', clear: '配電盤、爆破！' },
-  a_rush: { title: 'パンチ連打で、ボタンを押せ！', obj: 'プレス機の起動', btn: '連打', clear: 'プレス、作動！' },
+  a_crank: { title: 'もも上げで、ペダルを踏め！', obj: '跳ね橋', btn: '踏め', clear: '橋が、かかった！' },
+  a_row: { title: 'スクワットで、押し上げろ！', obj: 'シャッター', btn: '上げろ', clear: 'シャッター、全開！' },
+  a_chop: { title: '跳んで、しゃがんで、引き下ろせ！', obj: '配電盤', btn: '下ろせ', clear: '配電盤、爆破！' },
+  a_rush: { title: 'パンチ連打で、ボタンを押せ！', obj: 'おりの落下', btn: '連打', clear: 'おり、落下！' },
 };
 const BAR = { a_crank: '橋を下ろす', a_row: '開いた量', a_rush: '起動' };
 function actUI(ctx, t, s, W, H, u) {
@@ -454,7 +456,7 @@ function actUI(ctx, t, s, W, H, u) {
     const pul = hot ? 1 + 0.15 * Math.sin(t * 14) : 1;
     ctx.save(); ctx.translate(mx, my); ctx.scale(pul, pul); ctx.fillStyle = hot ? RED : '#c8ccd2'; ctx.beginPath(); ctx.arc(0, 0, 24 * u, 0, PI * 2); ctx.fill();
     ctx.fillStyle = '#111'; ctx.fillRect(-14 * u, -6 * u, 28 * u, 12 * u); ctx.fillStyle = '#ff2a20'; ctx.beginPath(); ctx.arc(0, 0, 5 * u, 0, PI * 2); ctx.fill(); ctx.restore();
-    txt(ctx, 'ロボまで', mx, y0 - 58 * u, 24 * u, { sp: 0.1, alpha: 0.9 });
+    txt(ctx, '工場長まで', mx, y0 - 58 * u, 24 * u, { sp: 0.1, alpha: 0.9 });
     txt(ctx, `${g.toFixed(0)}m`, mx, y0 - 24 * u, 40 * u, { w: 800, fill: hot ? RED : WHITE });
     txt(ctx, 'あなた', mx, y1 + 30 * u, 22 * u, { sp: 0.1, alpha: 0.85 });
   }
