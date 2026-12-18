@@ -97,12 +97,14 @@ if os.environ.get('TITLE_DIAG'):
 # 2行のまとまりを、帯より上の右側で上下の真ん中に
 _gb = TB + round(BOT.height * 0.84); _shift = (H - 190) // 2 - (TY + _gb) // 2
 if os.environ.get('TITLE_POS', 'mid') == 'mid': TY += _shift; TB += _shift   # TITLE_POS=top なら右上のまま
+RUN_DY = None   # 走る人の足元の y（ABOVE_TEXT=1 のとき、帯の文字にぎりぎりかからない高さに自動で決める）
 BEHIND = os.environ.get('RUN_BEHIND') == '1'   # 走る人をタイトルの後ろに大きく入れる（重なってよい）
 FRONT = os.environ.get('RUN_FRONT') == '1'     # 走る人をタイトルの手前に大きく入れる（重なってよい）
 def runner_big(im):
     _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox())
     _RH = int(os.environ.get('RUN_H', 820)); _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS)
     _rx = int(os.environ.get('RUN_CX', 1300)) - _R.width // 2; _ry = H - 190 + int(os.environ.get('RUN_SINK', 60)) - _RH
+    if RUN_DY is not None: _ry = RUN_DY - _RH
     _g = L(); _g.paste((80, 220, 255, 255), (_rx, _ry), _R.getchannel('A')); im = Image.alpha_composite(im, _g.filter(ImageFilter.GaussianBlur(22)))
     _t = L(); _t.paste(_R, (_rx, _ry), _R); return Image.alpha_composite(im, _t)
 if BEHIND: im = runner_big(im)
@@ -139,6 +141,16 @@ if OVER and os.environ.get('MON_CUT'):
     _m.putalpha(ImageChops.multiply(_a, _k.filter(ImageFilter.GaussianBlur(20))))
     _s = L(); _s.paste((0, 8, 25, 255), (10, 14), _m.getchannel('A')); im = Image.alpha_composite(im, _s.filter(ImageFilter.GaussianBlur(14)))   # 帯に落ちる影
     im = Image.alpha_composite(im, _m)
+if FRONT and OVER and os.environ.get('ABOVE_TEXT') == '1':   # 帯の文字（縁取り込み）にぎりぎりかからない一番下へ
+    _tm = Image.new('L', (W, H), 0); _td = ImageDraw.Draw(_tm); _x = x0
+    for ch in big: _td.text((_x, y0), ch, font=FB, fill=255, stroke_width=SW, stroke_fill=255); _x += _td.textlength(ch, font=FB)
+    _R = Image.open(runner).convert('RGBA'); _R = _R.crop(_R.getchannel('A').getbbox()); _RH = int(os.environ.get('RUN_H', 820))
+    _R = _R.resize((round(_R.width * _RH / _R.height), _RH), Image.LANCZOS); _ra = _R.getchannel('A').point(lambda v: 255 if v > 60 else 0).filter(ImageFilter.MaxFilter(int(os.environ.get('TEXT_GAP', 5))))
+    _rx = int(os.environ.get('RUN_CX', 1300)) - _R.width // 2
+    for _b in range(H - 190 + int(os.environ.get('RUN_SINK', 60)), 0, -2):
+        _m = Image.new('L', (W, H), 0); _m.paste(_ra, (_rx, _b - _RH))
+        if ImageChops.multiply(_m, _tm).getbbox() is None: RUN_DY = _b; break
+    print('runner foot y', RUN_DY)
 if FRONT and OVER: im = runner_big(im)
 # 走る人：「脱出せよ」の下あたりに、文字（タイトル・帯の文字）にかからない最大の大きさで置く
 # 文字の本体（白〜水色の部分）だけを見る：赤いしずくや水しぶきの粒には少しかかってもよい

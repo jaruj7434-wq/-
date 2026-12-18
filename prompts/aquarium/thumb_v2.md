@@ -200,4 +200,11 @@ OVER_BAND=1 BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TO
 ```
 - もう1案（走る人を少し上げて「る」にかかる量を減らす、RUN_SINK=110。タイトル幅は960になる）：thumb_19_c.jpg
 - 人魚も rembg（isnet-general-use）で切り抜いて手前に出す `MON_CUT=` も試したが、尾は帯まで届かず、ガラス片だけが文字にかかって見にくいので不採用。
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_19_d.jpg）
+- （19案目の完成版は thumb_19_d.jpg）
+
+## 修正（20案目・本番）：「る」にぎりぎりかからない高さへ
+- `ABOVE_TEXT=1`：帯の文字（縁取り込み）に走る人がかからない一番下を自動で探して置く（足元 y=944）。タイトルは18・19案目と同じ大きさのまま。
+```
+ABOVE_TEXT=1 OVER_BAND=1 （ほかは19案目と同じ） ... $D/thumb_20.jpg
+```
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_20.jpg）
