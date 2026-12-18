@@ -114,7 +114,8 @@ if False:
     _t = L(); _t.paste(_R, (_rx, _ry), _R); im = Image.alpha_composite(im, _t)
 im = put(im, BOT, BX, TB)
 im = put(im, TOP, TX, TY)
-if FRONT: im = runner_big(im)
+OVER = os.environ.get('OVER_BAND') == '1'   # 怪物と走る人を、下の帯と「自宅でできるエクササイズ！」より手前に出す
+if FRONT and not OVER: im = runner_big(im)
 # 下いっぱいの水色の帯（真ん中に大きく）
 BH = 190; band = L(); d = ImageDraw.Draw(band)
 d.rectangle((0, H - BH, W, H), fill=(0, 150, 215, 238)); d.rectangle((0, H - BH, W, H - BH + 8), fill=(190, 245, 255, 255))
@@ -129,6 +130,16 @@ x = x0
 for i, ch in enumerate(big):
     d.text((x, y0), ch, font=FB, fill=(255, 235, 60, 255) if i in hs else (255, 255, 255, 255), stroke_width=SW, stroke_fill=(0, 30, 70, 255))
     x += d.textlength(ch, font=FB)
+# MON_CUT=<背景から切り抜いた怪物の透過PNG（背景と同じ大きさ）>：帯より手前に重ねる。X 方向は MON_XMAX まで（トンネルの線などを除く）
+if OVER and os.environ.get('MON_CUT'):
+    _m = Image.open(os.environ['MON_CUT']).convert('RGBA')
+    if os.environ.get('BG_FLIP', '1') == '1': _m = _m.transpose(Image.FLIP_LEFT_RIGHT)
+    _m = _m.resize((round(W * ZOOM), round(H * ZOOM)), Image.LANCZOS).crop((_ox, _oy, _ox + W, _oy + H))
+    _a = _m.getchannel('A').point(lambda v: 0 if v < 40 else v); _k = Image.new('L', (W, H), 0); ImageDraw.Draw(_k).rectangle((0, 0, int(os.environ.get('MON_XMAX', 1060)), H), fill=255)
+    _m.putalpha(ImageChops.multiply(_a, _k.filter(ImageFilter.GaussianBlur(20))))
+    _s = L(); _s.paste((0, 8, 25, 255), (10, 14), _m.getchannel('A')); im = Image.alpha_composite(im, _s.filter(ImageFilter.GaussianBlur(14)))   # 帯に落ちる影
+    im = Image.alpha_composite(im, _m)
+if FRONT and OVER: im = runner_big(im)
 # 走る人：「脱出せよ」の下あたりに、文字（タイトル・帯の文字）にかからない最大の大きさで置く
 # 文字の本体（白〜水色の部分）だけを見る：赤いしずくや水しぶきの粒には少しかかってもよい
 _a = BOT.getchannel('A').point(lambda v: 255 if v > 150 else 0); _b = BOT.getchannel('B').point(lambda v: 255 if v > 150 else 0)

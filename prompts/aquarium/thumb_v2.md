@@ -190,4 +190,14 @@ BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=600 TITL
   python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_18_d.jpg
 ```
 - もう1案（走る人 640px・中心 960、文字幅 960）：thumb_18_c.jpg
-- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_18_d.jpg）
+- （18案目の完成版は thumb_18_d.jpg）
+
+## 修正（19案目・本番）：走る人を「自宅でできるエクササイズ！」の帯より手前に
+- `OVER_BAND=1` で、走る人を帯と文字のあとに描く（足が帯の上に出る）。ほかは18案目と同じ。
+```
+OVER_BAND=1 BG_FLIP=0 BG_ZOOM=1.0 TITLE_DARK=60 TITLE_POS=top TITLE_SPLIT=444 TOP_W=600 TITLE_DIAG=$D/g3 DIAG_STEP=90 TITLE_STROKE=9 RUN_PAD=11 SPEED_CX=900 SPEED_CY=430 RUN_FRONT=1 RUN_H=600 RUN_SINK=150 RUN_CX=940 \
+  python3 -I scripts/thumbs/aquarium_v2_layout.py $D/bg_2.png assets/output/thumbs_giant_v16/runner_3.png $D/title_3.png $D/timer.png $D/thumb_19_d.jpg
+```
+- もう1案（走る人を少し上げて「る」にかかる量を減らす、RUN_SINK=110。タイトル幅は960になる）：thumb_19_c.jpg
+- 人魚も rembg（isnet-general-use）で切り抜いて手前に出す `MON_CUT=` も試したが、尾は帯まで届かず、ガラス片だけが文字にかかって見にくいので不採用。
+- 完成：assets/output/aquarium_escape_v2_thumb.jpg（= thumb_19_d.jpg）
