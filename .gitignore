@@ -21,3 +21,4 @@ scripts/aquarium3d/assets/models
 
 # Python のキャッシュ
 __pycache__/
+scripts/office3d/assets/models
