@@ -397,8 +397,7 @@ def _swoosh(dur, f_a, f_b, seed):
         bp += f * hi
         lo += f * bp
         y[i] = bp
-    env_ = u ** 1.8 * np.exp(-((u - 0.82) / 0.22) ** 2 * (u > 0.82))   # だんだん強く→最後にスッと消える
-    env_ *= np.minimum(1, (1 - u) / 0.08)
+    env_ = np.minimum(1, t / 0.006) * (1 - u) ** 1.5          # 通った瞬間にいちばん強く鳴って、高さを上げながらスッと消える
     y *= env_
     return y / np.max(np.abs(y))
 
@@ -424,7 +423,7 @@ def _clunk():
 CLUNK = _clunk()
 
 
-MULT_SND = {2: _swoosh(0.32, 500, 4200, 2), 3: _swoosh(0.38, 400, 5600, 3)}
+MULT_SND = {2: _swoosh(0.24, 900, 5000, 2), 3: _swoosh(0.3, 800, 6500, 3)}
 
 _CRASH = None
 
@@ -489,7 +488,7 @@ def synth(res, duration, path):
             add(CLUNK, t, 0.5)
         elif kind == "mult":
             if t - last_m > 0.03:
-                add(MULT_SND[d[1]], max(0.0, t - (0.27 if d[1] == 2 else 0.32)), 0.32)   # いちばん強いところが印を通った瞬間にくる
+                add(MULT_SND[d[1]], t, 0.32)   # 印を通った瞬間に鳴りはじめる(前もって鳴らさない)
                 last_m = t
     i_end = int(end_t * SR)
     tt = np.arange(i_end) / SR
