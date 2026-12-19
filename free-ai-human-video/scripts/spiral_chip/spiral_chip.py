@@ -242,6 +242,29 @@ class Game:
                 continue
             self.chip(live[q], jj[q][h], ii[q][h])
 
+    def _no_tunnel(self):
+        """玉がたくさん押し合うと、うすい壁をすり抜けてとなりの通路に入ってしまうことがある(計算のずれ)。
+        白いうずまきは壁なので、すり抜けた玉は1つ前の位置にもどして、壁ではね返ったのと同じように向きを変える。"""
+        bs = [bl for bl in self.balls if bl["entered"]]
+        if not bs:
+            return
+        pos = np.array([bl["body"].position for bl in bs])
+        th, _ = lane_th(pos[:, 0], pos[:, 1])
+        for bl, p, t_ in zip(bs, pos, th):
+            pt = bl.get("th")
+            if pt is not None and min(pt, t_) > 0.3 and abs(t_ - pt) > np.pi:
+                b = bl["body"]
+                px, py = bl["pos"]
+                b.position = (px, py)
+                rx, ry = px - GS.CX, py - GS.CY
+                rl = math.hypot(rx, ry) + 1e-9
+                rx, ry = rx / rl, ry / rl
+                vx, vy = b.velocity
+                vr = vx * rx + vy * ry
+                b.velocity = (vx - 2 * vr * rx, vy - 2 * vr * ry)
+                continue
+            bl["th"], bl["pos"] = float(t_), (float(p[0]), float(p[1]))
+
     def _marks(self):
         for mi_, (cj, ci) in enumerate(self.mark_cells):
             if not self.mark_open[mi_] and not self.occ[cj, ci].any():
@@ -271,6 +294,7 @@ class Game:
         if self.result is None and not self.balls and self.t >= self.next_t:
             self.drop()
         self.space.step(dt)
+        self._no_tunnel()
         self._contacts()
         self._marks()
         for bl in self.balls:
