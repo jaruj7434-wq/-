@@ -57,8 +57,12 @@ if (mode === 'shots') {
     const page = await (opening = opening.then(() => openPage(browser, port, +w, +h)));
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(tmp, `p${k}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
+    let prev = 0;
     for (let i = a0; i < a1; i++) {
-      const buf = await frame(page, t0 + i / fps);
+      // swiftshader が時々まっ黒なコマを返す → 前のコマより極端に小さいときは描き直す
+      let buf = await frame(page, t0 + i / fps);
+      for (let r = 0; r < 4 && prev > 0 && buf.length < 80000 && buf.length < prev * 0.3; r++) { console.error(`black frame retry ${i} ${buf.length}`); buf = await frame(page, t0 + i / fps); }
+      prev = buf.length;
       if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
       if (++done % 300 === 0) console.log(`${done}/${n} frames  ${((Date.now() - start) / 1000).toFixed(0)}s`);
     }
