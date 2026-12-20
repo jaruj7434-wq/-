@@ -1,36 +1,29 @@
-# ブチギレ部長から逃げろ v1 用に全曲を新規ダウンロード（2026-12-19）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
-office    147c743f-9838-4da8-80c1-69dba915e02c  Ambience, Room Tone, Empty Office, Hum, Ventilation
-city      f09c5ffe-90b5-48e4-8e3e-098d887c15cc  Ambience, Traffic, City, Boulevard, Night, Transit, Busy 01
-alarm     7ce93843-f061-4b69-b9e9-fff0b26ce88e  Alarms, Bell, Emergency, Ringing
-steps     a0c0d897-5e35-4453-afef-1fb822252101  Footsteps, Sneakers, Linoleum, Running 01
-boots     ce7c9de5-b876-4922-bc7c-b8cdc2cc06f9  部長の足音（革靴・走る・近い）
-bootsfar  700583ee-cd51-4cac-abea-21bd7e004aee  部長の足音（革靴・走る・遠い）
-shout     63daf92a-db9f-4c50-a11b-faebb5559391  Voices, Male, Shout, Angry, Attack Long
-grunt     a5f66836-a86f-4b95-b8af-4a7bf3c2cc2a  Voices, Efforts, Male, Fight, Angry Grunts 05
-paper     71e0d2bd-e82a-4a72-961d-5058e8d12f1f  Paper, Flutter, Paper Sheets, Many, Wobble
-bang      7260544b-5aec-489c-bd5e-10cc62a5d74e  Doors, Knock, Hard With Fist
-panel     6deda421-c17c-463c-897e-0eb3a0ecd60a  Plastic, Friction, Thick, Creaks, Short
-vent      95941401-bf9f-4080-89ec-d3cf2dcfb261  Metal, Impact, Cabinet Door, Hit, Rattle
-duct      0b27768a-d962-4030-8b65-5d6868c4770a  Metal, Movement, Crawling Through Air Duct
-vending   6ed53e66-a93b-4cdb-98a3-b0e283502f78  Machines, Vending Machine, Coins, Drop Bottle 01
-can       8069f651-155c-4d61-be42-d70295c03e2d  Drink Can, Single, Roll, Empty, Floor
-fall      4c6c238e-b848-4151-8570-aec84a060f49  Fight, Bodyfall, Body Fall Ground, Impact 02
-ding      4728155d-2914-427c-a744-4fb84efa6e52  Machines, Elevator, Door Close, Heavy Squeak, Ding
-screech   55025daa-3621-4719-bc54-85407868768a  Metal, Friction, Metal Wires, Screech, Stress, Build Up
-ladder    ca683b2d-8e15-419c-a13a-e9ea73db27bf  Metal, Movement, Metal Ladder, Climbing
-garage    6d8e5180-6d85-4900-827a-8b92f3b7c0fe  Ambience, Underground, Parking Lot, Fan, HVAC, Low Activity 01
-click     0241c93f-10a6-471e-8cfb-492711c3a890  Flashlight, Torch, Switch On Or Off 03
-carstop   8b91d98b-59c3-4a60-8cb2-6d6ad427043a  Vehicles, Brake, Car, Approach To Stop, Idle
-drive     1f8afc7a-6942-4bf4-9c77-9ea8b5c970b6  Vehicles, Interior, Car, Pull Off Fast, Accelerate
-hatch     2c12f63a-24e1-4336-87b0-2d5ea3d2edac  Metal, Impact, Metal Box, Multiple Bangs
-heavy     b848b9f3-665b-4205-9df4-99487a6237ad  Metal, Impact, Hit Door, Heavy Impact, Rattle, Reverberant
-beep      d4e67525-f80d-4680-8a52-bddfe80c97f6  Beeps, Button Press With Beep
-whoosh    0b66a972-0aa7-4886-a1ae-f06cf284d626  Swooshes, Swish, Fast, Clothy
-sting     153e7fc9-d327-4bfa-8785-485b6208589d  Stinger, Jump Scare, Horror, Bell Hit
-tension   0e2fb388-b581-4f63-8a99-c198dddc1315  Loop, Cinematic Bass Pulses, 100 Bpm
-heart     38e59250-c6a2-4fda-8ee1-7c416d6e6d2c  Heartbeat, Cinematic, 115 BPM
-drone     5d1e8078-a3cc-44c7-bc92-fa4ed4f3d85d  Drone, Horror, Dark Atmosphere 01
-ending    f90c8d9c-710c-4e1b-9861-cf87cb912451  Loop, Calm Piano, Dreamy, Intro 02
-clear     09fec1b0-1d94-4d0d-b779-61969eee39cf  Games, Retro, Success, Orchestral Horns 01
-punch     9f1a15a8-6a87-4681-a423-b75f0cc4f125  Fight, Impact, Punch, Body
-success   94f7ef43-2ca8-4007-9ab5-76572ebba391  Stinger, Shimmering 04
+# 部長から逃げろ v3 用に全曲を新規ダウンロード（2026-12-20）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+office     147c743f-9838-4da8-80c1-69dba915e02c  Ambience, Room Tone, Empty Office, Hum, Ventilation
+city       f09c5ffe-90b5-48e4-8e3e-098d887c15cc  Ambience, Traffic, City, Boulevard, Night, Transit, Busy 01
+alarm      7ce93843-f061-4b69-b9e9-fff0b26ce88e  Alarms, Bell, Emergency, Ringing
+steps      a0c0d897-5e35-4453-afef-1fb822252101  Footsteps, Sneakers, Linoleum, Running 01
+stepsmetal 6976389d-c330-442d-8c43-ff85118389f2  Footsteps, Human, Sneakers, Metal, Resonant, Sprint, Close（エスカレーター）
+boots      ce7c9de5-b876-4922-bc7c-b8cdc2cc06f9  部長の足音（革靴・走る・近い）
+bootsfar   700583ee-cd51-4cac-abea-21bd7e004aee  部長の足音（革靴・走る・遠い）
+shout      63daf92a-db9f-4c50-a11b-faebb5559391  Voices, Male, Shout, Angry, Attack Long
+grunt      a5f66836-a86f-4b95-b8af-4a7bf3c2cc2a  Voices, Efforts, Male, Fight, Angry Grunts 05
+notify     fddcb5ce-704d-40be-ad18-5f9a274163bb  Communications, Cellphone, Smartphone, Message Tone, Notification 04（部長からのメッセージ）
+shutter    1cb5afa3-d672-4e97-97da-7db5c122d8f7  Doors, Metal, Roll, Slide, Open, Shut, Close, Rattle（閉まるシャッター）
+lobby      4b26ae80-461e-469f-a582-20a02305493e  Ambience, Public Place, Municipal Building, Lobby, Large, Reverberant 03
+gatebuzz   22b1439b-9243-46e5-afba-1368aafe4ecf  User Interface, Alert, Error, Buzz 02（止まったゲート）
+splash     305c63ca-e30f-4e6b-bd8c-2e71d3a5d182  Footsteps, Human, Jump Into Muddy Puddle（水たまり）
+cardoor    05b1bd38-299d-451d-a394-909e672cf764  Vehicles, Door, Car, Close, Hard, External
+garage     6d8e5180-6d85-4900-827a-8b92f3b7c0fe  Ambience, Underground, Parking Lot, Fan, HVAC, Low Activity 01
+carstop    8b91d98b-59c3-4a60-8cb2-6d6ad427043a  Vehicles, Brake, Car, Approach To Stop, Idle
+drive      1f8afc7a-6942-4bf4-9c77-9ea8b5c970b6  Vehicles, Interior, Car, Pull Off Fast, Accelerate
+heavy      b848b9f3-665b-4205-9df4-99487a6237ad  Metal, Impact, Hit Door, Heavy Impact, Rattle, Reverberant
+beep       d4e67525-f80d-4680-8a52-bddfe80c97f6  Beeps, Button Press With Beep
+whoosh     0b66a972-0aa7-4886-a1ae-f06cf284d626  Swooshes, Swish, Fast, Clothy
+sting      153e7fc9-d327-4bfa-8785-485b6208589d  Stinger, Jump Scare, Horror, Bell Hit
+tension    0e2fb388-b581-4f63-8a99-c198dddc1315  Loop, Cinematic Bass Pulses, 100 Bpm
+heart      38e59250-c6a2-4fda-8ee1-7c416d6e6d2c  Heartbeat, Cinematic, 115 BPM
+drone      5d1e8078-a3cc-44c7-bc92-fa4ed4f3d85d  Drone, Horror, Dark Atmosphere 01
+ending     f90c8d9c-710c-4e1b-9861-cf87cb912451  Loop, Calm Piano, Dreamy, Intro 02
+success    94f7ef43-2ca8-4007-9ab5-76572ebba391  Stinger, Shimmering 04
+ding       4728155d-2914-427c-a744-4fb84efa6e52  Machines, Elevator, Door Close, Heavy Squeak, Ding（予備）

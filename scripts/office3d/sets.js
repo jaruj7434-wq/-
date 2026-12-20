@@ -510,6 +510,7 @@ export function buildWorld(scene, photos) {
     tx.add(box(1.6, 0.3, 0.5, M.black, [0, 0.85, -0.85])); tx.add(cyl(0.18, 0.18, 0.04, M.black, [-0.4, 1.0, -0.6], 16, [1.1, 0, 0]));
     const drv = grp(box(0.42, 0.5, 0.25, STD({ color: 0x1a1c20, roughness: 0.9 }), [0, 1.1, -0.35]), (() => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), STD({ color: 0x1a1a1a, roughness: 0.8 })); h.position.set(0, 1.45, -0.33); return h; })(), box(0.26, 0.06, 0.26, STD({ color: 0x1a1c20, roughness: 0.6 }), [0, 1.55, -0.33]));
     drv.position.x = -0.4; tx.add(drv);
+    { const inM = STD({ color: 0x15161a, roughness: 0.9 }), hdM = STD({ color: 0x8a8478, roughness: 0.9 }); tx.add(box(1.58, 0.03, 2.3, inM, [0, 0.87, 0.15])); tx.add(box(1.58, 0.02, 2.3, hdM, [0, 1.345, 0.15])); }
     const inL = new THREE.PointLight(0xffe0c0, 0, 2.5, 1.5); inL.position.set(0, 1.3, 0.3); tx.add(inL);
     upd.push((t) => { const d = taxiD(t), [x, z, yaw] = onRoute(k, d, TAXI_LAT); tx.position.set(x, 0, z); tx.rotation.y = yaw; tx.visible = true;
       kusha.visible = t < TAXI.stop + 0.6; inL.intensity = t > TAXI.stop ? 0.35 : 0; andon.material.emissiveIntensity = 3; });

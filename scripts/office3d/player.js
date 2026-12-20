@@ -153,16 +153,17 @@ function routeCam(t, s, c) {
 }
 
 // ---- タクシー：乗りこむ → 走り去りながら振り返る → 前を向いて、座ったまま足ぶみ・クールダウン ----
+export let TAXI_SIDE = -1.05;   // 走り出したら、横の窓から夜の街を見る
 function taxiCam(t, s, c) {
   const T0 = TAXI.stop, sd = dAt('H', T0), [sx, sz, syaw] = onRoute('H', sd, 0);
   const td = taxiD(t), [tx, tz, tyaw] = onRoute('H', td - 0.9, TAXI_LAT + 0.38);
   const u = ss((t - T0) / 2.2);   // 歩道 → 後ろの席
   c.x = lerp(sx, tx, u); c.z = lerp(sz, tz, u); c.y = lerp(1.62, 1.15, u) + 0.04 * bell((t - T0 - 0.1) / 1.2);
-  c.yaw = lerp(syaw - PI / 2 * 0.6, tyaw, ss((t - T0 + 0.2) / 2.6)); c.pitch = -0.02; c.act = 0.35; c.fov = 72;
-  if (t > TAXI.go + 0.8) c.yaw += PI * 0.9 * bell((t - TAXI.go - 0.8) / 7.0);   // 後ろの窓から部長を見る
+  c.yaw = lerp(syaw - PI / 2 * 0.6, tyaw + TAXI_SIDE * ss((t - T0 - 1.2) / 2.5), ss((t - T0 + 0.2) / 2.6)); c.pitch = -0.02; c.act = 0.35; c.fov = 72;
+  if (t > TAXI.go + 0.8) { const b = bell((t - TAXI.go - 0.8) / 7.0); c.yaw += (PI * 0.9 - TAXI_SIDE) * b; }   // 後ろの窓から部長を見る
   c.y += 0.01 * Math.sin(t * 9) * ss((t - TAXI.go) / 2);   // 車の振動
   if (s.type === 'march' && t > 433) { c.yaw += 0.25 * ss((t - 433) / 3) * Math.sin((t - 433) * 0.15); c.pitch = -0.04; }
-  if (s.type === 'success' || s.type === 'cooldown') { c.yaw = tyaw + 0.35 * ss((t - 461) / 3) * (s.type === 'cooldown' ? 1 - ss((t - 470) / 3) : 1); c.pitch = 0.02; c.fov = 70; }
+  if (s.type === 'success' || s.type === 'cooldown') { c.yaw = tyaw + TAXI_SIDE * 0.9 + 0.2 * Math.sin(t * 0.3); c.pitch = 0.02; c.fov = 70; }
 }
 
 // 冒頭・導入：夜7時のオフィス（自分の席 → 出口の方へ歩く → 「お先に失礼しまーす」→ 振り返ると、奥の部長）
