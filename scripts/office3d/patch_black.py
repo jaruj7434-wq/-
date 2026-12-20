@@ -18,14 +18,25 @@ for a, b in fr:
     p = f'{D}/p{a:05d}.mp4'
     if os.path.exists(p): continue
     subprocess.run(['node', 'render.mjs', 'video', p, str(a / FPS), str(b / FPS), str(FPS), '1920', '1080', '1'], check=True)
-# 元の映像とパッチをフレーム単位でつなぐ
-inputs, parts, k, cur = ['-i', SRC], [], 0, 0
-for i, (a, b) in enumerate(fr):
-    inputs += ['-i', f'{D}/p{a:05d}.mp4']
-    if a > cur: parts.append(f'[0:v]trim=start_frame={cur}:end_frame={a},setpts=PTS-STARTPTS[v{k}]'); k += 1
-    parts.append(f'[{i + 1}:v]trim=end_frame={b - a},setpts=PTS-STARTPTS[v{k}]'); k += 1
-    cur = b
-if cur < tot: parts.append(f'[0:v]trim=start_frame={cur},setpts=PTS-STARTPTS[v{k}]'); k += 1
-fc = ';'.join(parts) + ';' + ''.join(f'[v{i}]' for i in range(k)) + f'concat=n={k}:v=1:a=0[out]'
-subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + inputs + ['-filter_complex', fc, '-map', '[out]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', str(FPS), OUT], check=True)
-print('patched', OUT, len(fr), 'ranges')
+# 元の映像とパッチをフレーム単位でつなぐ（区間ごとに切り出してから連結：一度に全部やるとメモリが足りない）
+enc = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', str(FPS)]
+def piece(f0, f1, name):
+    if os.path.exists(name): return name
+    ss = max(0, f0 / FPS - 2.0); off = f0 - round(ss * FPS)
+    end = [f'end_frame={off + f1 - f0}'] if f1 is not None else []
+    vf = f'trim=start_frame={off}' + (':' + end[0] if end else '') + ',setpts=PTS-STARTPTS'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{ss:.3f}', '-i', SRC, '-vf', vf, '-an'] + enc + [name + '.tmp.mp4'], check=True)
+    os.rename(name + '.tmp.mp4', name); return name
+files, cur = [], 0
+for a, b in fr:
+    if a > cur: files.append(piece(cur, a, f'{D}/o{cur:05d}.mp4'))
+    files.append(piece(0, b - a, f'{D}/q{a:05d}.mp4') if False else None)
+    q = f'{D}/q{a:05d}.mp4'
+    if not os.path.exists(q):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{D}/p{a:05d}.mp4', '-vf', f'trim=end_frame={b - a},setpts=PTS-STARTPTS'] + enc + [q], check=True)
+    files[-1] = q; cur = b
+if cur < tot: files.append(piece(cur, None, f'{D}/o{cur:05d}.mp4'))
+with open(f'{D}/list.txt', 'w') as f: f.write(''.join(f"file '{os.path.abspath(x)}'\n" for x in files))
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', f'{D}/list.txt', '-c', 'copy', OUT], check=True)
+n = int(subprocess.run(['ffprobe', '-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', OUT], capture_output=True, text=True).stdout)
+print('patched', OUT, len(fr), 'ranges', 'frames', n, 'expected', tot)
