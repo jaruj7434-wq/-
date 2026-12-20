@@ -11,6 +11,8 @@ const METS = {
   // 会社版
   buttkick: 8.0, boxer: 7.0, sidelunge: 5.0, lunge: 5.5, ladder: 7.0, wsquat: 5.0,
   a_jj: 8.0, a_press: 5.0, a_knee: 7.0, a_cross: 5.5, a_upper: 7.0, a_wave: 7.5,
+  // v3
+  slow: 6.0, knee: 8.0, squat: 5.0, jump: 7.0,
 };
 const rate = (type) => (METS[type] ?? 2) * BODY_KG * 1.05 / 3600;
 export function kcalAt(t) { let k = 0; for (const s of SEGS) { if (t <= s.t0) break; k += rate(s.type) * (Math.min(t, s.t1) - s.t0); } return k; }
@@ -21,13 +23,12 @@ const sec = (type) => Math.round(SEGS.filter((s) => s.type === type).reduce((a, 
 // 走った距離（各場面の道のり＋階段）
 const DIST = Math.round(SETS.filter((k) => k !== 'Z').reduce((a, k) => a + dAt(k, DUR), 0));
 export function stats() {
-  const run = Math.round(SEGS.filter((s) => !['guide', 'intro', 'safe', 'success', 'cooldown'].includes(s.type)).reduce((a, s) => a + s.t1 - s.t0, 0));
+  const run = Math.round(SEGS.filter((s) => !['guide', 'intro', 'march', 'success', 'cooldown'].includes(s.type)).reduce((a, s) => a + s.t1 - s.t0, 0));
+  const runS = sec('run') + sec('slow');
   return [
-    ['逃げ続けた時間', `${Math.floor(run / 60)}分${run % 60}秒`], ['逃げ切った距離', `${DIST} m`], ['突破した仕掛け', '6 個'],
-    ['ジャンピングジャック', `${cnt('a_jj')} 回`], ['オーバーヘッドプレス', `${cnt('a_press')} 回`], ['膝蹴り', `${cnt('a_knee')} 回`],
-    ['クロスタッチ', `${cnt('a_cross')} 回`], ['アッパーカット', `${cnt('a_upper')} 回`], ['両手振りジャンプ', `${cnt('a_wave')} 回`],
-    ['サイドランジ', `${cnt('sidelunge')} 回`], ['前後ランジ', `${cnt('lunge')} 回`], ['ワイドスクワット', `${cnt('wsquat')} 回`],
-    ['バットキック', `${sec('buttkick')} 秒`], ['ボクサーステップ', `${sec('boxer')} 秒`], ['はしご登り', `${sec('ladder')} 秒`],
+    ['逃げ続けた時間', `${Math.floor(run / 60)}分${run % 60}秒`], ['逃げ切った距離', `${DIST} m`], ['ランニング', `${Math.floor(runS / 60)}分${runS % 60}秒`],
+    ['全力ダッシュ', `${SEGS.filter((s) => s.type === 'dash').length} 回（${sec('dash')}秒）`], ['もも上げ', `${sec('knee')} 秒`], ['スクワット', `${cnt('squat')} 回`],
+    ['ジャンプ', `${cnt('jump')} 回`], ['下りた階段', '12階 → 1階'], ['部長との最短距離', '6 m'],
   ];
 }
 
@@ -169,6 +170,11 @@ export function poseFor(type, s, t, sideDir = () => 1) {
     case 'a_kick': { if (t < s.t0r - 0.2) return POSE.guard; const p = repPh(s, t), h = s.hit, K = repK(s, t) % 2 ? mirror(POSE.kick) : POSE.kick;
       return keys(p, [[0.05, POSE.guard], [h - 0.2, POSE.kickPrep], [h, K], [h + 0.12, K], [h + 0.3, POSE.kickPrep], [0.95, POSE.guard]]); }
     case 'run': return cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
+    case 'slow': return cyc(t, 1.2, POSE.jogA, mirror(POSE.jogA));
+    case 'dash': return cyc(t, 2.0, POSE.sprint, mirror(POSE.sprint));
+    case 'knee': return cyc(t, 1.7, POSE.knee, mirror(POSE.knee));
+    case 'squat': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.9, POSE.stand], [-0.35, POSE.sjDown], [0.25, POSE.sjDown], [0.8, POSE.stand]]), vArrow: d > -0.8 && d < -0.2 ? -1 : 0 }; }
+    case 'jump': { const d = t - nearEv(s, t); return { ...keys(d, [[-0.8, POSE.stand], [-0.4, POSE.crouch], [-0.1, POSE.hop], [0.2, POSE.hop], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.5 && d < 0.05 ? 1 : 0 }; }
     case 'a_crank': { const p = repPh(s, t), h = s.hit, K = repK(s, t) % 2 ? mirror(POSE.knee) : POSE.knee;   // もも上げ連打（左右交互）
       return keys(p, [[0.0, POSE.stand], [h, K], [h + 0.12, K], [0.98, POSE.stand]]); }
     case 'a_row': { const p = repPh(s, t), h = s.hit;   // スクワットで持ち上げる：しゃがむ → 立ちながら両手を突き上げる

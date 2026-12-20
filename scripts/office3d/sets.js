@@ -2,10 +2,10 @@
 // 床・壁の質感は写真テクスチャ（Poly Haven / CC0）。部長は Higgsfield で生成した 3D モデル。家具・小物・文字はコードで作る。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar } from './lib.js';
+import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar, lin } from './lib.js';
 import { lightShaft, facade2, shopfront, vending, neonSign } from './textures.js';
-import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, ACTPOS, robotState, bell, TAXI_LAT, taxiD, DOOR_B, ELEV_DOOR, CEIL_C, SHAFT } from './player.js';
-import { segAt, seg1, STORY, hitTimes, breakAt, ELEV } from './timeline.js';
+import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D } from './player.js';
+import { segAt, seg1, STORY, ESC, SHUT, TAXI } from './timeline.js';
 import { makeManager, poseManager, MGR_H } from './manager.js';
 import { makeSparks, makeSmoke, wobble, pulse } from './fx.js';
 import { weathering } from './weather.js';
@@ -76,6 +76,13 @@ function strip(k, d0, d1, l0, l1, y0, y1 = y0, { step = 1.0, uvS = 3, vert = fal
     if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+// 高さが道に沿って変わる帯（エスカレーターの手すりなど）：f0(d), f1(d) が両はしの高さ
+function fstrip(k, d0, d1, l0, l1, f0, f1, step = 0.5) {
+  const n = Math.max(1, Math.ceil((d1 - d0) / step)), pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) { const d = lerp(d0, d1, i / n), [xa, za] = onRoute(k, d, l0), [xb, zb] = onRoute(k, d, l1);
+    pos.push(xa, f0(d), za, xb, f1(d), zb); uv.push(d / 3, 0, d / 3, 1); if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 const meshTo = (G, g, m, shadow = false) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = shadow; o.material.side = THREE.DoubleSide; G.add(o); return o; };
 // 道の上の位置に置く（ry：道の向きからの回転）。置いた物の前（-z）が進む方向
 function at(G, obj, k, d, lat = 0, y = 0, ry = 0) { const [x, z, yaw] = onRoute(k, d, lat); obj.position.set(x, y, z); obj.rotation.y = yaw + ry; G.add(obj); return obj; }
@@ -130,6 +137,24 @@ function screenTex(seed) {
   if (R() < 0.5) { g.fillStyle = '#e04040'; for (let i = 0; i < 8; i++) g.fillRect(150 + i * 12, 140 - R() * 60, 8, 60); }
   return tex(c, { wrap: false });
 }
+// 吹き抜けの奥：ガラス張りのオフィス（机・明かり・人のいない席）
+function officeWinTex(seed) {
+  const R = rng(seed), c = canvas(1024, 256), g = c.getContext('2d');
+  g.fillStyle = '#1a2230'; g.fillRect(0, 0, 1024, 256);
+  for (let x = 0; x < 1024; x += 128) { const warm = R() < 0.55, lit = R() < 0.8;
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, lit ? (warm ? '#ffe2b0' : '#d8ecff') : '#2a3240'); gr.addColorStop(1, lit ? (warm ? '#c8904a' : '#6a90c0') : '#141820'); g.fillStyle = gr; g.fillRect(x + 4, 8, 120, 240);
+    if (lit) { g.fillStyle = 'rgba(30,30,40,0.75)'; for (let i = 0; i < 3; i++) g.fillRect(x + 10 + i * 38, 170, 30, 40); g.fillStyle = R() < 0.5 ? '#40c8ff' : '#ff5aa0'; g.fillRect(x + 12, 150, 22, 16); g.fillStyle = 'rgba(40,120,60,0.9)'; g.beginPath(); g.arc(x + 104, 160, 14, 0, PI * 2); g.fill(); } }
+  g.fillStyle = '#0c0e12'; for (let x = 0; x < 1024; x += 128) g.fillRect(x, 0, 6, 256); g.fillRect(0, 0, 1024, 8);
+  return tex(c, { wrap: true });
+}
+// シャッターの波板
+const corrTex = (() => { let t = null; return () => t ||= (() => { const c = canvas(64, 256), g = c.getContext('2d'); for (let y = 0; y < 256; y += 16) { const gr = g.createLinearGradient(0, y, 0, y + 16); gr.addColorStop(0, '#9a9ea6'); gr.addColorStop(0.5, '#e4e8ee'); gr.addColorStop(1, '#70747a'); g.fillStyle = gr; g.fillRect(0, y, 64, 16); } return tex(c, { repeat: [1, 3] }); })(); })();
+function marbleTex(base, vein) {
+  const R = rng(base.length * 7), c = canvas(1024), g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 40; i++) { g.strokeStyle = vein; g.globalAlpha = R.r(0.08, 0.3); g.lineWidth = R.r(0.6, 3); g.beginPath(); let x = R() * 1024, y = R() * 1024; g.moveTo(x, y); for (let j = 0; j < 30; j++) { x += R.r(-30, 40); y += R.r(-10, 30); g.lineTo(x, y); } g.stroke(); }
+  g.globalAlpha = 1; g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * 512, 0); g.lineTo(i * 512, 1024); g.stroke(); g.beginPath(); g.moveTo(0, i * 512); g.lineTo(1024, i * 512); g.stroke(); }
+  return tex(c);
+}
 function mats() {
   if (MT) return MT;
   const W0 = { grime: 0.15, streak: 0, band: 0.2, crack: 0, wet: 0, gloss: 0.2, ripple: 0, ground: 0 };
@@ -163,6 +188,15 @@ function mats() {
     glass: new THREE.MeshStandardMaterial({ color: 0xb8d4e0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }),
     frosted: new THREE.MeshStandardMaterial({ color: 0xe8eef2, roughness: 0.5, transparent: true, opacity: 0.7, side: THREE.DoubleSide }),
     chip: STD({ color: 0x8a9096, roughness: 0.4, metalness: 0.8 }),
+    runner: STD({ color: 0x0f4a54, roughness: 0.95, normalMap: P.plaster_nor, normalScale: new THREE.Vector2(0.5, 0.5) }),
+    stone: STD({ map: marbleTex('#d8d4cc', '#7a7468'), roughness: 0.18, metalness: 0.0 }),
+    marble: STD({ map: marbleTex('#ece6da', '#8a7a62'), roughness: 0.08, metalness: 0.0 }),
+    marbleW: STD({ map: marbleTex('#2a2a30', '#d8c8a0'), roughness: 0.12 }),
+    woodW: STD({ color: 0x8a5a32, roughness: 0.5, normalMap: P.plaster_nor, normalScale: new THREE.Vector2(0.2, 0.2) }),
+    stepM: STD({ color: 0x4a4e56, roughness: 0.35, metalness: 0.85, normalMap: P.plate_nor, normalScale: new THREE.Vector2(0.5, 0.5) }),
+    slabE: STD({ color: 0xe8e6e0, roughness: 0.4 }),
+    ceilD: STD({ color: 0x2a2e36, roughness: 0.6 }),
+    gateM: STD({ color: 0xc8ccd4, roughness: 0.2, metalness: 0.9 }),
   };
   return MT;
 }
@@ -202,8 +236,8 @@ function plant(seed) { const M = mats(), g = new THREE.Group(), R = rng(seed); g
 function cabinet(seed, h = 1.8) { const M = mats(), g = new THREE.Group(); g.add(box(0.9, h, 0.45, M.cab, [0, h / 2, 0])); for (let y = 0.25; y < h; y += 0.42) g.add(box(0.86, 0.02, 0.01, M.darkSteel, [0, y, 0.23])); for (let y = 0.4; y < h; y += 0.42) g.add(box(0.12, 0.02, 0.03, M.shiny, [0, y, 0.24])); return g; }
 // 車（駐車場・通り）
 function car(seed, lit = false) {
-  const M = mats(), R = rng(seed), g = new THREE.Group(), col = R.pick([0xb8b8ba, 0x1a1c20, 0x5a5e64, 0x6a1414, 0x1a2a4a, 0x8a8e92, 0x2a3a2a, 0x101418]);
-  const paint = STD({ color: col, roughness: 0.42, metalness: 0.1, envMapIntensity: 0.4 });
+  const M = mats(), R = rng(seed), g = new THREE.Group(), col = R.pick([0xe8e8ea, 0x14161a, 0xb01818, 0x1a4ab8, 0xd8a818, 0x1a8a8a, 0x8a8e92, 0x6a1a8a, 0xe05a18]);
+  const paint = STD({ color: col, roughness: 0.3, metalness: 0.35, envMapIntensity: 0.9 });
   g.add(box(1.75, 0.62, 4.4, paint, [0, 0.55, 0])); g.add(box(1.6, 0.52, 2.3, paint, [0, 1.1, 0.2]));
   const gl = STD({ color: 0x0c0e12, roughness: 0.08, metalness: 0.5 }); g.add(box(1.62, 0.44, 2.2, gl, [0, 1.12, 0.2]));
   for (const sx of [-0.8, 0.8]) for (const sz of [-1.4, 1.4]) g.add(cyl(0.33, 0.33, 0.24, M.black, [sx, 0.33, sz], 14, [0, 0, PI / 2]));
@@ -237,23 +271,33 @@ export function buildWorld(scene, photos) {
     if (ceil === true) meshTo(roots[k], strip(k, d0, d1, -W, W, H, H, { uvS: 2.4 }), M.ceil);
   };
 
-  // ====================== A：営業部の執務室（夜 7 時） ======================
+  // ====================== A：12 階・営業部の執務室（夜 7 時）→ 走る・全力ダッシュ ======================
   {
-    const k = 'A', A = mk(k), W = 8.5, H = 2.9, AP = ACTPOS.a_jj, END = AP.obj + 30;
+    const k = 'A', A = mk(k), W = 8.5, H = 2.9, END = dAt(k, 110) + 25;
     hall(k, -1, END, W, H, { wall: null, ceil: false });
     ceiling(A, k, -1, END, W, H, upd, { lights: (d) => { lampR(k, d, -3.5, H - 0.4, 0xf4f6ff, 5, 9); lampR(k, d, 3.5, H - 0.4, 0xf4f6ff, 5, 9); } });
+    // 通路のカーペット（会社のティール色の帯）
+    meshTo(A, strip(k, -1, END, -1.1, 1.1, 0.003, 0.003, { uvS: 2 }), M.runner);
+    for (const s of [-1, 1]) meshTo(A, strip(k, -1, END, s * 1.1 - 0.03, s * 1.1 + 0.03, 0.004, 0.004), emis(0x30e0ff, 0.7));
     // 右：窓（夜景）、左：壁（キャビネット・ホワイトボード）
-    const city = new THREE.MeshBasicMaterial({ map: cityTex(21), toneMapped: true, color: 0xb8c0d0 }); city.map.repeat.set(1, 1);
+    const city = new THREE.MeshBasicMaterial({ map: cityTex(21), toneMapped: true, color: 0xd8e0f0 }); city.map.repeat.set(1, 1);
     meshTo(A, wallStrip(k, -1, END, W + 0.6, 0.8, H - 0.1, 26), city);
     meshTo(A, strip(k, -1, END, W, W, 0, 0.8, { vert: true }), M.wallG); meshTo(A, strip(k, -1, END, W, W + 0.6, 0.8), M.desk);
+    meshTo(A, strip(k, -1, END, W + 0.02, W + 0.02, 0.76, 0.8, { vert: true }), emis(0x3a8cff, 2.2));   // 窓台の青い間接照明
     { const mul = []; for (let d = 0; d < END; d += 1.8) { const [x, z, yaw] = onRoute(k, d, W + 0.3); mul.push(M4(x, (H + 0.8) / 2, z, yaw, 0.08, H - 0.8, 0.08)); } instanced(A, new THREE.BoxGeometry(1, 1, 1), M.darkSteel, mul); }
     meshTo(A, strip(k, -1, END, -W, -W, 0, H, { vert: true }), M.wall);
+    meshTo(A, strip(k, -1, END, -W + 0.02, -W + 0.02, H - 0.08, H - 0.02, { vert: true }), emis(0xffb060, 1.6));   // 壁の上の暖色の間接照明
     for (let d = 4; d < END - 4; d += 6.5) { const R = rng(d); if (R() < 0.6) at(A, cabinet(d, R() < 0.5 ? 1.8 : 1.1), k, d, -W + 0.25, 0, PI / 2); else at(A, plant(d), k, d, -W + 0.5); }
-    for (let d = 10; d < AP.d - 10; d += 26) { const wb = grp(box(2.4, 1.2, 0.03, STD({ color: 0xf8f8f6, roughness: 0.2 }), [0, 1.5, 0]), box(2.46, 0.06, 0.08, M.steel, [0, 0.88, 0.02]));
-      const sg = signMesh(2.2, 1.0, signTex(['今月の目標', { t: '売上120%　残業ゼロ！？', size: 46 }, { t: '→ 各自がんばること', size: 40 }], { w: 1024, h: 460, bg: null, fg: '#1a3aa8', size: 70, weight: 700 }), 0); sg.position.set(0, 1.5, 0.02); wb.add(sg); at(A, wb, k, d, -W + 0.05, 0, PI / 2); }
+    const goals = [['今月の目標', { t: '売上120%　残業ゼロ！？', size: 46 }, { t: '→ 各自がんばること', size: 40 }], ['本日のToDo', { t: '・見積書　・議事録', size: 46 }, { t: '・定時で帰る（無理）', size: 40 }], ['営業1課', { t: '目標まで あと3件！', size: 50 }, { t: 'ファイト！', size: 44 }]];
+    for (let d = 10, i = 0; d < END - 10; d += 26, i++) { const wb = grp(box(2.4, 1.2, 0.03, STD({ color: 0xf8f8f6, roughness: 0.2 }), [0, 1.5, 0]), box(2.46, 0.06, 0.08, M.steel, [0, 0.88, 0.02]));
+      const sg = signMesh(2.2, 1.0, signTex(goals[i % 3], { w: 1024, h: 460, bg: null, fg: ['#1a3aa8', '#c01818', '#127a3a'][i % 3], size: 70, weight: 700 }), 0); sg.position.set(0, 1.5, 0.02); wb.add(sg); at(A, wb, k, d, -W + 0.05, 0, PI / 2); }
     for (let d = 3; d < END; d += 9) at(A, box(0.7, H, 0.7, M.wall, [0, H / 2, 0]), k, d, 0.0 + (d % 2 ? 6.2 : -6.2));
     // デスクの島（道の両側）
-    const isl = []; for (let d = 3; d < AP.d - 4; d += 4.6) { isl.push([d, -3.4], [d, 3.6]); if (d > 20) isl.push([d + 2.3, 6.6]); } islands(A, k, isl, 31);
+    const isl = []; for (let d = 3; d < END - 4; d += 4.6) { isl.push([d, -3.4], [d, 3.6]); if (d > 20) isl.push([d + 2.3, 6.6]); } islands(A, k, isl, 31);
+    // 付せん（パーティションに色とりどり）
+    { const R = rng(91), cols = [0xffe14a, 0xff6a9a, 0x6ad8ff, 0x9af06a, 0xffa040], byC = cols.map(() => []);
+      for (const [d, l] of isl) for (let i = 0; i < 6; i++) { const [x, z, yaw] = onRoute(k, d + R.r(-1.4, 1.4), l + 0.02 * (R() < 0.5 ? 1 : -1)); byC[Math.floor(R() * cols.length)].push(M4(x, 0.95 + R.r(0.05, 0.4), z, yaw + PI / 2, 0.07, 0.07, 0.005)); }
+      cols.forEach((c, i) => instanced(A, new THREE.BoxGeometry(1, 1, 1), STD({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.25 }), byC[i], false)); }
     // 部長席（スタート地点の後ろ・窓ぎわ）
     const [bx0, bz0] = onRoute(k, 0, 0);
     add(A, plane(2 * W, 16, M.carpet, [0, 0.001, bz0 + 8], [-PI / 2, 0, 0])).material = (() => { const m = M.carpet.clone(); m.map = M.carpet.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(2 * W / 2, 8); return m; })();
@@ -269,257 +313,164 @@ export function buildWorld(scene, photos) {
     { const back = new THREE.Group(); A.add(back); islands(back, k, [[2.6, -4.6], [2.6, 4.6], [6.6, -5.2], [6.6, 5.2]], 37); back.rotation.y = PI; back.position.set(2 * bx0, 0, 2 * bz0); }
     for (const [x, z] of [[-6, 3], [6, 3], [-6, 7], [6, 7], [0, 3]]) { const pn = box(0.6, 0.02, 1.2, M.panelL, [x, H - 0.01, bz0 + z]); A.add(pn); }
     lamp(k, 0, H - 0.4, bz0 + 9, 0xfff4e8, 6, 9); lamp(k, 2, H - 0.4, bz0 + 4, 0xf4f6ff, 4, 8);
-    // バットキック：床をはうケーブル（太い黒・灰色の束）
-    const bk = seg1('buttkick'), d0c = dAt(k, bk.t0 + 1), d1c = dAt(k, bk.t1 - 0.5), cab = [];
-    for (let d = d0c; d < d1c; d += 1.9) { const R = rng(d * 10), ph = R() * 6, amp = R.r(0.1, 0.35);
-      for (let l = -2.4; l < 2.4; l += 0.12) { const dd = d + amp * Math.sin(l * 2.2 + ph), [x, z] = onRoute(k, dd, l), [x2, z2] = onRoute(k, d + amp * Math.sin((l + 0.12) * 2.2 + ph), l + 0.12); cab.push(M4((x + x2) / 2, 0.012, (z + z2) / 2, Math.atan2(-(x2 - x), -(z2 - z)), 0.035, 0.024, Math.hypot(x2 - x, z2 - z) + 0.01)); } }
-    instanced(A, new THREE.BoxGeometry(1, 1, 1), M.black, cab, false);
-    for (let d = d0c; d < d1c; d += 5.7) at(A, grp(box(0.34, 0.06, 0.12, M.black, [0, 0.03, 0]), box(0.05, 0.03, 0.05, M.lampG, [0.1, 0.07, 0])), k, d + 0.6, 1.6);
-    // アクション 1：舞う書類（当たるたびに一部が吹き飛ぶ）＋倒れた書類棚
-    const s1 = seg1('a_jj'), H1 = hitTimes(s1), b1 = breakAt(s1), NP = 320;
-    for (const s of [-1, 1]) { const cb = cabinet(77 + s, 1.9); cb.rotation.z = s * 1.2; at(A, cb, k, AP.obj + 1.5, s * 2.6, 0.4, 0.3 * s); }
-    const papGeo = new THREE.PlaneGeometry(0.21, 0.297), papIm = new THREE.InstancedMesh(papGeo, STD({ color: 0xf6f4ee, roughness: 0.85, side: THREE.DoubleSide, emissive: 0x101010 }), NP); papIm.frustumCulled = false; papIm.castShadow = true; A.add(papIm);
-    const PR = rng(55), PS = [...Array(NP).keys()].map((i) => ({ g: i % s1.reps, lat: PR.r(-3.4, 3.4), y: PR.r(0.2, 2.6), f: PR.r(1.2, 7), ph: PR() * 9, sp: PR.r(0.6, 1.6), vx: PR.r(-1, 1), vy: PR.r(0.5, 2.2), vf: PR.r(1, 4) }));
-    const mm = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), sv = new THREE.Vector3(1, 1, 1);
-    upd.push((t) => { if (t < 60 || t > 98) return;
-      for (let i = 0; i < NP; i++) { const p = PS[i], ht = p.g === s1.reps - 1 ? b1 : H1[p.g] ?? b1, rel = t - ht;
-        let lat = p.lat + 0.25 * Math.sin(t * p.sp + p.ph), y = p.y + 0.18 * Math.sin(t * p.sp * 1.3 + p.ph * 2), f = p.f + 0.2 * Math.sin(t * 0.7 + p.ph);
-        if (t < 62.5) { const u = ss((t - 60) / 2.5); y = lerp(-0.5 + p.y * 0.1, y, u); }
-        if (rel > 0) { const dt = Math.min(rel, 3); lat += Math.sign(p.lat || 1) * (2.5 + 2 * Math.abs(p.vx)) * dt; f += p.vf * dt; y = Math.max(0.01, y + p.vy * dt - 1.2 * dt * dt); }
-        const [x, z, yaw] = onRoute(k, AP.obj + f, lat); pv.set(x, y, z); q.setFromEuler(e.set(t * p.sp + p.ph, yaw + p.ph, t * 0.8 * p.sp)); papIm.setMatrixAt(i, mm.compose(pv, q, sv)); }
-      papIm.instanceMatrix.needsUpdate = true; });
-    // 床に散らばった紙
-    { const fl = [], R = rng(66); for (let i = 0; i < 260; i++) { const [x, z, yaw] = onRoute(k, AP.obj - 2 + R() * 9, R.r(-4, 4)); fl.push(M4(x, 0.004 + i * 0.00002, z, yaw + R() * 6, 1, 1, 1, -PI / 2)); } instanced(A, papGeo, M.paper, fl, false); }
-    lampR(k, AP.obj, 0, H - 0.5, 0xffffff, 8, 10);
+    // 執務室の出口（突き当たり）：「非常口」の緑
+    { const ex = grp(box(2 * W, H, 0.2, M.wall, [0, H / 2, 0]), box(1.6, 2.2, 0.05, STD({ color: 0x8a6a4a, roughness: 0.5 }), [0, 1.1, -0.11])); const sg = plate(['非常口', { t: 'EXIT', size: 30 }], 0.9, 0.32, '#0a9a48', '#fff', 2.2); sg.position.set(0, 2.5, -0.12); sg.rotation.y = PI; ex.add(sg); at(A, ex, k, END, 0, 0, PI); }
   }
 
-  // ====================== B：第 2 会議室（閉じこめられる → 天井パネル） ======================
+  // ====================== E：12 階の廊下（ゆっくり走る → 突き当たりのエレベーターは点検中） ======================
   {
-    const k = 'B', B = mk(k), AP = ACTPOS.a_press, DR = DOOR_B(), H = 2.7, W = 3.3, END = AP.d + 3.2, PNL = AP.d + 1.4;
-    hall(k, -1, DR, 1.5, H, { floor: M.vinyl });
-    ceiling(B, k, -1, DR, 1.5, H, upd, { step: 3.6, lights: (d) => lampR(k, d, 0, H - 0.4, 0xf4f6ff, 4, 8) });
-    hall(k, DR, END, W, H, { ceil: false });
-    // 天井（外れるパネルのところだけ穴をあけ、上は暗い天井裏）
-    for (const [d0, d1, l0, l1] of [[DR, PNL - 0.3, -W, W], [PNL + 0.3, END, -W, W], [PNL - 0.3, PNL + 0.3, -W, -0.3], [PNL - 0.3, PNL + 0.3, 0.3, W]]) meshTo(B, strip(k, d0, d1, l0, l1, H, H, { uvS: 2.4, step: 0.3 }), M.ceil);
-    { const cav = new THREE.Group(); at(B, cav, k, PNL, 0, H); const dk = STD({ color: 0x18161a, roughness: 1 }); cav.add(box(0.64, 0.02, 0.64, dk, [0, 0.6, 0])); for (const [x, z, w, d] of [[0.31, 0, 0.02, 0.62], [-0.31, 0, 0.02, 0.62], [0, 0.31, 0.62, 0.02], [0, -0.31, 0.62, 0.02]]) { cav.add(box(w, 0.6, d, dk, [x, 0.3, z])); cav.add(box(w + 0.02, 0.025, d + 0.02, M.cab, [x, -0.005, z])); } }
-    // 天井：照明パネル（外れるパネルの所はあける）
-    { const pan = []; for (const dd of [DR + 2.4, DR + 6.0, AP.d + 0.2]) for (const l of [-1.6, 1.6]) { const [x, z, yaw] = onRoute(k, dd, l); pan.push(M4(x, H - 0.01, z, yaw, 0.6, 0.02, 1.2)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), M.panelL, pan, false);
-      for (const dd of [DR + 2.4, AP.d - 2]) lampR(k, dd, 0, H - 0.4, 0xf4f6ff, 3.5, 9); }
-    // 入口のガラスのドア（部長が外から叩く）
-    const dg = new THREE.Group(); at(B, dg, k, DR, 0, 0);
-    for (const s of [-1, 1]) dg.add(box(W - 0.55, H, 0.12, M.wall, [s * (W + 0.55) / 2, H / 2, 0]));
-    dg.add(box(1.1, 0.5, 0.12, M.wall, [0, H - 0.25, 0]));
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.0, H - 0.55), M.glass.clone()); pane.material.opacity = 0.3; pane.position.set(0, (H - 0.5) / 2, 0); dg.add(pane);
-    for (const s of [-1, 1]) dg.add(box(0.05, H - 0.5, 0.08, M.shiny, [s * 0.52, (H - 0.5) / 2, 0])); dg.add(box(0.03, 0.3, 0.04, M.shiny, [0.4, 1.05, -0.06]));
-    { const sg = plate(['第2会議室', { t: '使用中', size: 34 }], 0.9, 0.3, '#2a2c30', '#e8e8e8', 0.3); sg.position.set(-1.0, 1.6, -0.07); sg.rotation.y = PI; dg.add(sg); }
-    upd.push((t) => { const hits = []; for (let h = 102; h < 124; h += 0.62) hits.push(h); pane.position.z = 0.03 * wobble(hits, t, { amp: 1, f: 8, damp: 7 }); });
-    // 中：長机・いす・ホワイトボード・モニター
-    const tb = new THREE.Group(); at(B, tb, k, DR + 4.2, -1.5, 0); tb.add(box(1.2, 0.05, 5.0, M.deskD, [0, 0.72, 0])); for (const z of [-2.2, 2.2]) tb.add(box(1.0, 0.7, 0.05, M.darkSteel, [0, 0.36, z]));
-    for (let z = -2; z <= 2; z += 1) for (const s of [-1, 1]) { const ch = grp(box(0.48, 0.07, 0.48, M.chair, [0, 0.47, 0]), box(0.46, 0.52, 0.06, M.chair, [0, 0.78, s * 0.22]), box(0.05, 0.44, 0.05, M.darkSteel, [0, 0.23, 0])); ch.position.set(s * 0.85, 0, z); ch.rotation.y = s > 0 ? PI / 2 : -PI / 2; tb.add(ch); }
-    for (let i = 0; i < 6; i++) tb.add(box(0.21, 0.01, 0.3, M.paper, [((i % 2) - 0.5) * 0.5, 0.755, -2 + i * 0.8]));
-    const wb = grp(box(2.6, 1.3, 0.04, STD({ color: 0xf8f8f6, roughness: 0.2 }), [0, 1.45, 0])); { const sg = signMesh(2.5, 1.2, signTex(['本日の議題', { t: '「定時退社」について', size: 64 }, { t: '結論：認めない（部長）', size: 52 }], { w: 1024, h: 500, bg: null, fg: '#b01010', size: 80, weight: 700 }), 0); sg.position.set(0, 1.45, 0.025); wb.add(sg); }
-    at(B, wb, k, END - 0.05, 0.4, 0, PI);
-    at(B, plant(5), k, END - 0.6, 2.7); at(B, grp(box(1.4, 0.82, 0.06, M.black, [0, 1.6, 0]), box(1.32, 0.74, 0.01, emis(0x2a4a8a, 0.8), [0, 1.6, 0.035])), k, DR + 3, W - 0.06, 0, -PI / 2);
-    // 窓（右の壁の上半分を夜景に）
-    meshTo(B, wallStrip(k, DR + 0.3, END - 0.3, W - 0.02, 1.0, H - 0.2, 26), new THREE.MeshBasicMaterial({ map: cityTex(22), color: 0xb0b8c8 }));
-    // 外れる天井パネル
-    const pnl = new THREE.Group(); at(B, pnl, k, PNL, 0, H); const tile = box(0.58, 0.02, 0.58, STD({ color: 0xdcdcd6, roughness: 0.9, normalMap: P.plaster_nor }), [0, 0.0, 0]); pnl.add(tile);
-    const s2 = seg1('a_press'), H2 = hitTimes(s2), b2 = breakAt(s2);
-    upd.push((t) => { const n = H2.filter((h) => h <= t).length, pr = Math.min(n, s2.reps - 1) / s2.reps;
-      let y = 0.012 * pr + 0.03 * pulse(H2, t, 0.25), rz = 0.04 * pr * Math.sin(n), x = 0;
-      if (t >= b2) { const u = ss((t - b2) / 0.5); y = lerp(y, 0.35, u); x = 0.55 * ss((t - b2 - 0.3) / 0.6); rz = 0.3 * u; }
-      tile.position.set(x, y, 0); tile.rotation.z = rz; tile.visible = t < b2 + 1.6; });
-    for (const o of [pnl]) o.traverse((n) => { n.castShadow = false; });
-    B.traverse((n) => { if (n.isMesh && n.position.y > H - 0.1 && n.parent !== B) n.castShadow = false; });
-    // 天井裏の入口（押し上げたあと、上る）：暗い空間に作業灯
-    { const at2 = new THREE.Group(); at(B, at2, k, PNL, 0, H + 0.6); const cw = STD({ color: 0x3a3836, roughness: 0.95 }); at2.add(box(5, 0.05, 5, cw, [0, 2.0, 0])); for (const [x, z, w, d] of [[2.5, 0, 0.05, 5], [-2.5, 0, 0.05, 5], [0, 2.5, 5, 0.05], [0, -2.5, 5, 0.05]]) at2.add(box(w, 2.0, d, cw, [x, 1.0, z])); at2.add(box(5, 0.04, 5, STD({ color: 0x6a6660, roughness: 1 }), [0, 0.02, 0])); for (const l of [-1.2, 1.2]) at2.add(box(0.15, 0.2, 5, M.darkSteel, [l, 0.1, 0])); at2.add(cyl(0.05, 0.05, 0.1, emis(0xffc888, 5), [0.6, 1.9, -1.2], 10)); at2.traverse((n) => { n.castShadow = false; }); lampR(k, PNL - 1.2, 0.6, H + 2.3, 0xffc070, 3, 6); }
-    fx(k, makeSparks(B, H2.map((h) => ({ t: h, n: 14, at: route3(k, PNL, 0, H - 0.02), dir: [0, -1, 0], speed: [0.2, 0.8], spread: 0.8, life: 1.2, r: 0.5 })), { seed: 21, col: 0xb8b4ac, k: 0.8 }));
-    lampR(k, PNL - 1.2, 0, H - 0.9, 0xffffff, 1.5, 4);
-  }
-
-  // ====================== C：天井裏（梁・ダクト・配線） ======================
-  {
-    const k = 'C', C = mk(k), AP = ACTPOS.a_knee, END = AP.obj + 6, HC = CEIL_C;
-    // 下：天井板の裏（グレーの板と T バー）、梁の上を歩く
-    const back = STD({ color: 0x8a8680, roughness: 0.95, normalMap: P.plaster_nor });
-    meshTo(C, strip(k, -3, END, -3.2, 3.2, -0.25), back);
-    for (const l of [-0.75, 0.75]) { meshTo(C, strip(k, -3, END, l - 0.16, l + 0.16, 0.0), M.darkSteel); meshTo(C, strip(k, -3, END, l - 0.16, l - 0.16, -0.25, 0, { vert: true }), M.darkSteel); meshTo(C, strip(k, -3, END, l + 0.16, l + 0.16, -0.25, 0, { vert: true }), M.darkSteel); }
-    { const cb = []; for (let d = -2; d < END; d += 1.2) { const [x, z, yaw] = onRoute(k, d, 0); cb.push(M4(x, -0.05, z, yaw, 6.4, 0.1, 0.08)); } instanced(C, new THREE.BoxGeometry(1, 1, 1), M.steel, cb); }
-    // 上：コンクリートの床裏・両わきの壁
-    meshTo(C, strip(k, -3, END, -3.2, 3.2, HC), M.concW);
-    for (const s of [-1, 1]) meshTo(C, strip(k, -3, END, s * 3.2, s * 3.2, -0.25, HC, { vert: true }), M.concW);
-    // ダクト（銀色の太い管）・配線トレイ・吊りボルト
-    const ductM = STD({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.85, normalMap: P.plate_nor, normalScale: new THREE.Vector2(0.3, 0.3) });
-    for (const [l, y, r] of [[-2.2, 1.2, 0.34], [2.3, 0.9, 0.28], [1.6, 1.5, 0.16]]) { const g = []; for (let d = -2; d < END; d += 1) { const [x, z, yaw] = onRoute(k, d, l); g.push(M4(x, y, z, yaw, 1, 1, 1, PI / 2)); } instanced(C, new THREE.CylinderGeometry(r, r, 1.02, 16), ductM, g); }
-    { const tr = []; for (let d = -2; d < END; d += 1) { const [x, z, yaw] = onRoute(k, d, -1.2); tr.push(M4(x, 1.55, z, yaw, 0.4, 0.06, 1.02)); } instanced(C, new THREE.BoxGeometry(1, 1, 1), STD({ color: 0x6a6e74, metalness: 0.6, roughness: 0.5 }), tr); }
-    { const rb = []; for (let d = 0; d < END; d += 1.8) for (const l of [-1.4, 1.4]) { const [x, z, yaw] = onRoute(k, d, l); rb.push(M4(x, HC - 0.4, z, yaw, 0.015, 0.8, 0.015)); } instanced(C, new THREE.BoxGeometry(1, 1, 1), M.steel, rb, false); }
-    { const cab = []; for (let d = -2; d < END; d += 0.5) for (const [l, y, c] of [[-1.2, 1.6, 0], [-1.1, 1.62, 1], [-1.3, 1.61, 2]]) { const [x, z, yaw] = onRoute(k, d, l + 0.03 * Math.sin(d * 0.7 + c)); cab.push(M4(x, y, z, yaw, 0.03, 0.03, 0.52)); } instanced(C, new THREE.BoxGeometry(1, 1, 1), M.black, cab, false); }
-    // 裸電球の作業灯（ところどころ）
-    for (let d = 6; d < END; d += 9) { const [x, , z] = route3(k, d, 0.2, 0); add(C, cyl(0.05, 0.05, 0.1, emis(0xffc888, 5), [x, HC - 0.28, z], 10)); add(C, cyl(0.005, 0.005, 0.25, M.black, [x, HC - 0.12, z], 4)); lampR(k, d, 0.2, HC - 0.4, 0xffc070, 3.2, 7); }
-    // 上ってきた穴（下の会議室の光が漏れる）
-    const [hx, , hz] = route3(k, 0.6, 0, 0); add(C, plane(0.6, 0.6, new THREE.MeshBasicMaterial({ color: 0xdfe8f4 }), [hx, -0.2, hz], [-PI / 2, 0, 0])); lamp(k, hx, -0.6, hz, 0xe0ecff, 10, 6);
-    const shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.8), new THREE.MeshBasicMaterial({ map: lightShaft(), color: 0xdfe8f4, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); shaft.position.set(hx, 0.7, hz); C.add(shaft);
-    // ほこり
-    fx(k, makeSmoke(C, [...Array(24).keys()].map((i) => ({ t: 124 + i * 1.1, loop: 26, at: route3(k, 4 + i * 2.2, ((i * 7) % 5 - 2) * 0.5, 0.8), n: 2, rise: 0.04, grow: 0.5, s0: 0.3, life: 9, col: 0xb8a890, op: 0.12, spread: 1.2 })), { seed: 33 }));
-    // アクション 3：ダクトの出口の格子（膝蹴りで蹴破る）
-    const s3 = seg1('a_knee'), H3 = hitTimes(s3), b3 = breakAt(s3);
-    const gr = new THREE.Group(); at(C, gr, k, AP.obj, 0, 0);
-    for (const s of [-1, 1]) gr.add(box(2.4, HC + 0.3, 0.2, M.concW, [s * 1.8, (HC - 0.3) / 2, 0])); gr.add(box(1.2, 0.5, 0.2, M.concW, [0, HC - 0.1, 0]));
-    const grill = new THREE.Group(); gr.add(grill); grill.position.set(0, 0.0, 0);
-    const bars = []; for (let x = -0.55; x <= 0.56; x += 0.1) bars.push(box(0.025, 1.2, 0.025, M.steel, [x, 0.6, 0])); for (let y = 0.05; y < 1.22; y += 0.1) bars.push(box(1.16, 0.025, 0.025, M.steel, [0, y, 0])); bars.forEach((b) => grill.add(b));
-    grill.add(box(1.24, 0.06, 0.05, M.darkSteel, [0, 1.2, 0])); grill.add(box(1.24, 0.06, 0.05, M.darkSteel, [0, 0.0, 0]));
-    { const sg = plate(['排気口', { t: 'EXHAUST', size: 30 }], 0.5, 0.18, '#2a2c30', '#e8e8e8', 0.2); sg.position.set(0, 1.35, 0.11); gr.add(sg); }
-    // 格子の向こう：下の休憩スペースの明かり
-    add(C, plane(3, 3, new THREE.MeshBasicMaterial({ color: 0xf0f2f6 }), route3(k, AP.obj + 2.5, 0, -1.2), [-PI / 2, 0, 0])); lampR(k, AP.obj + 1.4, 0, 0.4, 0xf4f6ff, 12, 6);
-    upd.push((t) => { const n = H3.filter((h) => h <= t).length, dent = Math.min(n, s3.reps - 1) / s3.reps;
-      if (t < b3) { grill.position.set(0, 0, -0.05 * dent - 0.03 * pulse(H3, t, 0.2)); grill.rotation.set(-0.12 * dent, 0, 0.03 * Math.sin(n)); }
-      else { const dt = t - b3; grill.position.set(0, Math.max(-3, 0.2 * dt - 4.9 * dt * dt), -2.4 * dt); grill.rotation.set(-dt * 3, 0, dt * 0.6); } });
-    const PK = route3(k, AP.obj, 0, 0.5), [dx, , dz] = routeDir(k, AP.obj);
-    fx(k, makeSmoke(C, [...H3.map((h) => ({ t: h, at: PK, n: 2, rise: 0.1, grow: 0.6, life: 1.4, col: 0xa89c88, op: 0.3, spread: 0.6 })), { t: b3, at: PK, n: 12, rise: 0.2, grow: 1.6, life: 3, col: 0xa89c88, op: 0.45, spread: 1.6 }], { seed: 34 }));
-    fx(k, makeSparks(C, H3.map((h) => ({ t: h, n: 10, at: PK, dir: [dx, 0.4, dz], speed: [0.8, 2.4], spread: 2, life: 0.4 })), { seed: 35, col: 0xffd8a0 }));
-  }
-
-  // ====================== D：休憩スペース（自販機） ======================
-  {
-    const k = 'D', D = mk(k), AP = ACTPOS.a_cross, W = 5.5, H = 2.9, END = dAt(k, 224) + 10;
-    const R0 = AP.d - 14, R1 = AP.d + 6;
-    hall(k, -2, R0, 1.6, H, { floor: M.vinylW, ceil: false }); ceiling(D, k, -2, R0, 1.6, H, upd, { step: 4, lights: (d) => lampR(k, d, 0, H - 0.4, 0xf4f6ff, 3.5, 8) });
-    hall(k, R0, R1, W, H, { floor: M.vinylW, ceil: false });
-    ceiling(D, k, R0, R1, W, H, upd, { lights: (d) => lampR(k, d, 0, H - 0.4, 0xfff6ea, 4, 10) });
-    hall(k, R1, END, 1.6, H, { floor: M.vinylW, ceil: false }); ceiling(D, k, R1, END, 1.6, H, upd, { step: 4, lights: (d) => lampR(k, d, 0, H - 0.4, 0xf4f6ff, 3.5, 8) });
-    for (const dd of [R0, R1]) for (const s2 of [-1, 1]) at(D, box(W - 1.6, H, 0.2, M.wall, [0, H / 2, 0]), k, dd, s2 * (W + 1.6) / 2);
-    // 自販機の列（正面の壁）とテーブル・ソファ・観葉植物・ウォーターサーバー
-    const vmM = (seed) => { const v = vending(seed); return STD({ ...v, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.4 }); };
-    // 自販機の列：道の左に並ぶ（向きは道の方）。クロスタッチの間は左を向く
-    const VM = new THREE.Group(); at(D, VM, k, AP.d, -1.5, 0, -PI / 2);
-    VM.add(box(7.0, H, 0.3, M.wall, [0, H / 2, 0.55]));
-    const vmMain = new THREE.Group(); VM.add(vmMain);
-    vmMain.add(box(1.0, 1.85, 0.8, STD({ color: 0xb02020, roughness: 0.4, metalness: 0.3 }), [0, 0.925, 0.0])); const face = plane(0.92, 1.78, vmM(7), [0, 0.93, -0.41], [0, PI, 0]); vmMain.add(face);
-    for (const [x, sd] of [[-1.1, 3], [1.1, 11], [-2.2, 5], [2.2, 9]]) { const v2 = grp(box(1.0, 1.85, 0.8, STD({ color: [0xc8ccd0, 0x1a3a8a][sd % 2], roughness: 0.4, metalness: 0.3 }), [0, 0.925, 0]), plane(0.92, 1.78, vmM(sd), [0, 0.93, -0.41], [0, PI, 0])); v2.position.x = x; VM.add(v2); }
-    // 光るボタン（当たるたびに 1 つ光る）
-    const btns = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) { const b = box(0.05, 0.025, 0.02, emis(0x40ff80, 0.4), [0.3 - c * 0.12, 1.18 - r * 0.24, -0.425]); vmMain.add(b); btns.push(b); }
-    lampR(k, AP.d, 0.3, 2.2, 0xe8f0ff, 3, 6);
-    for (const [dd, l] of [[AP.d - 10, -3.4], [AP.d - 6, 3.2], [AP.d - 11, 3.2], [AP.d + 3.5, 3.4]]) { const t2 = grp(cyl(0.45, 0.45, 0.04, M.desk, [0, 0.72, 0], 20), cyl(0.04, 0.04, 0.7, M.steel, [0, 0.36, 0], 8), cyl(0.25, 0.25, 0.02, M.steel, [0, 0.01, 0], 12)); for (let i = 0; i < 3; i++) { const a = i * 2.1; t2.add(grp(box(0.42, 0.05, 0.42, STD({ color: 0xd88a2a, roughness: 0.6 }), [Math.cos(a) * 0.75, 0.45, Math.sin(a) * 0.75]), box(0.04, 0.44, 0.04, M.steel, [Math.cos(a) * 0.75, 0.22, Math.sin(a) * 0.75]))); } at(D, t2, k, dd, l); }
-    at(D, grp(box(2.0, 0.42, 0.8, STD({ color: 0x3a5a6a, roughness: 0.9 }), [0, 0.21, 0]), box(2.0, 0.5, 0.2, STD({ color: 0x3a5a6a, roughness: 0.9 }), [0, 0.65, 0.3])), k, AP.d - 7, -W + 0.5, 0, PI / 2);
-    at(D, plant(41), k, R0 + 1, W - 0.6); at(D, plant(42), k, R0 + 1, -W + 0.6); at(D, grp(box(0.32, 1.1, 0.34, STD({ color: 0xe8e8e8, roughness: 0.4 }), [0, 0.55, 0]), cyl(0.15, 0.15, 0.4, STD({ color: 0x8ac8f0, roughness: 0.1, transparent: true, opacity: 0.6 }), [0, 1.3, 0], 14)), k, AP.obj - 1.2, W - 0.4);
-    meshTo(D, wallStrip(k, R0 + 0.2, R1 - 0.2, W - 0.02, 0.9, H - 0.15, 24), new THREE.MeshBasicMaterial({ map: cityTex(23), color: 0xb8c0d0 }));
-    { const sg = plate(['休憩スペース', { t: 'REFRESH', size: 32 }], 1.4, 0.4, '#2a6a4a', '#fff', 0.6); at(D, sg, k, R0 - 0.3, 0, 2.5); }
-    // 缶（当たるたびに 1 本・最後にどっさり）→ 床を後ろへころがる
-    const s4 = seg1('a_cross'), H4 = hitTimes(s4), b4 = breakAt(s4), NC = 90;
-    const canM = [0xd01818, 0x1a4ab0, 0xc8ccd0, 0x2a8a3a, 0xe8b020].map((c) => STD({ color: c, roughness: 0.25, metalness: 0.8 }));
-    const cans = [...Array(NC).keys()].map((i) => { const m = cyl(0.033, 0.033, 0.122, canM[i % 5], [0, 0, 0], 12); m.visible = false; D.add(m); const R = rng(500 + i); return { m, t: i < s4.reps - 1 ? H4[i] + 0.3 : b4 + 0.05 + R() * 1.6, lat: R.r(-0.5, 0.5), v: R.r(2.0, 5.5) * (i < s4.reps - 1 ? 0.3 : 1), sp: R.r(-0.6, 0.6), ph: R() * 6 }; });
-    upd.push((t) => { const n = H4.filter((h) => h <= t).length;
-      btns.forEach((b, i) => { b.material.emissiveIntensity = (i === (n * 7) % 24 && pulse(H4, t, 0.35) > 0) ? 6 : t > b4 ? (frac(t * 4 + i * 0.37) < 0.5 ? 4 : 0.6) : 0.5; });
-      vmMain.position.z = 0.01 * wobble(H4, t, { amp: 1, f: 6, damp: 5 }) + (t > b4 ? 0.03 * Math.sin(t * 30) * Math.exp(-(t - b4) * 2) : 0);
-      for (const c of cans) { const dt = t - c.t; if (dt < 0 || t > 226) { c.m.visible = false; continue; } c.m.visible = true;
-        const roll = c.v * (1 - Math.exp(-0.8 * dt)) / 0.8, dd = AP.d + c.lat - roll * 0.9, la = -1.0 + Math.min(roll, 1) * 0.7 + c.sp * roll * 0.2, [x, z, yaw] = onRoute(k, dd, la);
-        const y0 = Math.max(0.033, 0.25 - 4.9 * dt * dt); c.m.position.set(x, y0, z); c.m.rotation.set(0, yaw + c.sp, PI / 2); c.m.rotation.x = roll / 0.033 * 0.15 + c.ph; } });
-
-  }
-
-  // ====================== E：12 階の長い廊下 ======================
-  {
-    const k = 'E', E = mk(k), W = 1.7, H = 2.7, END = dAt(k, 272) + 8;
+    const k = 'E', E = mk(k), W = 1.7, H = 2.7, END = dAt(k, 150) + 6;
     hall(k, -2, END, W, H, { floor: M.vinyl, ceil: false });
     ceiling(E, k, -2, END, W, H, upd, { step: 4.0, lights: (d) => lampR(k, d, 0, H - 0.4, 0xf4f6ff, 4.5, 8) });
+    for (const s of [-1, 1]) meshTo(E, strip(k, -2, END, s * (W - 0.01), s * (W - 0.01), 0.08, 0.12, { vert: true }), emis(0x30e0ff, 1.5));   // 足もとの青い線
     // 両側のドア・消火栓・掲示
     for (let d = 5; d < END - 10; d += 7.5) { const R = rng(d * 3), s = R() < 0.5 ? -1 : 1;
-      const dr = grp(box(0.9, 2.1, 0.06, STD({ color: 0x8a6a4a, roughness: 0.5 }), [0, 1.05, 0]), box(1.04, 2.18, 0.04, M.steel, [0, 1.09, 0.02]), box(0.12, 0.03, 0.05, M.shiny, [0.32, 1.0, -0.05]));
+      const dr = grp(box(0.9, 2.1, 0.06, STD({ color: R.pick([0x8a6a4a, 0x2a5a9a, 0x9a3a2a]), roughness: 0.5 }), [0, 1.05, 0]), box(1.04, 2.18, 0.04, M.steel, [0, 1.09, 0.02]), box(0.12, 0.03, 0.05, M.shiny, [0.32, 1.0, -0.05]));
       const nm = R.pick(['経理部', '総務部', '営業2課', '資料室', '会議室3', '人事部', '倉庫']); const sg = plate([nm], 0.5, 0.14, '#2a2c30', '#f0f0f0', 0.3); sg.position.set(0, 2.3, -0.04); sg.rotation.y = PI; dr.add(sg);
       at(E, dr, k, d, s * (W - 0.03), 0, s * PI / 2); if (R() < 0.3) at(E, grp(box(0.5, 0.8, 0.12, M.red, [0, 0.9, 0]), box(0.4, 0.15, 0.02, emis(0xff2010, 2), [0, 1.42, -0.07])), k, d + 3, -s * (W - 0.08), 0, -s * PI / 2); }
-    // 前後ランジ：倒れた段ボール（低い）
-    const lu = seg1('lunge');
-    evD(lu, 0.15).forEach((dE, i) => { for (let j = -2; j <= 2; j++) at(E, box(0.5, 0.3, 0.4, cardM(i * 5 + j + 2), [0, 0.15, 0], [0, 0.1 * j, ((j + i) % 3 === 0) ? 0.2 : 0]), k, dE + 0.5, j * 0.62 + 0.05 * Math.sin(i + j)); });
-    // 突き当たり：エレベーターホール（右の 1 基が開いている）
-    const eh = new THREE.Group(); at(E, eh, k, END - 2, 0, 0);
+    // 突き当たり：エレベーターホール（点検中）＋右へ「エスカレーター」
+    const eh = new THREE.Group(); at(E, eh, k, END - 1.2, 0, 0);
     eh.add(box(2 * W + 2, H, 0.2, M.wallG, [0, H / 2, -0.1]));
-    for (const x of [-0.8, 0.8]) { eh.add(box(1.0, 2.1, 0.04, M.shiny, [x, 1.05, 0.02])); eh.add(box(0.5, 0.12, 0.03, emis(0xffb040, 2.5), [x, 2.35, 0.02])); }
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 2.08), new THREE.MeshBasicMaterial({ color: 0xfff2dc })); gl.position.set(0.8, 1.05, 0.05); eh.add(gl);
-    lampR(k, END - 3, 0.8, 1.5, 0xfff2dc, 8, 6);
+    const red = [];
+    for (const x of [-0.8, 0.8]) { eh.add(box(1.0, 2.1, 0.04, M.shiny, [x, 1.05, 0.02])); const st = plate(['点検中', { t: '使用できません', size: 30 }], 0.8, 0.4, '#f0c000', '#111', 0.6); st.position.set(x, 1.3, 0.05); eh.add(st); const rl = box(0.5, 0.12, 0.03, emis(0xff2010, 3), [x, 2.35, 0.02]); eh.add(rl); red.push(rl); }
+    upd.push((t) => { red.forEach((r) => { r.material.emissiveIntensity = frac(t * 1.4) < 0.5 ? 4 : 0.3; }); });
+    { const sg = plate(['エスカレーター　→'], 1.5, 0.3, '#1a6ad8', '#fff', 1.4); at(E, sg, k, END - 8, 0, 2.35); }
+    lampR(k, END - 3, 0, 2.2, 0xffe0c0, 5, 7); lampR(k, END - 1.6, 0, 2.3, 0xff3020, 2.5, 4);
   }
 
-  // ====================== F：エレベーター（止まる → 非常口 → 縦穴のはしご） ======================
+  // ====================== C：吹き抜けの止まったエスカレーター（12F → 1F をもも上げで駆け下りる） ======================
   {
-    const k = 'F', F = mk(k), [cx, cz] = onRoute(k, 0, 0), DZ = cz + ELEV_DOOR, CH = SHAFT.car;
-    const car = new THREE.Group(); F.add(car);   // かご（扉が閉まったあと下がる＝外の世界が上へずれる）
-    const sw = STD({ color: 0xaab0b8, roughness: 0.22, metalness: 0.9, normalMap: P.plate_nor, normalScale: new THREE.Vector2(0.2, 0.2) });
-    car.add(box(1.8, 0.05, 1.9, STD({ color: 0x3a3c40, roughness: 0.6 }), [cx, -0.025, DZ + 0.95]));
-    for (const s of [-1, 1]) car.add(box(0.05, CH, 1.9, sw, [cx + s * 0.9, CH / 2, DZ + 0.95])); car.add(box(1.8, CH, 0.05, sw, [cx, CH / 2, DZ + 1.9]));
-    for (const s of [-1, 1]) car.add(box(0.5, CH, 0.06, sw, [cx + s * 0.65, CH / 2, DZ]));
-    car.add(box(1.8, 0.4, 0.06, sw, [cx, CH - 0.2, DZ]));
-    for (const s of [-1, 1]) car.add(cyl(0.02, 0.02, 1.8, M.shiny, [cx + s * 0.85, 0.9, DZ + 0.95], 8, [PI / 2, 0, 0]));
-    // 天井（照明パネル・非常口）
-    const HZ = 0.25;
-    const ceilP = new THREE.Group(); ceilP.position.set(cx, CH, cz - 0.5); car.add(ceilP);
-    for (const [x, z, w, d] of [[-0.6, 0, 0.6, 1.9], [0.6, 0, 0.6, 1.9]]) ceilP.add(box(w, 0.04, d, sw, [x, 0, z + 0.0]));
-    ceilP.add(box(0.6, 0.04, 0.75, sw, [0, 0, -0.575])); ceilP.add(box(0.6, 0.04, 0.55, sw, [0, 0, 0.675]));
-    const lightP = box(1.2, 0.02, 0.4, emis(0xfff4e8, 1.4), [0, -0.03, 0.75]); ceilP.add(lightP);
-    const hatch = new THREE.Group(); hatch.position.set(0, 0, 0); ceilP.add(hatch); const hatchM = box(0.6, 0.04, 0.6, STD({ color: 0x8a9098, roughness: 0.4, metalness: 0.8 }), [0, 0, 0]); hatch.add(hatchM);
-    { const sg = plate(['非常救出口'], 0.4, 0.1, '#f0d000', '#111', 0.5); sg.rotation.x = PI / 2; sg.position.set(0, -0.025, 0); hatch.add(sg); }
-    ceilP.position.set(cx, CH, DZ + 0.95); hatch.position.set(0, 0, -(DZ + 0.95) + (cz - HZ));
-    // 操作盤・階数表示
-    const panel = grp(box(0.22, 0.6, 0.03, sw, [0, 1.2, 0])); for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) panel.add(cyl(0.022, 0.022, 0.01, emis(0xffb040, r === 5 && c === 0 ? 2 : 0.15), [-0.05 + c * 0.1, 1.42 - r * 0.08, -0.02], 12, [PI / 2, 0, 0]));
-    panel.position.set(cx + 0.88, 0, DZ + 0.25); panel.rotation.y = -PI / 2; car.add(panel);
-    const ind = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.14), new THREE.MeshBasicMaterial({ color: 0xffffff })); ind.position.set(cx, CH - 0.2, DZ + 0.04); car.add(ind);
-    const FLR = ['12', '11', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'B1', 'B2'], indT = FLR.map((n) => { const c = canvas(128, 48), g = c.getContext('2d'); g.fillStyle = '#080808'; g.fillRect(0, 0, 128, 48); g.fillStyle = '#ff9a20'; g.font = '700 34px "Noto Sans CJK JP", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`▼ ${n}`, 64, 26); return tex(c, { wrap: false }); });
-    // 扉（左右に閉まる）
-    const doors = [-1, 1].map((s) => { const d2 = box(0.42, 2.1, 0.04, sw, [0, 1.05, 0]); d2.position.set(cx + s * 0.62, 1.05, DZ - 0.02); car.add(d2); return [d2, s]; });
-    // 外：12 階のホール（扉が閉まるまで見える）
-    const out = new THREE.Group(); F.add(out);
-    out.add(plane(4, 16, M.vinyl, [cx, 0.001, DZ - 8], [-PI / 2, 0, 0])); out.add(plane(4, 16, M.ceil, [cx, 2.7, DZ - 8], [PI / 2, 0, 0]));
-    for (const s of [-1, 1]) out.add(plane(16, 2.7, M.wall, [cx + s * 2, 1.35, DZ - 8], [0, -s * PI / 2, 0]));
-    for (let z = 1; z < 15; z += 3.5) out.add(box(0.6, 0.02, 1.2, M.panelL, [cx, 2.69, DZ - z]));
-    lamp(k, cx, 2.3, DZ - 4, 0xf4f6ff, 6, 10); lamp(k, cx, 2.3, DZ - 10, 0xf4f6ff, 5, 10); lamp(k, cx, CH - 0.3, DZ + 0.9, 0xfff4e8, 3, 5);
-    // 縦穴：コンクリートの壁・レール・ワイヤー・はしご・各階の扉（すき間から光）
-    const SH = new THREE.Group(); F.add(SH); const top = CH + SHAFT.climb + 3;
-    for (const s of [-1, 1]) SH.add(box(0.2, top, 2.4, M.concW, [cx + s * 1.1, top / 2 + CH * 0.0, DZ + 0.95]));
-    SH.add(box(2.4, top, 0.2, M.concW, [cx, top / 2, DZ - 0.35])); SH.add(box(2.4, top, 0.2, M.concW, [cx, top / 2, DZ + 2.2]));
-    for (const s of [-1, 1]) SH.add(box(0.08, top, 0.12, M.steel, [cx + s * 0.98, top / 2, DZ + 0.95]));
-    for (const x of [-0.25, -0.12, 0.12, 0.25]) SH.add(cyl(0.012, 0.012, top, M.darkSteel, [cx + x, top / 2 + CH, DZ + 1.2], 5));
-    // 点検用のはしご（縦穴の中央の鉄骨の柱に付いている）
-    { const LZ = cz - HZ - 0.72; SH.add(box(0.22, top - CH, 0.22, M.darkSteel, [cx, (top + CH) / 2, LZ - 0.2])); const rg = []; for (let y = CH + 0.2; y < top; y += 0.3) rg.push(M4(cx, y, LZ, 0, 0.5, 0.025, 0.025)); instanced(SH, new THREE.BoxGeometry(1, 1, 1), M.yellow, rg); for (const s of [-1, 1]) { SH.add(box(0.04, top - CH, 0.05, M.yellow, [cx + s * 0.25, (top + CH) / 2, LZ])); for (let y = CH + 1; y < top; y += 1.5) SH.add(box(0.04, 0.04, 0.2, M.yellow, [cx + s * 0.25, y, LZ - 0.1])); } }
-    for (let i = 1; i <= 3; i++) { const y = CH + i * 3.4 - 0.6; const ld = grp(box(1.2, 2.1, 0.05, M.darkSteel, [0, 1.05, 0]), box(0.02, 2.1, 0.06, emis(0xfff2dc, i === 3 ? 4 : 1.5), [0, 1.05, 0.0])); ld.position.set(cx + 0.65, y, DZ - 0.24); SH.add(ld);
-      const sg = plate([['B2', 'B1', '1F'][i - 1]], 0.3, 0.2, '#f0d000', '#111', 0.4); sg.position.set(cx + 0.65, y + 2.3, DZ - 0.22); SH.add(sg); lamp(k, cx + 0.3, y + 1.0, DZ + 0.3, i === 3 ? 0xfff2dc : 0xff3020, i === 3 ? 4 : 2.5, 4); }
-    lamp(k, cx, CH + 4, DZ + 0.6, 0xff3020, 3, 6); lamp(k, cx, CH + 9, DZ + 0.6, 0xff3020, 3, 6);
-    const s5 = seg1('a_upper'), H5 = hitTimes(s5), b5 = breakAt(s5);
-    upd.push((t) => {
-      const cl = ss((t - ELEV.close) / 0.9); doors.forEach(([d2, s]) => { d2.position.x = cx + s * lerp(0.62, 0.21, cl); });
-      // 扉が閉まったら下がる → ガクンと止まる
-      const fall = t < ELEV.drop ? 0 : t < ELEV.stop ? 1.8 * (t - ELEV.drop) ** 2 : 1.8 * (ELEV.stop - ELEV.drop) ** 2;
-      out.visible = t < ELEV.close + 0.9; SH.visible = t > ELEV.close + 0.9;
-      const fl = Math.round(lerp(0, 13, clamp((t - ELEV.close - 0.6) / (ELEV.stop - ELEV.close - 0.6)))); ind.material.map = indT[fl]; ind.visible = !(t > ELEV.stop && frac(t * 1.5) < 0.4); ind.material.needsUpdate = true;
-      lightP.material.emissiveIntensity = t < ELEV.drop ? 1.4 : t < ELEV.stop + 1 ? (frac(t * 11) < 0.5 ? 0.3 : 2) : 0.25;
-      // 非常口：突き上げるたびに浮く → 最後に開いて倒れる
-      const n = H5.filter((h) => h <= t).length, pr = Math.min(n, s5.reps - 1) / s5.reps;
-      if (t < b5) { hatch.position.y = 0.03 * pr + 0.05 * pulse(H5, t, 0.2); hatch.rotation.set(0.05 * pr * Math.sin(n), 0, 0); }
-      else { const u = ss((t - b5) / 0.4); hatch.position.y = 0.06 + 0.3 * u; hatch.rotation.set(-1.9 * u, 0, 0); }
-      car.visible = !(t > 330); });
-    fx(k, makeSparks(F, [{ t: ELEV.stop, n: 60, at: [cx, CH + 0.2, DZ + 0.9], dir: [0, 1, 0], speed: [1, 3], spread: 3, life: 0.8 }], { seed: 51 }));
-    fx(k, makeSparks(F, H5.map((h) => ({ t: h, n: 12, at: [cx, CH - 0.02, cz - HZ], dir: [0, -1, 0], speed: [0.2, 0.8], spread: 0.8, life: 1.2, r: 0.4 })), { seed: 52, col: 0xb8b4ac, k: 0.8 }));
+    const k = 'C', C = mk(k), { e0, len, fh, floors } = ESC, slope = ESC.slope, END = e0 + len + 18, D0 = -6;
+    const yAt = (d) => elevAt(k, d), FL = floors;
+    // 12F の降り口・1F の降り場
+    meshTo(C, strip(k, D0, e0, -2.2, 2.2, 0, 0, { uvS: 2 }), M.stone);
+    meshTo(C, strip(k, e0 + len, END, -6, 6, yAt(END), yAt(END), { uvS: 3 }), M.stone);
+    // エスカレーター（下り・止まっている）：段＋黄色いふち、両わきのガラスの手すり、青い足もと灯
+    const N = Math.ceil(len / 0.4), st = [], ed = [], sk = [];
+    for (let i = 0; i < N; i++) { const d = e0 + i * 0.4 + 0.2, [x, z, yaw] = onRoute(k, d, 0), y = yAt(d);
+      st.push(M4(x, y - 0.06, z, yaw, 1.1, 0.12, 0.4)); const [x2, z2] = onRoute(k, d - 0.19, 0); ed.push(M4(x2, y + 0.002, z2, yaw, 1.08, 0.008, 0.03)); }
+    instanced(C, new THREE.BoxGeometry(1, 1, 1), M.stepM, st); instanced(C, new THREE.BoxGeometry(1, 1, 1), emis(0xffd020, 1.8), ed, false);
+    for (const s of [-1, 1]) {
+      meshTo(C, fstrip(k, e0 - 0.5, e0 + len + 0.5, s * 0.62, s * 0.62, (d) => yAt(d) - 0.3, (d) => yAt(d) + 0.9), M.glass);
+      meshTo(C, fstrip(k, e0 - 0.8, e0 + len + 0.8, s * 0.56, s * 0.7, (d) => yAt(d) + 0.95, (d) => yAt(d) + 0.95), M.black);
+      meshTo(C, fstrip(k, e0 - 0.5, e0 + len + 0.5, s * 0.6, s * 0.6, (d) => yAt(d) + 0.02, (d) => yAt(d) + 0.08), emis(0x30d8ff, 2.4));
+      meshTo(C, fstrip(k, e0 - 0.5, e0 + len + 0.5, s * 0.62, s * 0.9, (d) => yAt(d) - 0.32, (d) => yAt(d) - 0.32), M.shiny);
+      meshTo(C, fstrip(k, e0 - 0.5, e0 + len + 0.5, s * 0.9, s * 0.9, (d) => yAt(d) - 1.2, (d) => yAt(d) - 0.32), M.shiny);
+    }
+    // となりの上りエスカレーター（これも止まっている）
+    { const st2 = []; for (let i = 0; i < N; i++) { const d = e0 + i * 0.4 + 0.2, [x, z, yaw] = onRoute(k, d, 2.3); st2.push(M4(x, yAt(d) - 0.06, z, yaw, 1.1, 0.12, 0.4)); } instanced(C, new THREE.BoxGeometry(1, 1, 1), M.stepM, st2);
+      for (const s of [1.68, 2.92]) { meshTo(C, fstrip(k, e0, e0 + len, s, s, (d) => yAt(d) - 0.3, (d) => yAt(d) + 0.9), M.glass); meshTo(C, fstrip(k, e0, e0 + len, s - 0.07, s + 0.07, (d) => yAt(d) + 0.95, (d) => yAt(d) + 0.95), M.black); meshTo(C, fstrip(k, e0, e0 + len, s, s, (d) => yAt(d) + 0.02, (d) => yAt(d) + 0.08), emis(0xff40c0, 2.2)); } }
+    // 吹き抜けの各階：両側のフロア（床・ふちの光る帯・ガラスの手すり・奥のオフィスの窓）と、大きな階の表示
+    const winM = [0, 1, 2, 3].map((i) => new THREE.MeshStandardMaterial({ map: officeWinTex(300 + i), emissive: 0xffffff, emissiveMap: officeWinTex(300 + i), emissiveIntensity: 0.9, roughness: 0.5 }));
+    const bandC = [0x30d8ff, 0xff40c0, 0xffb030, 0x60ff90];
+    for (let n = 0; n <= FL + 1; n++) { const y = -n * fh;
+      for (const [l0, l1, edge] of [[-20, -7.5, -7.5], [8.5, 20, 8.5]]) {
+        meshTo(C, strip(k, D0 - 4, END + 4, l0, l1, y, y, { uvS: 3 }), M.stone);
+        meshTo(C, strip(k, D0 - 4, END + 4, l0, l1, y - 0.6, y - 0.6, { uvS: 3 }), M.ceil);
+        meshTo(C, strip(k, D0 - 4, END + 4, edge, edge, y - 0.6, y, { vert: true }), M.slabE);
+        meshTo(C, strip(k, D0 - 4, END + 4, edge + (edge < 0 ? 0.01 : -0.01), edge + (edge < 0 ? 0.01 : -0.01), y - 0.42, y - 0.3, { vert: true }), emis(bandC[n % 4], 2.6));
+        meshTo(C, strip(k, D0 - 4, END + 4, edge, edge, y, y + 1.05, { vert: true }), M.glass);
+        meshTo(C, strip(k, D0 - 4, END + 4, edge - 0.05, edge + 0.05, y + 1.08, y + 1.08), M.shiny);
+        const wl = edge < 0 ? -15 : 16; meshTo(C, wallStrip(k, D0 - 4, END + 4, wl, y, y + fh - 0.6, 14), winM[(n + (edge < 0 ? 0 : 2)) % 4]);
+      }
+      for (const [l, s] of [[-7.55, -1], [8.55, 1]]) for (const dd of [-2, 30, 62]) { const sg = plate([`${12 - n}F`], 1.6, 0.6, '#101418', ['#30d8ff', '#ff60c8', '#ffc040', '#70ff98'][n % 4], 2.0); at(C, sg, k, dd, l, y - 0.3, s < 0 ? PI / 2 : -PI / 2); }
+      for (let d = D0; d < END; d += 14) { lampR(k, d, -10, y + 2.6, 0xfff0dc, 7, 14); lampR(k, d + 7, 11, y + 2.6, 0xfff0dc, 7, 14); }
+      lampR(k, e0 + n * fh / slope - 2, 0.6, y + 2.2, bandC[n % 4], 1.0, 6);
+    }
+    // 吹き抜けの天井（天窓）・つり下げの垂れ幕
+    meshTo(C, strip(k, D0 - 4, END + 4, -20, 20, 5.5, 5.5, { uvS: 6 }), STD({ color: 0x101826, roughness: 0.3, emissive: 0x0a1430, emissiveIntensity: 0.6 }));
+    for (const [d, l, c, txt2] of [[18, 1.2, '#c81828', 'ヨルノ商事'], [44, 1.2, '#1a5ad8', '挑戦と成長'], [70, 1.2, '#c81828', '定時退社推進月間']]) { const bn = plate([txt2], 1.2, 7, c, '#fff', 0.9, 120); bn.rotation.z = 0; const g = new THREE.Group(); g.add(bn); bn.position.y = -3.5; at(C, g, k, d, l + 0.4, yAt(d) + 6.5, PI / 2); }
+    // 下：1 階のロビーの床と明かり
+    lampR(k, e0 + len + 4, 0, yAt(END) + 3, 0xfff2dc, 10, 14);
   }
 
-  // ====================== G：立体駐車場（懐中電灯から隠れる） ======================
+  // ====================== B：1 階の連絡通路 → ロビー（ゲートのバー）→ 地下へのシャッター ======================
   {
-    const k = 'G', G = mk(k), W = 9, H = 2.7, END = dAt(k, 384) + 12;
+    const k = 'B', B = mk(k), R0 = dAt(k, 224), R1 = dAt(k, 256) + 4, SHD = SHUT_D(), END = SHD + 30, Hc = 3.2, Wc = 2.6, WL = 12, HL = 9;
+    // 連絡通路（ガラス張り・外は夜の街）
+    meshTo(B, strip(k, -2, R0, -Wc, Wc, 0, 0, { uvS: 2.5 }), M.stone);
+    meshTo(B, strip(k, -2, R0, -Wc, Wc, Hc, Hc, { uvS: 2.4 }), M.ceilD);
+    for (const s of [-1, 1]) { meshTo(B, wallStrip(k, -2, R0, s * (Wc + 0.4), 0.0, Hc, 30), new THREE.MeshBasicMaterial({ map: cityTex(40 + s), color: 0xe0e8ff })); meshTo(B, strip(k, -2, R0, s * Wc, s * Wc, 0, Hc, { vert: true }), M.glass);
+      meshTo(B, strip(k, -2, R0, s * (Wc - 0.02), s * (Wc - 0.02), 0.02, 0.08, { vert: true }), emis(0xffa040, 2.0)); }
+    { const mul = []; for (let d = 0; d < R0; d += 2.4) for (const s of [-1, 1]) { const [x, z, yaw] = onRoute(k, d, s * Wc); mul.push(M4(x, Hc / 2, z, yaw, 0.08, Hc, 0.08)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), M.darkSteel, mul); }
+    { const ln = []; for (let d = 0; d < R0; d += 0.5) for (const l of [-0.9, 0.9]) { const [x, z, yaw] = onRoute(k, d, l); ln.push(M4(x, Hc - 0.02, z, yaw, 0.06, 0.02, 0.52)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xeaf4ff, 2.4), ln, false); }
+    for (let d = 2; d < R0; d += 10) lampR(k, d, 0, Hc - 0.4, 0xeaf0ff, 5, 9);
+    for (let d = 30; d < R0 - 10; d += 60) { const sg = plate(['ロビー　→', { t: 'LOBBY', size: 30 }], 1.4, 0.4, '#1a2a4a', '#fff', 1.2); at(B, sg, k, d, 0, Hc - 0.3); }
+    // ロビー（吹き抜け・大理石・受付・ガラスの正面）
+    meshTo(B, strip(k, R0, R1, -WL, WL, 0, 0, { uvS: 4 }), M.marble);
+    meshTo(B, strip(k, R0, R1, -WL, WL, HL, HL, { uvS: 4 }), M.ceilD);
+    meshTo(B, strip(k, R0, R1, -WL, -WL, 0, HL, { vert: true }), M.woodW);
+    meshTo(B, wallStrip(k, R0, R1, WL + 0.4, 0, HL, 40), new THREE.MeshBasicMaterial({ map: cityTex(44), color: 0xe8eeff })); meshTo(B, strip(k, R0, R1, WL, WL, 0, HL, { vert: true }), M.glass);
+    for (const dd of [R0, R1]) for (const s of [-1, 1]) at(B, box(WL - Wc, HL, 0.3, M.woodW, [0, HL / 2, 0]), k, dd, s * (WL + Wc) / 2);
+    { const pil = []; for (let d = R0 + 8; d < R1 - 4; d += 12) for (const l of [-7, 7]) { const [x, z, yaw] = onRoute(k, d, l); pil.push(M4(x, HL / 2, z, yaw, 1.0, HL, 1.0)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), M.marbleW, pil); }
+    { const pl = []; for (let d = R0 + 4; d < R1; d += 5) for (const l of [-6, -2, 2, 6]) { const [x, z, yaw] = onRoute(k, d, l); pl.push(M4(x, HL - 0.03, z, yaw, 2.6, 0.05, 0.5)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xfff0d8, 2.4), pl, false); }
+    for (let d = R0 + 4; d < R1; d += 12) { lampR(k, d, -5, HL - 1.5, 0xffe6c8, 12, 16); lampR(k, d + 6, 5, HL - 1.5, 0xffe6c8, 12, 16); }
+    // 受付（会社のロゴが光る）
+    { const rc = grp(box(6, 1.1, 1.0, M.marbleW, [0, 0.55, 0]), box(6.1, 0.06, 1.1, M.woodW, [0, 1.13, 0]), box(6, 0.06, 0.04, emis(0xffb040, 2.4), [0, 0.1, -0.52]));
+      const lg = plate(['YORUNO', { t: 'ヨルノ商事', size: 44 }], 4.2, 1.4, '#14181f', '#ffc860', 2.4, 90); lg.position.set(0, 3.2, 1.6); rc.add(lg); rc.add(box(4.6, 1.8, 0.1, M.woodW, [0, 3.2, 1.66]));
+      at(B, rc, k, R0 + 14, -WL + 3.2, 0, PI / 2); lampR(k, R0 + 14, -WL + 4, 3, 0xffc070, 6, 8); }
+    for (const [dd, l] of [[R0 + 6, 9.5], [R0 + 30, 9.5], [R0 + 6, -9.5], [R0 + 40, -9.5]]) { const p = plant(dd); p.scale.setScalar(2.2); at(B, p, k, dd, l); }
+    // セキュリティーゲート（止まっている）：バーの下を、スクワットでくぐる
+    const sq = seg1('squat'), gates = [];
+    evD(sq, 0).forEach((dG, i) => { const g = new THREE.Group(); at(B, g, k, dG, 0, 0); gates.push(g);
+      const kind = i < 5 ? 'gate' : 'pole';
+      if (kind === 'gate') { for (let x = -5.4; x <= 5.5; x += 1.2) { if (Math.abs(x) < 0.7) continue; g.add(box(0.22, 1.0, 1.4, M.gateM, [x, 0.5, 0])); g.add(box(0.2, 0.03, 1.2, emis(0xff2a20, 2.6), [x, 1.01, 0])); }
+        for (const s of [-1, 1]) { g.add(box(0.22, 1.0, 1.4, M.gateM, [s * 0.7, 0.5, 0])); g.add(box(0.2, 0.03, 1.2, emis(0xff2a20, 2.6), [s * 0.7, 1.01, 0])); }
+        g.add(box(1.24, 0.09, 0.09, M.hz, [0, 1.06, 0])); const x2 = plate(['×'], 0.16, 0.16, '#200000', '#ff2a20', 3); x2.position.set(0.7, 0.75, -0.71); x2.rotation.y = PI; g.add(x2); }
+      else { for (const s of [-1, 1]) { g.add(cyl(0.04, 0.04, 1.1, M.shiny, [s * 0.9, 0.55, 0], 10)); g.add(cyl(0.16, 0.16, 0.03, M.shiny, [s * 0.9, 0.015, 0], 14)); }
+        g.add(box(1.8, 0.1, 0.05, M.hz, [0, 1.05, 0])); const sg = plate(['立入禁止'], 0.6, 0.18, '#f0c000', '#111', 0.8); sg.position.set(0, 1.05, -0.04); sg.rotation.y = PI; g.add(sg);
+        for (const s of [-1, 1]) g.add(box(4.0, 1.0, 0.05, M.glass, [s * 2.9, 0.5, 0])); } });
+    { const sg = plate(['入館ゲート', { t: 'SECURITY GATE', size: 30 }], 1.8, 0.5, '#1a1a1a', '#ff5040', 1.6); at(B, sg, k, evD(sq, 0)[0] - 4, 0, 2.6); }
+    // 地下への通路（コンクリート・黄色と黒のしま）→ シャッター
+    meshTo(B, strip(k, R1, END, -2.2, 2.2, 0, 0, { uvS: 3 }), M.conc);
+    for (const s of [-1, 1]) { meshTo(B, strip(k, R1, END, s * 2.2, s * 2.2, 0, 3.0, { vert: true }), M.concW); meshTo(B, strip(k, R1, END, s * 2.19, s * 2.19, 0, 0.3, { vert: true }), M.hz); }
+    meshTo(B, strip(k, R1, END, -2.2, 2.2, 3.0, 3.0, { uvS: 3 }), M.concW);
+    for (let d = R1 + 3; d < END; d += 6) { const tb = box(0.12, 0.05, 1.3, emis(0xe8f4ff, 2.6), [0, 0, 0]); at(B, tb, k, d, 0, 2.97); lampR(k, d, 0, 2.5, 0xdce8f4, 4, 9); }
+    { const sg = plate(['地下駐車場　↓', { t: 'PARKING B1', size: 30 }], 1.6, 0.45, '#1a5ad8', '#fff', 1.6); at(B, sg, k, R1 + 6, 0, 2.6); }
+    // シャッター（降りてくる）
+    const sh = new THREE.Group(); at(B, sh, k, SHD, 0, 0);
+    const shM = STD({ map: corrTex(), color: 0xb8bcc4, roughness: 0.45, metalness: 0.75, normalMap: P.plate_nor, normalScale: new THREE.Vector2(0.4, 0.4) });
+    const curtain = box(4.4, 3.0, 0.06, shM, [0, 1.5, 0]); sh.add(curtain); const bot = box(4.42, 0.1, 0.12, M.hz, [0, 0, 0]); sh.add(bot);
+    sh.add(box(4.6, 0.5, 0.5, M.darkSteel, [0, 3.2, 0])); for (const s of [-1, 1]) sh.add(box(0.12, 3.0, 0.16, M.darkSteel, [s * 2.24, 1.5, 0]));
+    const rot = []; for (const s of [-1, 1]) { const r = new THREE.Group(); r.position.set(s * 1.8, 2.75, -0.3); sh.add(r); r.add(cyl(0.09, 0.09, 0.14, emis(0xff7010, 3.5), [0, 0, 0], 12)); rot.push(r); lampR(k, SHD - 0.6, s * 1.8, 2.6, 0xff6010, 4, 6); }
+    { const sg = plate(['シャッター降下中', { t: '危険', size: 32 }], 1.6, 0.4, '#f0c000', '#111', 1.0); sg.position.set(0, 3.2, -0.27); sg.rotation.y = PI; sh.add(sg); }
+    const bottomY = (t) => lin([[SHUT.t0, 3.0], [264, 2.3], [SHUT.pass, 1.18], [SHUT.close, 0]], t);
+    upd.push((t) => { const y = clamp(bottomY(t), 0, 3); curtain.scale.y = Math.max(0.01, (3 - y) / 3); curtain.position.y = 3 - (3 - y) / 2; bot.position.y = y; rot.forEach((r, i) => { r.rotation.y = t * 7 + i; }); });
+    // シャッターの向こう（地下へ）：暗い通路
+    lampR(k, SHD + 6, 0, 2.4, 0xc8d8ff, 4, 10);
+  }
+
+  mk('D'); mk('F');
+
+  // ====================== G：地下駐車場（走る → 水たまり・段差をジャンプ） ======================
+  {
+    const k = 'G', G = mk(k), W = 9, H = 2.7, END = dAt(k, 340) + 12;
     hall(k, -2, END, W, H, { floor: M.conc, wall: M.concW, ceil: false, uvS: 4 });
     meshTo(G, strip(k, -2, END, -W, W, H, H, { uvS: 4 }), M.concW);
-    // 柱・白線・駐車中の車・天井の蛍光灯（ところどころ消えている）
-    { const col = []; for (let d = 2; d < END; d += 6.2) for (const l of [-3.6, 3.6]) { const [x, z, yaw] = onRoute(k, d, l); col.push(M4(x, H / 2, z, yaw, 0.6, H, 0.6)); } instanced(G, new THREE.BoxGeometry(1, 1, 1), M.concW, col); }
+    // 柱（青と黄のペンキの帯）・白線・駐車中の車・天井の蛍光灯（ところどころ点滅）
+    { const col = [], b1 = [], b2 = []; for (let d = 2; d < END; d += 6.2) for (const l of [-3.6, 3.6]) { const [x, z, yaw] = onRoute(k, d, l); col.push(M4(x, H / 2, z, yaw, 0.6, H, 0.6)); b1.push(M4(x, 0.6, z, yaw, 0.62, 1.2, 0.62)); b2.push(M4(x, 1.3, z, yaw, 0.62, 0.12, 0.62)); }
+      instanced(G, new THREE.BoxGeometry(1, 1, 1), M.concW, col); instanced(G, new THREE.BoxGeometry(1, 1, 1), STD({ color: 0x1a5ad8, roughness: 0.6 }), b1); instanced(G, new THREE.BoxGeometry(1, 1, 1), STD({ color: 0xf0c000, roughness: 0.6 }), b2); }
     { const ln = []; for (let d = 0; d < END; d += 2.5) for (const s of [-1, 1]) { const [x, z, yaw] = onRoute(k, d, s * 5.8); ln.push(M4(x, 0.004, z, yaw + PI / 2, 4.6, 0.002, 0.1)); } instanced(G, new THREE.BoxGeometry(1, 1, 1), emis(0xd8d8d0, 0.25), ln, false); }
+    { const ar = []; for (let d = 6; d < END; d += 12) { const [x, z, yaw] = onRoute(k, d, 0); ar.push(M4(x, 0.005, z, yaw, 0.5, 0.002, 2.2)); } instanced(G, new THREE.BoxGeometry(1, 1, 1), emis(0xf0e8a0, 0.5), ar, false); }
     const R = rng(71); for (let d = 1; d < END - 6; d += 2.5) for (const s of [-1, 1]) if (R() < 0.72) at(G, car(Math.floor(R() * 999)), k, d, s * 5.8, 0, PI / 2 * s + R.r(-0.05, 0.05));
-    // 道のすぐ横にも、かがんで隠れる車（ワイドスクワットの所）
-    const wsq = seg1('wsquat'); evD(wsq, 0).forEach((dE, i) => at(G, car(900 + i), k, dE + 0.4, (i % 2 ? -1 : 1) * 1.9, 0, 0.02));
-    const tubes = []; for (let d = 1; d < END; d += 5) for (const l of [-2, 2]) { const tb = box(0.1, 0.05, 1.3, emis(0xe8f4ff, 2.2), [0, 0, 0]); at(G, tb, k, d, l, H - 0.05); tubes.push(tb); if (l < 0) lampR(k, d, 0, H - 0.5, 0xdce8f4, 3.5, 9); }
-    upd.push((t) => { tubes.forEach((tb, i) => { const f = frac(Math.sin(i * 77 + Math.floor(t * 9) * 13.1) * 4375); tb.material.emissiveIntensity = i % 5 === 2 ? (f < 0.4 ? 0.1 : 2.2) : i % 7 === 3 ? 0.05 : 2.2; }); });
-    for (let d = 8; d < END; d += 22) { const sg = plate(['出口 →', { t: 'EXIT', size: 30 }], 1.2, 0.35, '#118a3a', '#fff', 1.6); at(G, sg, k, d, 0, H - 0.3); }
-    { const sg = plate(['P1', { t: '1F 月極', size: 30 }], 0.8, 0.6, '#1a3a8a', '#fff', 0.6); at(G, sg, k, 4, -3.3, 1.6, PI / 2); }
-    // 出口：外の明かり
-    const ex = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, H), new THREE.MeshBasicMaterial({ color: 0x8aa0d0 })); at(G, ex, k, END - 0.5, 0, H / 2); lampR(k, END - 3, 0, 2, 0xa8c0f0, 10, 12);
+    const tubes = []; for (let d = 1; d < END; d += 5) for (const l of [-2, 2]) { const tb = box(0.1, 0.05, 1.3, emis(0xe8f4ff, 2.6), [0, 0, 0]); at(G, tb, k, d, l, H - 0.05); tubes.push(tb); if (l < 0) lampR(k, d, 0, H - 0.5, 0xdce8f4, 4, 9); }
+    upd.push((t) => { tubes.forEach((tb, i) => { const f = frac(Math.sin(i * 77 + Math.floor(t * 9) * 13.1) * 4375); tb.material.emissiveIntensity = i % 5 === 2 ? (f < 0.4 ? 0.1 : 2.6) : i % 7 === 3 ? 0.05 : 2.6; }); });
+    for (let d = 8; d < END; d += 22) { const sg = plate(['出口 →', { t: 'EXIT', size: 30 }], 1.2, 0.35, '#0aa048', '#fff', 0.9); at(G, sg, k, d, 0, H - 0.3); }
+    { const sg = plate(['B1', { t: '地下駐車場', size: 30 }], 0.8, 0.6, '#1a3a8a', '#fff', 0.9); at(G, sg, k, 4, -3.3, 1.6, PI / 2); }
+    // 入ってきたシャッター（後ろ・閉まっている）
+    { const sh = box(4.4, H, 0.08, STD({ map: corrTex(), color: 0xb8bcc4, roughness: 0.45, metalness: 0.75 }), [0, H / 2, 0]); at(G, sh, k, -1.5, 0, 0); }
+    // ジャンプ：水たまり（光を映す）と段差（黄色と黒）
+    const jp = seg1('jump'), pudM = STD({ color: 0x0a0c10, roughness: 0.02, metalness: 0.9, envMapIntensity: 1.6 });
+    evD(jp, 0).forEach((dJ, i) => { if (i % 2 === 0) { const p = new THREE.Mesh(new THREE.CircleGeometry(1, 28), pudM); p.scale.set(1.5, 0.75, 1); p.rotation.x = -PI / 2; at(G, p, k, dJ + 0.3, 0.1 * Math.sin(i), 0.006); }
+      else { at(G, box(3.0, 0.16, 0.36, M.hz, [0, 0.08, 0]), k, dJ + 0.3, 0); } });
+    { const sg = plate(['足もと注意', { t: '水たまり・段差あり', size: 30 }], 1.4, 0.4, '#f0c000', '#111', 1.0); at(G, sg, k, evD(jp, 0)[0] - 5, 0, H - 0.3); }
+    // 出口：外の明かり（スロープの先）
+    const ex = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, H), new THREE.MeshBasicMaterial({ color: 0x9ab4ff })); at(G, ex, k, END - 0.5, 0, H / 2); lampR(k, END - 3, 0, 2, 0xa8c0f0, 10, 12);
   }
 
   // ====================== H：夜のオフィス街 → タクシー ======================
   {
-    const k = 'H', Hg = mk(k), AP = ACTPOS.a_wave, END = AP.d + 720;
+    const k = 'H', Hg = mk(k), TS = taxiStop(), END = TS + 720;
     const asph = weathering(photo('asphalt', [1, 1], { color: 0x4a4c50, roughness: 0.55 }), { grime: 0.3, streak: 0, band: 0, crack: 0.3, wet: 0.7, gloss: 0.8, ripple: 0, ground: 0 });
     meshTo(Hg, strip(k, -6, END, 2.6, 16, 0, 0, { uvS: 4 }), asph);
     const swM = STD({ map: vinylTex('#8a8680'), roughness: 0.6 }); meshTo(Hg, strip(k, -6, END, -4.5, 2.6, 0.14, 0.14, { uvS: 3 }), swM); meshTo(Hg, strip(k, -6, END, 2.6, 2.6, 0, 0.14, { vert: true }), M.wallG);
@@ -560,9 +511,15 @@ export function buildWorld(scene, photos) {
     const drv = grp(box(0.42, 0.5, 0.25, STD({ color: 0x1a1c20, roughness: 0.9 }), [0, 1.1, -0.35]), (() => { const h = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), STD({ color: 0x1a1a1a, roughness: 0.8 })); h.position.set(0, 1.45, -0.33); return h; })(), box(0.26, 0.06, 0.26, STD({ color: 0x1a1c20, roughness: 0.6 }), [0, 1.55, -0.33]));
     drv.position.x = -0.4; tx.add(drv);
     const inL = new THREE.PointLight(0xffe0c0, 0, 2.5, 1.5); inL.position.set(0, 1.3, 0.3); tx.add(inL);
-    upd.push((t) => { const d = taxiD(t), [x, z, yaw] = onRoute(k, d, TAXI_LAT); tx.position.set(x, 0, z); tx.rotation.y = yaw; tx.visible = t > 405;
-      kusha.visible = t < 447; inL.intensity = t > 446 ? 3 : 0; andon.material.emissiveIntensity = 3; });
-    lampR(k, AP.d, 1, 4, 0xffe6c0, 10, 10);
+    upd.push((t) => { const d = taxiD(t), [x, z, yaw] = onRoute(k, d, TAXI_LAT); tx.position.set(x, 0, z); tx.rotation.y = yaw; tx.visible = true;
+      kusha.visible = t < TAXI.stop + 0.6; inL.intensity = t > TAXI.stop ? 0.35 : 0; andon.material.emissiveIntensity = 3; });
+    // タクシー乗り場（屋根・看板・行列用のポール）
+    { const g = new THREE.Group(); g.add(box(4.2, 0.12, 2.0, STD({ color: 0x2a2e36, roughness: 0.4, metalness: 0.6 }), [0, 2.7, 0])); g.add(box(4.2, 0.04, 1.9, emis(0xfff0d0, 2.2), [0, 2.63, 0]));
+      for (const s2 of [-1, 1]) g.add(cyl(0.05, 0.05, 2.7, M.shiny, [s2 * 1.9, 1.35, 0.8], 10));
+      const sg = plate(['タクシーのりば', { t: 'TAXI', size: 34 }], 1.5, 0.5, '#f0c000', '#111', 1.6); sg.position.set(0, 3.15, 0); sg.rotation.y = PI / 2; g.add(sg);
+      const sg2 = sg.clone(); sg2.rotation.y = -PI / 2; g.add(sg2);
+      at(Hg, g, k, TS - 1.5, 2.0, 0.14, -PI / 2); lampR(k, TS - 1.5, 2, 2.4, 0xfff0d0, 8, 8); }
+    lampR(k, TS, 1, 4, 0xffe6c0, 10, 10);
   }
   mk('Z');
 
@@ -572,19 +529,17 @@ export function buildWorld(scene, photos) {
     const s = robotState(t); const [x, y, z] = toWorld(s.set, s.x, s.y, s.z); poseManager(robot, { ...s, x, y, z }, t);
     robot.visible = s.visible && s.set === cam.set;
     const hy = robot.userData.head.y;
-    tq.set(0, hy + 0.05 - 0.5 * (s.sit || 0), -0.45).applyAxisAngle(up, s.yaw); eyeL.position.set(x + tq.x, y + tq.y, z + tq.z); eyeL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' || s.set === 'C' ? 4 : 1.5) * (s.eye ?? 1) : 0;
+    tq.set(0, hy + 0.05 - 0.5 * (s.sit || 0), -0.45).applyAxisAngle(up, s.yaw); eyeL.position.set(x + tq.x, y + tq.y, z + tq.z); eyeL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' ? 4 : 1.5) * (s.eye ?? 1) : 0;
     tq.set(0, hy * 0.7, -3.2).applyAxisAngle(up, s.yaw); mgrL.position.set(x + tq.x, y + tq.y, z + tq.z); mgrL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' ? 10 : 4) : 0;
     const rage = robot.visible && !(s.fall > 0.5) ? (s.mode === 'idle' ? (t > STORY.eye || t > 40 ? 1 : 0) : 1) : 0;
-    for (const p of steam) { const u = frac(t * 0.9 + p.ph), sc = 0.25 + 0.9 * u; p.sp.position.set(x + p.sd * 0.12 * (1 + u), y + hy - 0.5 * (s.sit || 0) + 0.3 + 0.9 * u, z + 0.05 * Math.sin(t * 3 + p.ph * 9)); p.sp.scale.set(sc, sc, 1); p.sp.material.opacity = rage * (s.set === 'G' || s.set === 'H' || s.set === 'C' ? 0.4 : 0.16) * ss(u / 0.15) * (1 - ss((u - 0.4) / 0.6)); p.sp.visible = rage > 0; }
+    for (const p of steam) { const u = frac(t * 0.9 + p.ph), sc = 0.25 + 0.9 * u; p.sp.position.set(x + p.sd * 0.12 * (1 + u), y + hy - 0.5 * (s.sit || 0) + 0.3 + 0.9 * u, z + 0.05 * Math.sin(t * 3 + p.ph * 9)); p.sp.scale.set(sc, sc, 1); p.sp.material.opacity = rage * (s.set === 'G' || s.set === 'H' ? 0.4 : 0.16) * ss(u / 0.15) * (1 - ss((u - 0.4) / 0.6)); p.sp.visible = rage > 0; }
     // 懐中電灯：歩く向き（前）→ 合図のときは、こちらを照らす
     torch.intensity = 0; torchCone.material.opacity = 0;
     if (robot.visible && s.light) { tq.set(0.35, hy * 0.62, -0.6).applyAxisAngle(up, s.yaw); torch.position.set(x + tq.x, y + tq.y, z + tq.z);
       const fw = new THREE.Vector3(0, -0.15, -1).applyAxisAngle(up, s.yaw), aim = new THREE.Vector3(cam.wx - torch.position.x, 0.6 - torch.position.y + cam.wy - cam.wy, cam.wz - torch.position.z).normalize();
       const sweep = s.lookAt != null ? bell((t - s.lookAt + 0.9) / 1.9) : 0; const dir = fw.clone().lerp(aim, sweep).normalize();
-      torch.target.position.copy(torch.position).add(dir); torch.intensity = 60; torchCone.position.copy(torch.position); torchCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir); torchCone.material.opacity = 0.05; }
-    const sg = segAt(t); flash.intensity = 0;
-    if (sg.type.startsWith('a_')) { const A = ACTPOS[sg.type], H = hitTimes(sg), b = breakAt(sg), [fx2, fy, fz] = toWorld(A.set, ...route3(A.set, A.obj - 0.5, sg.type === 'a_cross' ? -0.4 : 0, sg.type === 'a_press' || sg.type === 'a_upper' ? 1.4 : sg.set === 'C' ? 0.7 : 1.4));
-      flash.position.set(fx2, fy, fz); flash.intensity = (sg.type === 'a_wave' || sg.type === 'a_jj' ? 0.6 : 4) * pulse(H, t, 0.12) + (sg.type === 'a_jj' ? 4 : 14) * Math.max(0, 1 - (t - b) / 0.6) * (t >= b ? 1 : 0); flash.color.setHex(0xffe8c8); }
+      torch.target.position.copy(torch.position).add(dir); torch.intensity = 80; torchCone.position.copy(torch.position); torchCone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir); torchCone.material.opacity = 0.05; }
+    flash.intensity = 0;
   });
   upd.push((t, cam) => {
     for (const k of Object.keys(roots)) roots[k].visible = k === cam.set;

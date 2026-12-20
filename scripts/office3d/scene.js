@@ -8,9 +8,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { DUR, REWIND, segAt, seg1, repTimes, STORY, breakAt, hitTimes, ELEV, SLIP, TAXI } from './timeline.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { DUR, REWIND, segAt, seg1, repTimes, STORY, TAXI, SHUT, ESC } from './timeline.js';
 import { PI, ss, lerp, frac, clamp } from './lib.js';
-import { cameraState, toWorld, GROUP, onRoute, dAt, ACTPOS, ladderY } from './player.js';
+import { cameraState, toWorld, GROUP, onRoute, dAt, elevAt, fearAt } from './player.js';
 import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbModels } from './sets.js';
 import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
@@ -94,7 +95,7 @@ composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, verte
 const bloom = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.6, 0.5, 0.85); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 0.92 }, uCon: { value: 1.06 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 }, uDrops: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uSat: { value: 0.92 }, uCon: { value: 1.1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uBlack: { value: 0 }, uRew: { value: 0 }, uCold: { value: 0 }, uRed: { value: 0 }, uCA: { value: 1 }, uDrops: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uTime,uVig,uSat,uCon,uBlack,uRew,uCold,uRed,uCA,uDrops; uniform vec3 uTint; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -125,32 +126,35 @@ const grade = new ShaderPass({
       vec2 dir = normalize(cc + 1e-5);
       vec3 c = vec3(texture2D(tDiffuse, uv + dir * ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir * ca).b);
       c = mix(c, c * 1.08 + vec3(.01, .012, .016), dm * .6);   // 雨粒のふち・ハイライト
-      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat*(1.-0.35*uRew)); c=(c-.5)*uCon+.5; c*=uTint;
+      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat*(1.-0.35*uRew));
+      float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b)); c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+0.35*(1.-clamp((mx-mn)*2.,0.,1.)));   // 鮮やかさ（くすんだ色ほど持ち上げる）
+      c=max(c,0.); c=(c-.5)*uCon+.5; c*=uTint;
       c=mix(c,c*vec3(.85,.95,1.15)+vec3(.02,.03,.05),uCold);
       c*=1.-uVig*smoothstep(.25,.9,length(cc*vec2(1.25,1.)));
       c=mix(c,c*vec3(1.2,.55,.55),uRed*smoothstep(.25,.8,length(cc)));
       float lum = dot(c, vec3(.33));
-      c+=(h(vUv*vec2(1920.,1080.)+fract(uTime*7.))-.5)*(.05*(1.-lum*.6)+.05*uRew);   // 粒子（暗部ほど強い）
+      c+=(h(vUv*vec2(1920.,1080.)+fract(uTime*7.))-.5)*(.025*(1.-lum*.6)+.05*uRew);   // 粒子（暗部ほど強い）
       c=mix(c,vec3(0.),uBlack);
       gl_FragColor=vec4(c,1.);
     }`,
 });
 composer.addPass(grade);
+composer.addPass(new SMAAPass(W, H));   // ふちのギザギザを消す
 
 const out = document.createElement('canvas'); out.width = W; out.height = H; document.body.appendChild(out);
 const ctx = out.getContext('2d');
 
 // ---------- 舞台ごとの空気 ----------
 const sky = nightSky();
-const ENVS = {   // 会社：屋内は蛍光灯で明るく。外は夜の街
-  A: { bg: 0x0a0e18, fog: [0x2a3040, 30, 160], hemi: [0xdfe6f0, 0x4a4c50, 0.85], env: 0.6, exp: 1.15, bloom: [0.3, 0.92], moon: 0, tint: [1.0, 1.0, 0.99], sat: 1.0 },
-  B: { bg: 0x0a0e18, fog: [0x2a3040, 30, 160], hemi: [0xe4eaf2, 0x4a4c50, 0.85], env: 0.6, exp: 1.15, bloom: [0.3, 0.92], moon: 0, tint: [1.0, 1.0, 1.0], sat: 1.0 },
-  C: { bg: 0x050505, fog: [0x141210, 6, 46], hemi: [0x9a9088, 0x2a2622, 0.9], env: 0.5, exp: 1.7, bloom: [0.55, 0.8], moon: 0, tint: [1.04, 0.99, 0.94], sat: 0.95 },
-  D: { bg: 0x0a0e18, fog: [0x2a3040, 30, 160], hemi: [0xe8e4dc, 0x4c4a46, 0.85], env: 0.6, exp: 1.15, bloom: [0.3, 0.92], moon: 0, tint: [1.02, 1.0, 0.97], sat: 1.0 },
-  E: { bg: 0x0a0e18, fog: [0x262c38, 30, 160], hemi: [0xdce4f0, 0x464a50, 0.85], env: 0.6, exp: 1.15, bloom: [0.3, 0.92], moon: 0, tint: [0.99, 1.0, 1.02], sat: 1.0 },
-  F: { bg: 0x050608, fog: [0x101216, 10, 60], hemi: [0xc8ccd4, 0x34363a, 0.75], env: 0.5, exp: 1.2, bloom: [0.5, 0.84], moon: 0, tint: [1.0, 1.0, 1.0], sat: 1.0 },
-  G: { bg: 0x06080c, fog: [0x1c2028, 14, 110], hemi: [0xb8c0cc, 0x383a40, 0.75], env: 0.5, exp: 1.25, bloom: [0.5, 0.85], moon: 0, tint: [0.98, 1.0, 1.03], sat: 0.98 },
-  H: { bg: 'sky', fog: [0x1a2236, 60, 520], hemi: [0x8a96bc, 0x2c3040, 1.45], env: 1.0, exp: 1.55, bloom: [0.65, 0.8], moon: 0.9, tint: [0.98, 0.98, 1.05], sat: 1.06 },
+const ENVS = {   // 会社 v3：色を鮮やかに（彩度を上げ、暖色と青のライトを強めに）
+  A: { bg: 0x0a0e18, fog: [0x223048, 34, 170], hemi: [0xe6eefa, 0x50464a, 0.72], env: 0.6, exp: 1.08, bloom: [0.5, 0.82], moon: 0, tint: [1.02, 1.0, 1.0], sat: 1.42 },
+  B: { bg: 0x0a0e18, fog: [0x2a2a40, 40, 220], hemi: [0xfff0e0, 0x4a3e38, 0.85], env: 0.75, exp: 1.2, bloom: [0.55, 0.8], moon: 0, tint: [1.04, 1.0, 0.98], sat: 1.45 },
+  C: { bg: 0x060a14, fog: [0x1a2238, 40, 200], hemi: [0xe8eeff, 0x3a3440, 0.8], env: 0.75, exp: 1.22, bloom: [0.6, 0.78], moon: 0, tint: [1.0, 1.0, 1.02], sat: 1.48 },
+  D: { bg: 0x0a0e18, fog: [0x2a3040, 30, 160], hemi: [0xe8e4dc, 0x4c4a46, 0.85], env: 0.6, exp: 1.15, bloom: [0.3, 0.92], moon: 0, tint: [1.02, 1.0, 0.97], sat: 1.3 },
+  E: { bg: 0x0a0e18, fog: [0x223048, 30, 160], hemi: [0xe2eaf8, 0x4a464c, 0.72], env: 0.6, exp: 1.08, bloom: [0.5, 0.82], moon: 0, tint: [1.0, 1.0, 1.02], sat: 1.42 },
+  F: { bg: 0x050608, fog: [0x101216, 10, 60], hemi: [0xc8ccd4, 0x34363a, 0.75], env: 0.5, exp: 1.2, bloom: [0.5, 0.84], moon: 0, tint: [1.0, 1.0, 1.0], sat: 1.3 },
+  G: { bg: 0x06080c, fog: [0x18203a, 16, 120], hemi: [0xc0cce0, 0x3a3440, 0.8], env: 0.6, exp: 1.25, bloom: [0.45, 0.84], moon: 0, tint: [0.98, 1.0, 1.04], sat: 1.45 },
+  H: { bg: 'sky', fog: [0x1c2244, 60, 520], hemi: [0x8a96c8, 0x30283c, 1.45], env: 1.0, exp: 1.55, bloom: [0.6, 0.8], moon: 0.9, tint: [1.0, 0.97, 1.06], sat: 1.55 },
   Z: { bg: 0x000000, fog: [0x000000, 1, 2], hemi: [0, 0, 0], env: 0, exp: 1, bloom: [0, 1], moon: 0, tint: [1, 1, 1], sat: 1 },
 };
 // 夜明け（ヤードの外・逃げ切ったあと）
@@ -191,7 +195,7 @@ function captureEnvs(world) {
   const crt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.05, 800, crt), pm = new THREE.PMREMGenerator(renderer);
   scene.add(cc);
   const rp = (k, d, y) => { const [x, z] = onRoute(k, d, 0); return [k, x, y, z]; };
-  const shots = { A: rp('A', 40, 1.6), B: rp('B', ACTPOS.a_press.d, 1.6), C: rp('C', 40, 1.0), D: rp('D', ACTPOS.a_cross.d - 4, 1.6), E: rp('E', 60, 1.6), F: rp('F', 0.6, 1.6), G: rp('G', 40, 1.6), H: rp('H', 120, 1.8) };
+  const shots = { A: rp('A', 40, 1.6), B: rp('B', dAt('B', 240), 2.0), C: rp('C', ESC.e0 + 30, 1.6 + elevAt('C', ESC.e0 + 30)), E: rp('E', 60, 1.6), G: rp('G', 40, 1.6), H: rp('H', 120, 1.8) };
   for (const [name, [set, x, y, z]] of Object.entries(shots)) {
     const [wx, wy, wz] = toWorld(set, x, y, z);
     for (const k of Object.keys(world.roots)) world.roots[k].visible = GROUP[k] === GROUP[set];
@@ -211,10 +215,7 @@ function atmosphere(t, cam) {
   // 警報：赤い明かりが脈打つ／配電盤の爆発のあと、E は停電（赤い非常灯だけ）
   if (!DBG.includes('nofl')) {
     const isRed = (p) => p.color.r > 0.9 && p.color.g < 0.35;
-    // エレベーターが止まる：かごの明かりが落ちて、非常灯（赤）だけ
-    if (cam.set === 'F' && t > ELEV.drop) { const u = ss((t - ELEV.drop) / 0.2), k = Math.floor(t * 15), r = frac(Math.sin(k * 91.7) * 4375.5);
-      const fl = t < ELEV.stop + 1.0 ? (r < 0.45 ? 0.1 : 0.8) : 0.3; pool.forEach((p) => { if (!isRed(p)) p.intensity *= lerp(1, fl, u); }); hemi.intensity *= lerp(1, 0.6, u); }
-    const s = cam.seg; if (s && s.type.startsWith('a_') && t < breakAt(s)) { const k = Math.floor(t * 15), r = frac(Math.sin(k * 77.1) * 4375.5); if (r < 0.06) pool.forEach((p) => { if (!isRed(p)) p.intensity *= 0.5; }); }
+    // シャッター：回転灯の色で、少し赤っぽく
   }
   weatherFrame(t, cam);
   // 一人称の手足を照らす：いちばん近い明かりの色
@@ -222,7 +223,7 @@ function atmosphere(t, cam) {
 }
 
 // ---------- v7：雨・霧の光・街灯の影 ----------
-const VOLD = { A: 0.0016, B: 0.0016, C: 0.006, D: 0.0016, E: 0.0016, F: 0.003, G: 0.0035, H: 0.0012, Z: 0 };
+const VOLD = { A: 0.0018, B: 0.0022, C: 0.0024, D: 0.0016, E: 0.0018, F: 0.003, G: 0.004, H: 0.0014, Z: 0 };
 const OUTDOOR = { H: 1 };
 // 見やすさ用のやわらかい補助光（進む先の地面と障害物を照らす。屋外だけ）
 const fill = new THREE.PointLight(0xe4e8f4, 0, 16, 1.2); scene.add(fill); const fwd = new THREE.Vector3();
@@ -236,7 +237,7 @@ function weatherFrame(t, cam) {
   VOL.dens.value = DBG.includes('novol') ? 0 : (VOLD[cam.set] ?? 0);
   VOL.cam.value.copy(tmpV);
   let out = OUTDOOR[cam.set] || 0;
-  if (cam.set === 'H' && t > 447) out = 0.25;
+  if (cam.set === 'H' && t > TAXI.stop + 1) out = 0.25;
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   fill.position.set(camera.position.x + fwd.x * 3.5, camera.position.y - 0.5, camera.position.z + fwd.z * 3.5); fill.intensity = DBG.includes('nofill') ? 0 : 24 * out;
   rain.update(cam, 0, null, [], [0.035, 0.04, 0.05], 2 * Math.tan((cam.fov * PI) / 360) / H);
@@ -328,7 +329,7 @@ function renderAt(t, withHud = true) {
   const fade = Math.max(1 - ss(t / 1.2), cam.blackout || 0, s.set === 'Z' ? 1 : 0, ss((t - 493.6) / 1.4));
   grade.uniforms.uBlack.value = clamp(fade); 
   const alarm = (a, b, k = 1) => (t > a && t < b ? k * (0.55 + 0.45 * Math.sin((t - a) * 5.5)) * ss((t - a) / 0.3) * (1 - ss((t - b + 0.8) / 0.8)) : 0);
-  const red = Math.max(alarm(STORY.alarm, STORY.run + 3), alarm(ELEV.drop, ELEV.stop + 3, 0.6));
+  const red = Math.max(alarm(STORY.alarm, STORY.run + 3), alarm(SHUT.t0 + 8, SHUT.close, 0.5));
   grade.uniforms.uRed.value = (DBG.includes('nored') ? 0 : 0.45) * red;
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
