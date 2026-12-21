@@ -34,7 +34,7 @@ BALL_COL = (1.0, 0.95, 0.85)
 
 def speed_col(v):
     """速さの色:白 → 黄 → オレンジ → 赤 → 紫(速いほど熱い色)。"""
-    u = min(1.0, math.log(max(v, 300) / 300) / math.log(1000000 / 300))
+    u = min(1.0, math.log(max(v, 300) / 300) / math.log(40000 / 300))
     stops = [(0, (1, 1, 1)), (0.35, (1, 0.9, 0.3)), (0.6, (1, 0.55, 0.15)), (0.8, (1, 0.2, 0.2)), (1.0, (0.85, 0.3, 1.0))]
     for (u0, c0), (u1, c1) in zip(stops, stops[1:]):
         if u <= u1:
@@ -202,21 +202,29 @@ def render(seed):
         if not (fail and over):
             trail.append(fr["path"])
             del trail[:-6]
-        vis = min(1.0, max(0.0, math.log(max(v, 1.0) / 15000) / math.log(150000 / 15000)))   # 1 = 目に見えない速さ
-        for i, pth in enumerate(trail):                    # 軌跡(速いほど長く・熱い色。超高速では細い線のあみ目だけ)
-            if len(pth) < 2:
+        fast = min(1.0, max(0.0, (v - 2500) / 5500))      # 速くなったら線は消して、残像だけにする(線に見えないように)
+        if fast < 1:
+            for i, pth in enumerate(trail[-3:]):
+                if len(pth) < 2:
+                    continue
+                a = (i + 1) / 3
+                ctx.move_to(*pth[0])
+                for q in pth[1:]:
+                    ctx.line_to(*q)
+                ctx.set_source_rgba(*col, (0.12 + 0.4 * a) * (1 - fast))
+                ctx.set_line_width(BR * (0.4 + 0.9 * a))
+                ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+                ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+                ctx.stroke()
+        for i, pth in enumerate(trail[-4:-1]):             # 前のフレームの玉の残像(速いと、ぶるぶる振動して見える)
+            if not pth:
                 continue
-            a = (i + 1) / len(trail)
-            ctx.move_to(*pth[0])
-            for q in pth[1:]:
-                ctx.line_to(*q)
-            ctx.set_source_rgba(*col, (0.15 + 0.55 * a) * (1 - 0.45 * vis))
-            ctx.set_line_width(BR * (0.5 + 1.1 * a) * (1 - 0.82 * vis))
-            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-            ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-            ctx.stroke()
+            gx, gy = pth[-1]
+            ctx.arc(gx, gy, BR, 0, 2 * math.pi)
+            ctx.set_source_rgba(*col, 0.12 + 0.12 * i)
+            ctx.fill()
         x, y = fr["p"]
-        ba = 1 - 0.97 * vis                                # 超高速になると玉そのものは見えなくなる
+        ba = 1.0
         g_ = cairo.RadialGradient(x, y, 0, x, y, BR * 3.5)
         g_.add_color_stop_rgba(0, *col, 0.8 * ba)
         g_.add_color_stop_rgba(1, *col, 0)
@@ -285,7 +293,7 @@ _KAN = {}
 
 def kan(v):
     """はね返る「カン」:金属のわくをたたく音。速いほど高く、するどい。"""
-    u = min(1.0, math.log(max(v, 250) / 250) / math.log(1000000 / 250))
+    u = min(1.0, math.log(max(v, 250) / 250) / math.log(40000 / 250))
     key = int(u * 40)
     if key not in _KAN:
         uu = key / 40
