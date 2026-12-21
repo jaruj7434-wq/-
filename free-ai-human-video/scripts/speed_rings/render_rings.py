@@ -244,8 +244,6 @@ def render(seed):
         chic(ctx, f"のこり {left}枚", W / 2 - 200, INFO_Y, 72, rgb=(1, 1, 1), weight="Medium")
         lft = math.ceil(min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt)) * 10 - 1e-6) / 10   # 切り上げ(0.05秒残りは「0.1秒」)
         chic(ctx, f"{lft:4.1f}秒", W / 2 + 270, INFO_Y, 72, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
-        vv = v if not over else (frozen["v"] if frozen else v)
-        chic(ctx, f"速さ {vv:,.0f}", W / 2, INFO_Y + 110, 64, rgb=col, weight="Medium")
         if not over:
             horror(ctx, "失敗したら…", W / 2, 1700, 74, t)
         if over and fail:

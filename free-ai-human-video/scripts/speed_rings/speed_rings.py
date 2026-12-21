@@ -1,6 +1,6 @@
 """「はね返るたびに速くなる!わく8枚を45秒で全部つき破れる?」(80本目)
 何重にもなった丸いわく(NR 枚)のいちばん内がわにボールが1個。重力はなく、ずっとわくにぶつかってはね返り、
-そのたびに速さが ACC[k] 倍になる(外がわのわくほど ACC[k] が大きい)。
+そのたびに速さが ACC[k] 倍になる(外がわのわくほど ACC[k] は小さく、強さは大きい → 割れるまでに当たる回数が増える)。
 わくにぶつかった勢い(わくに向かう方向の速さ)が、そのわくの強さ STRENGTH を超えると、わくはガシャンと割れて、
 ボールは外がわの次のわくへ進み、速さははじめの V0 にもどる(RESET)。これをくり返す。
 わくの強さは半径に比例(どのわくも、玉が振動して見えるくらいの速さで割れる)× 外ほど SQ 倍。
@@ -37,16 +37,16 @@ R_IN, R_OUT = env("R_IN", 110.0), env("R_OUT", 500.0)
 RADII = [R_IN + (R_OUT - R_IN) * k / (NR - 1) for k in range(NR)]
 BR = env("BR", 12.0)
 GRAV = env("GRAV", 0.0)                     # 重力なし(ずっとわくに当たってはね返り続ける)
-A0 = env("A0", 0.122)                       # いちばん内がわのわくで、はね返るたびに速さが (1+A0) 倍
-AG = env("AG", 0.5)                         # 外がわのわくへ進むたびに、加速の割合が (1+AG*k) 倍に大きくなる
+A0 = env("A0", 0.18)                       # いちばん内がわのわくで、はね返るたびに速さが (1+A0) 倍
+AG = env("AG", -0.06)                        # 外がわのわくへ進むたびに、加速の割合が (1+AG*k) 倍(マイナス:外ほど1回の加速が小さく、割れるまでに当たる回数が多い)
 ACC = [1 + A0 * (1 + AG * k) for k in range(NR)]
 R0 = env("R0", 0.0)                         # >0 のとき:はね返るたびに、前のはね返りからの時間 τ に応じて速さが exp(RATE[k]·τ) 倍
 RG = env("RG", 0.4)                         # 外がわのわくへ進むたびに RATE が (1+RG*k) 倍(もっと速く速くなる)
 RATE = [R0 * (1 + RG * k) for k in range(NR)]
-V0 = env("V0", 250.0)
+V0 = env("V0", 800.0)
 OFF = env("OFF", 50.0)                      # 玉のスタート位置(中心から上へ OFF px)
 S0 = env("S0", 6000.0)                      # いちばん内がわのわくの強さ(わくに向かう速さ px/秒)
-SQ = env("SQ", 1.05)                        # 外がわへいくたびに強さが SQ 倍
+SQ = env("SQ", 1.15)                        # 外がわへいくたびに強さが SQ 倍
 SRAD = env("SRAD", 1.0)                    # 1 のとき:わくの強さを半径に比例させる(どのわくも「玉が振動して見えるくらい」の速さで割れる)
 STRENGTH = [S0 * SQ ** k * ((RADII[k] / RADII[0]) if SRAD else 1.0) for k in range(NR)]
 MU = env("MU", 0.03)                        # 玉とわくのまさつ(玉が回転して、はね返る向きが変わる)
@@ -112,7 +112,9 @@ class Game:
             if vn >= STRENGTH[self.k]:                 # わくが割れる → 勢いが少し落ちて、外がわへ
                 self.events.append(("break", self.t + (dt - rem), (self.k, float(self.p[0]), float(self.p[1]), sp, float(vn))))
                 if RESET:                                # わくを割ったら、玉の速さははじめの速さ V0 にもどる
-                    self.v = self.v / (np.linalg.norm(self.v) + 1e-12) * V0
+                    f_ = V0 / (np.linalg.norm(self.v) + 1e-12)
+                    self.v = self.v * f_
+                    self.w *= f_
                 else:
                     self.v = self.v - n * (LOSS * STRENGTH[self.k])
                     self.v *= KEEP
@@ -133,6 +135,7 @@ class Game:
                     self.v *= math.exp(RATE[self.k] * (now - self.last))
                 else:
                     self.v *= ACC[self.k]
+                    self.w *= ACC[self.k]                # 回転も同じ割合で速くなる(玉全体が勢いを増す)
                 self.last = now
                 spn = float(np.linalg.norm(self.v))
                 if spn > VMAX:
