@@ -34,7 +34,7 @@ BALL_COL = (1.0, 0.95, 0.85)
 
 def speed_col(v):
     """速さの色:白 → 黄 → オレンジ → 赤 → 紫(速いほど熱い色)。"""
-    u = min(1.0, math.log(max(v, 300) / 300) / math.log(100000 / 300))
+    u = min(1.0, math.log(max(v, 300) / 300) / math.log(1000000 / 300))
     stops = [(0, (1, 1, 1)), (0.35, (1, 0.9, 0.3)), (0.6, (1, 0.55, 0.15)), (0.8, (1, 0.2, 0.2)), (1.0, (0.85, 0.3, 1.0))]
     for (u0, c0), (u1, c1) in zip(stops, stops[1:]):
         if u <= u1:
@@ -148,7 +148,7 @@ def render(seed):
         tt = min(t, end_t) if end_t is not None else t
         ctx.set_source_rgb(0.01, 0.01, 0.025)
         ctx.paint()
-        hits = [h for h in hits if t - h[0] < 0.25]
+        hits = [h for h in hits if t - h[0] < 0.25][-40:]
         for k in range(fr["k"], S.NR):                    # まだ割れていないわく
             glow = 0.0
             for h in hits:
@@ -202,37 +202,39 @@ def render(seed):
         if not (fail and over):
             trail.append(fr["path"])
             del trail[:-6]
-        for i, pth in enumerate(trail):                    # 軌跡(速いほど長く・熱い色)
+        vis = min(1.0, max(0.0, math.log(max(v, 1.0) / 15000) / math.log(150000 / 15000)))   # 1 = 目に見えない速さ
+        for i, pth in enumerate(trail):                    # 軌跡(速いほど長く・熱い色。超高速では細い線のあみ目だけ)
             if len(pth) < 2:
                 continue
             a = (i + 1) / len(trail)
             ctx.move_to(*pth[0])
             for q in pth[1:]:
                 ctx.line_to(*q)
-            ctx.set_source_rgba(*col, 0.15 + 0.55 * a)
-            ctx.set_line_width(BR * (0.5 + 1.1 * a))
+            ctx.set_source_rgba(*col, (0.15 + 0.55 * a) * (1 - 0.45 * vis))
+            ctx.set_line_width(BR * (0.5 + 1.1 * a) * (1 - 0.82 * vis))
             ctx.set_line_cap(cairo.LINE_CAP_ROUND)
             ctx.set_line_join(cairo.LINE_JOIN_ROUND)
             ctx.stroke()
         x, y = fr["p"]
+        ba = 1 - 0.97 * vis                                # 超高速になると玉そのものは見えなくなる
         g_ = cairo.RadialGradient(x, y, 0, x, y, BR * 3.5)
-        g_.add_color_stop_rgba(0, *col, 0.8)
+        g_.add_color_stop_rgba(0, *col, 0.8 * ba)
         g_.add_color_stop_rgba(1, *col, 0)
         ctx.arc(x, y, BR * 3.5, 0, 2 * math.pi)
         ctx.set_source(g_)
         ctx.fill()
         ctx.arc(x, y, BR, 0, 2 * math.pi)
-        ctx.set_source_rgb(*[0.6 + 0.4 * c for c in col])
+        ctx.set_source_rgba(*[0.6 + 0.4 * c for c in col], ba)
         ctx.fill()
         a_ = fr["ang"]                                     # 玉の回転が見えるように、しま模様を1本
         ctx.move_to(x - BR * 0.85 * math.cos(a_), y - BR * 0.85 * math.sin(a_))
         ctx.line_to(x + BR * 0.85 * math.cos(a_), y + BR * 0.85 * math.sin(a_))
-        ctx.set_source_rgba(0.1, 0.1, 0.15, 0.7)
+        ctx.set_source_rgba(0.1, 0.1, 0.15, 0.7 * ba)
         ctx.set_line_width(3.5)
         ctx.stroke()
         left = S.NR - fr["k"]
         chic(ctx, f"のこり {left}枚", W / 2 - 200, INFO_Y, 72, rgb=(1, 1, 1), weight="Medium")
-        lft = min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt))
+        lft = math.ceil(min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt)) * 10 - 1e-6) / 10   # 切り上げ(0.05秒残りは「0.1秒」)
         chic(ctx, f"{lft:4.1f}秒", W / 2 + 270, INFO_Y, 72, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
         vv = v if not over else (frozen["v"] if frozen else v)
         chic(ctx, f"速さ {vv:,.0f}", W / 2, INFO_Y + 110, 64, rgb=col, weight="Medium")
@@ -283,7 +285,7 @@ _KAN = {}
 
 def kan(v):
     """はね返る「カン」:金属のわくをたたく音。速いほど高く、するどい。"""
-    u = min(1.0, math.log(max(v, 250) / 250) / math.log(100000 / 250))
+    u = min(1.0, math.log(max(v, 250) / 250) / math.log(1000000 / 250))
     key = int(u * 40)
     if key not in _KAN:
         uu = key / 40
