@@ -34,7 +34,7 @@ BALL_COL = (1.0, 0.95, 0.85)
 
 def speed_col(v):
     """速さの色:白 → 黄 → オレンジ → 赤 → 紫(速いほど熱い色)。"""
-    u = min(1.0, math.log(max(v, 300) / 300) / math.log(20000 / 300))
+    u = min(1.0, math.log(max(v, 300) / 300) / math.log(100000 / 300))
     stops = [(0, (1, 1, 1)), (0.35, (1, 0.9, 0.3)), (0.6, (1, 0.55, 0.15)), (0.8, (1, 0.2, 0.2)), (1.0, (0.85, 0.3, 1.0))]
     for (u0, c0), (u1, c1) in zip(stops, stops[1:]):
         if u <= u1:
@@ -224,6 +224,12 @@ def render(seed):
         ctx.arc(x, y, BR, 0, 2 * math.pi)
         ctx.set_source_rgb(*[0.6 + 0.4 * c for c in col])
         ctx.fill()
+        a_ = fr["ang"]                                     # 玉の回転が見えるように、しま模様を1本
+        ctx.move_to(x - BR * 0.85 * math.cos(a_), y - BR * 0.85 * math.sin(a_))
+        ctx.line_to(x + BR * 0.85 * math.cos(a_), y + BR * 0.85 * math.sin(a_))
+        ctx.set_source_rgba(0.1, 0.1, 0.15, 0.7)
+        ctx.set_line_width(3.5)
+        ctx.stroke()
         left = S.NR - fr["k"]
         chic(ctx, f"のこり {left}枚", W / 2 - 200, INFO_Y, 72, rgb=(1, 1, 1), weight="Medium")
         lft = min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt))
@@ -277,7 +283,7 @@ _KAN = {}
 
 def kan(v):
     """はね返る「カン」:金属のわくをたたく音。速いほど高く、するどい。"""
-    u = min(1.0, math.log(max(v, 250) / 250) / math.log(20000 / 250))
+    u = min(1.0, math.log(max(v, 250) / 250) / math.log(100000 / 250))
     key = int(u * 40)
     if key not in _KAN:
         uu = key / 40

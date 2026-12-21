@@ -1,10 +1,12 @@
 """「はね返るたびに速くなる!わく8枚を45秒で全部つき破れる?」(80本目)
-何重にもなった丸いわく(NR 枚)のいちばん内がわにボールが1個。重力で落ちて、わくにぶつかるたびに
-はね返る速さが ACC 倍になる(どんどん速くなる)。わくにぶつかった勢い(わくに向かう方向の速さ)が、
-そのわくの強さ STRENGTH を超えると、わくはガシャンと割れて、ボールは外がわの次のわくへ進む。
-外がわのわくほど強い。最後のわくまで TIME_LIMIT 秒(動画の始まりから)以内に全部つき破れたら成功。
+何重にもなった丸いわく(NR 枚)のいちばん内がわにボールが1個。重力で落ちて、わくにぶつかるとはね返り、
+そのたびに速さが ACC[k] 倍になる。外がわのわくほど ACC[k] が大きい(もっと速くなる)。
+わくにぶつかった勢い(わくに向かう方向の速さ)が、そのわくの強さ STRENGTH を超えると、わくはガシャンと割れて、
+ボールは勢いを少し落として外がわの次のわくへ進む。外がわのわくほど強い(SQ 倍ずつ)。
+最後のわくまで TIME_LIMIT 秒(動画の始まりから)以内に全部つき破れたら成功。
 
 - 自前の計算(ボール1個・重力あり)。わくとの当たりは、ぶつかる点をきちんと求めてからはね返す(超高速でもすり抜けない)。
+- はね返りは本物の玉のように:ボールは回転する球で、わくとのまさつ(MU)で回転がかかり、はね返る向きが変わる。
 - ねらい・補正なし。ななめにかすってぶつかると、わくに向かう勢いが小さくて割れない(ここで結果が変わる)。
   シードで変わるのは、はじめのボールの横の速さ(±VX0)だけ。
 
@@ -34,13 +36,18 @@ R_IN, R_OUT = env("R_IN", 110.0), env("R_OUT", 500.0)
 RADII = [R_IN + (R_OUT - R_IN) * k / (NR - 1) for k in range(NR)]
 BR = env("BR", 12.0)
 GRAV = env("GRAV", 900.0)
-ACC = env("ACC", 1.0193)                     # はね返るたびに速さが ACC 倍
+A0 = env("A0", 0.036)                       # いちばん内がわのわくで、はね返るたびに速さが (1+A0) 倍
+AG = env("AG", 0.3)                         # 外がわのわくへ進むたびに、加速の割合が (1+AG*k) 倍に大きくなる
+ACC = [1 + A0 * (1 + AG * k) for k in range(NR)]
 V0 = env("V0", 250.0)
 VX0 = env("VX0", 60.0)
 S0 = env("S0", 700.0)                       # いちばん内がわのわくの強さ(わくに向かう速さ px/秒)
-SQ = env("SQ", 1.6)                        # 外がわへいくたびに強さが SQ 倍
+SQ = env("SQ", 2.0)                        # 外がわへいくたびに強さが SQ 倍
 STRENGTH = [S0 * SQ ** k for k in range(NR)]
-VMAX = env("VMAX", 60000.0)
+MU = env("MU", 0.15)                        # 玉とわくのまさつ(玉が回転して、はね返る向きが変わる)
+KI = 0.4                                    # 玉(中まで詰まった球)の回りにくさ I = KI m r^2
+LOSS = env("LOSS", 0.6)                     # わくを割ると、わくに向かう速さが LOSS×(わくの強さ) だけ減る
+VMAX = env("VMAX", 400000.0)
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -60,6 +67,8 @@ class Game:
         self.bounces = 0
         self.result, self.result_t = None, None
         self.path = []
+        self.w = 0.0                        # 玉の回転の速さ(ラジアン/秒)
+        self.ang = 0.0
 
     def step(self, dt):
         """dt だけ進める。わくにぶつかる点をきちんと求めて、はね返す(1回の dt で何回ぶつかってもよい)。"""
@@ -90,15 +99,22 @@ class Game:
             vn = self.v @ n
             self.path.append(tuple(self.p))
             sp = float(np.linalg.norm(self.v))
-            if vn >= STRENGTH[self.k]:                 # わくが割れる → そのまま外がわへ
+            if vn >= STRENGTH[self.k]:                 # わくが割れる → 勢いが少し落ちて、外がわへ
                 self.events.append(("break", self.t + (dt - rem), (self.k, float(self.p[0]), float(self.p[1]), sp, float(vn))))
+                self.v = self.v - n * (LOSS * STRENGTH[self.k])
                 self.k += 1
                 self.p = self.p + n * 0.5
                 if self.k >= NR and self.result is None:
                     self.result, self.result_t = "success", self.t + (dt - rem)
                     self.events.append(("success", self.result_t, None))
-            else:                                       # はね返って、速くなる
-                self.v = (self.v - 2 * vn * n) * ACC
+            else:                                       # はね返る(まさつで回転がかかる)→ 速くなる
+                tg = np.array([-n[1], n[0]])
+                u = self.v @ tg + self.w * BR           # わくとこすれる点のすべる速さ
+                jn = 2 * vn
+                j = -math.copysign(min(abs(u) / (1 + 1 / KI), MU * jn), u)
+                self.v = self.v - 2 * vn * n + j * tg
+                self.w += j / (KI * BR)
+                self.v *= ACC[self.k]
                 spn = float(np.linalg.norm(self.v))
                 if spn > VMAX:
                     self.v *= VMAX / spn
@@ -106,6 +122,7 @@ class Game:
                 self.bounces += 1
                 self.events.append(("bounce", self.t + (dt - rem), (self.k, float(self.p[0]), float(self.p[1]), spn, float(vn))))
         self.v[1] += GRAV * dt * 0.5
+        self.ang += self.w * dt
         self.t += dt
         if self.result is None and self.t >= TIME_LIMIT:
             self.result, self.result_t = "fail", TIME_LIMIT
@@ -126,7 +143,7 @@ def simulate(seed, record=False):
             g.t += 1 / FPS
         if record:
             frames.append({"t": g.t, "p": tuple(g.p), "path": list(g.path), "k": g.k,
-                           "v": float(np.linalg.norm(g.v)), "nb": g.bounces})
+                           "v": float(np.linalg.norm(g.v)), "nb": g.bounces, "ang": g.ang})
         if g.result is not None:
             extra = (OUTRO + SCARE_DUR) if g.result == "fail" else (FLY + PRE + WIN_DUR)
             if not record or g.t > g.result_t + extra:
@@ -152,7 +169,7 @@ def search(n):
     with Pool(os.cpu_count()) as p:
         rs = p.map(score, range(n))
     ok = [r for r in rs if r[1] == "success"]
-    print(f"{n} シード中 成功 {len(ok)} 件  強さ {[round(s) for s in STRENGTH]}")
+    print(f"{n} シード中 成功 {len(ok)} 件  強さ {[round(s) for s in STRENGTH]}  加速 {[round(a, 4) for a in ACC]}")
     for r in rs:
         print(r)
 
