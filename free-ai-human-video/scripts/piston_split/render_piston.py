@@ -1,4 +1,4 @@
-"""piston_split の描画と音(ピストンの「シュコッ」+ 底を突く「ガチン」+ 玉が分かれる「シュッ」+ ぶつかる「コツッ」+ 成功時の「ガシャン」)。"""
+"""piston_split の描画と音(矢がのびる「シュコッ」+ くぼみにはまる「ガコン」+ 刺されてつぶれる「グシャッ」+ 上から出てくる「シュッ」+ ぶつかる「コツッ」+ 成功時の「ガシャーン」)。"""
 
 import math
 import os
@@ -60,16 +60,6 @@ def bsprite(g, s=1.0):
     return _SPR[key]
 
 
-def floor_path(ctx):
-    """V字の床の下のかたまり(わくの弧とV字のあいだ)。"""
-    a0 = math.atan2(S.FL[1] - CY, S.FL[0] - CX)
-    ctx.move_to(*S.FL)
-    ctx.line_to(*S.APEX)
-    ctx.line_to(*S.FRT)
-    ctx.arc(CX, CY, R, math.pi - a0, a0 + 2 * math.pi) if False else ctx.arc(CX, CY, R, a0 if a0 > 0 else a0, math.pi - a0)
-    ctx.close_path()
-
-
 def draw_static(sc):
     """動かない部分:わくの中・わく・V字の床。"""
     g = cairo.RadialGradient(CX, CY - 120, 40, CX, CY, R)
@@ -80,22 +70,27 @@ def draw_static(sc):
     sc.fill()
 
 
+def floor_line(ctx):
+    ctx.move_to(*S.FL)
+    ctx.line_to(*S.NL)
+    ctx.line_to(*S.NB)
+    ctx.line_to(*S.NR)
+    ctx.line_to(*S.FRT)
+
+
 def draw_floor(ctx):
-    a0 = math.atan2(S.FL[1] - CY, S.FL[0] - CX)        # 左の点の角度(π より少し小さい)
-    a1 = math.atan2(S.FRT[1] - CY, S.FRT[0] - CX)      # 右の点の角度
-    ctx.move_to(*S.FRT)
-    ctx.line_to(*S.APEX)
-    ctx.line_to(*S.FL)
-    ctx.arc_negative(CX, CY, R, a0, a1) if False else ctx.arc_negative(CX, CY, R, a0, a1 - 2 * math.pi if a1 > a0 else a1)
+    """V字の床(底に矢の頭がはまるくぼみ)と、その下のかたまり。"""
+    a0 = math.atan2(S.FL[1] - CY, S.FL[0] - CX)        # 左のはしの角度
+    a1 = math.atan2(S.FRT[1] - CY, S.FRT[0] - CX)      # 右のはしの角度
+    floor_line(ctx)
+    ctx.arc(CX, CY, R, a1, a0)
     ctx.close_path()
     g = cairo.LinearGradient(0, S.FL[1], 0, CY + R)
     g.add_color_stop_rgb(0, *FLOOR)
     g.add_color_stop_rgb(1, FLOOR[0] * 0.6, FLOOR[1] * 0.6, FLOOR[2] * 0.7)
     ctx.set_source(g)
     ctx.fill()
-    ctx.move_to(*S.FL)
-    ctx.line_to(*S.APEX)
-    ctx.line_to(*S.FRT)
+    floor_line(ctx)
     ctx.set_source_rgb(0.62, 0.58, 0.95)
     ctx.set_line_width(4)
     ctx.set_line_join(cairo.LINE_JOIN_MITER)
@@ -137,7 +132,7 @@ def draw_piston(ctx, tip, flash):
         ctx.rectangle(CX - w_ / 2 - 1, y1 - 4, w_ + 2, 4)
         ctx.set_source_rgb(0.3, 0.31, 0.36)
         ctx.fill()
-    # 矢の頭
+    # 矢の頭(三角:床のくぼみと同じ形)
     ctx.move_to(CX, tip)
     ctx.line_to(CX - S.HEAD_W / 2, tip - S.HEAD_H)
     ctx.line_to(CX - S.ROD_W / 2, hy)
@@ -212,7 +207,7 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    cut = None if fail else RG.GiraCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 わくからあふれた!", cy=CY)
+    cut = None if fail else RG.GiraCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 たっせい!", cy=CY)
     bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     bc = cairo.Context(bg)
     bc.set_source_rgb(0.035, 0.035, 0.07)
@@ -237,7 +232,7 @@ def render(seed):
         sp_ = prng.uniform(350, 750)
         frags.append((a0, 2 * math.pi / 40 * 0.85, dirx * sp_, diry * sp_ - 250, prng.uniform(-5, 5)))
     frozen = None
-    splits = []
+    splits, crushes, spawns = [], [], []
     for fi, fr in enumerate(frames):
         t = fr["t"]
         over = end_t is not None and t >= end_t
@@ -260,7 +255,12 @@ def render(seed):
         if not over:
             for x, y, g in fr["split"]:
                 splits.append((t, x, y, g))
+                crushes.append((t, x, y, g))
+            for x, y, g in fr["spawn"]:
+                spawns.append((t, x, y, g))
         splits = [p for p in splits if t - p[0] < 0.3][-60:]
+        crushes = [p for p in crushes if t - p[0] < 0.45][-30:]
+        spawns = [p for p in spawns if t - p[0] < 0.35][-60:]
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
         ub = (t - end_t) if burst else 0.0
@@ -277,10 +277,10 @@ def render(seed):
             sf, c0 = bsprite(int(g), s_)
             ctx.set_source_surface(sf, x - c0, y - c0)
             ctx.paint()
-        for t0, x, y, g in splits:                     # 分かれた瞬間の白い輪
-            u = (t - t0) / 0.3
-            ctx.arc(x, y, BR * (1.0 + 1.4 * u), 0, 2 * math.pi)
-            ctx.set_source_rgba(1, 1, 1, 0.75 * (1 - u))
+        for t0, x, y, g in spawns:                     # 上から出てくる瞬間の白い輪
+            u = (t - t0) / 0.35
+            ctx.arc(x, y, BR * (1.0 + 1.6 * u), 0, 2 * math.pi)
+            ctx.set_source_rgba(1, 1, 1, 0.8 * (1 - u))
             ctx.set_line_width(4 * (1 - u) + 1)
             ctx.stroke()
         if not burst:
@@ -314,6 +314,16 @@ def render(seed):
                 g_.add_color_stop_rgba(1, 1, 1, 1, 0)
                 ctx.set_source(g_)
                 ctx.paint()
+        for t0, x, y, g in crushes:                    # つぶれた玉:くぼみから色のかけらが飛び散る
+            u = (t - t0) / 0.45
+            col = GC[int(g - 1) % len(GC)]
+            for i in range(10):
+                a = -math.pi / 2 + (i - 4.5) * 0.28
+                d = 18 + 90 * u * (0.7 + 0.3 * math.sin(i * 2.1 + t0 * 7))
+                px, py = x + d * math.cos(a), y + d * math.sin(a) + 140 * u * u
+                ctx.arc(px, py, 4.5 * (1 - u) + 0.5, 0, 2 * math.pi)
+                ctx.set_source_rgba(*col, 1 - u)
+                ctx.fill()
         n = fr["n"] if fail or not over else S.TARGET
         chic(ctx, f"{min(n, S.TARGET)} / {S.TARGET}個", W / 2 - 150, INFO_Y, 74, rgb=(1, 1, 1), weight="Medium")
         lft = math.ceil(min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - tt)) * 10 - 1e-6) / 10
@@ -402,7 +412,16 @@ def _split():
     return y * np.minimum(1, u / 0.03) * (1 - u) ** 1.6
 
 
-PUSH, CLANK, SPLIT = _push(), _clank(), _split()
+def _crunch():
+    """玉が刺されてつぶれる「グシャッ」:短い割れる音。"""
+    t = _t(0.12)
+    nz = np.random.default_rng(24).normal(0, 1, len(t))
+    y = (nz - np.convolve(nz, np.ones(3) / 3, mode="same")) * np.exp(-t * 45)
+    y += 0.6 * np.sin(2 * np.pi * 320 * t) * np.exp(-t * 60)
+    return y * np.minimum(1, t / 0.0005) / 1.5
+
+
+PUSH, CLANK, SPLIT, CRUNCH = _push(), _clank(), _split(), _crunch()
 _TOK = None
 
 
@@ -447,20 +466,17 @@ def synth(res, duration, path):
         j = min(n_out, i + len(sig))
         if 0 <= i < n_out:
             out[i:j] += g * sig[: j - i]
-    k = 0
-    while k * S.PERIOD < end_t:                     # ピストンの動き(決まったリズム)
-        t0 = k * S.PERIOD
-        add(PUSH, t0, 0.12)
-        if t0 + S.T_DOWN < end_t:
-            add(CLANK, t0 + S.T_DOWN, 0.3)
-        k += 1
+    for ts in S.stab_times(end_t):                  # 矢がくぼみにはまる「ガコン」と、その前ののびる「シュコッ」
+        add(PUSH, max(0.0, ts - 0.12), 0.12)
+        add(CLANK, ts, 0.35)
     last = -1.0
     for kind, t, d in events:
         if t > end_t + 0.01:
             continue
-        if kind == "split":
+        if kind == "split":                        # 刺されてつぶれる「グシャ」+ 上から2個出てくる「シュッ」
             if t - last > 0.05:
-                add(SPLIT, t, 0.35)
+                add(CRUNCH, t, 0.3)
+                add(SPLIT, t + 0.02, 0.3)
                 last = t
         elif kind == "hit":
             for _ in range(min(d, 30)):

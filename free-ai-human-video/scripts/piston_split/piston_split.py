@@ -1,11 +1,13 @@
-"""「矢のピストンに突かれると2個に増える!45秒でわくをあふれさせられる?」(81本目・参考動画の仕組みを再現)
-丸いわくの下半分にV字の床。上の柱から、のびちぢみする矢(ピストン)が一定のリズムでV字の底までのびる。
-のびている途中の矢の先(三角の頭)にふれた玉は、2個に分かれて左右にはじける。玉は重力でV字の底へ転がり、
-また突かれて増える。TIME_LIMIT 秒(動画の始まりから)以内に TARGET 個になったら、わくがあふれて割れる(成功)。
+"""「矢が底にささると玉が2個に!45秒で85個いける?」(81本目・参考動画の仕組みを再現)
+丸いわくの下半分にV字の床。V字の底には、矢の頭と同じ形の小さなくぼみがある。
+上の柱から、のびちぢみする矢が決まったリズムで のびて、頭がくぼみにガチッとはまる。
+そのとき、くぼみに入っていた玉は刺されてつぶれ、上から2個になって落ちてくる。玉は重力でV字の底へ転がり、またくぼみに入る。
+TIME_LIMIT 秒(動画の始まりから)以内に TARGET 個になったら、わくがあふれて割れる(成功)。
 
 - 物理エンジン pymunk(重力あり・玉どうし/わく/床/矢は本当にぶつかる)。矢は決まったリズムで動くだけ(ねらい・補正なし)。
-- 分かれた2個は、元の玉の位置から左右に少しずれた場所に、元の速さ ± 横向き SPLIT_V で出る(いつも同じ)。
-  シードで変わるのは、はじめの玉を落とす位置だけ(と、そのあとの物理の結果)。
+- 床のV字の底には、矢の頭と同じ形のくぼみがある。矢の頭がくぼみにはまるとき、くぼみの中にいる玉は刺されてつぶれ、
+  上から2個になって落ちてくる(くぼみのふちで矢にはさまれた玉も同じ)。落ちてくる位置(柱の左右それぞれ 50〜240 の範囲)はシードで決まる乱数。
+  矢は決まったリズムで動くだけ(1回 1.3秒 → 45秒で0.8秒まで だんだん速くなる)。ねらい・補正なし。
 
 使い方:
     python piston_split.py search [-n 40]
@@ -27,36 +29,42 @@ def env(k, d):
 
 W, H = 1080, 1920
 FPS = 60
-SUBSTEPS = int(env("SUBSTEPS", 8))
+SUBSTEPS = int(env("SUBSTEPS", 16))
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
-FLOOR_Y = env("FLOOR_Y", 170.0)            # V字の床が わくにつくところ(中心からの下へのきょり)
-APEX_Y = CY + R - 36                       # V字の底
+BR = env("BR", 12.0)                       # 玉の半径
+GRAV = env("GRAV", 1400.0)
+E_BALL, F_BALL = env("E_BALL", 0.25), env("F_BALL", 0.03)
+E_WALL = env("E_WALL", 0.3)
+F_WALL = env("F_WALL", 0.3)
+# 矢の頭(三角)と、それがぴったりはまる床のくぼみ
+HEAD_W, HEAD_H = 64.0, 56.0
+ROD_W = 16.0
+SHOULDER = env("SHOULDER", 22.0)                            # 矢の頭の上のななめ(玉が乗ったままにならない)
+NB = (CX, CY + R - 26)                     # くぼみのいちばん下
+NL = (CX - HEAD_W / 2, NB[1] - HEAD_H)     # くぼみの左上(V字の床の底)
+NR = (CX + HEAD_W / 2, NB[1] - HEAD_H)
+FLOOR_Y = env("FLOOR_Y", 190.0)            # V字の床が わくにつくところ(中心からの下へのきょり)
 FLOOR_X = math.sqrt(R * R - FLOOR_Y * FLOOR_Y)
 FL = (CX - FLOOR_X, CY + FLOOR_Y)
 FRT = (CX + FLOOR_X, CY + FLOOR_Y)
-APEX = (CX, APEX_Y)
-BR = env("BR", 22.0)                       # 玉の半径
-GRAV = env("GRAV", 1400.0)
-E_BALL, F_BALL = env("E_BALL", 0.2), env("F_BALL", 0.2)
-E_WALL = env("E_WALL", 0.3)
-SPLIT_V = env("SPLIT_V", 260.0)            # 分かれた2個が左右に出る速さ
-SPLIT_COOL = env("SPLIT_COOL", 0.5)        # 分かれた玉は、この時間は もう分かれない
+APEX = NB
+SLOPE = math.atan2(NL[1] - FL[1], NL[0] - FL[0])
 # 矢(ピストン)
 MOUNT_Y = CY - R - 70                      # 柱の付け根
-TIP_TOP = CY - R + 170                     # いちばんちぢんだときの矢の先
-SLOPE = math.atan2(APEX_Y - (CY + FLOOR_Y), FLOOR_X)
-TIP_BOT = APEX_Y - BR / math.cos(SLOPE) - BR + 5   # いちばんのびたときの矢の先(V字の底にいる玉に少しささる高さ。床までは押しこまない)
-HEAD_H, HEAD_W = 58.0, 52.0                # 矢の頭(三角)の高さと はば
-ROD_W = 14.0
-SHOULDER = 26.0                            # 矢の頭の肩のななめの高さ
-PERIOD = env("PERIOD", 0.7)               # 1回の突きの時間
-T_DOWN = env("T_DOWN", 0.5)               # のびる時間
-T_HOLD = 0.06
-EASE = env("EASE", 1.0)
-TARGET = int(env("TARGET", 205))
+TIP_TOP = CY - R + 230                     # いちばんちぢんだときの矢の先
+TIP_BOT = NB[1]                            # いちばんのびたとき:矢の頭がくぼみにぴったりはまる
+P0 = env("P0", 1.3)                        # はじめの1回の時間
+P1 = env("P1", 0.8)                        # 45秒のときの1回の時間(だんだん速くなる)
+F_DOWN, F_HOLD = env("F_DOWN", 0.3), env("F_HOLD", 0.15)   # 1回のうち、のびる割合・はまっている割合
+RET_POW = env("RET_POW", 2.0)
+DOWN_POW = env("DOWN_POW", 3.0)
+SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位置(柱から左右へ この範囲のどこか・シードで決まる)
+SPAWN_Y = CY - R + 110
+CRUSH_Y = NL[1] - BR * env("CRUSH_K", 0.3)                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
+TARGET = int(env("TARGET", 85))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -67,22 +75,70 @@ HIT_V = 160.0
 HIT_COOL = 0.12
 
 
+def phase(t):
+    """矢の動きの進み具合(1回ごとに1ふえる)。1回の時間は P0 から P1 へ、だんだん短くなる(決まったリズム)。"""
+    tt = min(t, TIME_LIMIT)
+    k = (P1 - P0) / TIME_LIMIT
+    ph = math.log((P0 + k * tt) / P0) / k
+    return ph + max(0.0, t - TIME_LIMIT) / P1
+
+
 def tip_y(t):
-    """矢の先の高さ(決まったリズム:すばやくのびて、少し止まって、ゆっくりもどる)。"""
-    u = (t % PERIOD)
-    if u < T_DOWN:
-        s = u / T_DOWN
-        f = s * s * (3 - 2 * s) * (1 - EASE) + (1 - (1 - s) ** 2) * EASE   # のびて、底に近づくほどゆっくり
-    elif u < T_DOWN + T_HOLD:
+    """矢の先の高さ:勢いよくのびて、くぼみにガチッとはまって止まり、ゆっくりもどる。"""
+    u = phase(t) % 1.0
+    if u < F_DOWN:
+        s = u / F_DOWN
+        f = 1 - (1 - s) ** DOWN_POW            # 勢いよくのびて、くぼみの手前で減速してガチッとはまる
+    elif u < F_DOWN + F_HOLD:
         f = 1.0
     else:
-        s = (u - T_DOWN - T_HOLD) / (PERIOD - T_DOWN - T_HOLD)
-        f = 1 - s * s * (3 - 2 * s)
+        s = (u - F_DOWN - F_HOLD) / (1 - F_DOWN - F_HOLD)
+        f = 1 - s ** RET_POW                   # はじめはゆっくり抜けて(上の玉が横へこぼれる)、だんだん速くもどる
     return TIP_TOP + (TIP_BOT - TIP_TOP) * f
 
 
-def going_down(t):
-    return (t % PERIOD) < T_DOWN
+def seated(t):
+    u = phase(t) % 1.0
+    return F_DOWN <= u < F_DOWN + F_HOLD
+
+
+def stab_times(t_end):
+    """矢がくぼみにはまった時刻の一覧(音用)。"""
+    out, k = [], 0
+    while True:
+        # phase(t) = k + F_DOWN となる t を二分法で探す
+        lo, hi = 0.0, t_end + 2
+        target = k + F_DOWN
+        if phase(hi) < target:
+            break
+        for _ in range(50):
+            mid = (lo + hi) / 2
+            if phase(mid) < target:
+                lo = mid
+            else:
+                hi = mid
+        if hi > t_end:
+            break
+        out.append(hi)
+        k += 1
+    return out
+
+
+def tri_dist(tri, x, y):
+    """点から三角形までのきょり(中なら0)。"""
+    (ax, ay), (bx, by), (cx, cy) = tri
+
+    def side(px, py, qx, qy):
+        return (qx - px) * (y - py) - (qy - py) * (x - px)
+    d1, d2, d3 = side(ax, ay, bx, by), side(bx, by, cx, cy), side(cx, cy, ax, ay)
+    if (d1 >= 0 and d2 >= 0 and d3 >= 0) or (d1 <= 0 and d2 <= 0 and d3 <= 0):
+        return 0.0
+    best = 1e9
+    for (px, py), (qx, qy) in (((ax, ay), (bx, by)), ((bx, by), (cx, cy)), ((cx, cy), (ax, ay))):
+        vx, vy = qx - px, qy - py
+        u = max(0.0, min(1.0, ((x - px) * vx + (y - py) * vy) / (vx * vx + vy * vy)))
+        best = min(best, math.hypot(px + u * vx - x, py + u * vy - y))
+    return best
 
 
 class Game:
@@ -90,42 +146,45 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         sp = pymunk.Space()
         sp.gravity = (0, GRAV)
-        sp.iterations = 12
+        sp.iterations = 14
         self.space = sp
         self.wall = pymunk.Body(body_type=pymunk.Body.STATIC)
         shapes = []
         m = 96
         pts = [(CX + (R + 3) * math.cos(2 * math.pi * i / m), CY + (R + 3) * math.sin(2 * math.pi * i / m)) for i in range(m + 1)]
         for p, q in zip(pts, pts[1:]):
-            s = pymunk.Segment(self.wall, p, q, 3)
-            s.elasticity, s.friction = E_WALL, 0.3
-            shapes.append(s)
-        for p, q in ((FL, APEX), (APEX, FRT)):
-            s = pymunk.Segment(self.wall, p, q, 4)
-            s.elasticity, s.friction = E_WALL, 0.3
-            shapes.append(s)
-        # V字の床の下は中身の詰まったかたまり(玉が押されても すり抜けない)
-        a0 = math.atan2(FL[1] - CY, FL[0] - CX)
+            shapes.append(pymunk.Segment(self.wall, p, q, 3))
+        for i in range(m):                     # わくの外がわも中身の詰まったブロックにする(押されても すり抜けない)
+            a0, a1 = 2 * math.pi * i / m, 2 * math.pi * (i + 1) / m
+            shapes.append(pymunk.Poly(self.wall, [(CX + rr * math.cos(a), CY + rr * math.sin(a))
+                                                  for rr, a in ((R + 2, a0), (R + 60, a0), (R + 60, a1), (R + 2, a1))]))
+        for p, q in ((FL, NL), (NL, NB), (NB, NR), (NR, FRT)):
+            shapes.append(pymunk.Segment(self.wall, p, q, 3))
+        # 床の下は中身の詰まったかたまり(すり抜けない)
+        bot = CY + R + 4
         for sgn in (-1, 1):
+            nl = (CX + sgn * HEAD_W / 2, NL[1])
+            fl = (CX + sgn * FLOOR_X, FL[1])
             arc = []
-            for i in range(13):
-                a = a0 + (math.pi / 2 - a0) * i / 12 if sgn < 0 else (math.pi - a0) + (math.pi / 2 - (math.pi - a0)) * i / 12
+            a_f = math.atan2(fl[1] - CY, fl[0] - CX)
+            a_n = math.acos(max(-1, min(1, (nl[0] - CX) / (R + 4))))
+            for i in range(9):
+                a = a_f + (a_n - a_f) * i / 8
                 arc.append((CX + (R + 4) * math.cos(a), CY + (R + 4) * math.sin(a)))
-            poly = arc + [APEX]
-            ps = pymunk.Poly(self.wall, poly)
-            ps.elasticity, ps.friction = E_WALL, 0.3
-            shapes.append(ps)
+            shapes.append(pymunk.Poly(self.wall, [fl, nl] + arc))
+            shapes.append(pymunk.Poly(self.wall, [nl, NB, (NB[0], bot), (nl[0], bot)]))
+        for s in shapes:
+            s.elasticity, s.friction = E_WALL, F_WALL
         sp.add(self.wall, *shapes)
         self.wall_shapes = shapes
         # 矢:頭(三角)と棒。決まった動きをする(kinematic)
         self.pist = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         self.pist.position = (CX, tip_y(0))
-        # 矢の頭:先のとがった三角 + 肩はななめ(玉が乗ったままにならない)
         self.head = pymunk.Poly(self.pist, [(0, 0), (-HEAD_W / 2, -HEAD_H), (-ROD_W / 2, -HEAD_H - SHOULDER),
                                             (ROD_W / 2, -HEAD_H - SHOULDER), (HEAD_W / 2, -HEAD_H)])
         self.rod = pymunk.Segment(self.pist, (0, -HEAD_H - SHOULDER), (0, MOUNT_Y - TIP_BOT - 40), ROD_W / 2)
         for s in (self.head, self.rod):
-            s.elasticity, s.friction = 0.5, 0.2
+            s.elasticity, s.friction = 0.3, 0.0      # 矢はつるつる(もどるときに玉を引きずり上げない)
         sp.add(self.pist, self.head, self.rod)
         self.balls = {}
         self.uid = 0
@@ -134,8 +193,9 @@ class Game:
         self.result, self.result_t = None, None
         self.burst = False
         self.splits_now = []
-        x0 = CX + rng.uniform(-260, 260)      # はじめの玉を落とす位置(シードで変わる)
-        self.add(x0, CY - R + 90, 0.0, 0.0, 0)
+        self.spawns_now = []
+        x0 = CX + rng.uniform(-240, 240)      # はじめの玉を落とす位置(シードで変わる)
+        self.add(x0, SPAWN_Y, 0.0, 0.0, 0)
 
     def add(self, x, y, vx, vy, g):
         b = pymunk.Body(1, pymunk.moment_for_circle(1, 0, BR))
@@ -147,6 +207,9 @@ class Game:
         self.uid += 1
         self.balls[s] = {"b": b, "g": g, "born": self.t, "id": self.uid}
         return s
+
+    def free(self, x, y):
+        return not self.space.point_query((x, y), BR * 0.98, pymunk.ShapeFilter())
 
     def do_burst(self):
         """わくがあふれて割れる:わくと床が消え、玉が外へこぼれる。"""
@@ -167,26 +230,32 @@ class Game:
         self.t = t1
         if self.result is not None:
             return
-        if going_down(self.t):
+        # くぼみの中にいる玉に矢の頭がささると、その玉はつぶれて、上から2個になって落ちてくる
+        ty = self.pist.position.y
+        if ty > NL[1]:
             hit = []
-            for info in self.space.shape_query(self.head):
-                s = info.shape
-                o = self.balls.get(s)
-                if o is not None and self.t - o["born"] > SPLIT_COOL:
-                    hit.append(s)
+            tri = ((CX, ty), (CX - HEAD_W / 2, ty - HEAD_H), (CX + HEAD_W / 2, ty - HEAD_H))
+            for sh, o in self.balls.items():
+                p = o["b"].position
+                if p.y > CRUSH_Y and abs(p.x - CX) < HEAD_W and tri_dist(tri, p.x, p.y) < BR + 1.0:
+                    hit.append(sh)
             for s in sorted(hit, key=lambda s: self.balls[s]["id"]):
-                o = self.balls[s]
-                b = o["b"]
-                p, v = b.position, b.velocity
-                side = 1.0 if p.x >= CX else -1.0
-                d = BR * 0.55
-                b.position = (p.x - side * d, p.y)
-                b.velocity = (v.x - side * SPLIT_V, v.y)
-                o["g"] += 1
-                o["born"] = self.t
-                self.add(p.x + side * d, p.y, v.x + side * SPLIT_V, v.y, o["g"])
-                self.splits_now.append((p.x, p.y, o["g"]))
-                self.events.append(("split", self.t, o["g"]))
+                o = self.balls.pop(s)
+                p = o["b"].position
+                self.space.remove(o["b"], s)
+                g = o["g"] + 1
+                for side in (-1, 1):
+                    x = CX + side * self.rng.uniform(SPAWN_X0, SPAWN_X1)
+                    y = SPAWN_Y + self.rng.uniform(-15, 15)
+                    k = 0
+                    while not self.free(x, y) and k < 30:      # ふさがっていたら、となりの場所へ(わくの中だけ)
+                        k += 1
+                        x = CX + side * self.rng.uniform(SPAWN_X0, SPAWN_X1)
+                        y = SPAWN_Y + self.rng.uniform(-15, 15) + BR * 2.2 * (k // 6)
+                    self.add(x, y, 0.0, 0.0, g)
+                    self.spawns_now.append((x, y, g))
+                self.splits_now.append((p.x, p.y, g))
+                self.events.append(("split", self.t, g))
         n = len(self.balls)
         if n >= TARGET:
             self.result, self.result_t = "success", self.t
@@ -204,6 +273,7 @@ def simulate(seed, record=False, until=None):
     prev = {}
     while True:
         g.splits_now = []
+        g.spawns_now = []
         for _ in range(SUBSTEPS):
             g.step(dt)
         if record:
@@ -219,7 +289,7 @@ def simulate(seed, record=False, until=None):
                 prev[s] = (v.x, v.y)
             if hits and g.result is None:
                 g.events.append(("hit", g.t, hits))
-            frames.append({"t": g.t, "n": len(g.balls), "tip": g.pist.position.y, "split": list(g.splits_now),
+            frames.append({"t": g.t, "n": len(g.balls), "tip": g.pist.position.y, "split": list(g.splits_now), "spawn": list(g.spawns_now),
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["g"], g.t - o["born"])
                                           for o in g.balls.values()], np.float32)})
         if until is not None and g.t >= until:
