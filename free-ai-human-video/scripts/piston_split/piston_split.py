@@ -1,4 +1,4 @@
-"""「矢が底にささると玉が2個に!45秒で39個いける?」(81本目・参考動画の仕組みを再現)
+"""「矢が底にささると玉が2個に!45秒で92個いける?」(81本目・参考動画の仕組みを再現)
 丸いわくの下半分にV字の床。V字の底には、矢の頭と同じ形の小さなくぼみがある。
 上の柱から、のびちぢみする矢が決まったリズムで のびて、頭がくぼみにガチッとはまる。
 そのとき、くぼみに入っていた玉は刺されてつぶれ、上から2個になって落ちてくる。玉は重力でV字の底へ転がり、またくぼみに入る。
@@ -35,12 +35,13 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
 BR = env("BR", 12.0)                       # 玉の半径
-GRAV = env("GRAV", 900.0)
+GRAV = env("GRAV", 450.0)
 E_BALL, F_BALL = env("E_BALL", 0.75), env("F_BALL", 0.03)
-E_WALL = env("E_WALL", 0.75)
+E_WALL = env("E_WALL", 0.9)
+E_FLOOR = env("E_FLOOR", 0.2)
 F_WALL = env("F_WALL", 0.3)
 # 矢の頭(三角)と、それがぴったりはまる床のくぼみ
-HEAD_W, HEAD_H = 64.0, 56.0
+HEAD_W, HEAD_H = env("HEAD_W", 110.0), env("HEAD_H", 64.0)
 ROD_W = 16.0
 SHOULDER = env("SHOULDER", 22.0)                            # 矢の頭の上のななめ(玉が乗ったままにならない)
 NB = (CX, CY + R - 26)                     # くぼみのいちばん下
@@ -64,7 +65,7 @@ DOWN_POW = env("DOWN_POW", 3.0)
 SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位置(柱から左右へ この範囲のどこか・シードで決まる)
 SPAWN_Y = CY - R + 110
 CRUSH_Y = NL[1] - BR * env("CRUSH_K", 0.3)                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
-TARGET = int(env("TARGET", 39))
+TARGET = int(env("TARGET", 92))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -158,6 +159,7 @@ class Game:
             a0, a1 = 2 * math.pi * i / m, 2 * math.pi * (i + 1) / m
             shapes.append(pymunk.Poly(self.wall, [(CX + rr * math.cos(a), CY + rr * math.sin(a))
                                                   for rr, a in ((R + 2, a0), (R + 60, a0), (R + 60, a1), (R + 2, a1))]))
+        n_ring = len(shapes)
         for p, q in ((FL, NL), (NL, NB), (NB, NR), (NR, FRT)):
             shapes.append(pymunk.Segment(self.wall, p, q, 3))
         # 床の下は中身の詰まったかたまり(すり抜けない)
@@ -173,8 +175,8 @@ class Game:
                 arc.append((CX + (R + 4) * math.cos(a), CY + (R + 4) * math.sin(a)))
             shapes.append(pymunk.Poly(self.wall, [fl, nl] + arc))
             shapes.append(pymunk.Poly(self.wall, [nl, NB, (NB[0], bot), (nl[0], bot)]))
-        for s in shapes:
-            s.elasticity, s.friction = E_WALL, F_WALL
+        for i, s in enumerate(shapes):         # まるいわくはよく跳ね返る、V字の床は跳ね返りが小さい(玉が底に集まる)
+            s.elasticity, s.friction = (E_WALL if i < n_ring else E_FLOOR), F_WALL
         sp.add(self.wall, *shapes)
         self.wall_shapes = shapes
         # 矢:頭(三角)と棒。決まった動きをする(kinematic)
