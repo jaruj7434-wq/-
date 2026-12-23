@@ -1,4 +1,4 @@
-"""「矢が底にささると玉が2個に!45秒で100個いける?」(81本目・参考動画の仕組みを再現)
+"""「矢が底にささると玉が2個に!45秒で200個いける?」(81本目・参考動画の仕組みを再現)
 丸いわくの下半分にV字の床。V字の底には、矢の頭と同じ形の小さなくぼみがある。
 上の柱から、のびちぢみする矢が決まったリズムで のびて、頭がくぼみにガチッとはまる。
 そのとき、くぼみに入っていた玉は刺されてつぶれ、上から2個になって落ちてくる。玉は重力でV字の底へ転がり、またくぼみに入る。
@@ -34,18 +34,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
-BR = env("BR", 10.0)                       # はじめの玉の半径
-BR_GROW = env("BR_GROW", 0.062)            # 玉が1個ふえるごとに、全部の玉の半径がこれだけ大きくなる(100個で約16)
+BR = env("BR", 9.0)                       # はじめの玉の半径
+BR_GROW = env("BR_GROW", 0.025)            # 玉が1個ふえるごとに、全部の玉の半径がこれだけ大きくなる(200個で約14)
 BR_TAU = 0.3                               # 大きさが追いつくまでの時間(じわっと大きくなる)
-GRAV = env("GRAV", 900.0)
+GRAV = env("GRAV", 1100.0)
 E_BALL, F_BALL = env("E_BALL", 0.75), env("F_BALL", 0.03)
 E_WALL = env("E_WALL", 0.9)
 E_FLOOR = env("E_FLOOR", 0.65)
 E_PIST = env("E_PIST", 0.3)
-DAMP = env("DAMP", 0.3)
+DAMP = env("DAMP", 0.25)
 F_WALL = env("F_WALL", 0.3)
 # 矢の頭(三角)と、それがぴったりはまる床のくぼみ
-HEAD_W, HEAD_H = env("HEAD_W", 110.0), env("HEAD_H", 64.0)
+HEAD_W, HEAD_H = env("HEAD_W", 170.0), env("HEAD_H", 90.0)
 ROD_W = 16.0
 SHOULDER = env("SHOULDER", 22.0)                            # 矢の頭の上のななめ(玉が乗ったままにならない)
 NB = (CX, CY + R - 26)                     # くぼみのいちばん下
@@ -70,7 +70,7 @@ SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位�
 SPAWN_Y = CY - R + 110
 CRUSH_K = env("CRUSH_K", 0.3)
 CRUSH_Y = NL[1] - BR * CRUSH_K                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
-TARGET = int(env("TARGET", 100))
+TARGET = int(env("TARGET", 200))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25

@@ -20,6 +20,7 @@ from jumpscare import DURATION as SCARE_DUR, GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
 from flashy import chic, horror  # noqa: E402
 import rainbow_giragira as RG  # noqa: E402
+import gold_kanji as GK  # noqa: E402   成功演出:金のギラギラ漢字(81本目から)
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, BR, R = S.CX, S.CY, S.BR, S.R
@@ -207,7 +208,7 @@ def render(seed):
              "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = GhostScare(W, H, seed) if fail else None
-    cut = None if fail else RG.GiraCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 たっせい!", cy=CY)
+    cut = None if fail else GK.GoldCutin(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
     bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     bc = cairo.Context(bg)
     bc.set_source_rgb(0.035, 0.035, 0.07)
