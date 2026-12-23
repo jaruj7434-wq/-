@@ -36,12 +36,12 @@ FLOOR = (0.32, 0.30, 0.58)
 _SPR = {}
 
 
-def bsprite(g, s=1.0):
-    """つやのある玉(分かれた回数の色)。s は大きさ(分かれた直後だけ少しふくらむ)。"""
-    key = (int(g) % len(GC), round(s, 2))
+def bsprite(g, s=1.0, br=BR):
+    """つやのある玉(分かれた回数の色)。br は いまの玉の半径、s は大きさの倍率(出てきた直後だけ少しふくらむ)。"""
+    key = (int(g) % len(GC), round(br * s * 2) / 2)
     if key not in _SPR:
-        r = BR * key[1]
-        n = int(BR * 2.6 + 6)
+        r = key[1]
+        n = int(r * 2.2 + 6)
         sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
         c = cairo.Context(sf)
         cx = n / 2
@@ -274,12 +274,12 @@ def render(seed):
         draw_piston(ctx, fr["tip"], flash)
         for x, y, g, age in fr["b"]:
             s_ = 1.0 + 0.25 * max(0.0, 1 - age / 0.15)
-            sf, c0 = bsprite(int(g), s_)
+            sf, c0 = bsprite(int(g), s_, fr["r"])
             ctx.set_source_surface(sf, x - c0, y - c0)
             ctx.paint()
         for t0, x, y, g in spawns:                     # 上から出てくる瞬間の白い輪
             u = (t - t0) / 0.35
-            ctx.arc(x, y, BR * (1.0 + 1.6 * u), 0, 2 * math.pi)
+            ctx.arc(x, y, fr["r"] * (1.0 + 1.6 * u), 0, 2 * math.pi)
             ctx.set_source_rgba(1, 1, 1, 0.8 * (1 - u))
             ctx.set_line_width(4 * (1 - u) + 1)
             ctx.stroke()

@@ -34,13 +34,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
-BR = env("BR", 12.0)                       # 玉の半径
-GRAV = env("GRAV", 750.0)
+BR = env("BR", 10.0)                       # はじめの玉の半径
+BR_GROW = env("BR_GROW", 0.062)            # 玉が1個ふえるごとに、全部の玉の半径がこれだけ大きくなる(100個で約16)
+BR_TAU = 0.3                               # 大きさが追いつくまでの時間(じわっと大きくなる)
+GRAV = env("GRAV", 900.0)
 E_BALL, F_BALL = env("E_BALL", 0.75), env("F_BALL", 0.03)
 E_WALL = env("E_WALL", 0.9)
 E_FLOOR = env("E_FLOOR", 0.65)
 E_PIST = env("E_PIST", 0.3)
-DAMP = env("DAMP", 0.4)
+DAMP = env("DAMP", 0.3)
 F_WALL = env("F_WALL", 0.3)
 # 矢の頭(三角)と、それがぴったりはまる床のくぼみ
 HEAD_W, HEAD_H = env("HEAD_W", 110.0), env("HEAD_H", 64.0)
@@ -66,7 +68,8 @@ RET_POW = env("RET_POW", 2.0)
 DOWN_POW = env("DOWN_POW", 3.0)
 SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位置(柱から左右へ この範囲のどこか・シードで決まる)
 SPAWN_Y = CY - R + 110
-CRUSH_Y = NL[1] - BR * env("CRUSH_K", 0.3)                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
+CRUSH_K = env("CRUSH_K", 0.3)
+CRUSH_Y = NL[1] - BR * CRUSH_K                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
 TARGET = int(env("TARGET", 100))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
@@ -193,6 +196,7 @@ class Game:
         sp.add(self.pist, self.head, self.rod)
         self.balls = {}
         self.uid = 0
+        self.br = BR
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
@@ -203,10 +207,10 @@ class Game:
         self.add(x0, SPAWN_Y, 0.0, 0.0, 0)
 
     def add(self, x, y, vx, vy, g):
-        b = pymunk.Body(1, pymunk.moment_for_circle(1, 0, BR))
+        b = pymunk.Body(1, pymunk.moment_for_circle(1, 0, self.br))
         b.position = (x, y)
         b.velocity = (vx, vy)
-        s = pymunk.Circle(b, BR)
+        s = pymunk.Circle(b, self.br)
         s.elasticity, s.friction = E_BALL, F_BALL
         self.space.add(b, s)
         self.uid += 1
@@ -214,7 +218,7 @@ class Game:
         return s
 
     def free(self, x, y):
-        return not self.space.point_query((x, y), BR * 0.98, pymunk.ShapeFilter())
+        return not self.space.point_query((x, y), self.br * 0.98, pymunk.ShapeFilter())
 
     def do_burst(self):
         """わくがあふれて割れる:わくと床が消え、玉が外へこぼれる。"""
@@ -233,6 +237,13 @@ class Game:
         self.space.step(dt)
         self.pist.position = (CX, y1)
         self.t = t1
+        # 玉の数がふえるほど、全部の玉がじわっと大きくなる
+        target = BR + BR_GROW * max(0, len(self.balls) - 1)
+        nb = self.br + (target - self.br) * min(1.0, dt / BR_TAU)
+        if abs(nb - self.br) > 1e-4:
+            self.br = nb
+            for sh in self.balls:
+                sh.unsafe_set_radius(nb)
         if self.result is not None:
             return
         # くぼみの中にいる玉に矢の頭がささると、その玉はつぶれて、上から2個になって落ちてくる
@@ -242,7 +253,7 @@ class Game:
             tri = ((CX, ty), (CX - HEAD_W / 2, ty - HEAD_H), (CX + HEAD_W / 2, ty - HEAD_H))
             for sh, o in self.balls.items():
                 p = o["b"].position
-                if p.y > CRUSH_Y and abs(p.x - CX) < HEAD_W and tri_dist(tri, p.x, p.y) < BR + 1.0:
+                if p.y > NL[1] - self.br * CRUSH_K and abs(p.x - CX) < HEAD_W and tri_dist(tri, p.x, p.y) < self.br + 1.0:
                     hit.append(sh)
             for s in sorted(hit, key=lambda s: self.balls[s]["id"]):
                 o = self.balls.pop(s)
@@ -256,7 +267,7 @@ class Game:
                     while not self.free(x, y) and k < 30:      # ふさがっていたら、となりの場所へ(わくの中だけ)
                         k += 1
                         x = CX + side * self.rng.uniform(SPAWN_X0, SPAWN_X1)
-                        y = SPAWN_Y + self.rng.uniform(-15, 15) + BR * 2.2 * (k // 6)
+                        y = SPAWN_Y + self.rng.uniform(-15, 15) + self.br * 2.2 * (k // 6)
                     self.add(x, y, 0.0, 0.0, g)
                     self.spawns_now.append((x, y, g))
                 self.splits_now.append((p.x, p.y, g))
@@ -294,7 +305,7 @@ def simulate(seed, record=False, until=None):
                 prev[s] = (v.x, v.y)
             if hits and g.result is None:
                 g.events.append(("hit", g.t, hits))
-            frames.append({"t": g.t, "n": len(g.balls), "tip": g.pist.position.y, "split": list(g.splits_now), "spawn": list(g.spawns_now),
+            frames.append({"t": g.t, "n": len(g.balls), "tip": g.pist.position.y, "split": list(g.splits_now), "spawn": list(g.spawns_now), "r": g.br,
                            "b": np.array([(o["b"].position.x, o["b"].position.y, o["g"], g.t - o["born"])
                                           for o in g.balls.values()], np.float32)})
         if until is not None and g.t >= until:
