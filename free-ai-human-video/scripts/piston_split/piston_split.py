@@ -1,4 +1,4 @@
-"""「矢が底にささると玉が2個に!45秒で92個いける?」(81本目・参考動画の仕組みを再現)
+"""「矢が底にささると玉が2個に!45秒で100個いける?」(81本目・参考動画の仕組みを再現)
 丸いわくの下半分にV字の床。V字の底には、矢の頭と同じ形の小さなくぼみがある。
 上の柱から、のびちぢみする矢が決まったリズムで のびて、頭がくぼみにガチッとはまる。
 そのとき、くぼみに入っていた玉は刺されてつぶれ、上から2個になって落ちてくる。玉は重力でV字の底へ転がり、またくぼみに入る。
@@ -35,10 +35,12 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
 BR = env("BR", 12.0)                       # 玉の半径
-GRAV = env("GRAV", 450.0)
+GRAV = env("GRAV", 750.0)
 E_BALL, F_BALL = env("E_BALL", 0.75), env("F_BALL", 0.03)
 E_WALL = env("E_WALL", 0.9)
-E_FLOOR = env("E_FLOOR", 0.2)
+E_FLOOR = env("E_FLOOR", 0.65)
+E_PIST = env("E_PIST", 0.3)
+DAMP = env("DAMP", 0.4)
 F_WALL = env("F_WALL", 0.3)
 # 矢の頭(三角)と、それがぴったりはまる床のくぼみ
 HEAD_W, HEAD_H = env("HEAD_W", 110.0), env("HEAD_H", 64.0)
@@ -65,7 +67,7 @@ DOWN_POW = env("DOWN_POW", 3.0)
 SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位置(柱から左右へ この範囲のどこか・シードで決まる)
 SPAWN_Y = CY - R + 110
 CRUSH_Y = NL[1] - BR * env("CRUSH_K", 0.3)                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
-TARGET = int(env("TARGET", 92))
+TARGET = int(env("TARGET", 100))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
@@ -147,6 +149,7 @@ class Game:
         self.rng = rng = np.random.default_rng(seed)
         sp = pymunk.Space()
         sp.gravity = (0, GRAV)
+        sp.damping = DAMP                      # 空気抵抗(1秒でこの割合まで速さが残る):ふわふわ落ちる
         sp.iterations = 14
         self.space = sp
         self.wall = pymunk.Body(body_type=pymunk.Body.STATIC)
@@ -186,7 +189,7 @@ class Game:
                                             (ROD_W / 2, -HEAD_H - SHOULDER), (HEAD_W / 2, -HEAD_H)])
         self.rod = pymunk.Segment(self.pist, (0, -HEAD_H - SHOULDER), (0, MOUNT_Y - TIP_BOT - 40), ROD_W / 2)
         for s in (self.head, self.rod):
-            s.elasticity, s.friction = 0.3, 0.0      # 矢はつるつる(もどるときに玉を引きずり上げない)
+            s.elasticity, s.friction = E_PIST, 0.0      # 矢はつるつる(もどるときに玉を引きずり上げない)
         sp.add(self.pist, self.head, self.rod)
         self.balls = {}
         self.uid = 0
