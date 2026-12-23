@@ -1,4 +1,4 @@
-"""「矢が底にささると玉が2個に!45秒で85個いける?」(81本目・参考動画の仕組みを再現)
+"""「矢が底にささると玉が2個に!45秒で39個いける?」(81本目・参考動画の仕組みを再現)
 丸いわくの下半分にV字の床。V字の底には、矢の頭と同じ形の小さなくぼみがある。
 上の柱から、のびちぢみする矢が決まったリズムで のびて、頭がくぼみにガチッとはまる。
 そのとき、くぼみに入っていた玉は刺されてつぶれ、上から2個になって落ちてくる。玉は重力でV字の底へ転がり、またくぼみに入る。
@@ -35,9 +35,9 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 CX, CY, R = 540.0, 1010.0, 440.0           # 丸いわく(内がわの半径)
 BR = env("BR", 12.0)                       # 玉の半径
-GRAV = env("GRAV", 1400.0)
-E_BALL, F_BALL = env("E_BALL", 0.25), env("F_BALL", 0.03)
-E_WALL = env("E_WALL", 0.3)
+GRAV = env("GRAV", 900.0)
+E_BALL, F_BALL = env("E_BALL", 0.75), env("F_BALL", 0.03)
+E_WALL = env("E_WALL", 0.75)
 F_WALL = env("F_WALL", 0.3)
 # 矢の頭(三角)と、それがぴったりはまる床のくぼみ
 HEAD_W, HEAD_H = 64.0, 56.0
@@ -64,7 +64,7 @@ DOWN_POW = env("DOWN_POW", 3.0)
 SPAWN_X0, SPAWN_X1 = 50.0, 240.0           # 上から落ちてくる2個の位置(柱から左右へ この範囲のどこか・シードで決まる)
 SPAWN_Y = CY - R + 110
 CRUSH_Y = NL[1] - BR * env("CRUSH_K", 0.3)                 # 矢の先がくぼみに入ったとき、中心がこれより下で矢の頭にふれている玉(くぼみの中・ふちで はさまれた玉)はつぶれる
-TARGET = int(env("TARGET", 85))
+TARGET = int(env("TARGET", 39))
 TIME_LIMIT = env("TIME_LIMIT", 45.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
