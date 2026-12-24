@@ -32,7 +32,7 @@ SUB = 2
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 465.0
-LEN0, LEN1 = env("LEN0", 45.0), 248.0     # 刃の長さ(はじめは短く、だんだん のびる)
+LEN0, LEN1 = env("LEN0", 248.0), 248.0     # 刃の長さ(はじめから全開。のびない)
 GROW0, GROW1 = env("GROW0", 12.0), env("GROW1", 18.0)
 
 
@@ -40,12 +40,12 @@ def tip_r(t):
     """時刻 t の刃の先の半径。"""
     u = min(1.0, max(0.0, (t - GROW0) / (GROW1 - GROW0)))
     return R - (LEN0 + (LEN1 - LEN0) * u * u * (3 - 2 * u))
-BASE_HW = 28.5                          # 根元の太さの半分
+BASE_HW = 40.0                          # 根元の太さの半分
 BLADES = ((math.radians(166.0), math.radians(-89.0)), (math.radians(323.0), math.radians(154.0)))
 DAMP = 0.22                              # 空気抵抗(1秒あたり)
 RX_MAX, RY_MAX = 522.0, 640.0           # わくがふくらむ限界(横・たて)
 M = 180                                 # わくの節の数
-TARGET = int(env("TARGET", 2500))
+TARGET = int(env("TARGET", 3350))
 TIME_LIMIT = env("TIME_LIMIT", 38.0)
 N_MAX = 20000
 OUTRO, SCARE_DUR, PRE, HOLD_SHOW, WIN_DUR = 4.2, 1.25, 1.6, 1.5, 7.5
