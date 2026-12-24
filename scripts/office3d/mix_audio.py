@@ -17,7 +17,8 @@ def load(name, af=None):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['office', 'city', 'alarm', 'steps', 'stepsmetal', 'boots', 'bootsfar', 'shout', 'grunt', 'notify', 'shutter', 'lobby', 'gatebuzz', 'splash', 'cardoor',
-         'garage', 'carstop', 'drive', 'heavy', 'beep', 'whoosh', 'sting', 'tension', 'heart', 'drone', 'ending', 'success']
+         'garage', 'carstop', 'drive', 'heavy', 'beep', 'whoosh', 'sting', 'tension', 'heart', 'drone', 'ending', 'success',
+         'papers', 'slam', 'pushbar', 'slide', 'fireexit', 'wooddoor']
 S = {n: load(n) for n in NAMES}
 S['office_far'] = load('office', 'lowpass=f=600')
 S['alarm_far'] = load('alarm', 'lowpass=f=1200')
@@ -127,8 +128,19 @@ place(onset('beep', length=0.4), ST['walk'] - 0.5, -20)
 place(onset('grunt', length=1.2, nth=1), ST['look'] + 0.2, -12, -0.2)
 place(cut('sting', 0, 6), ST['eye'] - 0.05, -7)
 place(GR[0], ST['eye'] + 0.4, -9)
+place(onset('papers', length=1.0), ST['land'] - 0.03, -6)                     # 書類の山を、机にドサッ
+place(onset('slam', length=1.4), ST['slam'] - 0.01, -1); place(cut('heavy', 0, 2.5), ST['slam'], -14)   # 机をバン！
+place(onset('papers', length=1.0), ST['slam'] + 0.08, -12, 0.3)               # 書類が舞い上がる
 place(fade(cut('shout', 0, 3.2), 0.02, 0.4), ST['arm'], -3)                   # 「残業してけーーー！！」
-place(cut('heavy', 0, 4), ST['alarm'] - 0.05, -10)
+place(onset('whoosh', length=0.45), ST['back'] + 0.1, -12)                    # ふり向く
+
+# ===================== 扉を開けて、次の場所へ =====================
+DR = d['DOORS']
+place(onset('pushbar', length=1.6), DR['A'] - 0.82, -6)                       # 非常口の扉
+place(onset('slide', length=1.5), DR['E'] - 0.9, -7)                          # エスカレーターへの自動ドア
+place(onset('wooddoor', length=1.6), DR['C'] - 0.82, -7)                      # 1階の連絡通路への扉
+place(onset('fireexit', length=1.8), DR['B'] - 0.82, -6)                      # 地下駐車場への扉
+place(onset('pushbar', length=1.6), DR['G'] - 0.82, -6)                       # 駐車場の出口の扉
 
 # ===================== 自分の足音 =====================
 def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
@@ -138,7 +150,7 @@ def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
     x = x[:int((t1 - t0) * SR)]
     env = np.interp(np.arange(len(x)) / SR, [0, 0.3, t1 - t0 - 0.3, t1 - t0], [0, 1, 1, 0]).astype(np.float32)
     place(x * env[:, None], t0, g)
-run_steps('steps', 12.8, 16.2, -24, 0.55)
+run_steps('steps', ST['walk'], ST['arrive'] + 0.1, -22, 0.6)
 run_steps('steps', ST['run'], 30, -14)
 run_steps('steps', 56, 58.0, -16, 0.8)
 RATE = {'run': 1.0, 'dash': 1.25, 'slow': 0.75, 'squat': 0.7, 'jump': 0.85}

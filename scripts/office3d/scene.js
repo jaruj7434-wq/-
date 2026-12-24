@@ -246,8 +246,44 @@ function weatherFrame(t, cam) {
 
 // ---------- 一人称の手足 ----------
 const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
+// ---------- 導入：書類の山（持って歩く → 部長の机に置く → 机をたたかれて舞い上がる） ----------
+let PAPERS = null;
+function makePapers() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = new THREE.Group(), R = (a, b) => a + (b - a) * rnd();
+  const paperM = new THREE.MeshStandardMaterial({ color: 0xb8b4ac, roughness: 0.9 }), edgeM = new THREE.MeshStandardMaterial({ color: 0xa8a49a, roughness: 0.95 });
+  const folderM = [0xb02a20, 0x2050b0, 0xc09010, 0x207a48].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
+  const pile = new THREE.Group(); g.add(pile); let y = 0;
+  for (let i = 0; i < 16; i++) { const h = R(0.008, 0.022), f = i % 4 === 2, m = new THREE.Mesh(new THREE.BoxGeometry(f ? 0.25 : 0.215, h, f ? 0.32 : 0.3), f ? folderM[i % 4] : [edgeM, edgeM, paperM, paperM, edgeM, edgeM]);
+    m.position.set(R(-0.012, 0.012), y + h / 2, R(-0.012, 0.012)); m.rotation.y = R(-0.06, 0.06); m.castShadow = m.receiveShadow = true; pile.add(m); y += h; }
+  const sticky = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.002, 0.07), new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0xffe14a, emissiveIntensity: 0.2 })); sticky.position.set(0.05, y + 0.001, -0.09); pile.add(sticky);
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc89a80, roughness: 0.55 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.85 });
+  const hands = new THREE.Group(); g.add(hands);
+  for (const sd of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.1, 0.2), skin); h.position.set(sd * 0.125, y * 0.45, 0.02); hands.add(h);
+    const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 14), sleeve); sl.rotation.x = PI / 2 - 0.35; sl.position.set(sd * 0.15, y * 0.35 - 0.06, 0.3); hands.add(sl); }
+  const sheets = []; for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), new THREE.MeshStandardMaterial({ color: 0xc8c4bc, roughness: 0.85, side: THREE.DoubleSide }));
+    m.castShadow = true; scene.add(m); sheets.push({ m, v: [R(-1.8, 1.8), R(1.0, 2.4), R(-1.0, 1.0)], w: [R(-6, 6), R(-6, 6), R(-6, 6)], dl: R(0, 0.12), y0: y * R(0.5, 1) }); }
+  scene.add(g); return { g, pile, hands, sheets, h: y };
+}
+const tmpV3 = new THREE.Vector3(), qHold = new THREE.Quaternion(), qDesk = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, PI + 0.08, 0));
+function papersUpdate(t, cam) {
+  PAPERS ||= makePapers(); const P = PAPERS, S = STORY, on = cam.set === 'A' && t < 60;
+  P.g.visible = on; P.sheets.forEach((s) => { s.m.visible = false; }); if (!on) return;
+  const [dx, dy, dz] = toWorld('A', -0.55, 0.765, 11.35), u = ss((t - S.put) / (S.land - S.put));
+  tmpV3.set(0.02, -0.5, -0.5).applyQuaternion(camera.quaternion).add(camera.position);
+  P.g.position.set(lerp(tmpV3.x, dx, u), lerp(tmpV3.y, dy, u) + 0.05 * Math.sin(PI * u), lerp(tmpV3.z, dz, u));
+  qHold.copy(camera.quaternion); P.g.quaternion.copy(qHold).slerp(qDesk, u);
+  P.hands.visible = u < 0.97;
+  const j = bell((t - S.slam) / 0.3); P.pile.position.y = 0.07 * j; P.pile.rotation.z = 0.05 * j;
+  if (t > S.slam) for (const s of P.sheets) { const tau = Math.max(0, t - S.slam - s.dl); if (tau <= 0) continue;
+    const drag = 1 - Math.exp(-tau * 1.6), x = dx + s.v[0] * drag / 1.6, z = dz + s.v[2] * drag / 1.6, y = Math.max(0.004, dy + s.y0 + s.v[1] * drag / 1.6 - 2.2 * tau * tau * 0.5 * Math.min(1, tau / 1.2));
+    s.m.visible = true; s.m.position.set(x, y, z); const onDesk = Math.abs(x - dx - 0.75) < 1.1 && Math.abs(z - (dz + 0.25)) < 0.5, fl = y <= 0.0045 || (y < dy + 0.01 && onDesk);
+    if (fl) { s.m.position.y = Math.max(y, onDesk ? dy + 0.003 : 0.004); s.m.rotation.set(-PI / 2, 0, s.w[1]); }
+    else s.m.rotation.set(s.w[0] * tau, s.w[1] * tau, s.w[2] * tau * 0.5); }
+}
+
 function firstPerson(t, cam) {
   fpRoot.position.copy(camera.position); fpRoot.quaternion.copy(camera.quaternion);
+  papersUpdate(t, cam);
   fists.visible = !!cam.fists;
   if (cam.fists) {
     const [L, R] = fists.userData.arms, mv = cam.actMove, p = cam.actP ?? -1, sg = cam.seg, hit = sg.hit ?? 0.5, live = p >= 0 && p <= 1.2;

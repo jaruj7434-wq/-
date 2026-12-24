@@ -1,7 +1,7 @@
 // カメラ＝視聴者の体の動き と 部長の動き（会社から脱出 v3）
 // 舞台ごとに「道（折れ線）」があり、速さを積分した距離 d でその上を進む。止まる区間はない（ずっと逃げ続ける）。
 // 部長は「部長との距離メーター（meterAt）」の分だけ後ろを追ってくる。
-import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE } from './timeline.js';
+import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE, DOORS } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const SETS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'Z'];
@@ -19,7 +19,7 @@ function chaikin(pts, n = 3) { let p = pts; for (let k = 0; k < n; k++) { const 
 function mkRoute(pts, round = true) {
   const P = round ? chaikin(pts) : pts, acc = [0];
   for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-  const at = (d) => { d = clamp(d, 0, acc[acc.length - 1]); let i = 1; while (i < P.length - 1 && acc[i] < d) i++; const u = (d - acc[i - 1]) / (acc[i] - acc[i - 1] || 1); return [lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)]; };
+  const at = (d) => { if (d < 0) { const [a, b] = [P[0], P[1]], L = acc[1] || 1; return [a[0] + (a[0] - b[0]) * -d / L, a[1] + (a[1] - b[1]) * -d / L]; } d = Math.min(d, acc[acc.length - 1]); let i = 1; while (i < P.length - 1 && acc[i] < d) i++; const u = (d - acc[i - 1]) / (acc[i] - acc[i - 1] || 1); return [lerp(P[i - 1][0], P[i][0], u), lerp(P[i - 1][1], P[i][1], u)]; };
   return { pts: P, len: acc[acc.length - 1], at, pos: (d) => { const [x, z] = at(d), [x2, z2] = at(d + 2.2), [x0, z0] = at(d - 0.4); return [x, z, yawTo(x2 - x0, z2 - z0)]; } };
 }
 export const ROUTE = {
@@ -32,16 +32,20 @@ export const ROUTE = {
   G: mkRoute([[0, 2], [0, -150], [-16, -166], [-16, -420]]),
   H: mkRoute([[0, 2], [0, -100], [18, -118], [18, -1100]]),
 };
+// 導入：自分の席（z0）→ 部長の席の前（zd）。走り出してからの距離 runR
+export const INTRO = { z0: 1.5, zd: 10.35, desk: [0.2, 11.6], seat: 13.0, stand: 12.45 };
+export function runR(t) { const u = (t - STORY.run) / 0.8; if (u <= 0) return 0; if (u < 1) return 4.8 * 0.8 * (u * u * u - u * u * u * u / 2); return 4.8 * (t - STORY.run - 0.4); }
 // 速さ（m/秒）：ふつう 5.3／ゆっくり 3.6／全力 7.6
 export const SPD = 1.4;
 const V = { run: 5.3, slow: 3.6, dash: 7.6, knee: 2.8, squat: 2.4, jump: 3.6, wallsit: 0 };
 function speed(t, s) {
   switch (s.type) {
-    case 'intro': return 1.0 * ss((t - STORY.walk) / 0.5) * (1 - ss((t - STORY.look + 0.6) / 0.7)) + 4.8 * ss((t - STORY.run) / 0.8);
+    case 'intro': return runR(t) > INTRO.zd - INTRO.z0 ? 4.8 * ss((t - STORY.run) / 0.8) : 0;   // 部長の席から自分の席の前まで戻ったら、道の上を進みはじめる
     case 'wallsit': return V.run * (1 - ss((t - s.t0) / 2.2));   // 減速して、棚の陰へ
     case 'run': case 'slow': case 'dash': case 'knee': case 'squat': case 'jump': {
       // 区間の切り替わりで、なめらかに加速・減速する
       const i = SEGS.indexOf(s), pv = SEGS[i - 1], vp = pv && V[pv.type] != null && pv.set === s.set ? V[pv.type] : V[s.type];
+      if (s.type === 'dash' && s.set === 'B' && t > SHUT.close) return lerp(V.dash, 4.2, ss((t - SHUT.close) / 0.6));   // 地下への階段
       if (s.type === 'dash' && s.set === 'H' && t > 418.6) return lerp(V.dash, 0.6, ss((t - 418.6) / 1.4));   // タクシーの前で止まる
       return lerp(vp, V[s.type], ss((t - s.t0) / 1.2));
     }
@@ -53,10 +57,15 @@ const DIST = {};
 { const acc = {}; for (const k of SETS) { DIST[k] = new Float32Array(NB); acc[k] = 0.5; }
   for (let i = 0; i < NB; i++) { const t = i * DT, s = segAt(t); for (const k of SETS) DIST[k][i] = acc[k]; if (ROUTE[s.set]) acc[s.set] += speed(t, s) * DT; } }
 export const dAt = (k, t) => { const a = DIST[k], f = clamp(t, 0, DUR) / DT, i = Math.floor(f), u = f - i; return lerp(a[i], a[Math.min(i + 1, NB - 1)], u); };
+// 扉の位置（その時刻にカメラが通る）。B は階段の下の踊り場の先
+export const STAIR_B = { slope: 0.55 };   // シャッターの先、地下への階段（d0 → d1）
+export const doorD = (k) => dAt(k, DOORS[k]) + 0.4;
+STAIR_B.d0 = dAt('B', SHUT.stair); STAIR_B.d1 = doorD('B') - 1.4;
+export const doorOpen = (k, t) => ss((t - DOORS[k] + 0.85) / 0.45);
 export function onRoute(k, d, lat = 0) { const [x, z, yaw] = ROUTE[k].pos(d); return [x + lat * Math.cos(yaw), z - lat * Math.sin(yaw), yaw]; }
 export const evD = (s, dt = 0.05) => (s.ev || []).map((e) => dAt(s.set, e + dt));
 // 道に沿った高さ（C のエスカレーターだけ下っていく）
-export const elevAt = (k, d) => (k === 'C' ? -ESC.slope * clamp(d - ESC.e0, 0, ESC.len) : 0);
+export const elevAt = (k, d) => (k === 'C' ? -ESC.slope * clamp(d - ESC.e0, 0, ESC.len) : k === 'B' && STAIR_B.d0 != null ? -STAIR_B.slope * clamp(d - STAIR_B.d0, 0, STAIR_B.d1 - STAIR_B.d0) : 0);
 // 今いる階（12F → 1F）
 export function floorAt(set, t) {
   if (set === 'A' || set === 'E') return '12F';
@@ -104,6 +113,7 @@ export function cameraState(t) {
   const f = fearAt(t), b = boostAt(t);
   if (f) { c.shake += 0.65 * f; c.fov -= 7 * f; c.roll += 0.03 * f * Math.sin(t * 9); }
   if (b) { c.fov += 8 * b; c.shake += 0.2 * b; c.act += 0.4 * b; c.pitch -= 0.02 * b; }
+  for (const [k2, td] of Object.entries(DOORS)) if (c.set === k2) { const j = bell((t - td + 0.75) / 0.5); c.shake += 0.5 * j; c.pitch += 0.02 * j; }   // 扉を押し開ける
   c.blackout = Math.max(c.blackout, cutDip(t));
   const [wx, wy, wz] = toWorld(c.set, c.x, c.y, c.z); c.wx = wx; c.wy = wy; c.wz = wz; c.wyaw = c.yaw; c.inside = 0;
   return c;
@@ -128,12 +138,12 @@ function routeCam(t, s, c) {
     case 'dash': { // 全力：歩幅が大きく、前のめり。視野が広がる
       const u = ss((t - s.t0) / 1.0); gait(c, t, 4.2, 0.06 + 0.035 * u); c.fov += 9 * u; c.pitch -= 0.03 * u; c.act = 1.3; c.roll += 0.012 * Math.sin(t * PI * 4.2) * u; lookAll(c, t);
       if (k === 'B') { const dp = bell((t - SHUT.pass + 0.75) / 1.5); c.y -= 0.55 * dp; c.pitch -= 0.05 * dp; c.fov += 4 * dp; }   // シャッターの下をすべりこむ
-      if (k === 'B' && t > SHUT.close + 0.1 && t < s.t1) c.yaw += PI * 0.85 * bell((t - SHUT.close - 0.1) / 2.6) * 0;
+      if (k === 'B') { const st = ss((t - SHUT.stair + 0.4) / 0.5) * (1 - ss((t - DOORS.B + 0.9) / 0.4)); c.pitch -= 0.3 * st; c.act += 0.3 * st; }   // 階段を駆け下りる（足もとを見る）
       break; }
     case 'wallsit': { hideCam(t, c); lat = c.lat; break; }
     case 'knee': { // 止まったエスカレーターを、もも上げで駆け下りる（足もとを見る）
       gait(c, t, 3.4, 0.09, 0.8); c.pitch = -0.36 * ss((t - s.t0 - 0.5) / 1.5) * (1 - ss((t - s.t1 + 3) / 2)) - 0.06 + 0.03 * Math.sin(t * 0.8); c.act = 1.1; c.fov = 78;
-      if (t > 170 && t < 173) c.yaw += PI * 0.8 * bell((t - 170) / 3);   // 上を振り返る（部長も駆け下りてくる）
+      if (t > 170 && t < 173.4) { const lb = ss((t - 170) / 0.7) * (1 - ss((t - 172.5) / 0.8)); c.yaw += PI * 0.92 * lb; c.pitch = lerp(c.pitch, 0.42, lb); c.fov -= 6 * lb; }   // 上を振り返る：すぐ上の段を、部長が駆け下りてくる
       break; }
     case 'squat': { // ゲートのバーの下を、腰を落としてくぐる（歩きながら）
       const dd = t - nearest(s.ev, t), dn = bell((dd + 0.75) / 1.5);
@@ -191,18 +201,25 @@ function taxiCam(t, s, c) {
   if (s.type === 'success' || s.type === 'cooldown') { c.yaw = tyaw + TAXI_SIDE * 0.9 + 0.2 * Math.sin(t * 0.3); c.pitch = 0.02; c.fov = 70; }
 }
 
-// 冒頭・導入：夜7時のオフィス（自分の席 → 出口の方へ歩く → 「お先に失礼しまーす」→ 振り返ると、奥の部長）
+// 冒頭・導入：書類の山を持って、部長の席の目の前まで歩く → 机に置く → 「帰ります」→ 目の前でブチギレ → ふり向いて走る
+export const introCamZ = (t) => { const S = STORY, I = INTRO; if (t < S.run) return lerp(I.z0, I.zd, ss((t - S.walk) / (S.arrive - S.walk))); return Math.max(I.zd - runR(t), -dAt('A', t) + 2); };
 function introCam(t, s, c) {
-  const S = STORY, d = dAt('A', t);
-  c.x = 0; c.z = -d + 2; c.yaw = 0; c.fov = 70; c.pitch = -0.02; c.act = 0.2;
-  if (t < S.walk) { c.yaw = 0.3 * Math.sin(t * 0.25); c.pitch = -0.08; return; }
-  if (t < S.look) { gait(c, t, 1.9, 0.035, 0.8); c.yaw += 0.35 * Math.sin((t - S.walk) * 0.75) * ss((t - S.walk - 0.4) / 1); c.yaw += 0.5 * bell((t - S.say + 0.2) / 1.6); return; }
-  const back = ss((t - S.look) / 1.4) * (1 - ss((t - S.run + 0.9) / 0.8));
-  c.yaw += PI * back; c.pitch += 0.03 * back; c.act = 0.25 + 0.25 * back;
-  if (t > S.eye) { c.fov = 70 - 12 * ss((t - S.eye) / 2.2) * (1 - ss((t - S.run + 1) / 0.8)); c.shake = 0.35 * bell((t - S.eye) / 0.5); }
-  if (t > S.arm) c.shake = Math.max(c.shake, 0.9 * bell((t - S.arm) / 0.8));
-  if (t > S.alarm) c.shake = Math.max(c.shake, 0.5 * bell((t - S.alarm) / 1.6));
-  if (t > S.run - 0.4) { const u = ss((t - S.run + 0.4) / 0.6); c.pitch = lerp(c.pitch, -0.02, u); c.fov = lerp(c.fov, 74, u); gait(c, t, 2.8, 0.06 * u); c.act = 1; }
+  const S = STORY; c.x = 0; c.z = introCamZ(t); c.fov = 70; c.act = 0.2;
+  c.yaw = PI + 0.12 * Math.sin(t * 0.3) * (1 - ss((t - S.walk) / 1)); c.pitch = -0.1;
+  if (t > S.walk && t < S.arrive + 0.3) { const w = bell((t - S.walk) / (S.arrive - S.walk + 0.3)); gait(c, t, 1.9, 0.04 * Math.min(1, w * 2), 0.8); c.pitch = -0.06; }
+  // 机に置く（下を見る）→ 顔を上げて「帰ります」
+  const down = ss((t - S.put + 0.2) / 0.5) * (1 - ss((t - S.land - 0.25) / 0.6));
+  c.pitch = lerp(c.pitch, -0.5, down); c.y -= 0.12 * down;
+  // 部長が立ち上がる → 見上げる。机をたたく → ビクッ。怒鳴る → ゆれる
+  const up = ss((t - S.turn) / 0.8) * (1 - ss((t - S.back) / 0.5));
+  c.pitch += 0.16 * up;
+  if (t > S.eye) c.fov = 70 - 9 * ss((t - S.eye) / 1.6) * (1 - ss((t - S.back) / 0.5));
+  c.shake = 0.3 * bell((t - S.eye) / 0.5) + 1.0 * bell((t - S.slam) / 0.45) + 0.55 * bell((t - S.arm) / 2.2);
+  if (t > S.slam && t < S.slam + 0.4) c.y -= 0.05 * bell((t - S.slam) / 0.4);
+  c.act = 0.2 + 0.3 * up;
+  // ふり向いて、走る
+  c.yaw += PI * ss((t - S.back) / 0.8);
+  if (t > S.run - 0.3) { const u = ss((t - S.run + 0.3) / 0.6); c.pitch = lerp(c.pitch, -0.02, u); c.fov = lerp(c.fov, 74, u); gait(c, t, 2.8 + 0.5 * u, 0.06 * u); c.act = 1; }
 }
 
 // ================= 部長の動き =================
@@ -220,13 +237,24 @@ export function robotState(t) {
   const k = s.set;
   if (k === 'Z') return o;
   if (s.type === 'guide' || s.type === 'intro') {
-    // 部長席（スタート地点の後ろ・窓ぎわ）。座っている → 立ち上がる → こぶしを振り上げる → 走り出す
-    o.visible = true; o.mode = 'idle'; const [x, z] = onRoute('A', 0, 0); o.x = x + 0.2; o.z = z + 11 - 2.0 * ss((t - S.turn) / 2.5); o.yaw = 0;
+    // 部長席：座って仕事 → 書類の山を見て顔を上げる → メガネが光る → 立ち上がる → 机をバン！ → 目の前で怒鳴る → 机をまわって追ってくる
+    const I = INTRO, [dx, dz] = I.desk;
+    o.visible = true; o.mode = 'idle'; o.x = dx; o.z = lerp(I.seat, I.stand, ss((t - S.turn) / 0.7)); o.yaw = 0;
     o.eye = t < S.eye ? 0 : ss((t - S.eye) / 0.4);
-    o.head = t < S.turn ? 0.35 : lerp(0.35, 0, ss((t - S.turn) / 1.0));
-    o.sit = 1 - ss((t - S.eye + 0.6) / 1.0);
-    o.arm = ss((t - S.arm) / 0.8) * (1 - ss((t - S.alarm - 1.2) / 0.6));
-    if (t > S.alarm) { o.mode = 'drive'; o.z -= 2.4 * ss((t - S.alarm) / 2.0); o.ph = o.z; }
+    o.head = t < S.look ? 0.45 : lerp(0.45, 0, ss((t - S.look) / 0.8));
+    o.sit = 1 - ss((t - S.turn) / 0.7);
+    const raise = ss((t - S.slam + 0.45) / 0.3), hit = ss((t - S.slam) / 0.1);
+    o.slam = hit * (1 - ss((t - S.arm + 0.15) / 0.4));
+    o.arm = raise * (1 - hit) + ss((t - S.arm) / 0.45) * (1 - ss((t - S.run - 0.3) / 0.4));
+    if (t > S.run + 0.3) {   // 机の横をまわって、走って追ってくる
+      const sd = 2.9 * Math.max(0, t - S.run - 0.3) - 1.45 * 0.5 * Math.max(0, 1 - (t - S.run - 0.3) / 0.5) * 0, P = [[dx, I.stand], [1.95, 12.3], [1.95, 10.7], [0, 7.7], [0, -40]];
+      let r = sd, i = 0; while (i < P.length - 2 && r > Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) { r -= Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); i++; }
+      const [a0, a1] = [P[i], P[i + 1]], L = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]), u = Math.min(1, r / L);
+      o.x = lerp(a0[0], a1[0], u); o.z = lerp(a0[1], a1[1], u); o.yaw = yawTo(a1[0] - a0[0], a1[1] - a0[1]); o.mode = 'drive'; o.ph = sd; o.arm = 0; o.slam = 0; o.sit = 0;
+      const [rx, rz] = onRoute('A', 0, 0); o.x += rx; o.z += rz - 2;
+      return o;
+    }
+    const [rx, rz] = onRoute('A', 0, 0); o.x += rx; o.z += rz - 2;
     return o;
   }
   if (k === 'H' && (s.type === 'march' || s.type === 'success' || s.type === 'cooldown')) {
@@ -249,11 +277,12 @@ export function robotState(t) {
     return o;
   }
   // 走る区間：メーターの分だけ後ろ（見えるよう 8m より近づけない）
-  const gap = Math.max(8.2, meterAt(t));
+  let gap = Math.max(8.2, meterAt(t));
+  if (k === 'C') gap = lerp(gap, 6.0, ss((t - 168.5) / 1.2) * (1 - ss((t - 174) / 1.5)));   // 振り返ったときに見えるよう、少し近い
   chase(o, k, t, gap);
   if (k === 'B' && t > SHUT.close - 0.4) o.visible = false;             // シャッターの向こう
   if (k === 'G' && t > 286) o.light = 1;                                  // 地下：懐中電灯で照らしながら追ってくる
-  if (k === 'A' && t < 34) { const g2 = lin([[S.run, 10], [34, 12]], t); chase(o, k, t, g2); }
+  if (k === 'A' && t < 36) chase(o, k, t, lin([[30, 7.4], [36, 9]], t));
   return o;
 }
 export const pressD = () => 0;

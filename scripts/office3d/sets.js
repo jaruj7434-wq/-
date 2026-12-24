@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar, lin } from './lib.js';
 import { lightShaft, facade2, shopfront, vending, neonSign } from './textures.js';
-import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D, hideD, SHELF_LAT } from './player.js';
+import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D, hideD, SHELF_LAT, doorD, doorOpen, STAIR_B } from './player.js';
 import { segAt, seg1, STORY, ESC, SHUT, TAXI } from './timeline.js';
 import { makeManager, poseManager, MGR_H } from './manager.js';
 import { makeSparks, makeSmoke, wobble, pulse } from './fx.js';
@@ -308,12 +308,36 @@ export function buildWorld(scene, photos) {
     for (const s of [-1, 1]) if (wall) meshTo(roots[k], strip(k, d0, d1, s * W, s * W, 0, H, { vert: true }), wall);
     if (ceil === true) meshTo(roots[k], strip(k, d0, d1, -W, W, H, H, { uvS: 2.4 }), M.ceil);
   };
+  // 扉（場所が変わるところ）：通路をふさぐ壁＋押して開く両開きの扉／自動ドア＋向こう側の短い通路。カメラが通る少し前に開く
+  const doorway = (k, d, { W, H, y = 0, dw = 1.8, dh = 2.25, kind = 'swing', wallM = M.wall, doorM = STD({ color: 0x8a9098, roughness: 0.4, metalness: 0.7 }), label = null, labelBg = '#0a9a48',
+    bFloor = M.vinyl, bWall = M.wall, bCeil = M.ceil, bEnd = null, bCol = 0xf0f4ff, bI = 5, bW = null, bH = 2.7, bL = 8 } = {}) => {
+    const G = roots[k], g = new THREE.Group(); at(G, g, k, d, 0, y);
+    const sw = W - dw / 2; for (const s of [-1, 1]) g.add(box(sw, H, 0.24, wallM, [s * (dw / 2 + sw / 2), H / 2, 0]));
+    g.add(box(dw, H - dh, 0.24, wallM, [0, dh + (H - dh) / 2, 0]));
+    g.add(box(dw + 0.18, 0.09, 0.3, M.darkSteel, [0, dh + 0.045, 0])); for (const s of [-1, 1]) g.add(box(0.09, dh, 0.3, M.darkSteel, [s * (dw / 2 + 0.045), dh / 2, 0]));
+    const leaves = [], lw = dw / 2 - 0.01;
+    for (const s of [-1, 1]) { const piv = new THREE.Group(); piv.position.set(s * dw / 2, 0, kind === 'slide' ? 0.17 : 0); g.add(piv);
+      const lf = new THREE.Group(); lf.position.x = -s * lw / 2; piv.add(lf);
+      if (kind === 'slide') { lf.add(box(lw, dh - 0.02, 0.04, M.glass, [0, dh / 2, 0])); lf.add(box(lw, 0.07, 0.06, M.darkSteel, [0, 0.035, 0])); lf.add(box(lw, 0.07, 0.06, M.darkSteel, [0, dh - 0.04, 0])); lf.add(box(0.05, dh, 0.06, M.darkSteel, [s * lw / 2, dh / 2, 0])); }
+      else { lf.add(box(lw, dh - 0.02, 0.05, doorM, [0, dh / 2, 0])); lf.add(box(lw * 0.5, 0.7, 0.06, M.glass, [0, 1.6, 0])); lf.add(box(lw * 0.82, 0.05, 0.05, M.shiny, [0, 1.0, 0.07])); for (const x of [-0.38, 0.38]) lf.add(box(0.04, 0.05, 0.08, M.shiny, [x * lw, 1.0, 0.04])); }
+      leaves.push({ piv, s }); }
+    if (label) { const sg = plate(label, 1.5, 0.42, labelBg, '#fff', 2.0); sg.position.set(0, dh + 0.36, 0.14); g.add(sg); }
+    upd.push((t) => { const o = doorOpen(k, t); for (const { piv, s } of leaves) { if (kind === 'slide') piv.position.x = s * (dw / 2 + lw * 0.98 * o); else piv.rotation.y = -s * 1.7 * o; } });
+    // 向こう側（短い通路と明かり）
+    const bw = bW ?? dw / 2 + 1.0, b = new THREE.Group(); g.add(b);
+    b.add(box(2 * bw, 0.05, bL, bFloor, [0, -0.02, -bL / 2])); b.add(box(2 * bw, 0.05, bL, bCeil, [0, bH, -bL / 2]));
+    for (const s of [-1, 1]) b.add(box(0.1, bH, bL, bWall, [s * bw, bH / 2, -bL / 2]));
+    b.add(new THREE.Mesh(new THREE.PlaneGeometry(2 * bw, bH), bEnd || bWall)); b.children[b.children.length - 1].position.set(0, bH / 2, -bL + 0.06);
+    for (const z of [-1.5, -4.5]) b.add(box(0.5, 0.03, 1.0, emis(bCol, 2.6), [0, bH - 0.03, z]));
+    lampR(k, d + 2.0, 0, y + bH - 0.4, bCol, bI, 7); 
+    return g;
+  };
 
   // ====================== A：12 階のフロア（夜 7 時）。区画ごとに景色が変わる ======================
   //   営業部 → ガラスの会議室通り → カフェラウンジ（棚の陰で空気椅子）→ サーバールーム → デザイン部 → 役員フロア → 非常口
   {
-    const k = 'A', A = mk(k), W = 8.5, H = 2.9, END = dAt(k, 110) + 25, dW = hideD();
-    const Z = { off: [-1, 66], meet: [66, 128], cafe: [dW - 26, dW + 42], srv: [dW + 42, dW + 92], dsg: [dW + 92, dW + 142], exe: [dW + 142, END + 2] };
+    const k = 'A', A = mk(k), W = 8.5, H = 2.9, END = doorD(k) + 0.12, dW = hideD();
+    const Z = { off: [-1, 66], meet: [66, dW - 26], cafe: [dW - 26, dW + 42], srv: [dW + 42, dW + 92], dsg: [dW + 92, dW + 142], exe: [dW + 142, END + 2] };
     const inZ = (d, z) => d >= Z[z][0] && d < Z[z][1];
     const zoneOf = (d) => Object.keys(Z).find((z) => inZ(d, z)) || 'exe';
     const narrow = (d) => inZ(d, 'srv') || inZ(d, 'exe');
@@ -471,15 +495,15 @@ export function buildWorld(scene, photos) {
       bd.add(box(0.9, 1.25, 0.8, M.chair, [0, 0.62, 1.4])); }
     { const back = new THREE.Group(); A.add(back); islands(back, k, [[2.6, -4.6], [2.6, 4.6], [6.6, -5.2], [6.6, 5.2]], 37); back.rotation.y = PI; back.position.set(2 * bx0, 0, 2 * bz0); }
     for (const [x, z] of [[-6, 3], [6, 3], [-6, 7], [6, 7], [0, 3]]) { const pn = box(0.6, 0.02, 1.2, M.panelL, [x, H - 0.01, bz0 + z]); A.add(pn); }
-    lamp(k, 0, H - 0.4, bz0 + 9, 0xfff4e8, 6, 9); lamp(k, 2, H - 0.4, bz0 + 4, 0xf4f6ff, 4, 8);
-    // フロアの出口（突き当たり）：「非常口」の緑
-    { const ex = grp(box(2 * W, H, 0.2, M.woodW, [0, H / 2, 0]), box(1.6, 2.2, 0.05, STD({ color: 0x5a3a22, roughness: 0.5 }), [0, 1.1, -0.11])); const sg = plate(['非常口', { t: 'EXIT', size: 30 }], 0.9, 0.32, '#0a9a48', '#fff', 2.2); sg.position.set(0, 2.5, -0.12); sg.rotation.y = PI; ex.add(sg); at(A, ex, k, END, 0, 0, PI); }
+    lamp(k, 0, H - 0.4, bz0 + 7.2, 0xfff4e8, 3.2, 9); lamp(k, 2, H - 0.4, bz0 + 4, 0xf4f6ff, 4, 8);
+    // フロアの出口：「非常口」の扉を押し開けて、廊下へ
+    doorway(k, doorD(k), { W: 2.6, H, dw: 1.9, wallM: M.woodW, label: ['非常口', { t: 'EXIT　→　廊下', size: 30 }], bFloor: M.marble, bWall: M.wall, bCeil: M.ceilD, bCol: 0xfff0e0, bW: 1.7, bH: 2.7 });
   }
 
   // ====================== E：12 階の廊下（ゆっくり走る）。景色が3回変わる ======================
   //   夜景のスカイウォーク → 色が移り変わる光の回廊 → 人感センサーで明かりがつく暗い廊下 → エレベーターホール（点検中）
   {
-    const k = 'E', E = mk(k), W = 1.7, H = 2.7, END = dAt(k, 150) + 6;
+    const k = 'E', E = mk(k), W = 1.7, H = 2.7, END = doorD(k) + 0.12;
     const Z1 = [-2, 58], Z2 = [58, 106], Z3 = [106, END];
     const B1 = new THREE.BoxGeometry(1, 1, 1);
     // 1) スカイウォーク：右は全面ガラスの夜景、床は磨いた石、左は光る写真パネル
@@ -514,14 +538,15 @@ export function buildWorld(scene, photos) {
     { const ex = grp(box(0.36, 0.16, 0.05, emis(0x10c060, 2.2), [0, 0, 0])); for (let d = Z3[0] + 6; d < END - 6; d += 12) at(E, ex.clone(), k, d, 0, H - 0.15); }
     // 区画の境目（ドア枠）
     for (const d of [Z2[0], Z3[0]]) at(E, grp(box(2 * W + 0.4, 0.3, 0.3, M.darkSteel, [0, H - 0.15, 0]), box(0.2, H, 0.3, M.darkSteel, [-W - 0.1, H / 2, 0]), box(0.2, H, 0.3, M.darkSteel, [W + 0.1, H / 2, 0])), k, d, 0);
-    // 突き当たり：エレベーターホール（点検中）＋右へ「エスカレーター」
-    const eh = new THREE.Group(); at(E, eh, k, END - 1.2, 0, 0);
-    eh.add(box(2 * W + 2, H, 0.2, M.wallG, [0, H / 2, -0.1]));
+    // 突き当たりの手前：エレベーター（点検中）→ その先の自動ドアをぬけて、エスカレーターへ
     const red = [];
-    for (const x of [-0.8, 0.8]) { eh.add(box(1.0, 2.1, 0.04, M.shiny, [x, 1.05, 0.02])); const st = plate(['点検中', { t: '使用できません', size: 30 }], 0.8, 0.4, '#f0c000', '#111', 0.6); st.position.set(x, 1.3, 0.05); eh.add(st); const rl = box(0.5, 0.12, 0.03, emis(0xff2010, 3), [x, 2.35, 0.02]); eh.add(rl); red.push(rl); }
+    for (const [dd, sd] of [[END - 6.5, -1], [END - 4.0, -1], [END - 5.2, 1]]) { const eg = new THREE.Group(); at(E, eg, k, dd, sd * (W - 0.02), 0, sd > 0 ? -PI / 2 : PI / 2);
+      eg.add(box(1.4, 2.4, 0.06, M.wallG, [0, 1.2, 0])); eg.add(box(1.0, 2.1, 0.05, M.shiny, [0, 1.05, 0.03])); const st = plate(['点検中', { t: '使用できません', size: 30 }], 0.8, 0.4, '#f0c000', '#111', 0.6); st.position.set(0, 1.3, 0.07); eg.add(st);
+      const rl = box(0.5, 0.12, 0.03, emis(0xff2010, 3), [0, 2.3, 0.04]); eg.add(rl); red.push(rl); }
     upd.push((t) => { red.forEach((r) => { r.material.emissiveIntensity = frac(t * 1.4) < 0.5 ? 4 : 0.3; }); });
-    { const sg = plate(['エスカレーター　→'], 1.5, 0.3, '#1a6ad8', '#fff', 1.4); at(E, sg, k, END - 8, 0, 2.35); }
-    lampR(k, END - 3, 0, 2.2, 0xffe0c0, 5, 7); lampR(k, END - 1.6, 0, 2.3, 0xff3020, 2.5, 4);
+    lampR(k, END - 5, 0, 2.2, 0xffe0c0, 4, 7); lampR(k, END - 5, -1, 2.3, 0xff3020, 1.5, 4);
+    doorway(k, doorD(k), { W, H, dw: 2.2, kind: 'slide', wallM: M.wallG, label: ['エスカレーター', { t: 'ESCALATOR　↓', size: 30 }], labelBg: '#1a6ad8',
+      bFloor: M.stone, bWall: STD({ color: 0x141a28, roughness: 0.4 }), bCeil: STD({ color: 0x0a1020, roughness: 0.5 }), bEnd: new THREE.MeshBasicMaterial({ map: officeWinTex(310), color: 0x8090c0 }), bCol: 0x60c0ff, bW: 2.4, bH: 3.4 });
   }
 
   // ====================== C：吹き抜けの止まったエスカレーター（12F → 1F をもも上げで駆け下りる） ======================
@@ -566,13 +591,16 @@ export function buildWorld(scene, photos) {
     // 吹き抜けの天井（天窓）・つり下げの垂れ幕
     meshTo(C, strip(k, D0 - 4, END + 4, -20, 20, 5.5, 5.5, { uvS: 6 }), STD({ color: 0x101826, roughness: 0.3, emissive: 0x0a1430, emissiveIntensity: 0.6 }));
     for (const [d, l, c, txt2] of [[18, 1.2, '#c81828', 'ヨルノ商事'], [44, 1.2, '#1a5ad8', '挑戦と成長'], [70, 1.2, '#c81828', '定時退社推進月間']]) { const bn = plate([txt2], 1.2, 7, c, '#fff', 0.9, 120); bn.rotation.z = 0; const g = new THREE.Group(); g.add(bn); bn.position.y = -3.5; at(C, g, k, d, l + 0.4, yAt(d) + 6.5, PI / 2); }
-    // 下：1 階のロビーの床と明かり
-    lampR(k, e0 + len + 4, 0, yAt(END) + 3, 0xfff2dc, 10, 14);
+    // 下：1 階に降りたら、連絡通路への扉を押し開ける
+    lampR(k, e0 + len + 2, 0, yAt(END) + 3, 0xfff2dc, 10, 14);
+    doorway(k, doorD(k), { W: 8.6, H: 7, y: yAt(END), dw: 2.0, wallM: M.woodW, doorM: STD({ color: 0x6a4428, roughness: 0.5 }), label: ['1F　連絡通路', { t: 'ロビー・出口　→', size: 30 }], labelBg: '#1a2a4a',
+      bFloor: M.stone, bWall: M.glass, bCeil: M.ceilD, bEnd: new THREE.MeshBasicMaterial({ map: cityTex(40), color: 0xe0e8ff }), bCol: 0xeaf0ff, bW: 2.6, bH: 3.2 });
+    { const sg = plate(['1F'], 1.2, 0.6, '#101418', '#30d8ff', 2.0); at(C, sg, k, doorD(k) - 0.2, -2.6, yAt(END) + 3.0); }
   }
 
   // ====================== B：1 階の連絡通路 → ロビー（ゲートのバー）→ 地下へのシャッター ======================
   {
-    const k = 'B', B = mk(k), R0 = dAt(k, 224), R1 = dAt(k, 256) + 4, SHD = SHUT_D(), END = SHD + 30, Hc = 3.2, Wc = 2.6, WL = 12, HL = 9;
+    const k = 'B', B = mk(k), R0 = dAt(k, 224), R1 = dAt(k, 256) + 4, SHD = SHUT_D(), END = doorD(k) + 0.12, S0 = STAIR_B.d0, S1 = STAIR_B.d1, yB = (d) => elevAt(k, d), DROP = -yB(END), Hc = 3.2, Wc = 2.6, WL = 12, HL = 9;
     // 連絡通路（ガラス張り・外は夜の街）
     meshTo(B, strip(k, -2, R0, -Wc, Wc, 0, 0, { uvS: 2.5 }), M.stone);
     meshTo(B, strip(k, -2, R0, -Wc, Wc, Hc, Hc, { uvS: 2.4 }), M.ceilD);
@@ -607,12 +635,22 @@ export function buildWorld(scene, photos) {
         g.add(box(1.8, 0.1, 0.05, M.hz, [0, 1.05, 0])); const sg = plate(['立入禁止'], 0.6, 0.18, '#f0c000', '#111', 0.8); sg.position.set(0, 1.05, -0.04); sg.rotation.y = PI; g.add(sg);
         for (const s of [-1, 1]) g.add(box(4.0, 1.0, 0.05, M.glass, [s * 2.9, 0.5, 0])); } });
     { const sg = plate(['入館ゲート', { t: 'SECURITY GATE', size: 30 }], 1.8, 0.5, '#1a1a1a', '#ff5040', 1.6); at(B, sg, k, evD(sq, 0)[0] - 4, 0, 2.6); }
-    // 地下への通路（コンクリート・黄色と黒のしま）→ シャッター
-    meshTo(B, strip(k, R1, END, -2.2, 2.2, 0, 0, { uvS: 3 }), M.conc);
-    for (const s of [-1, 1]) { meshTo(B, strip(k, R1, END, s * 2.2, s * 2.2, 0, 3.0, { vert: true }), M.concW); meshTo(B, strip(k, R1, END, s * 2.19, s * 2.19, 0, 0.3, { vert: true }), M.hz); }
-    meshTo(B, strip(k, R1, END, -2.2, 2.2, 3.0, 3.0, { uvS: 3 }), M.concW);
-    for (let d = R1 + 3; d < END; d += 6) { const tb = box(0.12, 0.05, 1.3, emis(0xe8f4ff, 2.6), [0, 0, 0]); at(B, tb, k, d, 0, 2.97); lampR(k, d, 0, 2.5, 0xdce8f4, 4, 9); }
+    // 地下への通路（コンクリート・黄色と黒のしま）→ シャッター → 地下への階段 → 扉
+    const top = (d) => Math.min(3.0, yB(d) + 3.3);
+    meshTo(B, strip(k, R1, S0, -2.2, 2.2, 0, 0, { uvS: 3 }), M.conc);
+    meshTo(B, strip(k, S1, END + 0.3, -2.2, 2.2, -DROP, -DROP, { uvS: 3 }), M.conc);
+    for (const s2 of [-1, 1]) { meshTo(B, fstrip(k, R1, END + 0.2, s2 * 2.2, s2 * 2.2, (d) => yB(d) - 0.3, top), M.concW); meshTo(B, fstrip(k, R1, END + 0.2, s2 * 2.19, s2 * 2.19, (d) => yB(d), (d) => yB(d) + 0.3), M.hz);
+      meshTo(B, fstrip(k, S0 - 0.3, S1 + 0.3, s2 * 1.95, s2 * 2.05, (d) => yB(d) + 0.92, (d) => yB(d) + 0.92), M.black); }
+    meshTo(B, fstrip(k, R1, END + 0.2, -2.2, 2.2, top, top), M.concW);
+    { const st = [], ed = [], N = Math.ceil((S1 - S0) / 0.3); for (let i = 0; i < N; i++) { const d = S0 + i * 0.3 + 0.15, [x, z, yaw] = onRoute(k, d, 0), y = yB(d + 0.15);
+        st.push(M4(x, y - 0.25, z, yaw, 4.4, 0.5, 0.3)); const [x2, z2] = onRoute(k, d - 0.12, 0); ed.push(M4(x2, y + 0.004, z2, yaw, 4.3, 0.01, 0.07)); }
+      instanced(B, new THREE.BoxGeometry(1, 1, 1), STD({ color: 0x9a9890, roughness: 0.8 }), st); instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xffd020, 3.0), ed, false);
+      for (let d = S0 + 1; d < S1; d += 2.2) lampR(k, d, 0, yB(d) + 2.6, 0xfff0d8, 5, 7); }
+    for (let d = R1 + 3; d < END; d += 4) { const tb = box(0.12, 0.05, 1.3, emis(0xe8f4ff, 2.6), [0, 0, 0]); at(B, tb, k, d, 0, top(d) - 0.03); lampR(k, d, 0, top(d) - 0.5, 0xdce8f4, 4, 9); }
     { const sg = plate(['地下駐車場　↓', { t: 'PARKING B1', size: 30 }], 1.6, 0.45, '#1a5ad8', '#fff', 1.6); at(B, sg, k, R1 + 6, 0, 2.6); }
+    { const sg = plate(['階段　↓　B1 駐車場'], 1.8, 0.36, '#1a5ad8', '#fff', 1.8); at(B, sg, k, S0 - 1.2, 0, 2.55); }
+    doorway(k, END - 0.12, { W: 2.2, H: 3.3, y: -DROP, dw: 1.8, label: ['B1　駐車場', { t: 'PARKING', size: 30 }], labelBg: '#1a3a8a',
+      bFloor: M.conc, bWall: M.concW, bCeil: M.concW, bEnd: STD({ color: 0x1a1e26, roughness: 0.8 }), bCol: 0xdce8f4, bI: 4, bW: 3.0 });
     // シャッター（降りてくる）
     const sh = new THREE.Group(); at(B, sh, k, SHD, 0, 0);
     const shM = STD({ map: corrTex(), color: 0xb8bcc4, roughness: 0.45, metalness: 0.75, normalMap: P.plate_nor, normalScale: new THREE.Vector2(0.4, 0.4) });
@@ -622,15 +660,13 @@ export function buildWorld(scene, photos) {
     { const sg = plate(['シャッター降下中', { t: '危険', size: 32 }], 1.6, 0.4, '#f0c000', '#111', 1.0); sg.position.set(0, 3.2, -0.27); sg.rotation.y = PI; sh.add(sg); }
     const bottomY = (t) => lin([[SHUT.t0, 3.0], [264, 2.3], [SHUT.pass, 1.18], [SHUT.close, 0]], t);
     upd.push((t) => { const y = clamp(bottomY(t), 0, 3); curtain.scale.y = Math.max(0.01, (3 - y) / 3); curtain.position.y = 3 - (3 - y) / 2; bot.position.y = y; rot.forEach((r, i) => { r.rotation.y = t * 7 + i; }); });
-    // シャッターの向こう（地下へ）：暗い通路
-    lampR(k, SHD + 6, 0, 2.4, 0xc8d8ff, 4, 10);
   }
 
   mk('D'); mk('F');
 
   // ====================== G：地下駐車場（走る → 水たまり・段差をジャンプ） ======================
   {
-    const k = 'G', G = mk(k), W = 9, H = 2.7, END = dAt(k, 340) + 12;
+    const k = 'G', G = mk(k), W = 9, H = 2.7, END = doorD(k) + 0.12;
     hall(k, -2, END, W, H, { floor: M.conc, wall: M.concW, ceil: false, uvS: 4 });
     meshTo(G, strip(k, -2, END, -W, W, H, H, { uvS: 4 }), M.concW);
     // 柱（青と黄のペンキの帯）・白線・駐車中の車・天井の蛍光灯（ところどころ点滅）
@@ -651,7 +687,8 @@ export function buildWorld(scene, photos) {
       else { at(G, box(3.0, 0.16, 0.36, M.hz, [0, 0.08, 0]), k, dJ + 0.3, 0); } });
     { const sg = plate(['足もと注意', { t: '水たまり・段差あり', size: 30 }], 1.4, 0.4, '#f0c000', '#111', 1.0); at(G, sg, k, evD(jp, 0)[0] - 5, 0, H - 0.3); }
     // 出口：外の明かり（スロープの先）
-    const ex = new THREE.Mesh(new THREE.PlaneGeometry(2 * W, H), new THREE.MeshBasicMaterial({ color: 0x9ab4ff })); at(G, ex, k, END - 0.5, 0, H / 2); lampR(k, END - 3, 0, 2, 0xa8c0f0, 10, 12);
+    doorway(k, doorD(k), { W, H, dw: 1.9, wallM: M.concW, label: ['出口', { t: 'EXIT　→　外', size: 30 }],
+      bFloor: STD({ color: 0x3a3c40, roughness: 0.5 }), bWall: M.concW, bCeil: M.concW, bEnd: new THREE.MeshBasicMaterial({ map: cityTex(52), color: 0xd8e0ff }), bCol: 0xa8c0f0, bI: 2.5, bW: 2.2 });
   }
 
   // ====================== H：夜のオフィス街 → タクシー ======================
@@ -717,7 +754,7 @@ export function buildWorld(scene, photos) {
     robot.visible = s.visible && s.set === cam.set;
     const hy = robot.userData.head.y;
     tq.set(0, hy + 0.05 - 0.5 * (s.sit || 0), -0.45).applyAxisAngle(up, s.yaw); eyeL.position.set(x + tq.x, y + tq.y, z + tq.z); eyeL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' ? 4 : 1.5) * (s.eye ?? 1) : 0;
-    tq.set(0, hy * 0.7, -3.2).applyAxisAngle(up, s.yaw); mgrL.position.set(x + tq.x, y + tq.y, z + tq.z); mgrL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' ? 10 : 4) : 0;
+    tq.set(0, hy * 0.7, -3.2).applyAxisAngle(up, s.yaw); mgrL.position.set(x + tq.x, y + tq.y, z + tq.z); mgrL.intensity = robot.visible ? (s.set === 'G' || s.set === 'H' ? 10 : t < 30 ? 1.2 : 4) : 0;
     const rage = robot.visible && !(s.fall > 0.5) ? (s.mode === 'idle' ? (t > STORY.eye || t > 40 ? 1 : 0) : 1) : 0;
     for (const p of steam) { const u = frac(t * 0.9 + p.ph), sc = 0.25 + 0.9 * u; p.sp.position.set(x + p.sd * 0.12 * (1 + u), y + hy - 0.5 * (s.sit || 0) + 0.3 + 0.9 * u, z + 0.05 * Math.sin(t * 3 + p.ph * 9)); p.sp.scale.set(sc, sc, 1); p.sp.material.opacity = rage * (s.set === 'G' || s.set === 'H' ? 0.4 : 0.16) * ss(u / 0.15) * (1 - ss((u - 0.4) / 0.6)); p.sp.visible = rage > 0; }
     // 懐中電灯：歩く向き（前）→ 合図のときは、こちらを照らす

@@ -36,7 +36,10 @@ export const hitTimes = () => [];
 export const breakAt = () => -100;
 
 // 導入：夜7時のオフィス。帰りじたく → 「お先に失礼しまーす」→ 奥の部長が立ち上がる → メガネが光る → ブチギレ → 走る
-export const STORY = { walk: 13.0, say: 15.2, look: 16.4, eye: 19.4, turn: 21.6, arm: 23.8, alarm: 26.0, run: 28.0 };
+// 導入 v5：書類の山を持って部長の席まで歩く → 机に置く → 「帰ります」→ 部長が顔を上げる → メガネが光る → 立ち上がって机をたたく → 目の前で怒鳴る → ふり向いて走る
+export const STORY = { walk: 13.0, arrive: 17.0, put: 17.3, land: 18.0, say: 18.4, look: 20.4, eye: 22.0, turn: 22.6, slam: 23.45, arm: 24.2, alarm: 26.5, back: 26.6, run: 27.5 };
+// 場所が変わるところ：扉を開けて通りぬける（その時刻にカメラが扉を通る）
+export const DOORS = { A: 110, E: 150, C: 180, B: 270, G: 340 };
 // 冒頭で見せる動き（5 つだけ）
 export const GUIDE_MOVES = ['run', 'wallsit', 'knee', 'squat', 'jump'];
 // 空気椅子：かくれる → キープ → 見つかる
@@ -44,7 +47,7 @@ export const HIDE = { t0: 56, sit: 59.5, peek1: 62.5, near: 69.0, away: 75.5, en
 
 // 部長との距離（m）。全力で走ると開き、ゆっくりだと詰まる。シャッターで足止め → 地下で追いつかれる
 export const METER = [[28, 9], [40, 9], [52, 12], [56, 11], [86, 8.2], [110, 30], [125, 22], [150, 13], [180, 11], [183, 18], [205, 14], [222, 10], [230, 10], [255, 6],
-  [269, 22], [270, 26], [272, 45], [300, 18], [320, 13], [340, 10], [342, 26], [370, 16], [395, 9], [400, 9], [420, 32], [424, 40]];
+  [266.6, 22], [268, 26], [272, 45], [300, 18], [320, 13], [340, 10], [342, 26], [370, 16], [395, 9], [400, 9], [420, 32], [424, 40]];
 export function meterAt(t) {
   const M = METER; if (t <= M[0][0]) return M[0][1];
   for (let i = 1; i < M.length; i++) if (t <= M[i][0]) { const [a, va] = M[i - 1], [b, vb] = M[i], u = (t - a) / (b - a); return va + (vb - va) * u * u * (3 - 2 * u); }
@@ -66,7 +69,7 @@ export const ESC = { e0: 6, floors: 11, fh: 4.0, slope: 0.6 };
 ESC.len = ESC.floors * ESC.fh / ESC.slope;
 
 // シャッター（B の終わり）とタクシー（H）
-export const SHUT = { t0: 255, pass: 269.2, close: 270.0 };
+export const SHUT = { t0: 255, pass: 266.8, close: 267.6, stair: 268.1 };   // シャッターをくぐる → 地下への階段を駆け下りる → 扉
 export const TAXI = { stop: 420.2, go: 423.4 };
 
 // 使わない（前の版の形）

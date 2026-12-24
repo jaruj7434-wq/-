@@ -87,7 +87,7 @@ export const sideDir = (i) => (i % 2 === 0 ? 1 : -1);
 
 // タイトルなどのカード
 export const CARDS = [
-  { t0: 12.0, t1: 15.0, top: '逃走POV', big: '夜7時の、オフィス', sub: '今日の仕事は終わった。やっと帰れる……' },
+  { t0: 12.0, t1: 15.0, top: '逃走POV', big: '夜7時の、オフィス', sub: '今日の書類を部長に出して、帰ろう……' },
 ];
 const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 
@@ -95,17 +95,18 @@ const inCard = (t) => CARDS.find((c) => t >= c.t0 && t < c.t1);
 export const CUES = [];
 const cue = (t0, t1, big, sub, kind = 'seg', extra = {}) => CUES.push({ t0, t1, big, sub, kind, ...extra });
 const say = (t0, t1, s) => cue(t0, t1, '', '', 'say', { line: s });
-const danger = (t0, t1, big, sub = '') => cue(t0, t1, big, sub, 'danger');
+const danger = (t0, t1, big, sub = '', extra = {}) => cue(t0, t1, big, sub, 'danger', extra);
 const alarm = (t0, t1, sub, sub2 = '') => cue(t0, t1, '', sub, 'alarm', { sub2 });
 const SG = (type, set) => SEGS.find((s) => s.type === type && s.set === set);
 const evCues = (s, big, sub = '') => s.ev.forEach((e) => cue(e - 0.9, e + 0.35, big, sub, 'ev'));
 // --- 導入：執務室 ---
-say(15.2, 16.6, '「お先に、失礼しまーす……」');
-cue(16.6, 18.8, '「……おい」', '奥の部長席から、低い声', 'rv');
-danger(19.4, 21.4, '部長のメガネが、光った', '頭から、湯気が出ている');
-say(21.6, 23.6, '「……え、定時ですけど」');
-cue(23.8, 25.8, '「残業してけーーー！！」', 'ブチギレた部長', 'rv');
-alarm(26.0, 29.8, 'ブチギレ部長が、追ってくる！', '会社の外まで、走って逃げろ');
+say(15.2, 16.9, '（この書類の山を、部長の机に置いて……）');
+say(18.4, 20.3, '「今日の分です。お先に失礼します、帰ります！」');
+cue(20.5, 21.9, '「……おい」', '部長が、書類の山から顔を上げた', 'rv', { low: true });
+danger(22.0, 23.4, '部長のメガネが、光った', '頭から、湯気が出ている', { low: true });
+cue(23.45, 24.15, '「バン！！」', '', 'rv', { low: true });
+cue(24.2, 26.4, '「残業してけーーー！！」', '目の前で、ブチギレた', 'rv', { low: true });
+alarm(26.5, 29.8, 'ブチギレ部長が、追ってくる！', 'ふり向いて、会社の外まで走れ');
 // --- 12階：執務室 ---
 cue(30, 32.4, 'デスクの間を、走れ', 'ふつうのペースで、その場ランニング', 'rv');
 cue(32.4, 40, 'ランニング', 'ふつうのペースで', 'seg', { remain: 56 });
@@ -123,19 +124,23 @@ cue(81.5, 83.3, 'よし、よくがまんした', 'ゆっくり立って……',
 alarm(83.4, 85.9, '「いたぞーーー！！」', '見つかった！全力で逃げろ');
 cue(86, 88.5, '全力ダッシュ！', '腕を大きく振って、全力で走れ', 'rv');
 cue(88.5, 108, '全力ダッシュ', 'メーターを見ろ、離れていく！', 'seg', { remain: 110 });
-cue(108, 110, 'よし、引き離した！', '', 'praise');
+cue(106.2, 108.6, '非常口の扉が見えた！', '押し開けて、廊下へ', 'rv');
+cue(108.6, 110, '扉を開けろ！', '', 'ev');
 // --- 12階：廊下 ---
 cue(110, 112.5, '12階の、廊下', 'ゆっくり走って、息を整えろ', 'rv');
 cue(112.5, 126, 'ランニング', 'ゆっくりのペースで', 'seg', { remain: 150 });
 cue(126.2, 129, '部長は、まだ遠い', 'でも、少しずつ近づいてくる', 'rv');
 cue(129, 141, 'ランニング', 'ゆっくりのペースで', 'seg', { remain: 150 });
 cue(143.5, 146.5, 'エレベーターが、止められてる！', 'エスカレーターへ', 'rv');
-cue(146.5, 150, 'ランニング', '', 'seg', { remain: 150 });
+cue(146.5, 148.6, 'ランニング', 'あの自動ドアの先が、エスカレーター', 'seg', { remain: 150 });
+cue(148.6, 150, '自動ドアを、ぬけろ', '', 'ev');
 // --- エスカレーター ---
 cue(150, 152.6, '止まったエスカレーター', 'もも上げで、12階から1階まで駆け下りろ', 'rv');
 cue(152.6, 170, 'もも上げ', 'ももを高く上げて', 'seg', { remain: 180 });
-danger(170, 173, '上から、部長も駆け下りてくる！', 'ももを、もっと高く');
-cue(173, 180, 'もも上げ', 'あと少しで、1階', 'seg', { remain: 180 });
+danger(173.2, 175.6, '部長が、すぐ上に！', 'ももを、もっと高く', { low: true });
+cue(170, 173.1, '', '', 'say', { line: '（ふり返ると……）' });
+cue(175.7, 177.6, 'もも上げ', 'あと少しで、1階', 'seg', { remain: 180 });
+cue(177.6, 180, '1階の扉を、押し開けろ', '連絡通路へ', 'rv');
 // --- 1階：連絡通路・ロビー ---
 cue(180, 182.5, '1階に、着いた！', '連絡通路を、走れ', 'rv');
 cue(182.5, 208, 'ランニング', 'ふつうのペースで', 'seg', { remain: 230 });
@@ -147,10 +152,11 @@ cue(253, 255, 'ゲートを、抜けた！', '', 'praise');
 cue(255, 258, 'シャッターが、閉まっていく！', '全力ダッシュで、すべりこめ', 'rv');
 cue(258, 262, '全力ダッシュ', '', 'seg');
 alarm(262.1, 264.7, '部長が、すぐ後ろに！', '振り返るな、急げ');
-cue(264.7, 268.4, '全力ダッシュ', '', 'seg');
-cue(268.4, 269.8, 'すべりこめ！', '', 'ev');
+cue(264.7, 266.0, '全力ダッシュ', '', 'seg');
+cue(266.0, 267.2, 'すべりこめ！', '', 'ev');
+cue(267.6, 270, 'セーフ！　階段を駆け下りろ', '地下駐車場への扉へ', 'rv');
 // --- 地下駐車場 ---
-cue(270, 272.6, 'セーフ！', 'シャッターが、部長を足止めした', 'rv');
+cue(270, 272.6, '地下駐車場に、着いた！', 'シャッターが、部長を足止めした', 'rv');
 cue(272.6, 275, '地下駐車場', 'ふつうのペースで、出口まで走れ', 'rv');
 cue(275, 288, 'ランニング', 'ふつうのペースで', 'seg', { remain: 320 });
 cue(288.5, 291.5, '後ろから、懐中電灯の光……', '', 'rv');
@@ -159,7 +165,7 @@ alarm(302.1, 304.9, 'シャッターを、こじ開けてきた！', '止まる�
 cue(305, 317.5, 'ランニング', '', 'seg', { remain: 320 });
 cue(317.6, 321.4, '水たまりと、段差がある', 'ジャンプで、飛び越えろ', 'rv');
 evCues(SG('jump', 'G'), '跳べ！');
-cue(338.5, 340, 'よし', '', 'praise');
+cue(338.2, 340, '出口の扉を、押し開けろ！', '', 'ev');
 // --- 夜のオフィス街 ---
 cue(340, 342.5, '外に、出た！', '夜のオフィス街を、走れ', 'rv');
 cue(342.5, 371, 'ランニング', 'ふつうのペースで', 'seg', { remain: 400 });
@@ -278,8 +284,8 @@ function headline(ctx, t, s, u, W, H) {
   if (c.kind === 'danger') {
     const sh = age < 0.4 ? Math.sin(t * 70) * 7 * u * (1 - age / 0.4) : 0;
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); vg.addColorStop(0, 'rgba(120,0,0,0)'); vg.addColorStop(1, `rgba(150,0,0,${0.55 * (0.85 + 0.15 * Math.sin(t * 8))})`); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-    ctx.save(); ctx.shadowColor = 'rgba(255,20,20,0.8)'; ctx.shadowBlur = 40 * u; head(ctx, c.big, W / 2 + sh, H * 0.3, 104 * u, age, { fill: '#ff3a32', sp: 0.08 }); ctx.restore();
-    if (c.sub) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W * 0.12, H * 0.3 + 52 * u, W * 0.76, 84 * u); txt(ctx, c.sub, W / 2, H * 0.3 + 108 * u, 64 * u, { w: 800, sp: 0.06, maxW: W * 0.74 }); }
+    ctx.save(); ctx.shadowColor = 'rgba(255,20,20,0.8)'; ctx.shadowBlur = 40 * u; const dy0 = c.low ? H * 0.66 : H * 0.3; head(ctx, c.big, W / 2 + sh, dy0, 104 * u, age, { fill: '#ff3a32', sp: 0.08 }); ctx.restore();
+    if (c.sub) { ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(W * 0.12, dy0 + 52 * u, W * 0.76, 84 * u); txt(ctx, c.sub, W / 2, dy0 + 108 * u, 64 * u, { w: 800, sp: 0.06, maxW: W * 0.74 }); }
     ctx.restore(); return;
   }
   if (c.kind === 'tut') {
@@ -291,7 +297,7 @@ function headline(ctx, t, s, u, W, H) {
   if (['ev', 'side', 'rep'].includes(c.kind)) col = GOLD;
   if (c.kind === 'praise') col = WHITE;
   const size = { ev: 150, side: 160, rep: 110, praise: 80, seg: 96, rv: 96 }[c.kind] * u * (big.length > 8 ? 0.8 : 1);
-  const y = c.kind === 'praise' ? H * 0.4 : c.kind === 'seg' ? H * 0.26 : H * 0.32;
+  const y = c.low ? H * 0.7 : c.kind === 'praise' ? H * 0.4 : c.kind === 'seg' ? H * 0.26 : H * 0.32;
   if (c.kind === 'rv' || c.kind === 'seg') accent(ctx, W / 2, y - size * 0.75, u);
   head(ctx, big, W / 2, y, size, age, { fill: col });
   let subY = y + size * 0.62 + 20 * u;
