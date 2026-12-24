@@ -1,7 +1,7 @@
 // カメラ＝視聴者の体の動き と 部長の動き（会社から脱出 v3）
 // 舞台ごとに「道（折れ線）」があり、速さを積分した距離 d でその上を進む。止まる区間はない（ずっと逃げ続ける）。
 // 部長は「部長との距離メーター（meterAt）」の分だけ後ろを追ってくる。
-import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI } from './timeline.js';
+import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const SETS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'Z'];
@@ -34,10 +34,11 @@ export const ROUTE = {
 };
 // 速さ（m/秒）：ふつう 5.3／ゆっくり 3.6／全力 7.6
 export const SPD = 1.4;
-const V = { run: 5.3, slow: 3.6, dash: 7.6, knee: 2.8, squat: 2.4, jump: 3.6 };
+const V = { run: 5.3, slow: 3.6, dash: 7.6, knee: 2.8, squat: 2.4, jump: 3.6, wallsit: 0 };
 function speed(t, s) {
   switch (s.type) {
     case 'intro': return 1.0 * ss((t - STORY.walk) / 0.5) * (1 - ss((t - STORY.look + 0.6) / 0.7)) + 4.8 * ss((t - STORY.run) / 0.8);
+    case 'wallsit': return V.run * (1 - ss((t - s.t0) / 2.2));   // 減速して、棚の陰へ
     case 'run': case 'slow': case 'dash': case 'knee': case 'squat': case 'jump': {
       // 区間の切り替わりで、なめらかに加速・減速する
       const i = SEGS.indexOf(s), pv = SEGS[i - 1], vp = pv && V[pv.type] != null && pv.set === s.set ? V[pv.type] : V[s.type];
@@ -75,7 +76,7 @@ export const actGap = () => 0;
 export const DOOR_B = () => 0, ELEV_DOOR = -1.3;
 
 // ================= 振り返る（部長が迫っている） =================
-export const LOOKS = [[40, 3], [83, 3], [126, 3], [208, 3], [262, 2.6], [302, 3], [371, 3], [395, 3]];
+export const LOOKS = [[40, 3], [126, 3], [208, 3], [262, 2.6], [302, 3], [371, 3], [395, 3]];
 export const fearAt = (t) => { let f = 0; for (const [a, d] of LOOKS) f = Math.max(f, bell((t - a - d * 0.2) / (d * 0.75)) * clamp((20 - meterAt(a + d / 2)) / 8)); return f; };
 export const boostAt = (t) => { let b = 0; for (const [a, d] of LOOKS) { const e = a + d - 0.5; b = Math.max(b, ss((t - e) / 0.35) * (1 - ss((t - e - 2.2) / 1.3))); } return b; };
 
@@ -129,6 +130,7 @@ function routeCam(t, s, c) {
       if (k === 'B') { const dp = bell((t - SHUT.pass + 0.75) / 1.5); c.y -= 0.55 * dp; c.pitch -= 0.05 * dp; c.fov += 4 * dp; }   // シャッターの下をすべりこむ
       if (k === 'B' && t > SHUT.close + 0.1 && t < s.t1) c.yaw += PI * 0.85 * bell((t - SHUT.close - 0.1) / 2.6) * 0;
       break; }
+    case 'wallsit': { hideCam(t, c); lat = c.lat; break; }
     case 'knee': { // 止まったエスカレーターを、もも上げで駆け下りる（足もとを見る）
       gait(c, t, 3.4, 0.09, 0.8); c.pitch = -0.36 * ss((t - s.t0 - 0.5) / 1.5) * (1 - ss((t - s.t1 + 3) / 2)) - 0.06 + 0.03 * Math.sin(t * 0.8); c.act = 1.1; c.fov = 78;
       if (t > 170 && t < 173) c.yaw += PI * 0.8 * bell((t - 170) / 3);   // 上を振り返る（部長も駆け下りてくる）
@@ -150,6 +152,29 @@ function routeCam(t, s, c) {
     const [x, z, yaw] = onRoute(k, d, lat);
     c.x = x; c.z = z; c.yaw += yaw; c.y += elevAt(k, d);
   }
+}
+
+// ---- 空気椅子：棚の陰へ横に入る → しゃがんで窓の方を向く → のぞく → 部長が真横 → 見つかって立つ ----
+export const HIDE_LAT = 1.5, SHELF_LAT = 0.8;
+export const hideD = () => dAt('A', HIDE.sit);
+function hideCam(t, c) {
+  const H = HIDE, inn = ss((t - H.t0) / 1.7), out = ss((t - H.up) / 1.6);
+  c.lat = HIDE_LAT * inn * (1 - out);
+  const sit = ss((t - H.t0 - 1.6) / 1.8) * (1 - ss((t - H.spot - 0.1) / 0.7));
+  c.y = lerp(1.62, 0.92, sit);
+  gait(c, t, 3.3 * (1 - inn), 0.06 * (1 - ss((t - H.t0) / 2.4)));
+  // 窓の方（右）を向く。のぞくときは左うしろ（棚の上）を見上げる
+  const face = -PI / 2 * 0.8 * ss((t - H.t0 - 1.2) / 2.0) * (1 - out);
+  const peekA = bell((t - H.peek1) / 4.0), peekB = bell((t - H.near + 0.6) / 6.4), peekC = bell((t - H.away) / 5.0);
+  const peek = Math.max(peekA * 0.85, peekB * 0.95, peekC * 0.85);
+  { const o = robotState(t), [px, pz, ry] = onRoute('A', dAt('A', t), c.lat), tgt = yawTo(o.x - px, o.z - pz);
+    let dl = tgt - (ry + face); dl = ((dl % (2 * PI)) + 2 * PI) % (2 * PI); c.yaw += face + dl * peek; }   // 左回り（前→左）にふり向く
+  c.pitch = -0.04 + 0.56 * peekB + 0.16 * Math.max(peekA, peekC) - 0.02 * sit;
+  c.fov = 74 - 6 * peekB;
+  c.act = 0.35 + 0.65 * (1 - sit);
+  c.shake = 0.06 * sit * ss((t - 72) / 8) + 0.5 * bell((t - H.spot + 0.2) / 0.8);   // 足がぷるぷる → 見つかってビクッ
+  if (t > H.spot - 0.6) { const o = robotState(t), [px, pz, ry] = onRoute('A', dAt('A', t), c.lat); let dl = yawTo(o.x - px, o.z - pz) - ry; dl = Math.atan2(Math.sin(dl), Math.cos(dl));
+    const u = ss((t - H.spot + 0.6) / 0.6) * (1 - ss((t - H.up - 0.5) / 1.3)); c.yaw = lerp(c.yaw, dl, u); c.pitch = lerp(c.pitch, 0.05, u); }
 }
 
 // ---- タクシー：乗りこむ → 走り去りながら振り返る → 前を向いて、座ったまま足ぶみ・クールダウン ----
@@ -207,6 +232,21 @@ export function robotState(t) {
   if (k === 'H' && (s.type === 'march' || s.type === 'success' || s.type === 'cooldown')) {
     // タクシーが走り去る。部長は道路の上で、こぶしを振り上げて怒鳴る（だんだん小さくなる）
     const d0 = dAt('H', TAXI.stop) - 9 + 6.5 * ss((t - TAXI.stop) / 3.5); fixed(o, 'H', d0, lerp(0, TAXI_LAT - 0.6, ss((t - TAXI.stop - 1) / 2.5)), t < TAXI.go + 0.2 ? 'drive' : 'idle'); o.arm = ss((t - TAXI.go) / 0.6); return o;
+  }
+  if (s.type === 'wallsit') {
+    // 部長：棚の向こうの通路を歩いてくる → 真横で立ち止まって見回す → 引き返す → 振り向いて「いたぞ！」
+    const H = HIDE, dW = hideD(), g0 = Math.max(8.2, meterAt(H.t0));
+    if (t < H.sit) { chase(o, k, t, lerp(g0, 9, ss((t - H.t0) / 3.5))); o.mode = t > H.t0 + 2.0 ? 'walk' : 'drive'; return o; }
+    let d, yawAdd = 0, mode = 'walk';
+    const L = -1.3;
+    if (t < H.near) d = lerp(dW - 9 + (dAt(k, H.sit) - dW), dW + 0.6, ss((t - H.sit) / (H.near - H.sit)));
+    else if (t < H.away) { d = dW + 0.6; mode = 'idle'; }
+    else if (t < H.end + 1.2) { d = lerp(dW + 0.6, dW - 8.2, ss((t - H.away) / (H.end + 1.2 - H.away))); yawAdd = PI; }
+    else { d = dW - 8.2; mode = 'idle'; yawAdd = PI * (1 - ss((t - H.spot + 0.6) / 0.7)); }
+    fixed(o, k, d, L, mode, yawAdd); o.ph = mode === 'walk' ? t * 2.2 : d;
+    if (t >= H.near && t < H.away) o.head = 0.6 * Math.sin((t - H.near) * 1.1);
+    o.arm = ss((t - H.spot) / 0.5);
+    return o;
   }
   // 走る区間：メーターの分だけ後ろ（見えるよう 8m より近づけない）
   const gap = Math.max(8.2, meterAt(t));

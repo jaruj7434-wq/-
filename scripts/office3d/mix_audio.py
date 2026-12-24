@@ -88,6 +88,7 @@ bed('alarm', [(SH_['t0'] + 7.5, OFF), (SH_['t0'] + 8, -22), (SH_['close'], -20),
 tt = np.arange(ST['alarm'], TX['go'] + 1.0, 0.25)
 def bg(t):
     if SH_['close'] < t < 286: return OFF                  # シャッターの向こう
+    if 57.0 < t < 83.4: return OFF                          # かくれている間は、別の足音（歩く）
     return float(np.clip(-6 - 0.75 * (meter(t) - 6), -34, -7))
 keys = [(ST['alarm'] - 0.5, OFF)] + [(float(t), bg(t)) for t in tt] + [(TX['go'] + 1.5, OFF)]
 for (t0, t1, nm) in [(28, 150, 'boots'), (150, 180, 'boots_echo'), (180, 270.5, 'boots'), (286, 340, 'boots_echo'), (340, TX['go'] + 1.5, 'boots')]:
@@ -104,7 +105,7 @@ bed('drone', [(0, OFF), (2, -30), (12, -30), (ST['look'], -24), (ST['eye'], -18)
 tk = [(ST['run'] - 0.4, OFF), (ST['run'], -18)]
 for s in SEGS:
     if s['t0'] < 30 or s['t0'] >= 420: continue
-    g = {'dash': -14, 'run': -19, 'slow': -25, 'knee': -18, 'squat': -20, 'jump': -18}.get(s['type'], -20)
+    g = {'dash': -14, 'run': -19, 'slow': -25, 'knee': -18, 'squat': -20, 'jump': -18, 'wallsit': -32}.get(s['type'], -20)
     tk += [(s['t0'] + 0.3, g), (s['t1'] - 0.3, g)]
 tk += [(420.5, -20), (TX['go'] + 3, -24), (TX['go'] + 8, OFF)]
 bed('tension', sorted(tk))
@@ -112,6 +113,14 @@ bed('heart', [(ST['look'], OFF), (ST['eye'], -20), (ST['alarm'] - 0.1, -12), (ST
 bed('heart', [(110, OFF), (112, -22), (148, -22), (150, OFF)], start=4)          # 廊下：息を整える
 bed('heart', [(255, OFF), (256, -18), (SH_['close'], -14), (SH_['close'] + 0.3, OFF)], start=8)
 x = loop('ending', int(42 * SR), xf=1.5); env = np.interp(np.arange(len(x)) / SR, [0, 4, 39, 42], [0, db(-17), db(-17), 0]).astype(np.float32); place(x * env[:, None], 453)
+
+# ===================== 空気椅子：棚の陰にかくれる（部長が歩いてくる → 真横 → 戻る → 見つかる） =====================
+bed('boots_far', [(57.0, OFF), (58.5, -18), (64, -12), (68.8, -8), (69.0, OFF)], start=1)     # 近づく足音（ゆっくり）
+bed('boots_far', [(75.5, OFF), (76.0, -10), (81, -16), (82.6, -22), (83.0, OFF)], start=3)   # 戻っていく
+bed('heart', [(57.5, OFF), (59.5, -16), (68.8, -11), (75.5, -11), (81.5, -16), (83.3, -13), (83.5, OFF)], start=2)
+place(GR[1], 69.6, -13, -0.3); place(GR[3], 73.0, -16, -0.3)                                  # 「……どこ行った」
+place(cut('sting', 0, 6), 83.35, -6); place(fade(cut('shout', 0, 2.6), 0.02, 0.3), 83.5, -4, -0.2)   # 「いたぞーー！」
+bed('boots', [(84.0, OFF), (84.6, -12), (86.5, -10), (87.0, OFF)], start=2)
 
 # ===================== 導入：部長がキレる =====================
 place(onset('beep', length=0.4), ST['walk'] - 0.5, -20)
@@ -131,6 +140,7 @@ def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
     place(x * env[:, None], t0, g)
 run_steps('steps', 12.8, 16.2, -24, 0.55)
 run_steps('steps', ST['run'], 30, -14)
+run_steps('steps', 56, 58.0, -16, 0.8)
 RATE = {'run': 1.0, 'dash': 1.25, 'slow': 0.75, 'squat': 0.7, 'jump': 0.85}
 for s in SEGS:
     ty, a, b = s['type'], s['t0'], s['t1']

@@ -75,12 +75,13 @@ function lineFigure(ctx, pose, gx, gy, sc, col, lw, ghost = 0) {
 // ---------- ことば ----------
 export const LABEL = {
   run: ['ランニング', 'ふつうのペースで、腕を振って'], slow: ['ランニング', 'ゆっくり走って、息を整える'], dash: ['全力ダッシュ', '腕を大きく振って、全力で'],
+  wallsit: ['空気椅子', 'ひざを90度に曲げて、腰を落としたままキープ'],
   knee: ['もも上げ', 'ももを高く上げて、かけ下りる'], squat: ['スクワット', '腰を落として、バーの下をくぐる'], jump: ['ジャンプ', '軽く跳んで、飛び越える'],
   march: ['足ぶみ', '座ったまま、ゆっくり足ぶみ'], cooldown: ['ストレッチ', '片手を上げて、体の横をのばす'],
 };
-const SIG = { run: 'runB', slow: 'jogA', dash: 'sprint', knee: 'knee', squat: 'sjDown', jump: 'hop', march: 'marchA', cooldown: 'bendL' };
+const SIG = { wallsit: 'wallsit', run: 'runB', slow: 'jogA', dash: 'sprint', knee: 'knee', squat: 'sjDown', jump: 'hop', march: 'marchA', cooldown: 'bendL' };
 export const EXC = new Set(Object.keys(LABEL));
-const ACC = { run: MINT, slow: MINT, dash: RED, knee: GOLD, squat: GOLD, jump: GOLD, march: MINT, cooldown: MINT };
+const ACC = { wallsit: GOLD, run: MINT, slow: MINT, dash: RED, knee: GOLD, squat: GOLD, jump: GOLD, march: MINT, cooldown: MINT };
 const CHAPTER = { A: '営業部　執務室', B: '1階　ロビー', C: '吹き抜け　エスカレーター', D: '', E: '12階　廊下', F: '', G: '地下駐車場', H: '夜のオフィス街', Z: '' };
 export const sideDir = (i) => (i % 2 === 0 ? 1 : -1);
 
@@ -107,15 +108,21 @@ cue(23.8, 25.8, '「残業してけーーー！！」', 'ブチギレた部長',
 alarm(26.0, 29.8, 'ブチギレ部長が、追ってくる！', '会社の外まで、走って逃げろ');
 // --- 12階：執務室 ---
 cue(30, 32.4, 'デスクの間を、走れ', 'ふつうのペースで、その場ランニング', 'rv');
-cue(32.4, 40, 'ランニング', 'ふつうのペースで', 'seg', { remain: 90 });
+cue(32.4, 40, 'ランニング', 'ふつうのペースで', 'seg', { remain: 56 });
 alarm(40.1, 42.9, '部長が、追ってくる', '止まるな、走れ');
-cue(43, 60, 'ランニング', '上の距離メーターを見ろ', 'seg', { remain: 90 });
-cue(60, 62.5, '部長が、近づいてきた', 'ペースを、少し上げろ', 'rv');
-cue(62.5, 83, 'ランニング', '', 'seg', { remain: 90 });
-alarm(83.1, 85.9, '部長が、すぐ後ろに！', 'もうすぐ、全力ダッシュ');
-cue(86, 90, '全力ダッシュまで', '', 'seg', { remain: 90 });
-cue(90, 92.5, '全力ダッシュ！', '腕を大きく振って、全力で走れ', 'rv');
-cue(92.5, 108, '全力ダッシュ', 'メーターを見ろ、離れていく！', 'seg', { remain: 110 });
+cue(43, 52, 'ランニング', '上の距離メーターを見ろ', 'seg', { remain: 56 });
+cue(52, 55.9, '部長が、近づいてきた', 'ラウンジの棚の陰に、かくれろ', 'rv');
+cue(56, 59.4, 'しゃがんで、かくれろ！', 'ひざを曲げて、腰を落とす', 'rv');
+cue(59.5, 62.4, '空気椅子', '部長が通り過ぎるまで、キープ', 'rv');
+cue(62.4, 68.6, '空気椅子', '背中をまっすぐ、ひざは90度', 'seg');
+cue(68.8, 72.8, '……すぐ、そこにいる', '動くな。声を出すな', 'danger');
+cue(72.8, 75.4, '空気椅子', 'あと少し、がまん', 'seg');
+cue(75.5, 78.2, '部長が、戻っていく……', '', 'rv');
+cue(78.2, 81.5, '空気椅子', 'ラスト！', 'seg');
+cue(81.5, 83.3, 'よし、よくがまんした', 'ゆっくり立って……', 'praise');
+alarm(83.4, 85.9, '「いたぞーーー！！」', '見つかった！全力で逃げろ');
+cue(86, 88.5, '全力ダッシュ！', '腕を大きく振って、全力で走れ', 'rv');
+cue(88.5, 108, '全力ダッシュ', 'メーターを見ろ、離れていく！', 'seg', { remain: 110 });
 cue(108, 110, 'よし、引き離した！', '', 'praise');
 // --- 12階：廊下 ---
 cue(110, 112.5, '12階の、廊下', 'ゆっくり走って、息を整えろ', 'rv');
@@ -308,7 +315,7 @@ function card(ctx, t, c, a, W, H, u) {
 }
 
 // ---------- 冒頭：これは体を動かすエクササイズ。こんな動きをします ----------
-const GUIDE_DESC = { run: 'その場で走る（メイン）', knee: 'ももを高く上げる', squat: '腰を落としてくぐる', jump: '軽く跳んで飛び越える' };
+const GUIDE_DESC = { wallsit: '腰を落としてキープ', run: 'その場で走る（メイン）', knee: 'ももを高く上げる', squat: '腰を落としてくぐる', jump: '軽く跳んで飛び越える' };
 function guideUI(ctx, t, W, H, u) {
   const end = ss((11.9 - t) / 0.6); if (end <= 0) return;
   ctx.save(); ctx.globalAlpha = end;
@@ -329,18 +336,18 @@ function guideUI(ctx, t, W, H, u) {
   if (a2 > 0) {
     ctx.save(); ctx.globalAlpha *= a2;
     accent(ctx, W / 2, H * 0.1, u * 1.4);
-    head(ctx, '今日の動きは、この4つだけ', W / 2, H * 0.18, 92 * u, t - 4.1, { sp: 0.06 });
-    const cols = 4, cw = W * 0.225, ch = H * 0.5, x0 = W / 2 - (cols * cw) / 2, y0 = H * 0.28;
+    head(ctx, '今日の動きは、この5つだけ', W / 2, H * 0.18, 92 * u, t - 4.1, { sp: 0.06 });
+    const cols = GUIDE_MOVES.length, cw = W * 0.18, ch = H * 0.5, x0 = W / 2 - (cols * cw) / 2, y0 = H * 0.28;
     GUIDE_MOVES.forEach((ty, i) => {
       const x = x0 + i * cw, y = y0, ap = ss((t - 4.4 - i * 0.2) / 0.35); if (ap <= 0) return;
       const col = ACC[ty] || WHITE, sg = seg1(ty);
       ctx.save(); ctx.globalAlpha *= ap;
       ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10 * u, y, cw - 20 * u, ch);
       ctx.fillStyle = col; ctx.fillRect(x + 10 * u, y, cw - 20 * u, 5 * u);
-      const tf = (sg.ev ? sg.ev[1] - 1.2 : sg.t0 + 3) + ((t - 4) % 2.4);
-      lineFigure(ctx, poseFor(ty, sg, tf, sideDir), x + cw / 2, y + ch * 0.66, 170 * u, col, 4.4 * u);
-      txt(ctx, LABEL[ty][0], x + cw / 2, y + ch * 0.79, 56 * u, { w: 800, fill: col, sp: 0.06, maxW: cw - 40 * u });
-      txt(ctx, GUIDE_DESC[ty], x + cw / 2, y + ch * 0.91, 30 * u, { sp: 0.06, alpha: 0.9, maxW: cw - 40 * u });
+      const tf = (sg.ev ? sg.ev[1] - 1.2 : sg.hold ? sg.hold[0] + 3 : sg.t0 + 3) + ((t - 4) % 2.4);
+      lineFigure(ctx, poseFor(ty, sg, tf, sideDir), x + cw / 2, y + ch * 0.66, 160 * u, col, 4.4 * u);
+      txt(ctx, LABEL[ty][0], x + cw / 2, y + ch * 0.79, 50 * u, { w: 800, fill: col, sp: 0.06, maxW: cw - 40 * u });
+      txt(ctx, GUIDE_DESC[ty], x + cw / 2, y + ch * 0.91, 27 * u, { sp: 0.06, alpha: 0.9, maxW: cw - 40 * u });
       ctx.restore();
     });
     txt(ctx, '上の「部長との距離」を見ながら、ペースの合図に合わせて走ろう！', W / 2, H * 0.9, 38 * u, { w: 800, fill: GOLD, sp: 0.08, alpha: ss((t - 6.2) / 0.6) });
@@ -389,7 +396,8 @@ function result(ctx, t, s, t0, W, H, u) {
 // ---------- 部長との距離メーター（上のまん中）＋ペース ----------
 function meterUI(ctx, t, s, W, H, u) {
   const on = t > 30 && t < TAXI.stop + 0.5; if (!on) return;
-  const a = Math.min(ss((t - 30) / 0.6), 1 - ss((t - TAXI.stop) / 0.5));
+  const a = Math.min(ss((t - 30) / 0.6), 1 - ss((t - TAXI.stop) / 0.5)) * (1 - ss((t - 56.2) / 0.5) * (1 - ss((t - 85.8) / 0.4)));
+  if (a <= 0.001) return;
   const g = meterAt(t), hot = g < 10, warn = g < 16, col = hot ? RED : warn ? GOLD : '#5ee08a';
   const bw = 640 * u, bh = 16 * u, cx = W / 2, by = 58 * u, x0 = cx - bw / 2;
   ctx.save(); ctx.globalAlpha = a;
@@ -462,6 +470,7 @@ function countUI(ctx, t, s, W, H, u) {
   let top = '', big = '', col = GOLD, a = 0;
   if (s.set === 'B' && t >= SHUT.t0 + 0.5 && t < SHUT.close + 0.3) { top = 'シャッターが閉まるまで'; big = `あと ${Math.max(0, Math.ceil(SHUT.pass - t))}秒`; col = t > SHUT.pass - 4 ? RED : GOLD; a = Math.min(ss((t - SHUT.t0 - 0.5) / 0.4), 1 - ss((t - SHUT.pass) / 0.4)); }
   if (s.set === 'H' && s.type === 'dash' && t > 401) { const m = Math.max(0, taxiStop() - 1.5 - dAt('H', t)); top = 'タクシーまで'; big = `あと ${Math.round(m)}m`; a = Math.min(ss((t - 401) / 0.4), 1 - ss((t - 419.4) / 0.4)); col = m < 30 ? '#5ee08a' : GOLD; }
+  if (s.type === 'wallsit' && t > s.hold[0] - 0.3 && t < s.hold[1] + 0.6) { top = '空気椅子　キープ'; big = `あと ${Math.max(0, Math.ceil(s.hold[1] - t))}秒`; col = s.hold[1] - t < 6 ? '#5ee08a' : GOLD; a = Math.min(ss((t - s.hold[0] + 0.3) / 0.4), 1 - ss((t - s.hold[1] - 0.2) / 0.4)); }
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(W / 2 - 300 * u, H * 0.74, 600 * u, 150 * u);

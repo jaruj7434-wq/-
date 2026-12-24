@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar, lin } from './lib.js';
 import { lightShaft, facade2, shopfront, vending, neonSign } from './textures.js';
-import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D } from './player.js';
+import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D, hideD, SHELF_LAT } from './player.js';
 import { segAt, seg1, STORY, ESC, SHUT, TAXI } from './timeline.js';
 import { makeManager, poseManager, MGR_H } from './manager.js';
 import { makeSparks, makeSmoke, wobble, pulse } from './fx.js';
@@ -245,6 +245,44 @@ function car(seed, lit = false) {
   return g;
 }
 
+// ---- v4：区画ごとの模様 ----
+function woodFloorTex() {
+  const c = canvas(512), g = c.getContext('2d'), R = rng(61);
+  for (let y = 0; y < 512; y += 32) for (let x = -R() * 200; x < 512; x += 200) { const v = R.r(-18, 18); g.fillStyle = `rgb(${150 + v},${96 + v * 0.7},${56 + v * 0.4})`; g.fillRect(x, y, 198, 30);
+    for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(70,40,20,${R.r(0.05, 0.18)})`; g.fillRect(x, y + R() * 30, 198, R.r(0.6, 1.6)); } }
+  g.fillStyle = 'rgba(30,16,8,0.6)'; for (let y = 0; y < 512; y += 32) g.fillRect(0, y + 30, 512, 2);
+  return tex(c);
+}
+function muralTex(seed) {
+  const R = rng(seed), c = canvas(2048, 256), g = c.getContext('2d'), pal = ['#ff4a8a', '#ffd23a', '#3ad8ff', '#7aff5a', '#ff8a3a', '#b06aff', '#ffffff'];
+  g.fillStyle = '#1a1a2a'; g.fillRect(0, 0, 2048, 256);
+  for (let i = 0; i < 90; i++) { g.fillStyle = R.pick(pal); g.globalAlpha = R.r(0.6, 1); const x = R() * 2048, y = R() * 256, r = R.r(10, 70);
+    if (R() < 0.4) { g.beginPath(); g.arc(x, y, r, 0, PI * 2); g.fill(); } else if (R() < 0.6) g.fillRect(x, y, r * 2, r * 0.4); else { g.beginPath(); g.moveTo(x, y); g.lineTo(x + r, y + r * 1.5); g.lineTo(x - r, y + r * 1.5); g.fill(); } }
+  g.globalAlpha = 1; g.font = `900 70px ${SANS}`; g.fillStyle = '#fff'; g.fillText('MAKE IT FUN!', 120, 150); g.fillText('つくるって、たのしい', 1100, 190);
+  return tex(c, { wrap: true });
+}
+function neonCafeTex() {
+  const c = canvas(1024, 256), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 256);
+  g.font = `900 150px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#ff8a2a'; g.shadowBlur = 30; g.fillStyle = '#ffb060'; g.fillText('CAFE', 380, 128);
+  g.shadowColor = '#ff3a8a'; g.fillStyle = '#ff7ab0'; g.font = `900 90px ${SANS}`; g.fillText('☕ 24h', 780, 132);
+  return tex(c, { wrap: false });
+}
+function paintingTex(seed) {
+  const R = rng(seed * 13 + 5), c = canvas(512, 352), g = c.getContext('2d'), hue = R.r(0, 360);
+  const gr = g.createLinearGradient(0, 0, 512, 352); gr.addColorStop(0, `hsl(${hue},70%,30%)`); gr.addColorStop(1, `hsl(${(hue + 60) % 360},80%,55%)`); g.fillStyle = gr; g.fillRect(0, 0, 512, 352);
+  for (let i = 0; i < 14; i++) { g.fillStyle = `hsla(${(hue + R.r(-80, 160)) % 360},85%,${R.r(40, 75)}%,${R.r(0.4, 0.9)})`; g.beginPath(); g.arc(R() * 512, R() * 352, R.r(20, 110), 0, PI * 2); g.fill(); }
+  g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 260 + R() * 60); for (let x = 0; x <= 512; x += 32) g.lineTo(x, 240 + R() * 80); g.stroke();
+  return tex(c, { wrap: false });
+}
+function photoPanelTex(i) {
+  const c = canvas(512, 320), g = c.getContext('2d'), sets = [['#ff7a3a', '#ffd06a', '夕日の海'], ['#1a6aff', '#7ae0ff', '冬の山'], ['#2aa84a', '#c8ff7a', '新緑の森'], ['#c03aff', '#ff7ad0', '夜桜'], ['#ff3a3a', '#ffb03a', '紅葉'], ['#1a2a6a', '#6a8aff', '星空']][i % 6];
+  const gr = g.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, sets[1]); gr.addColorStop(1, sets[0]); g.fillStyle = gr; g.fillRect(0, 0, 512, 320);
+  const R = rng(i + 3); g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.moveTo(0, 320); for (let x = 0; x <= 512; x += 32) g.lineTo(x, 200 + R() * 80); g.lineTo(512, 320); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(380, 90, 36, 0, PI * 2); g.fill();
+  g.font = `700 30px ${SANS}`; g.fillText(sets[2], 24, 300);
+  return tex(c, { wrap: false });
+}
+
 // =====================================================================
 export function buildWorld(scene, photos) {
   P = photos; const M = mats();
@@ -271,33 +309,154 @@ export function buildWorld(scene, photos) {
     if (ceil === true) meshTo(roots[k], strip(k, d0, d1, -W, W, H, H, { uvS: 2.4 }), M.ceil);
   };
 
-  // ====================== A：12 階・営業部の執務室（夜 7 時）→ 走る・全力ダッシュ ======================
+  // ====================== A：12 階のフロア（夜 7 時）。区画ごとに景色が変わる ======================
+  //   営業部 → ガラスの会議室通り → カフェラウンジ（棚の陰で空気椅子）→ サーバールーム → デザイン部 → 役員フロア → 非常口
   {
-    const k = 'A', A = mk(k), W = 8.5, H = 2.9, END = dAt(k, 110) + 25;
+    const k = 'A', A = mk(k), W = 8.5, H = 2.9, END = dAt(k, 110) + 25, dW = hideD();
+    const Z = { off: [-1, 66], meet: [66, 128], cafe: [dW - 26, dW + 42], srv: [dW + 42, dW + 92], dsg: [dW + 92, dW + 142], exe: [dW + 142, END + 2] };
+    const inZ = (d, z) => d >= Z[z][0] && d < Z[z][1];
+    const zoneOf = (d) => Object.keys(Z).find((z) => inZ(d, z)) || 'exe';
+    const narrow = (d) => inZ(d, 'srv') || inZ(d, 'exe');
+    const B1 = new THREE.BoxGeometry(1, 1, 1);
     hall(k, -1, END, W, H, { wall: null, ceil: false });
-    ceiling(A, k, -1, END, W, H, upd, { lights: (d) => { lampR(k, d, -3.5, H - 0.4, 0xf4f6ff, 5, 9); lampR(k, d, 3.5, H - 0.4, 0xf4f6ff, 5, 9); } });
-    // 通路のカーペット（会社のティール色の帯）
-    meshTo(A, strip(k, -1, END, -1.1, 1.1, 0.003, 0.003, { uvS: 2 }), M.runner);
-    for (const s of [-1, 1]) meshTo(A, strip(k, -1, END, s * 1.1 - 0.03, s * 1.1 + 0.03, 0.004, 0.004), emis(0x30e0ff, 0.7));
-    // 右：窓（夜景）、左：壁（キャビネット・ホワイトボード）
-    const city = new THREE.MeshBasicMaterial({ map: cityTex(21), toneMapped: true, color: 0xd8e0f0 }); city.map.repeat.set(1, 1);
-    meshTo(A, wallStrip(k, -1, END, W + 0.6, 0.8, H - 0.1, 26), city);
-    meshTo(A, strip(k, -1, END, W, W, 0, 0.8, { vert: true }), M.wallG); meshTo(A, strip(k, -1, END, W, W + 0.6, 0.8), M.desk);
-    meshTo(A, strip(k, -1, END, W + 0.02, W + 0.02, 0.76, 0.8, { vert: true }), emis(0x3a8cff, 2.2));   // 窓台の青い間接照明
-    { const mul = []; for (let d = 0; d < END; d += 1.8) { const [x, z, yaw] = onRoute(k, d, W + 0.3); mul.push(M4(x, (H + 0.8) / 2, z, yaw, 0.08, H - 0.8, 0.08)); } instanced(A, new THREE.BoxGeometry(1, 1, 1), M.darkSteel, mul); }
-    meshTo(A, strip(k, -1, END, -W, -W, 0, H, { vert: true }), M.wall);
-    meshTo(A, strip(k, -1, END, -W + 0.02, -W + 0.02, H - 0.08, H - 0.02, { vert: true }), emis(0xffb060, 1.6));   // 壁の上の暖色の間接照明
-    for (let d = 4; d < END - 4; d += 6.5) { const R = rng(d); if (R() < 0.6) at(A, cabinet(d, R() < 0.5 ? 1.8 : 1.1), k, d, -W + 0.25, 0, PI / 2); else at(A, plant(d), k, d, -W + 0.5); }
+    // 天井：区画ごとに照明の色を変える（カフェ・サーバー・役員は天井パネルなし）
+    const LCOL = { off: 0xf4f6ff, meet: 0xfff0e0, cafe: 0xffc890, srv: 0x5aa0ff, dsg: 0xfff8f0, exe: 0xffd8a0 };
+    ceiling(A, k, -1, END, W, H, upd, { gapAt: (d) => ['cafe', 'srv', 'exe'].includes(zoneOf(d)),
+      lights: (d) => { const z = zoneOf(d), c = LCOL[z], I = z === 'srv' ? 4 : z === 'cafe' ? 4.5 : 5; if (narrow(d)) lampR(k, d, 0, H - 0.4, c, I, 9); else { lampR(k, d, -3.5, H - 0.4, c, I, 9); lampR(k, d, 3.5, H - 0.4, c, I, 9); } } });
+    // 通路の帯（区画ごとに色が変わる）＋ふちの光る線
+    const RUN = { off: [M.runner, 0x30e0ff], meet: [STD({ color: 0x3a1a5a, roughness: 0.95, normalMap: P.plaster_nor }), 0xff3ad0], dsg: [STD({ color: 0xc89a10, roughness: 0.9, normalMap: P.plaster_nor }), 0xff5aa0], exe: [STD({ color: 0x7a0c14, roughness: 0.95, normalMap: P.plaster_nor }), 0xffc040] };
+    for (const [z, [mat, edge]] of Object.entries(RUN)) { const [a, b] = Z[z]; meshTo(A, strip(k, a, b, -1.1, 1.1, 0.003, 0.003, { uvS: 2 }), mat);
+      for (const s of [-1, 1]) meshTo(A, strip(k, a, b, s * 1.1 - 0.03, s * 1.1 + 0.03, 0.004, 0.004), emis(edge, z === 'exe' ? 1.2 : 0.9)); }
+    // 床：カフェは木の床、サーバールームは黒いタイル＋青い線
+    meshTo(A, strip(k, Z.cafe[0], Z.cafe[1], -W, W, 0.004, 0.004, { uvS: 3 }), STD({ map: woodFloorTex(), roughness: 0.35 }));
+    meshTo(A, strip(k, Z.srv[0], Z.srv[1], -2.6, 2.6, 0.004, 0.004, { uvS: 1.2 }), STD({ map: vinylTex('#24282e'), roughness: 0.2, metalness: 0.2 }));
+    for (const s of [-1, 1]) meshTo(A, strip(k, Z.srv[0], Z.srv[1], s * 1.4 - 0.025, s * 1.4 + 0.025, 0.006, 0.006), emis(0x3a8cff, 2.0));
+    // 右：窓（夜景）。狭い区画（サーバー・役員）は壁
+    const city = new THREE.MeshBasicMaterial({ map: cityTex(21), toneMapped: true, color: 0xd8e0f0 });
+    const winSpans = [[-1, Z.srv[0]], [Z.dsg[0], Z.dsg[1]]];
+    for (const [a, b] of winSpans) {
+      meshTo(A, wallStrip(k, a, b, W + 0.6, 0.8, H - 0.1, 26), city);
+      meshTo(A, strip(k, a, b, W, W, 0, 0.8, { vert: true }), M.wallG); meshTo(A, strip(k, a, b, W, W + 0.6, 0.8), M.desk);
+      meshTo(A, strip(k, a, b, W + 0.02, W + 0.02, 0.76, 0.8, { vert: true }), emis(inZ(a + 1, 'cafe') ? 0xffa040 : 0x3a8cff, 2.2));
+      const mul = []; for (let d = a; d < b; d += 1.8) { const [x, z, yaw] = onRoute(k, d, W + 0.3); mul.push(M4(x, (H + 0.8) / 2, z, yaw, 0.08, H - 0.8, 0.08)); } instanced(A, B1, M.darkSteel, mul);
+    }
+    // 左の壁（営業部・会議室・カフェ・デザイン部）
+    meshTo(A, strip(k, -1, Z.srv[0], -W, -W, 0, H, { vert: true }), M.wall);
+    meshTo(A, strip(k, Z.dsg[0], Z.dsg[1], -W, -W, 0, H, { vert: true }), STD({ map: muralTex(5), roughness: 0.8 }));
+    meshTo(A, strip(k, -1, Z.srv[0], -W + 0.02, -W + 0.02, H - 0.08, H - 0.02, { vert: true }), emis(0xffb060, 1.6));
+    // 区画の境目の壁（広いフロア → 狭い廊下）
+    const xwall = (d, mat = M.wall) => { for (const s of [-1, 1]) { const w = grp(box(W - 2.6, H, 0.2, mat, [0, H / 2, 0])); at(A, w, k, d, s * (2.6 + (W - 2.6) / 2), 0, 0); } };
+    for (const d of [Z.srv[0], Z.srv[1], Z.exe[0]]) xwall(d);
+
+    // ---------- 1. 営業部（デスクの島・ホワイトボード） ----------
+    for (let d = 4; d < Z.off[1] - 3; d += 6.5) { const R = rng(d); if (R() < 0.6) at(A, cabinet(d, R() < 0.5 ? 1.8 : 1.1), k, d, -W + 0.25, 0, PI / 2); else at(A, plant(d), k, d, -W + 0.5); }
     const goals = [['今月の目標', { t: '売上120%　残業ゼロ！？', size: 46 }, { t: '→ 各自がんばること', size: 40 }], ['本日のToDo', { t: '・見積書　・議事録', size: 46 }, { t: '・定時で帰る（無理）', size: 40 }], ['営業1課', { t: '目標まで あと3件！', size: 50 }, { t: 'ファイト！', size: 44 }]];
-    for (let d = 10, i = 0; d < END - 10; d += 26, i++) { const wb = grp(box(2.4, 1.2, 0.03, STD({ color: 0xf8f8f6, roughness: 0.2 }), [0, 1.5, 0]), box(2.46, 0.06, 0.08, M.steel, [0, 0.88, 0.02]));
+    for (let d = 10, i = 0; d < Z.off[1] - 6; d += 22, i++) { const wb = grp(box(2.4, 1.2, 0.03, STD({ color: 0xf8f8f6, roughness: 0.2 }), [0, 1.5, 0]), box(2.46, 0.06, 0.08, M.steel, [0, 0.88, 0.02]));
       const sg = signMesh(2.2, 1.0, signTex(goals[i % 3], { w: 1024, h: 460, bg: null, fg: ['#1a3aa8', '#c01818', '#127a3a'][i % 3], size: 70, weight: 700 }), 0); sg.position.set(0, 1.5, 0.02); wb.add(sg); at(A, wb, k, d, -W + 0.05, 0, PI / 2); }
-    for (let d = 3; d < END; d += 9) at(A, box(0.7, H, 0.7, M.wall, [0, H / 2, 0]), k, d, 0.0 + (d % 2 ? 6.2 : -6.2));
-    // デスクの島（道の両側）
-    const isl = []; for (let d = 3; d < END - 4; d += 4.6) { isl.push([d, -3.4], [d, 3.6]); if (d > 20) isl.push([d + 2.3, 6.6]); } islands(A, k, isl, 31);
-    // 付せん（パーティションに色とりどり）
+    const isl = []; for (let d = 3; d < Z.off[1] - 3; d += 4.6) { isl.push([d, -3.4], [d, 3.6]); if (d > 20) isl.push([d + 2.3, 6.6]); } islands(A, k, isl, 31);
     { const R = rng(91), cols = [0xffe14a, 0xff6a9a, 0x6ad8ff, 0x9af06a, 0xffa040], byC = cols.map(() => []);
       for (const [d, l] of isl) for (let i = 0; i < 6; i++) { const [x, z, yaw] = onRoute(k, d + R.r(-1.4, 1.4), l + 0.02 * (R() < 0.5 ? 1 : -1)); byC[Math.floor(R() * cols.length)].push(M4(x, 0.95 + R.r(0.05, 0.4), z, yaw + PI / 2, 0.07, 0.07, 0.005)); }
-      cols.forEach((c, i) => instanced(A, new THREE.BoxGeometry(1, 1, 1), STD({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.25 }), byC[i], false)); }
+      cols.forEach((c, i) => instanced(A, B1, STD({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.25 }), byC[i], false)); }
+    for (let d = 3; d < Z.off[1]; d += 9) at(A, box(0.7, H, 0.7, M.wall, [0, H / 2, 0]), k, d, (d % 2 ? 6.2 : -6.2));
+    { const sg = plate(['営業部'], 1.6, 0.36, '#0f4a54', '#fff', 1.2); at(A, sg, k, 2, -1.6, 2.45); }
+
+    // ---------- 2. ガラスの会議室通り（両側にガラス張りの部屋。壁の色が部屋ごとに違う） ----------
+    { const cols = [0xff3a7a, 0xff8a20, 0x3ad0ff, 0x8aff3a, 0xb05aff, 0xffd020], names = ['会議室 A', '会議室 B', '会議室 C', '会議室 D', '会議室 E', '会議室 F', '会議室 G', '会議室 H', '会議室 I', '会議室 J'];
+      let i = 0;
+      for (let d = Z.meet[0] + 3; d < Z.meet[1] - 3; d += 7.2) for (const s of [-1, 1]) {
+        const c = cols[i % cols.length], g = new THREE.Group(), w = 6.4, dp = W - 2.0;
+        g.add(box(w, H, 0.06, M.glass, [0, H / 2, 0]));                                            // 通路側のガラス
+        g.add(box(w, 0.12, 0.08, M.darkSteel, [0, 1.05, 0.0])); g.add(box(w, 0.08, 0.1, M.darkSteel, [0, H - 0.04, 0]));
+        for (const x of [-w / 2, w / 2]) g.add(box(0.06, H, dp, M.wall, [x, H / 2, -dp / 2]));     // しきり
+        g.add(box(w - 0.1, H - 0.2, 0.05, STD({ color: c, roughness: 0.6, emissive: c, emissiveIntensity: 0.18 }), [0, H / 2, -dp + 0.4]));   // 奥のアクセント壁
+        g.add(box(2.6, 1.4, 0.04, emis(c, 0.9), [0, 1.55, -dp + 0.45]));                           // 大きな画面
+        { const tx = signMesh(2.4, 1.2, signTex(['Q3 戦略会議', { t: '— 夜も続きます —', size: 44 }], { w: 1024, h: 512, bg: null, fg: '#fff', size: 80 }), 1.2); tx.position.set(0, 1.55, -dp + 0.48); g.add(tx); }
+        g.add(box(2.4, 0.05, 1.1, M.deskD, [0, 0.74, -dp / 2 - 0.3])); for (let j = -1; j <= 1; j++) for (const z2 of [-0.75, 0.75]) g.add(box(0.5, 0.5, 0.5, STD({ color: c, roughness: 0.8 }), [j * 0.8, 0.45, -dp / 2 - 0.3 + z2 * 1.25]));
+        const nm = plate([names[i % names.length]], 0.9, 0.22, '#1a1a1a', '#fff', 1.4); nm.position.set(-w / 2 + 0.7, 2.2, 0.05); g.add(nm);
+        at(A, g, k, d + 3.6, s * 2.0, 0, s > 0 ? -PI / 2 : PI / 2); lampR(k, d + 3.6, s * 4.8, 2.3, c, 3.5, 7); i++;
+      } }
+
+    // ---------- 3. カフェラウンジ（木の床・暖色のペンダントライト・ソファ・夜景）：低い棚の陰で空気椅子 ----------
+    { const cf = Z.cafe, wood = STD({ color: 0x6a4024, roughness: 0.55 }), sofaC = [0xd8503a, 0x2a7a8a, 0xe0a830, 0x5a3a8a];
+      // 木の天井（ルーバー）
+      meshTo(A, strip(k, cf[0], cf[1], -W, W, H - 0.02, H - 0.02, { uvS: 1 }), STD({ map: woodFloorTex(), roughness: 0.6, color: 0xc8a888 }));
+      // ペンダントライト（暖色の球）
+      const pend = [], cords = []; for (let d = cf[0] + 2; d < cf[1] - 1; d += 3.4) for (const l of [-5.2, -2.6, 3.2, 6.0]) { const [x, z] = onRoute(k, d + (l > 0 ? 1.7 : 0), l); pend.push(M4(x, 2.05, z, 0, 0.36, 0.3, 0.36)); cords.push(M4(x, 2.5, z, 0, 0.015, 0.8, 0.015)); }
+      instanced(A, new THREE.SphereGeometry(0.5, 14, 10), emis(0xffb060, 3.2), pend, false); instanced(A, B1, M.black, cords, false);
+      for (let d = cf[0] + 4; d < cf[1] - 2; d += 6.8) { lampR(k, d, -4, 2.0, 0xffa050, 4.5, 8); lampR(k, d + 3, 4.5, 2.0, 0xffa050, 4.5, 8); }
+      // 右：ソファ席（窓に向かって）・丸テーブル
+      for (let d = cf[0] + 4, i = 0; d < cf[1] - 4; d += 5.2, i++) { if (Math.abs(d - dW) < 3.2) continue; const c = sofaC[i % 4], sm = STD({ color: c, roughness: 0.85, normalMap: P.plaster_nor });
+        const so = grp(box(2.2, 0.42, 0.85, sm, [0, 0.24, 0]), box(2.2, 0.5, 0.2, sm, [0, 0.62, 0.36]), box(0.2, 0.55, 0.85, sm, [-1.0, 0.36, 0]), box(0.2, 0.55, 0.85, sm, [1.0, 0.36, 0]));
+        at(A, so, k, d, 3.6, 0, -PI / 2); at(A, grp(cyl(0.45, 0.45, 0.04, wood, [0, 0.5, 0], 20), cyl(0.04, 0.04, 0.5, M.black, [0, 0.25, 0])), k, d, 5.3);
+        at(A, grp(box(0.8, 0.42, 0.8, sm, [0, 0.21, 0]), box(0.8, 0.42, 0.18, sm, [0, 0.56, 0.31])), k, d, 6.9, 0, PI / 2); }
+      // 隠れる棚：通路の右に、背の低い本棚（上に観葉植物と本）
+      { const sh = new THREE.Group(), len = 11.5, top = STD({ color: 0x8a5a32, roughness: 0.45 });
+        sh.add(box(0.42, 1.04, len, wood, [0, 0.52, 0])); sh.add(box(0.48, 0.04, len + 0.06, top, [0, 1.06, 0]));
+        for (let y = 0.3; y < 1.0; y += 0.36) sh.add(box(0.44, 0.03, len, top, [0, y, 0]));
+        const R = rng(77), bk = []; for (let z = -len / 2 + 0.2; z < len / 2 - 0.2; z += 0.09) for (const y of [0.32, 0.7]) if (R() < 0.75) bk.push(M4(-0.12, y + 0.14 + R.r(-0.03, 0.02), z, 0, 0.18, R.r(0.2, 0.3), 0.06));
+        { const im = instanced(sh, B1, STD({ color: 0xffffff, roughness: 0.7 }), bk), cs = [0xc03a2a, 0x2a5ab0, 0xe0c040, 0x2a8a4a, 0xf0f0f0], col = new THREE.Color(); for (let i = 0; i < im.count; i++) im.setColorAt(i, col.setHex(cs[i % cs.length])); im.instanceColor.needsUpdate = true; }
+        for (let z = -len / 2 + 1.2; z < len / 2 - 3.5; z += 3.0) { const p = plant(Math.round(z * 10 + 3)); p.scale.set(0.45, 0.45, 0.45); p.position.set(0.05, 1.08, z); sh.add(p); }
+        at(A, sh, k, dW - 0.6 + len / 2, SHELF_LAT); }
+      // 左：コーヒーカウンター（ネオンの CAFE・メニュー・エスプレッソマシン・スツール）・自販機
+      { const cg = new THREE.Group(), L = 16; cg.add(box(L, 1.05, 0.7, wood, [0, 0.52, 0])); cg.add(box(L + 0.1, 0.05, 0.8, STD({ color: 0xf0ece4, roughness: 0.2 }), [0, 1.07, 0]));
+        cg.add(box(L, 0.04, 0.04, emis(0xffa040, 2.5), [0, 0.06, 0.37]));
+        for (let x = -L / 2 + 1.5; x < L / 2; x += 3.5) { cg.add(box(0.5, 0.45, 0.45, M.shiny, [x, 1.32, -0.05])); cg.add(box(0.12, 0.06, 0.04, emis(0x40ff80, 2), [x, 1.42, 0.18])); }
+        for (let x = -L / 2 + 1; x < L / 2; x += 1.6) cg.add(grp(cyl(0.2, 0.2, 0.06, STD({ color: 0xd8503a, roughness: 0.6 }), [x, 0.78, 0.75], 16), cyl(0.03, 0.03, 0.75, M.steel, [x, 0.38, 0.75])));
+        cg.add(box(L, H, 0.1, STD({ color: 0x2a1a14, roughness: 0.7 }), [0, H / 2, -1.6]));
+        const neon = signMesh(3.6, 0.9, neonCafeTex(), 3.0); neon.position.set(0, 2.25, -1.54); cg.add(neon);
+        for (const x of [-5, 5]) { const mn = signMesh(2.0, 1.0, signTex(['MENU', { t: 'ブレンド　380', size: 46 }, { t: 'カフェラテ　450', size: 46 }, { t: '残業応援セット　500', size: 40 }], { w: 1024, h: 512, bg: '#1a1410', fg: '#f4e0b0', size: 70, weight: 700 }), 0.8); mn.position.set(x, 2.1, -1.54); cg.add(mn); }
+        at(A, cg, k, dW - 4, -5.2, 0, PI / 2);
+        for (const [dd, sd] of [[dW + 12, 1], [dW + 13.1, 2]]) { const vm = vending(sd), vo = grp(box(1.0, 1.9, 0.75, STD({ ...vm, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 1.4 }), [0, 0.95, 0])); at(A, vo, k, dd, -W + 0.45, 0, PI / 2); }
+        lampR(k, dW + 12.5, -W + 1.5, 1.4, 0xd8ecff, 3, 5); }
+      const sgc = plate(['カフェラウンジ', { t: 'LOUNGE', size: 30 }], 1.8, 0.5, '#3a2418', '#ffd8a0', 1.6); at(A, sgc, k, cf[0] + 1, -1.8, 2.4);
+      for (let d = cf[0] + 3; d < cf[1]; d += 9) if (Math.abs(d - dW) > 13) { const p = plant(d * 7); p.scale.setScalar(1.6); at(A, p, k, d, -1.9); }
+    }
+
+    // ---------- 4. サーバールームの横（左はガラス越しに、青く光るサーバーラック） ----------
+    { const sv = Z.srv;
+      meshTo(A, strip(k, sv[0], sv[1], -2.6, -2.6, 0, H, { vert: true }), M.glass);
+      meshTo(A, strip(k, sv[0], sv[1], 2.6, 2.6, 0, H, { vert: true }), STD({ color: 0x1c2028, roughness: 0.5, metalness: 0.4 }));
+      for (const y of [0.4, 1.2, 2.0]) meshTo(A, strip(k, sv[0], sv[1], 2.58, 2.58, y, y + 0.04, { vert: true }), emis(0x30e0ff, 2.2));
+      meshTo(A, strip(k, sv[0], sv[1], -W, -2.6, 0.005, 0.005, { uvS: 1 }), STD({ map: vinylTex('#2a2e34'), roughness: 0.3 }));
+      meshTo(A, strip(k, sv[0], sv[1], -2.6, 2.6, H - 0.03, H - 0.03), M.ceilD);
+      for (const l of [-1.4, 0, 1.4]) meshTo(A, strip(k, sv[0], sv[1], l - 0.03, l + 0.03, H - 0.05, H - 0.05), emis(0x5ab0ff, 2.5));
+      const rk = [], ledA = [], ledB = [], R = rng(55);
+      for (let d = sv[0] + 1.5; d < sv[1] - 1; d += 0.75) for (const l of [-3.6, -5.4, -7.2]) { const [x, z, yaw] = onRoute(k, d, l); rk.push(M4(x, 1.05, z, yaw, 0.65, 2.1, 1.0));
+        for (let j = 0; j < 7; j++) { const [x2, z2] = onRoute(k, d + R.r(-0.25, 0.25), l + 0.51); (R() < 0.5 ? ledA : ledB).push(M4(x2, 0.3 + j * 0.25, z2, yaw, 0.04, 0.02, 0.01)); } }
+      instanced(A, B1, STD({ color: 0x101216, roughness: 0.4, metalness: 0.6 }), rk);
+      const mA = emis(0x40ff90, 3), mB = emis(0x40a0ff, 3); instanced(A, B1, mA, ledA, false); instanced(A, B1, mB, ledB, false);
+      upd.push((t) => { mA.emissiveIntensity = frac(t * 2.3) < 0.6 ? 3.5 : 0.6; mB.emissiveIntensity = frac(t * 1.7 + 0.3) < 0.5 ? 3.5 : 0.8; });
+      for (let d = sv[0] + 3; d < sv[1]; d += 6) lampR(k, d, -5, 1.6, 0x3a80ff, 4, 8);
+      const sg = plate(['サーバールーム', { t: '関係者以外立入禁止', size: 28 }], 1.6, 0.5, '#0a1a3a', '#8ad0ff', 1.8); at(A, sg, k, sv[0] + 0.3, -1.6, 2.35);
+    }
+
+    // ---------- 5. デザイン部（カラフルなしきり・壁画・ちょうちん・ビーズクッション） ----------
+    { const dz = Z.dsg, pal = [0xff4a8a, 0xffd23a, 0x3ad8ff, 0x7aff5a, 0xff8a3a, 0xb06aff];
+      const isl2 = []; for (let d = dz[0] + 4; d < dz[1] - 4; d += 5.2) isl2.push([d, -3.6], [d, 3.8]);
+      islands(A, k, isl2, 41);
+      { const R = rng(43), byC = pal.map(() => []); for (const [d, l] of isl2) { const [x, z, yaw] = onRoute(k, d, l); byC[Math.floor(R() * pal.length)].push(M4(x, 0.96, z, yaw, 0.05, 0.5, 3.2)); }
+        pal.forEach((c, i) => instanced(A, B1, STD({ color: c, roughness: 0.8, emissive: c, emissiveIntensity: 0.15 }), byC[i], false)); }
+      const lan = pal.map(() => []); { const R = rng(47); for (let d = dz[0] + 2; d < dz[1]; d += 2.4) for (const l of [-5, -2, 2.4, 5.6]) { const [x, z] = onRoute(k, d + R.r(-0.6, 0.6), l); lan[Math.floor(R() * pal.length)].push(M4(x, 2.25 + R.r(-0.15, 0.1), z, 0, 0.42, 0.42, 0.42)); } }
+      pal.forEach((c, i) => instanced(A, new THREE.SphereGeometry(0.5, 12, 8), emis(c, 1.8), lan[i], false));
+      { const R = rng(49), bb = pal.map(() => []); for (let d = dz[0] + 6; d < dz[1] - 3; d += 7) for (const l of [6.6, 7.4]) { const [x, z] = onRoute(k, d + R.r(-1, 1), l); bb[Math.floor(R() * pal.length)].push(M4(x, 0.3, z, R.r(0, 3), 0.9, 0.55, 0.9)); }
+        pal.forEach((c, i) => instanced(A, new THREE.SphereGeometry(0.5, 14, 10), STD({ color: c, roughness: 0.9 }), bb[i])); }
+      for (let d = dz[0] + 5; d < dz[1]; d += 10) lampR(k, d, 0, 2.2, pal[Math.round(d) % pal.length], 3, 7);
+      const sg = plate(['デザイン部', { t: 'CREATIVE', size: 30 }], 1.8, 0.5, '#ff4a8a', '#fff', 1.4); at(A, sg, k, dz[0] + 1, -1.8, 2.4);
+    }
+
+    // ---------- 6. 役員フロア（木の壁・赤いじゅうたん・金色の壁ランプ・絵） ----------
+    { const ex = Z.exe;
+      for (const s of [-1, 1]) { meshTo(A, strip(k, ex[0], END, s * 2.6, s * 2.6, 0, H, { vert: true }), M.woodW); meshTo(A, strip(k, ex[0], END, s * 2.58, s * 2.58, 0.9, 0.94, { vert: true }), STD({ color: 0xc8a050, roughness: 0.3, metalness: 0.9 })); }
+      meshTo(A, strip(k, ex[0], END, -2.6, 2.6, H - 0.03, H - 0.03), STD({ color: 0x3a2418, roughness: 0.6 }));
+      const dl = []; for (let d = ex[0] + 1; d < END; d += 2.2) { const [x, z] = onRoute(k, d, 0); dl.push(M4(x, H - 0.05, z, 0, 0.25, 0.02, 0.25)); } instanced(A, B1, emis(0xffe0b0, 3), dl, false);
+      for (let d = ex[0] + 2, i = 0; d < END - 3; d += 4.4, i++) for (const s of [-1, 1]) {
+        at(A, grp(box(0.12, 0.3, 0.12, STD({ color: 0xc8a050, roughness: 0.3, metalness: 0.9 }), [0, 1.9, 0]), box(0.16, 0.2, 0.1, emis(0xffc070, 3), [0, 2.1, 0])), k, d, s * 2.52, 0, s * PI / 2);
+        lampR(k, d, s * 2.0, 2.0, 0xffb860, 2.5, 5);
+        const pt = grp(box(1.4, 1.0, 0.06, STD({ color: 0xb08a40, roughness: 0.3, metalness: 0.8 }), [0, 0, 0])), pic = signMesh(1.25, 0.85, paintingTex(i * 2 + (s > 0 ? 1 : 0)), 0.35); pic.position.z = -0.035; pt.add(pic); pt.position.y = 1.55;
+        at(A, grp(pt), k, d + 2.2, s * 2.55, 0, s > 0 ? PI / 2 : -PI / 2); }
+      const sg = plate(['役員フロア'], 1.6, 0.36, '#3a2418', '#e8c878', 1.2); at(A, sg, k, ex[0] + 0.3, 0, 2.45);
+    }
+
     // 部長席（スタート地点の後ろ・窓ぎわ）
     const [bx0, bz0] = onRoute(k, 0, 0);
     add(A, plane(2 * W, 16, M.carpet, [0, 0.001, bz0 + 8], [-PI / 2, 0, 0])).material = (() => { const m = M.carpet.clone(); m.map = M.carpet.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(2 * W / 2, 8); return m; })();
@@ -313,21 +472,48 @@ export function buildWorld(scene, photos) {
     { const back = new THREE.Group(); A.add(back); islands(back, k, [[2.6, -4.6], [2.6, 4.6], [6.6, -5.2], [6.6, 5.2]], 37); back.rotation.y = PI; back.position.set(2 * bx0, 0, 2 * bz0); }
     for (const [x, z] of [[-6, 3], [6, 3], [-6, 7], [6, 7], [0, 3]]) { const pn = box(0.6, 0.02, 1.2, M.panelL, [x, H - 0.01, bz0 + z]); A.add(pn); }
     lamp(k, 0, H - 0.4, bz0 + 9, 0xfff4e8, 6, 9); lamp(k, 2, H - 0.4, bz0 + 4, 0xf4f6ff, 4, 8);
-    // 執務室の出口（突き当たり）：「非常口」の緑
-    { const ex = grp(box(2 * W, H, 0.2, M.wall, [0, H / 2, 0]), box(1.6, 2.2, 0.05, STD({ color: 0x8a6a4a, roughness: 0.5 }), [0, 1.1, -0.11])); const sg = plate(['非常口', { t: 'EXIT', size: 30 }], 0.9, 0.32, '#0a9a48', '#fff', 2.2); sg.position.set(0, 2.5, -0.12); sg.rotation.y = PI; ex.add(sg); at(A, ex, k, END, 0, 0, PI); }
+    // フロアの出口（突き当たり）：「非常口」の緑
+    { const ex = grp(box(2 * W, H, 0.2, M.woodW, [0, H / 2, 0]), box(1.6, 2.2, 0.05, STD({ color: 0x5a3a22, roughness: 0.5 }), [0, 1.1, -0.11])); const sg = plate(['非常口', { t: 'EXIT', size: 30 }], 0.9, 0.32, '#0a9a48', '#fff', 2.2); sg.position.set(0, 2.5, -0.12); sg.rotation.y = PI; ex.add(sg); at(A, ex, k, END, 0, 0, PI); }
   }
 
-  // ====================== E：12 階の廊下（ゆっくり走る → 突き当たりのエレベーターは点検中） ======================
+  // ====================== E：12 階の廊下（ゆっくり走る）。景色が3回変わる ======================
+  //   夜景のスカイウォーク → 色が移り変わる光の回廊 → 人感センサーで明かりがつく暗い廊下 → エレベーターホール（点検中）
   {
     const k = 'E', E = mk(k), W = 1.7, H = 2.7, END = dAt(k, 150) + 6;
-    hall(k, -2, END, W, H, { floor: M.vinyl, ceil: false });
-    ceiling(E, k, -2, END, W, H, upd, { step: 4.0, lights: (d) => lampR(k, d, 0, H - 0.4, 0xf4f6ff, 4.5, 8) });
-    for (const s of [-1, 1]) meshTo(E, strip(k, -2, END, s * (W - 0.01), s * (W - 0.01), 0.08, 0.12, { vert: true }), emis(0x30e0ff, 1.5));   // 足もとの青い線
-    // 両側のドア・消火栓・掲示
-    for (let d = 5; d < END - 10; d += 7.5) { const R = rng(d * 3), s = R() < 0.5 ? -1 : 1;
+    const Z1 = [-2, 58], Z2 = [58, 106], Z3 = [106, END];
+    const B1 = new THREE.BoxGeometry(1, 1, 1);
+    // 1) スカイウォーク：右は全面ガラスの夜景、床は磨いた石、左は光る写真パネル
+    meshTo(E, strip(k, Z1[0], Z1[1], -W, W, 0, 0, { uvS: 2 }), M.marble);
+    meshTo(E, wallStrip(k, Z1[0], Z1[1], W + 0.8, 0.0, H + 0.3, 30), new THREE.MeshBasicMaterial({ map: cityTex(33), color: 0xe0e8ff }));
+    { const mul = []; for (let d = Z1[0]; d < Z1[1]; d += 2.0) { const [x, z, yaw] = onRoute(k, d, W); mul.push(M4(x, H / 2, z, yaw, 0.08, H, 0.08)); } instanced(E, B1, M.darkSteel, mul); }
+    meshTo(E, strip(k, Z1[0], Z1[1], W, W, 0, 0.12, { vert: true }), M.darkSteel);
+    meshTo(E, strip(k, Z1[0], Z1[1], -W, -W, 0, H, { vert: true }), M.wall);
+    meshTo(E, strip(k, Z1[0], Z1[1], -W, W, H, H, { uvS: 2 }), M.ceilD);
+    { const dl = []; for (let d = Z1[0] + 1; d < Z1[1]; d += 2.5) { const [x, z] = onRoute(k, d, -0.4); dl.push(M4(x, H - 0.02, z, 0, 0.2, 0.02, 0.2)); lampR(k, d, -0.6, H - 0.4, 0xfff0e0, 1.6, 5); } instanced(E, B1, emis(0xfff0e0, 3), dl, false); }
+    for (let d = Z1[0] + 4, i = 0; d < Z1[1] - 2; d += 5, i++) { const pn = signMesh(1.6, 1.0, photoPanelTex(i), 1.5); at(E, pn, k, d, -W + 0.03, 1.45, PI / 2); }
+    meshTo(E, strip(k, Z1[0], Z1[1], -W + 0.02, -W + 0.02, 0.06, 0.1, { vert: true }), emis(0x30e0ff, 1.5));
+    // 2) 光の回廊：天井と壁のパネルが、進むにつれて虹色に変わる
+    meshTo(E, strip(k, Z2[0], Z2[1], -W, W, 0, 0, { uvS: 1.5 }), STD({ color: 0x141418, roughness: 0.15, metalness: 0.3 }));
+    for (const s of [-1, 1]) meshTo(E, strip(k, Z2[0], Z2[1], s * W, s * W, 0, H, { vert: true }), STD({ color: 0x18181e, roughness: 0.3, metalness: 0.5 }));
+    meshTo(E, strip(k, Z2[0], Z2[1], -W, W, H, H), STD({ color: 0x101014, roughness: 0.5 }));
+    { const rings = []; for (let d = Z2[0] + 1, i = 0; d < Z2[1]; d += 2.0, i++) { const col = new THREE.Color().setHSL((i * 0.045) % 1, 1, 0.55), m = emis(col, 2.4);
+        const rg = grp(box(2 * W, 0.08, 0.12, m, [0, H - 0.06, 0]), box(0.06, H, 0.12, m, [-W + 0.04, H / 2, 0]), box(0.06, H, 0.12, m, [W - 0.04, H / 2, 0]), box(2 * W - 0.2, 0.02, 0.12, m, [0, 0.01, 0]));
+        at(E, rg, k, d, 0); rings.push({ m, i }); if (i % 2 === 0) lampR(k, d, 0, H - 0.5, col.getHex(), 2.6, 5); }
+      upd.push((t) => { for (const r of rings) r.m.emissiveIntensity = 1.8 + 1.0 * Math.sin(t * 3.0 - r.i * 0.5); }); }
+    // 3) 暗い廊下：人感センサーで、近づくと明かりが順番につく（ドア・消火栓）
+    hall(k, Z3[0], END, W, H, { floor: M.vinyl, ceil: false });
+    meshTo(E, strip(k, Z3[0], END, -W, W, H, H, { uvS: 2.4 }), M.ceil);
+    for (const s of [-1, 1]) meshTo(E, strip(k, Z3[0], END, s * (W - 0.01), s * (W - 0.01), 0.08, 0.12, { vert: true }), emis(0x30e0ff, 1.2));
+    { const pans = []; for (let d = Z3[0] + 1.5; d < END - 3; d += 3.0) { const m = emis(0xf4f8ff, 0), pn = box(0.6, 0.02, 1.2, m, [0, 0, 0]); at(E, pn, k, d, 0, H - 0.01); const [x, z] = onRoute(k, d, 0); const [wx, wy, wz] = toWorld(k, x, H - 0.4, z);
+        const li = { p: new THREE.Vector3(wx, wy, wz), col: new THREE.Color(0xf4f6ff), I: 0, dist: 8 }; lights[k].push(li); pans.push({ d, m, li }); }
+      upd.push((t) => { const dc = dAt(k, t); for (const p of pans) { const on = ss((dc + 7 - p.d) / 1.0) * (t > 106 ? 1 : 0), fl = on > 0 && on < 1 ? (frac(t * 17 + p.d) < 0.5 ? 0.3 : 1) : 1; p.m.emissiveIntensity = 2.2 * on * fl; p.li.I = 4.5 * on * fl; } }); }
+    for (let d = Z3[0] + 3; d < END - 10; d += 7.5) { const R = rng(d * 3), s = R() < 0.5 ? -1 : 1;
       const dr = grp(box(0.9, 2.1, 0.06, STD({ color: R.pick([0x8a6a4a, 0x2a5a9a, 0x9a3a2a]), roughness: 0.5 }), [0, 1.05, 0]), box(1.04, 2.18, 0.04, M.steel, [0, 1.09, 0.02]), box(0.12, 0.03, 0.05, M.shiny, [0.32, 1.0, -0.05]));
       const nm = R.pick(['経理部', '総務部', '営業2課', '資料室', '会議室3', '人事部', '倉庫']); const sg = plate([nm], 0.5, 0.14, '#2a2c30', '#f0f0f0', 0.3); sg.position.set(0, 2.3, -0.04); sg.rotation.y = PI; dr.add(sg);
-      at(E, dr, k, d, s * (W - 0.03), 0, s * PI / 2); if (R() < 0.3) at(E, grp(box(0.5, 0.8, 0.12, M.red, [0, 0.9, 0]), box(0.4, 0.15, 0.02, emis(0xff2010, 2), [0, 1.42, -0.07])), k, d + 3, -s * (W - 0.08), 0, -s * PI / 2); }
+      at(E, dr, k, d, s * (W - 0.03), 0, s * PI / 2); if (R() < 0.4) at(E, grp(box(0.5, 0.8, 0.12, M.red, [0, 0.9, 0]), box(0.4, 0.15, 0.02, emis(0xff2010, 2), [0, 1.42, -0.07])), k, d + 3, -s * (W - 0.08), 0, -s * PI / 2); }
+    { const ex = grp(box(0.36, 0.16, 0.05, emis(0x10c060, 2.2), [0, 0, 0])); for (let d = Z3[0] + 6; d < END - 6; d += 12) at(E, ex.clone(), k, d, 0, H - 0.15); }
+    // 区画の境目（ドア枠）
+    for (const d of [Z2[0], Z3[0]]) at(E, grp(box(2 * W + 0.4, 0.3, 0.3, M.darkSteel, [0, H - 0.15, 0]), box(0.2, H, 0.3, M.darkSteel, [-W - 0.1, H / 2, 0]), box(0.2, H, 0.3, M.darkSteel, [W + 0.1, H / 2, 0])), k, d, 0);
     // 突き当たり：エレベーターホール（点検中）＋右へ「エスカレーター」
     const eh = new THREE.Group(); at(E, eh, k, END - 1.2, 0, 0);
     eh.add(box(2 * W + 2, H, 0.2, M.wallG, [0, H / 2, -0.1]));

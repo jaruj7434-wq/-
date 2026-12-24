@@ -143,6 +143,7 @@ composer.addPass(new SMAAPass(W, H));   // ふちのギザギザを消す
 
 const out = document.createElement('canvas'); out.width = W; out.height = H; document.body.appendChild(out);
 const ctx = out.getContext('2d');
+const lumC = document.createElement('canvas'); lumC.width = 32; lumC.height = 18; const lumCtx = lumC.getContext('2d', { willReadFrequently: true });
 
 // ---------- 舞台ごとの空気 ----------
 const sky = nightSky();
@@ -333,10 +334,15 @@ function renderAt(t, withHud = true) {
   grade.uniforms.uRed.value = (DBG.includes('nored') ? 0 : 0.45) * red;
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
+  { // 3D の明るさ（swiftshader がまっ黒を返したかどうかの判定用）
+    lumCtx.drawImage(glCanvas, 0, 0, 32, 18); const px = lumCtx.getImageData(0, 0, 32, 18).data; let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+    window.LUM3D = sum / (px.length / 4); window.FADE = fade; }
   if (withHud && !DBG.includes('nohud')) drawUI(ctx, t, cam, W, H);
 }
 
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', 0.9); };
+window.lum3d = () => [window.LUM3D, window.FADE];
 
 await loadUI();
 await loadEnv();

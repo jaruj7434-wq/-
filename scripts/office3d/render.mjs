@@ -57,11 +57,17 @@ if (mode === 'shots') {
     const page = await (opening = opening.then(() => openPage(browser, port, +w, +h)));
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(tmp, `p${k}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
-    let prev = 0;
+    let prev = 0, page2 = page;
     for (let i = a0; i < a1; i++) {
-      // swiftshader が時々まっ黒なコマを返す → 前のコマより極端に小さいときは描き直す
-      let buf = await frame(page, t0 + i / fps);
-      for (let r = 0; r < 4 && prev > 0 && buf.length < 80000 && buf.length < prev * 0.3; r++) { console.error(`black frame retry ${i} ${buf.length}`); buf = await frame(page, t0 + i / fps); }
+      // swiftshader が時々 3D だけまっ黒なコマを返す（文字だけ残る）→ 3D の明るさを見て、描き直す。続くときはページを開き直す
+      const t = t0 + i / fps;
+      let buf = await frame(page2, t), [lum, fd] = await page2.evaluate(() => window.lum3d());
+      for (let r = 0; r < 6 && lum < 3 && fd < 0.5; r++) {
+        console.error(`black 3D retry ${t.toFixed(3)} lum=${lum.toFixed(2)} try ${r}`);
+        if (r >= 1) { await page2.close().catch(() => {}); page2 = await (opening = opening.then(() => openPage(browser, port, +w, +h))); await frame(page2, Math.max(0, t - 2 / fps)); }
+        buf = await frame(page2, t); [lum, fd] = await page2.evaluate(() => window.lum3d());
+      }
+      if (lum < 3 && fd < 0.5) console.error(`STILL BLACK ${t.toFixed(3)}`);
       prev = buf.length;
       if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
       if (++done % 300 === 0) console.log(`${done}/${n} frames  ${((Date.now() - start) / 1000).toFixed(0)}s`);
