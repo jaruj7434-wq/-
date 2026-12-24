@@ -14,9 +14,9 @@ worker() {
     local f="$DIR/n$(printf %04d $a).mp4"
     [ -s "$f" ] && continue
     mkdir "$f.lock" 2>/dev/null || continue
-    echo "[w$W] render $a-$b $(date +%T)"; node render.mjs video "$f.tmp.mp4" $a $b 30 1920 1080 3 2> "$f.err" || true
-    # 並行しすぎると swiftshader のメモリが足りずシェーダが壊れて真っ黒になる → エラーが出たチャンクは捨てて書き直す
-    if [ -s "$f.tmp.mp4" ] && ! grep -q "Shader Error" "$f.err"; then mv "$f.tmp.mp4" "$f"; else echo "[w$W] chunk $a failed, retry later"; rm -f "$f.tmp.mp4"; fi; rmdir "$f.lock"
+    echo "[w$W] render $a-$b $(date +%T)"; node render.mjs video "$f.tmp.mp4" $a $b 30 1920 1080 ${PAR:-2} 2> "$f.err" || true
+    # 並行しすぎるとメモリ不足で GPU プロセスが落ちて真っ黒になる。render.mjs が黒いコマを描き直すので、直しきれなかったチャンクだけ捨てて書き直す
+    if [ -s "$f.tmp.mp4" ] && ! grep -q "STILL BLACK" "$f.err"; then mv "$f.tmp.mp4" "$f"; else echo "[w$W] chunk $a failed, retry later"; rm -f "$f.tmp.mp4"; fi; rmdir "$f.lock"
   done
 }
 if [ "$1" != "mux" ]; then
