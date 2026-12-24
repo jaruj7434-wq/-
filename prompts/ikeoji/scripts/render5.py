@@ -38,12 +38,12 @@ def card(lines,width=960,pad=34,radius=30,bar=False,alpha=240):
     d=ImageDraw.Draw(Image.new("RGBA",(10,10))); hs=[]
     for tx,f,c,g in lines:
         bb=d.textbbox((0,0),tx,font=f); hs.append((bb[3]-bb[1],bb[1],bb[2]-bb[0]))
-    hh=sum(h for h,_,_ in hs)+sum(l[3] for l in lines)+2*pad+(26 if bar else 0)
+    hh=sum(h for h,_,_ in hs)+sum(l[3] for l in lines)+2*pad+(38 if bar else 0)
     img=Image.new("RGBA",(width,int(hh)),(0,0,0,0)); dr=ImageDraw.Draw(img)
     dr.rounded_rectangle((0,0,width-1,hh-1),radius,fill=(255,255,255,alpha)); y=pad
     for (tx,f,c,g),(h,oy,w) in zip(lines,hs):
         dr.text(((width-w)/2,y-oy),tx,font=f,fill=c); y+=h+g
-    if bar: dr.rounded_rectangle(((width-120)/2,y+6,(width+120)/2,y+16),5,fill=AC)
+    if bar: dr.rounded_rectangle(((width-120)/2,y+18,(width+120)/2,y+28),5,fill=AC)
     return img
 def fit(txt,w,s,maxw):
     while s>18 and ImageDraw.Draw(Image.new("RGB",(1,1))).textlength(txt,font=font(w,s))>maxw: s-=2
