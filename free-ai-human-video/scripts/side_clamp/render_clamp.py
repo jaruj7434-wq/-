@@ -1,4 +1,5 @@
-"""side_clamp の描画と音(棒がのびる「シュコッ」+ ぶつかる「ガコン」+ はさまれる「グシャッ」+ 出てくる「シュッ」+ 玉の「コツッ」)。"""
+"""side_clamp の描画と音(棒がのびる「シュコッ」+ 鉄がぶつかる「ガキィン!」+ 玉が割れる ASMR の「プチッ・サクッ」+ 玉の「コツッ」)。
+成功しても わくは割らない(ユーザー指定)。"""
 
 import math
 import os
@@ -22,7 +23,7 @@ from flashy import chic, horror  # noqa: E402
 import rainbow_giragira as RG  # noqa: E402
 import rainbow_kanji as RK  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "piston_split"))
-from render_piston import CLANK, CRUNCH, PUSH, SPLIT, shatter, tok  # noqa: E402   効果音は81本目と同じ作り方
+from render_piston import PUSH, tok  # noqa: E402
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R, BR = S.CX, S.CY, S.R, S.BR
@@ -156,6 +157,16 @@ def render(seed):
     silent = os.path.join(S.OUT_DIR, f"clamp_{seed}_video.mp4")
     wav = os.path.join(S.OUT_DIR, f"clamp_{seed}.wav")
     final = os.path.join(S.OUT_DIR, f"clamp_{seed}.mp4")
+    if os.environ.get("AUDIO_ONLY"):
+        tmp = final + ".tmp.mp4"
+        synth(res, len(frames) / FPS, wav)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", final, "-i", wav, "-map", "0:v", "-map", "1:a",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest",
+                        "-movflags", "+faststart", tmp], check=True)
+        os.replace(tmp, final)
+        os.remove(wav)
+        print(f"音を作り直した: {os.path.abspath(final)}")
+        return
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
     preview = [float(x) for x in os.environ.get("PREVIEW", "").split(",") if x]
@@ -190,13 +201,6 @@ def render(seed):
     ic.arc(CX, CY, R, 0, 2 * math.pi)
     ic.set_source_rgb(0.078, 0.068, 0.135)
     ic.fill()
-    prng = np.random.default_rng(seed + 82)
-    frags = []
-    for k in range(40):
-        a0 = 2 * math.pi * k / 40
-        sp_ = prng.uniform(350, 750)
-        frags.append((a0, 2 * math.pi / 40 * 0.85, math.cos(a0 + 0.08) * sp_, math.sin(a0 + 0.08) * sp_ - 250,
-                      prng.uniform(-5, 5)))
     frozen = None
     crushes = []
     for fi, fr in enumerate(frames):
@@ -217,46 +221,22 @@ def render(seed):
             continue
         after = (t - end_t - SCARE_DUR) if (fail and over) else 0
         tt = min(t, end_t) if end_t is not None else t
-        burst = over and not fail
         if not over:
             for x, y, g in fr["split"]:
                 crushes.append((t, x, y, g))
         crushes = [p for p in crushes if t - p[0] < 0.3][-24:]
         ctx.set_source_surface(bg, 0, 0)
         ctx.paint()
-        ub = (t - end_t) if burst else 0.0
-        if not burst or ub < 0.6:
-            ctx.set_source_surface(inner, 0, 0)
-            ctx.paint_with_alpha(1.0 - (ub / 0.6 if burst else 0.0))
-        if not burst:
-            draw_rim(ctx)
+        ctx.set_source_surface(inner, 0, 0)
+        ctx.paint()
+        draw_rim(ctx)
         for x, y, g, age in fr["b"]:
             sf, c0 = bsprite(int(g), 1.0 + 0.25 * max(0.0, 1 - age / 0.12))
             ctx.set_source_surface(sf, x - c0, y - c0)
             ctx.paint()
-        if not burst:
-            for sgn in (-1, 1):
-                draw_rod(ctx, sgn, fr["open"])
-                draw_mount(ctx, sgn)
-        else:                                           # わくと棒が割れて飛び散る
-            for sgn in (-1, 1):
-                ctx.save()
-                ctx.translate(sgn * 700 * ub, 900 * ub * ub)
-                draw_rod(ctx, sgn, fr["open"])
-                draw_mount(ctx, sgn)
-                ctx.restore()
-            for a0, da, vx, vy, w_ in frags:
-                ox, oy = vx * ub, vy * ub + 900 * ub * ub
-                mx, my = CX + (R + 17) * math.cos(a0 + da / 2), CY + (R + 17) * math.sin(a0 + da / 2)
-                ctx.save()
-                ctx.translate(mx + ox, my + oy)
-                ctx.rotate(w_ * ub)
-                ctx.translate(-mx, -my)
-                ctx.arc(CX, CY, R + 17, a0, a0 + da)
-                ctx.set_source_rgba(0.3, 0.27, 0.5, max(0.0, 1 - ub / 1.4))
-                ctx.set_line_width(33)
-                ctx.stroke()
-                ctx.restore()
+        for sgn in (-1, 1):
+            draw_rod(ctx, sgn, fr["open"])
+            draw_mount(ctx, sgn)
         for t0, x, y, g in crushes:                    # はさまれた所:色のかけらと白いもや
             u = (t - t0) / 0.3
             col = GC[gcol(g - 1)]
@@ -314,6 +294,53 @@ def render(seed):
     print(f"完成: {os.path.abspath(final)}  ({'失敗' if fail else '成功'} {res['n']}個 / {end_t:.2f}秒 / 長さ {duration:.1f}秒)")
 
 
+def _iron(seed):
+    """鉄の棒同士がぶつかる大きな「ガキィン!」:重い衝撃 + 鉄の響き(割り切れない高さの音)+ 当たった瞬間の硬い音。"""
+    t = np.arange(int(0.6 * SR)) / SR
+    r = np.random.default_rng(seed)
+    y = 1.1 * np.sin(2 * np.pi * (95 * t - 40 * t * t)) * np.exp(-t * 16)                      # ドン(重さ)
+    for f, a, d in ((318, 0.8, 9), (523, 0.6, 8), (887, 0.55, 7), (1364, 0.45, 8), (2117, 0.4, 9),
+                    (3310, 0.28, 12), (4870, 0.18, 18)):
+        f *= r.uniform(0.985, 1.015)
+        y += a * np.sin(2 * np.pi * f * t + r.uniform(0, 6)) * np.exp(-t * d)
+    nz = r.normal(0, 1, len(t))
+    y += 1.6 * (nz - np.convolve(nz, np.ones(3) / 3, mode="same")) * np.exp(-t * 130)          # ガッ
+    y = np.tanh(1.6 * y / 2.2)
+    return y * np.minimum(1, t / 0.0004) / np.max(np.abs(y))
+
+
+def _pop(f, seed):
+    """玉が割れる「プチッ」:気泡緩衝材をつぶすような、歯切れのいい音 + 水っぽい余韻。"""
+    t = np.arange(int(0.11 * SR)) / SR
+    r = np.random.default_rng(seed)
+    nz = r.normal(0, 1, len(t))
+    click = (nz - np.convolve(nz, np.ones(4) / 4, mode="same")) * np.exp(-t * 480)
+    ph = 2 * np.pi * np.cumsum(f * (1 + 1.1 * np.exp(-t * 90))) / SR
+    body = np.sin(ph) * np.exp(-t * 55)
+    y = 0.7 * click + body
+    return y * np.minimum(1, t / 0.0006) / np.max(np.abs(y))
+
+
+def _squish():
+    """まとめてつぶれる「サクッ、シャリッ」:細かい粒がはじける音(砂を握るような ASMR)。"""
+    n = int(0.3 * SR)
+    r = np.random.default_rng(31)
+    y = np.zeros(n)
+    g = np.arange(int(0.006 * SR)) / SR
+    for _ in range(170):
+        i = int(abs(r.normal(0, 0.075)) * SR)
+        if i + len(g) >= n:
+            continue
+        nz = r.normal(0, 1, len(g))
+        y[i:i + len(g)] += (nz - np.convolve(nz, np.ones(5) / 5, mode="same")) * np.exp(-g * 900) * r.uniform(0.2, 1.0)
+    return y / np.max(np.abs(y))
+
+
+IRON = [_iron(s) for s in (41, 42, 43)]
+POPS = [_pop(f, 50 + i) for i, f in enumerate(np.geomspace(380, 900, 9))]
+SQUISH = _squish()
+
+
 def synth(res, duration, path):
     events, end_t, fail = res["events"], res["result_t"], res["result"] == "fail"
     rng = np.random.default_rng(82)
@@ -325,18 +352,28 @@ def synth(res, duration, path):
         j = min(n_out, i + len(sig))
         if 0 <= i < n_out:
             out[i:j] += g * sig[: j - i]
-    for ts in S.close_times(end_t):                # 閉じる前の「シュコッ」と、ぶつかる「ガコン」
+    stop = end_t if fail else end_t + S.BURST_SHOW
+    front = np.zeros(n_out)                         # 鉄の音と割れる音(あとで圧縮せずに大きく重ねる)
+
+    def top(sig, t0, g):
+        i = int(t0 * SR)
+        j = min(n_out, i + len(sig))
+        if 0 <= i < n_out:
+            front[i:j] += g * sig[: j - i]
+    for k, ts in enumerate(S.close_times(stop)):    # 閉じる前の「シュコッ」と、鉄がぶつかる「ガキィン!」
         add(PUSH, max(0.0, ts - 0.17), 0.14)
-        add(CLANK, ts, 0.4)
+        top(IRON[k % len(IRON)], ts, 0.72)
     last = -1.0
     for kind, t, d in events:
         if t > end_t + 0.01:
             continue
-        if kind == "split":
-            if t - last > 0.05:
-                add(CRUNCH, t, 0.3)
-                add(SPLIT, t + 0.02, 0.3)
-                last = t
+        if kind == "split":                        # 割れた玉の数だけ「プチッ」(たくさんの時は少しずつずらす)
+            if t != last:
+                last, cnt = t, 0
+                top(SQUISH, t + 0.03, 0.34)
+            if cnt < 22:
+                top(POPS[rng.integers(len(POPS))], t + 0.05 + cnt * 0.016 + rng.uniform(0, 0.008), 0.30 * rng.uniform(0.7, 1.0))
+            cnt += 1
         elif kind == "hit":
             for _ in range(min(d, 30)):
                 add(tok(rng), t + rng.uniform(0, 1 / FPS), 0.15 * rng.uniform(0.6, 1.0))
@@ -364,8 +401,12 @@ def synth(res, duration, path):
     body = wet[:i_end]
     rms = np.sqrt(np.mean(body ** 2))
     pk = np.percentile(np.abs(body), 99.9) + 1e-9
-    wet *= min(10 ** (-14.5 / 20) / rms, 1.2 / pk)
+    wet *= min(10 ** (-16.5 / 20) / rms, 0.85 / pk)          # ほかの音は少し下げて、鉄の音と割れる音を目立たせる
     wet[i_end:] *= np.exp(-np.arange(len(wet) - i_end) / SR / 0.08)
+    fr_ = front[: len(wet)].copy()
+    i_stop = int(stop * SR)
+    fr_[i_stop:] *= np.exp(-np.arange(max(0, len(fr_) - i_stop)) / SR / 0.15)
+    wet += fr_
     extra = np.zeros(len(wet))
 
     def put(sig, t0, g):
@@ -377,7 +418,6 @@ def synth(res, duration, path):
         put(scream(SR), end_t, 1.0)
         put(fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
     else:
-        put(shatter(), end_t, 0.9)
         put(RG.music(SR, PRE, WIN_DUR, 0), end_t + S.BURST_SHOW, 1.1)
     wet = wet + 0.95 * extra
     wet = wet[: int(duration * SR)]

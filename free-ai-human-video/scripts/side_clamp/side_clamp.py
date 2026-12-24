@@ -1,4 +1,4 @@
-"""「左右の棒にはさまれた玉が2個に!31秒で500個いける?」(82本目・参考動画の仕組みを忠実に再現)
+"""「左右の棒にはさまれた玉が2個に!40秒で500個いける?」(82本目・参考動画の仕組みを忠実に再現)
 丸いわくの左右の壁から、太い棒がまん中へのびて0.8秒ごとにぶつかる(ねらい・補正なし・速さは一定)。
 閉じた瞬間、棒の高さの帯にいた玉は はさまれてつぶれ、2個になって上の方に出てくる(色は分かれるたびに変わる)。
 玉は重力で落ちて、ほとんど勢いを失わずに跳ね回る。TIME_LIMIT 秒以内に TARGET 個になったら成功。
@@ -41,7 +41,7 @@ OFFSET = 0.60                      # 動画の始まりで、棒が開きかけ�
 F_CLOSED, F_OPEN, F_HOLD = 5 / 24, 13 / 24, 2.5 / 24        # 1周期の中の割合(残りが閉じる動き)
 CRUSH_K = 0.6
 TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 31.0)
+TIME_LIMIT = env("TIME_LIMIT", 40.0)
 OUTRO = 4.2
 SCARE_DUR = 1.25
 PRE = 1.6
@@ -98,7 +98,6 @@ class Game:
         for s in shapes:
             s.elasticity, s.friction = E, 0.0
         sp.add(wall, *shapes)
-        self.wall_shapes = shapes
         # 左右の棒(決まった動きをする)。先の位置が body の x
         self.rods = []
         o = opening(0)
@@ -116,7 +115,6 @@ class Game:
         self.t = 0.0
         self.events = []
         self.result, self.result_t = None, None
-        self.burst = False
         self.splits_now = []
         self.spawns_now = []
         self.was_closed = o == 0.0
@@ -146,15 +144,6 @@ class Game:
             if y < CY - ROD_H - 2 * BR and self.free(x, y):
                 break
         return x, y
-
-    def do_burst(self):
-        self.burst = True
-        self.space.remove(*self.wall_shapes)
-        for o in self.balls.values():
-            p = o["b"].position
-            dx, dy = p.x - CX, p.y - CY
-            d = math.hypot(dx, dy) + 1e-6
-            o["b"].velocity += (dx / d * 500, dy / d * 500 - 200)
 
     def step(self, dt):
         t1 = self.t + dt
@@ -200,7 +189,6 @@ class Game:
         if n >= TARGET:
             self.result, self.result_t = "success", self.t
             self.events.append(("success", self.t, n))
-            self.do_burst()
         elif self.t >= TIME_LIMIT:
             self.result, self.result_t = "fail", self.t
             self.events.append(("fail", self.t, n))
@@ -243,12 +231,15 @@ def score(seed):
     g = Game(seed)
     dt = 1 / FPS / SUBSTEPS
     marks = {}
+    first = None
     while g.result is None:
         g.step(dt)
+        if first is None and g.events:
+            first = round(g.t, 1)
         for T in (10, 20, 30, 40):
             if T not in marks and g.t >= T:
                 marks[T] = len(g.balls)
-    return seed, g.result, round(g.result_t, 2), len(g.balls), marks
+    return seed, g.result, round(g.result_t, 2), len(g.balls), marks, first
 
 
 def search(n):
