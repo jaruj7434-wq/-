@@ -1,4 +1,4 @@
-# 部長から逃げろ 用の効果音。v4 でも全曲を新規ダウンロード（2026-12-24、assets/source/sfx_office_v4）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# 部長から逃げろ 用の効果音。v5 でも全曲を新規ダウンロード（2026-12-24、assets/source/sfx_office_v5）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 office     147c743f-9838-4da8-80c1-69dba915e02c  Ambience, Room Tone, Empty Office, Hum, Ventilation
 city       f09c5ffe-90b5-48e4-8e3e-098d887c15cc  Ambience, Traffic, City, Boulevard, Night, Transit, Busy 01
 alarm      7ce93843-f061-4b69-b9e9-fff0b26ce88e  Alarms, Bell, Emergency, Ringing
@@ -27,3 +27,9 @@ drone      5d1e8078-a3cc-44c7-bc92-fa4ed4f3d85d  Drone, Horror, Dark Atmosphere 
 ending     f90c8d9c-710c-4e1b-9861-cf87cb912451  Loop, Calm Piano, Dreamy, Intro 02
 success    94f7ef43-2ca8-4007-9ab5-76572ebba391  Stinger, Shimmering 04
 ding       4728155d-2914-427c-a744-4fb84efa6e52  Machines, Elevator, Door Close, Heavy Squeak, Ding（予備）
+papers     71a8f385-1b5e-430b-ae2f-9ea0c494aa7b  書類の山を机に置く（v5）
+slam       c11b86d6-72a2-464b-bdee-ca6dcbf7199c  部長が机をバン！（v5）
+pushbar    bd055621-a1f4-4c73-9dcb-aff770e11bfd  非常口・出口の扉を押し開ける（v5）
+slide      f56f69b2-c822-41f4-b08d-860705ec9cb9  エスカレーターへの自動ドア（v5）
+fireexit   185a28bc-b4e3-413e-a314-3e669d196a90  地下駐車場への防火扉（v5）
+wooddoor   45713ddb-d590-4496-ad9c-08a5ca768137  1階の木の扉（v5）
