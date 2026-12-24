@@ -16,7 +16,7 @@ sys.path.insert(0, HERE)
 import blade_wheel as S  # noqa: E402
 
 sys.path.insert(0, os.path.join(HERE, "..", "side_clamp"))
-from render_clamp import IRON, POPS, SQUISH, number  # noqa: E402  (press_one と common のパスもここで通る)
+from render_clamp import IRON, POPS, number  # noqa: E402  (press_one と common のパスもここで通る)
 import press_one as P  # noqa: E402
 from jumpscare import GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
@@ -100,19 +100,20 @@ def draw_blades(ctx, t):
     ctx.stroke()
     for i in range(2):
         a = S.blade_angle(i, t)
+        tip = S.tip_r(t)
         ctx.save()
         ctx.translate(CX, CY)
         ctx.rotate(a)
         ctx.move_to(15, 0)
-        ctx.line_to(S.TIP_R, 0)
+        ctx.line_to(tip, 0)
         ctx.set_source_rgba(0.5, 0.5, 0.55, 0.45)
         ctx.set_line_width(1.5)
         ctx.stroke()
         hw = S.BASE_HW
-        ctx.move_to(S.TIP_R, -3)
+        ctx.move_to(tip, -3)
         ctx.line_to(R, -hw)
         ctx.curve_to(R + 3, -hw / 3, R + 3, hw / 3, R, hw)
-        ctx.line_to(S.TIP_R, 3)
+        ctx.line_to(tip, 3)
         ctx.close_path()
         g = cairo.LinearGradient(0, -hw, 0, hw)
         for u, v in ((0, 0.30), (0.25, 0.72), (0.45, 1.0), (0.65, 0.78), (1, 0.28)):
@@ -237,6 +238,49 @@ def render(seed):
     print(f"完成: {os.path.abspath(final)}  ({game.result} {len(game.p)}個 / {game.result_t:.2f}秒 / 長さ {duration:.1f}秒)")
 
 
+def _band(nz, lo, hi):
+    """かんたんな帯域フィルター(lo〜hi Hz)。"""
+    f = np.fft.rfft(nz)
+    hz = np.fft.rfftfreq(len(nz), 1 / SR)
+    f *= np.clip((hz - lo * 0.7) / (lo * 0.3), 0, 1) * np.clip((hi * 1.3 - hz) / (hi * 0.3), 0, 1)
+    return np.fft.irfft(f, len(nz))
+
+
+def _crunch(seed):
+    """「ザクッ、ジュワ」:固めた砂や せっけんを切るような、細かい粒がくずれる音。"""
+    r = np.random.default_rng(seed)
+    n = int(0.45 * SR)
+    y = np.zeros(n)
+    g = np.arange(int(0.005 * SR)) / SR
+    for _ in range(520):
+        i = int(min(r.gamma(1.6, 0.055), 0.4) * SR)
+        if i + len(g) < n:
+            y[i:i + len(g)] += r.normal(0, 1, len(g)) * np.exp(-g * r.uniform(700, 1600)) * r.uniform(0.1, 1.0) ** 2
+    y = _band(y, 1300, 7500) * np.exp(-np.arange(n) / SR * 6)
+    return y / np.max(np.abs(y))
+
+
+def _squelch(seed):
+    """「ぐちゅっ、ぷにゅ」:水っぽくつぶれる音(低めの ざらつき + 小さな泡がはじける)。"""
+    r = np.random.default_rng(seed)
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    y = _band(r.normal(0, 1, n), 250, 1400) * np.exp(-t * 14) * (0.6 + 0.4 * np.sin(2 * np.pi * r.uniform(28, 40) * t))
+    y /= np.max(np.abs(y))
+    for _ in range(14):
+        d = np.arange(int(0.03 * SR)) / SR
+        f = r.uniform(350, 1100)
+        b = np.sin(2 * np.pi * (f * d + f * 14 * d * d)) * np.exp(-d * 150) * np.minimum(1, d / 0.001)
+        i = int(r.uniform(0, 0.2) * SR)
+        y[i:i + len(d)] += b * r.uniform(0.3, 0.8)
+    y *= np.minimum(1, t / 0.004)
+    return y / np.max(np.abs(y))
+
+
+CRUNCH = [_crunch(s) for s in (5, 6, 7, 8)]
+SQUELCH = [_squelch(s) for s in (15, 16, 17, 18)]
+
+
 def synth(game, events, duration, path):
     end_t, fail = game.result_t, game.result == "fail"
     rng = np.random.default_rng(83)
@@ -258,17 +302,25 @@ def synth(game, events, duration, path):
     ph = 2 * np.pi * np.cumsum(62 * (1 + 0.8 * u ** 1.5)) / SR
     drone = np.sin(ph) + 0.4 * np.sin(2.01 * ph) + 0.25 * np.sin(3.02 * ph)
     bed[:i_end] = 0.14 * nz * am + 0.04 * drone * (0.2 + 0.8 * u) * np.minimum(1, tt / 0.8)
-    for k, ts in enumerate(S.crossings(stop)):      # 刃がすれちがう瞬間の「ガキィン!」
-        add(front, IRON[k % len(IRON)], ts, 0.66)
-    last = -1.0
-    for t, num in events:                           # 割れた数だけ「プチッ」+ まとめて「サクッ」
-        if t - last > 0.05:
-            add(front, SQUISH, t + 0.02, min(0.45, 0.16 + num / 500))
-            last = t
-        for _ in range(int(min(14, 2 + num ** 0.6))):
-            add(front, POPS[rng.integers(len(POPS))], t + abs(rng.normal(0, 0.06)), 0.17 * rng.uniform(0.6, 1.0))
+    groups = []                                     # 1回のすれちがいで潰れた数をまとめる
+    for t, num in events:
+        if groups and t - groups[-1][0] < 0.45:
+            groups[-1][1] += num
+        else:
+            groups.append([t, num])
+    for k, ts in enumerate(S.crossings(stop)):      # 鉄の音(潰れる時は ひかえめにして ASMR を前に出す)
+        hit = any(abs(t - ts) < 0.45 for t, _ in groups)
+        add(front, IRON[k % len(IRON)], ts, 0.20 if hit else 0.34)
+    for k, (t, num) in enumerate(groups):           # 潰れる ASMR:ぐちゅっ → ザクッ → プチプチ
+        size = min(1.0, 0.45 + num ** 0.5 / 30)
+        add(front, SQUELCH[k % 4], t + 0.01, 0.55 * size)
+        add(front, CRUNCH[k % 4], t + 0.05, 0.60 * size)
+        if num > 60:
+            add(front, CRUNCH[(k + 1) % 4], t + 0.24, 0.42 * size)
+        for _ in range(int(min(34, 3 + num ** 0.65))):
+            add(front, POPS[rng.integers(len(POPS))], t + 0.06 + rng.gamma(1.5, 0.07), 0.24 * rng.uniform(0.45, 1.0))
     rms = np.sqrt(np.mean(bed[:i_end] ** 2)) + 1e-9
-    bed *= 10 ** (-22 / 20) / rms
+    bed *= 10 ** (-26 / 20) / rms
     fr = front.copy()
     fr[i_end:] *= np.exp(-np.arange(n - i_end) / SR / 0.15)
     wet = bed + fr * 0.9
@@ -278,7 +330,7 @@ def synth(game, events, duration, path):
         add(extra, fail_music(SR, S.OUTRO), end_t + S.SCARE_DUR, 0.6)
     else:
         add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0), end_t + S.HOLD_SHOW, 1.1)
-    wet = wet + 0.95 * extra
+    wet = 1.33 * (wet + 0.95 * extra)                 # 全体の音量をシリーズ(約-14.5dB)にそろえる
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
     with wave.open(path, "wb") as wv:

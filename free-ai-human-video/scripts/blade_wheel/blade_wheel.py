@@ -32,21 +32,28 @@ SUB = 2
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 465.0
-TIP_R = R - 248.0                       # 刃の先の半径
+LEN0, LEN1 = env("LEN0", 45.0), 248.0     # 刃の長さ(はじめは短く、だんだん のびる)
+GROW0, GROW1 = env("GROW0", 12.0), env("GROW1", 18.0)
+
+
+def tip_r(t):
+    """時刻 t の刃の先の半径。"""
+    u = min(1.0, max(0.0, (t - GROW0) / (GROW1 - GROW0)))
+    return R - (LEN0 + (LEN1 - LEN0) * u * u * (3 - 2 * u))
 BASE_HW = 28.5                          # 根元の太さの半分
 BLADES = ((math.radians(166.0), math.radians(-89.0)), (math.radians(323.0), math.radians(154.0)))
-DAMP = 1.3                              # 空気抵抗(1秒あたり)
+DAMP = 0.22                              # 空気抵抗(1秒あたり)
 RX_MAX, RY_MAX = 522.0, 640.0           # わくがふくらむ限界(横・たて)
 M = 180                                 # わくの節の数
-TARGET = int(env("TARGET", 10300))
-TIME_LIMIT = env("TIME_LIMIT", 35.0)
+TARGET = int(env("TARGET", 2500))
+TIME_LIMIT = env("TIME_LIMIT", 38.0)
 N_MAX = 20000
 OUTRO, SCARE_DUR, PRE, HOLD_SHOW, WIN_DUR = 4.2, 1.25, 1.6, 1.5, 7.5
 MARKS = (10, 20, 30, 40)
 
 
 def ball_radius(n):
-    return float(np.clip(12.5 * (max(n, 1) / 50.0) ** -0.21, 4.4, 12.5))
+    return float(np.clip(12.5 * (max(n, 1) / 50.0) ** -0.15, 4.4, 12.5))
 
 
 def wrap(a):
@@ -77,7 +84,7 @@ class Game:
         d = R * rng.uniform(0.62, 0.9)
         self.p = np.array([[CX + d * math.cos(a), CY + d * math.sin(a)]])
         v = rng.uniform(0, 2 * math.pi)
-        self.v = 40.0 * np.array([[math.cos(v), math.sin(v)]])
+        self.v = 420.0 * np.array([[math.cos(v), math.sin(v)]])
         self.g = np.zeros(1, np.int16)
         self.immune = np.zeros(1, bool)         # 生まれたばかり(刃がはなれるまで、刃に当たらない)
         self.born = np.zeros(1)
@@ -98,10 +105,11 @@ class Game:
         rho = np.hypot(rel[:, 0], rel[:, 1])
         phi = np.arctan2(rel[:, 1], rel[:, 0])
         br = self.br
-        near = (rho > TIP_R - br) & ~self.immune
+        tip = tip_r(t1)
+        near = (rho > tip - br) & ~self.immune
         a1, b1 = blade_angle(0, t1), blade_angle(1, t1)
         gap = wrap(a1 - b1)                     # b(時計回り)から a(反時計回り)まで
-        hw = BASE_HW * np.clip((rho - TIP_R) / (R - TIP_R), 0, 1)
+        hw = BASE_HW * np.clip((rho - tip) / (R - tip), 0, 1)
         safe = np.maximum(rho, 1.0)
         need = (hw + br) / safe                 # 刃の中心線から玉の中心までの角度
         crush = None
@@ -127,7 +135,7 @@ class Game:
             tx, ty = -np.sin(nphi) * s, np.cos(nphi) * s
             sp = rho[hit] * abs(w)
             vt = self.v[hit, 0] * tx + self.v[hit, 1] * ty
-            add = np.maximum(0.0, sp * 0.85 - vt)
+            add = np.maximum(0.0, sp * 1.25 - vt)
             # 刃は先が細いので、押された玉はほんの少し中心の方へすべる
             self.v[hit, 0] += tx * add - np.cos(nphi) * sp * 0.012
             self.v[hit, 1] += ty * add - np.sin(nphi) * sp * 0.012
@@ -153,7 +161,7 @@ class Game:
         rad = np.sqrt(self.rng.uniform(0, 1, m)) * 34
         pos = reps + np.c_[np.cos(ang), np.sin(ang)] * rad[:, None]
         va = self.rng.uniform(0, 2 * math.pi, m)
-        sp = self.rng.uniform(40, 420, m)
+        sp = self.rng.uniform(150, 700, m)
         vel = np.c_[np.cos(va), np.sin(va)] * sp[:, None]
         vel += (np.array((CX, CY)) - reps) * 0.35
         keep = np.ones(n, bool)
@@ -182,7 +190,7 @@ class Game:
         nrm = d / dist[:, None]
         push = nrm * ((2 * br - dist) * 0.32)[:, None]
         vn = ((self.v[j] - self.v[i]) * nrm).sum(1)
-        imp = nrm * (np.minimum(vn, 0) * 0.35)[:, None]
+        imp = nrm * (np.minimum(vn, 0) * 0.45)[:, None]
         n = len(self.p)
         for ax in (0, 1):
             self.p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
@@ -202,7 +210,7 @@ class Game:
             self.p[out] = (CX, CY) + rel[out] * f
             nrm = rel[out] / rho[out][:, None]
             vn = (self.v[out] * nrm).sum(1)
-            self.v[out] -= nrm * (np.maximum(vn, 0) * 1.5)[:, None]
+            self.v[out] -= nrm * (np.maximum(vn, 0) * 1.94)[:, None]
         # こみ具合(玉の面積 ÷ わくの面積)が高いほど、わくが外へ押される
         area = 0.5 * np.sum(self.wall ** 2) * 2 * math.pi / M
         dens = len(self.p) * math.pi * self.br ** 2 / area
