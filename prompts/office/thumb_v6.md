@@ -40,3 +40,7 @@ NW=860 RX=1010 RH=460 RY=885 python3 -I scripts/thumbs/office_v6_layout.py $D/bg
 python3 -I scripts/thumbs/office_border.py $D/tmp_b.jpg $D/thumb_3.jpg
 ```
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_3.jpg）
+
+## 3案目は取り消し（ユーザー：デカすぎ、元に戻して）
+- 2案目（thumb_2.jpg）に戻した。3案目のスクリプト（office_v6_layout.py）は記録として残す。
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_2.jpg）
