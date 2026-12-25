@@ -44,3 +44,18 @@ python3 -I scripts/thumbs/office_border.py $D/tmp_b.jpg $D/thumb_3.jpg
 ## 3案目は取り消し（ユーザー：デカすぎ、元に戻して）
 - 2案目（thumb_2.jpg）に戻した。3案目のスクリプト（office_v6_layout.py）は記録として残す。
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_2.jpg）
+
+## 修正（4案目・本番）：2案目に吹き出しを追加、上の行を「定時は許さない」に
+- 書体：Reggae One（Google Fonts、OFL）を github の google/fonts から取得 → assets/source/fonts/（git 管理外）
+- ロゴの上の行を描き替え（費用なし）：`office_v6_title2.py` で「定時で帰りたい」を消し（2行目の白い縁は残す）、
+  「定時は許さない」を Reggae One・白・紺の太ふちで描いて title_2.png に。
+- 吹き出し：`office_v6_bubble.py`。部長の顔の右に白いギザギザの怒りの吹き出し（黒ふち）、しっぽは顔へ。
+  文字「残業／してけ!!」は Reggae One、濃い赤→黒っぽい赤のグラデーション、白の内ふち＋黒の外ふち、少し傾ける。
+```
+SPEED_CX=980 SPEED_CY=470 python3 -I $T/escape_layout.py $D/bg_crop.png assets/output/thumbs_giant_v16/runner_3.png $D/tmp1.jpg 500 735 flip $D/title_2.png 980
+python3 -I $T/exercise_banner.py $D/tmp1.jpg $D/tmp2.jpg "ランニング・サイドステップ・スクワット・ジャンプ" "自宅でできるエクササイズ！" "エクササイズ"
+python3 -I $T/place_badge.py $D/tmp2.jpg $D/timer.png $D/tmp3.jpg 1500 560 360 -8
+python3 -I $T/office_v6_bubble.py $D/tmp3.jpg $D/tmp4.jpg 1610 235 1240 315 265 165 112
+python3 -I $T/office_border.py $D/tmp4.jpg $D/thumb_4.jpg
+```
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_4.jpg）
