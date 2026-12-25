@@ -78,3 +78,14 @@ python3 -I $T/office_v6_bubble.py $D/tmp3.jpg $D/tmp4.jpg 1650 220 1250 310 215 
 python3 -I $T/office_border.py $D/tmp4.jpg $D/thumb_6.jpg
 ```
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_6.jpg）
+
+## 修正（7案目・本番）：「定時は許さない」を元の「定時で帰りたい」と同じ感じの書体に
+- 書体を Noto Sans JP Black（Google Fonts、可変フォント、assets/source/fonts/NotoSansJP-VF.ttf、git 管理外）に。
+  元の文字に合わせて、白・紺のふち（20px）、字間を少し詰め（0.93）、右へ傾けた斜体（シアー 0.2）＋4°の右上がり。
+- `office_v6_title2.py` → title_3.png（L1_FONT=reggae で 4〜6案目の Reggae One 版）。ほかは6案目と同じ。
+```
+python3 -I $T/office_v6_title2.py $D/title_1.png $D/title_3.png
+SPEED_CX=980 SPEED_CY=470 python3 -I $T/escape_layout.py $D/bg_crop.png assets/output/thumbs_giant_v16/runner_3.png $D/tmp1.jpg 480 690 flip $D/title_3.png 1055
+（以下 6案目と同じ → thumb_7.jpg）
+```
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_7.jpg）
