@@ -29,6 +29,8 @@ def env(k, d):
 W, H = 1080, 1920
 FPS = 60
 SUB = 2
+RELAX = int(env("RELAX", 120))
+ITER = 18                               # 1回の計算で玉を押し返す回数
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 465.0
@@ -46,14 +48,14 @@ DAMP = 0.22                              # 空気抵抗(1秒あたり)
 RX_MAX, RY_MAX = 522.0, 640.0           # わくがふくらむ限界(横・たて)
 M = 180                                 # わくの節の数
 TARGET = int(env("TARGET", 3000))
-TIME_LIMIT = env("TIME_LIMIT", 28.0)
+TIME_LIMIT = env("TIME_LIMIT", 36.0)
 N_MAX = 20000
 OUTRO, SCARE_DUR, PRE, HOLD_SHOW, WIN_DUR = 4.2, 1.25, 1.6, 1.5, 7.5
 MARKS = (10, 20, 30, 40)
 
 
 def ball_radius(n):
-    return 6.5                                  # はじめから小さめ。分裂しても小さくしない(ユーザー指定)
+    return 7.5                                  # 3000個で わくがいっぱいになる大きさ。分裂しても小さくしない(ユーザー指定)
 
 
 def wrap(a):
@@ -132,6 +134,9 @@ class Game:
                 continue
             moved = True
             nphi = th1 + s * need[hit]
+            # 混んでいる時は押しきらない(重ならないように、玉は刃の下をくぐる)
+            cap = (14.0 if len(self.p) < 600 else 2.0) / np.maximum(rho[hit], 1.0)
+            nphi = phi[hit] + np.clip(wrap(nphi - phi[hit]), -cap, cap)
             self.p[hit, 0] = CX + rho[hit] * np.cos(nphi)
             self.p[hit, 1] = CY + rho[hit] * np.sin(nphi)
             tx, ty = -np.sin(nphi) * s, np.cos(nphi) * s
@@ -163,7 +168,7 @@ class Game:
         rad = np.sqrt(self.rng.uniform(0, 1, m)) * 34
         pos = reps + np.c_[np.cos(ang), np.sin(ang)] * rad[:, None]
         va = self.rng.uniform(0, 2 * math.pi, m)
-        sp = self.rng.uniform(150, 700, m)
+        sp = self.rng.uniform(80, 320, m)
         vel = np.c_[np.cos(va), np.sin(va)] * sp[:, None]
         vel += (np.array((CX, CY)) - reps) * 0.35
         keep = np.ones(n, bool)
@@ -181,7 +186,7 @@ class Game:
             self.first = t
 
     # ------------------------------------------------------------ 玉どうし・わく
-    def _collide(self):
+    def _collide(self, bounce=True):
         br = self.br
         if len(self.p) < 2:
             return
@@ -192,9 +197,9 @@ class Game:
         d = self.p[j] - self.p[i]
         dist = np.sqrt((d * d).sum(1)) + 1e-6
         nrm = d / dist[:, None]
-        push = nrm * ((2 * br - dist) * 0.32)[:, None]
+        push = nrm * ((2 * br - dist) * 0.28)[:, None]
         vn = ((self.v[j] - self.v[i]) * nrm).sum(1)
-        imp = nrm * (np.minimum(vn, 0) * 0.45)[:, None]
+        imp = nrm * (np.minimum(vn, 0) * (0.45 if bounce else 0.0))[:, None]
         n = len(self.p)
         for ax in (0, 1):
             self.p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
@@ -222,9 +227,15 @@ class Game:
         self.t = t1
         if self.result is None and crush is not None and crush.any():
             self._split(np.flatnonzero(crush), t1)
+            for _ in range(RELAX):              # 生まれた玉を すぐに重ならない位置へ
+                self._collide(False)
+                self._rim()
         self.br += (ball_radius(len(self.p)) - self.br) * min(1.0, dt / 0.4)
-        self._collide()
-        self._rim()
+        sp = np.hypot(self.v[:, 0], self.v[:, 1])
+        self.v *= np.minimum(1.0, 700.0 / np.maximum(sp, 1.0))[:, None]
+        for it in range(ITER):                  # 玉どうしが重ならないように くり返し押し返す
+            self._collide(it == 0)
+            self._rim()
         if self.result is not None:
             return
         n = len(self.p)
