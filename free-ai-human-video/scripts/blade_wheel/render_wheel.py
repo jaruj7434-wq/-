@@ -26,6 +26,7 @@ import rainbow_kanji as RK  # noqa: E402
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R = S.CX, S.CY, S.R
+DRAW = 1.3                                # 玉の見た目の大きさ(当たり判定の半径の何倍か)
 Y0, RH_ = 340, 1340                       # 玉を描く範囲
 COLS = np.array([(0.04, 0.92, 0.95), (1.0, 0.55, 0.03)], np.float32)     # 水色 / オレンジ(分かれるたびに入れかわる)
 _K = {}
@@ -71,8 +72,8 @@ def balls_layer(p, g, br, flashes):
         yy, xx = np.mgrid[ya:yb, xa:xb]
         glow[ya:yb, xa:xb] += (amp * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / 150.0))[:, :, None]
     glow = zoom(glow, (4, 4, 1), order=1)
-    out = 1 - np.exp(-(acc * 1.9 + glow * 1.1))
-    out += np.clip(white, 0, 1).reshape(RH_, W)[:, :, None] * 0.55
+    out = 1 - np.exp(-(acc * 1.6 + glow * 1.1))
+    out += np.clip(white, 0, 1).reshape(RH_, W)[:, :, None] * 0.45
     return np.clip(out, 0, 1)
 
 
@@ -187,7 +188,7 @@ def render(seed):
             frame[:, :, :3] = 0
             flashes = [f for f in flashes if t - f[0] < 0.3]
             fl = [(x, y, a * (1 - (t - t0) / 0.3)) for t0, x, y, a in flashes[-12:]]
-            rgb = balls_layer(game.p, game.g, game.br, fl)
+            rgb = balls_layer(game.p, game.g, game.br * DRAW, fl)
             frame[Y0:Y0 + RH_, :, :3] = (rgb[:, :, ::-1] * 255).astype(np.uint8)
             surf.mark_dirty()
             swell = float(np.max(game.wall) - R) / 60
