@@ -26,3 +26,17 @@ python3 -I $T/place_badge.py $D/tmp2.jpg $D/timer.png $D/tmp3.jpg 1500 560 360 -
 python3 -I $T/office_border.py $D/tmp3.jpg $D/thumb_2.jpg
 ```
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_2.jpg、1920×1080）
+
+## 修正（3案目・本番）：ユーザー指定の4点
+- 「逃げろ！」を見やすく大きく：ロゴを3行（定時で帰りたい／部長から／逃げろ！）に分け、「逃げろ！」を幅860で大きく。
+  白い縁でつながっているため、朱色の本体だけを文字のかたまりごとに取り出し（重心の x で振り分け）、
+  かすれの下地を濃い朱色で埋めて、白い縁＋紺の外ふちを作り直した。
+- 部長を大きく：背景の切り出しを狭く（ZOOM=1.45、顔を横 64% の位置）。
+- 部長の顔の右に吹き出し「残業してけ！！」（白い楕円・黒ふち・赤い文字、2行、しっぽは口へ）。
+- 「自宅でできるエクササイズ！」を下いっぱいの紺の帯に、大きく（104px）中央に。種目の札は帯の上段に小さく。
+- 走る人は「逃げろ！」と部長のあいだ（中心 x=1010、高さ 460）、タイマーは右下で帯の上。
+```
+NW=860 RX=1010 RH=460 RY=885 python3 -I scripts/thumbs/office_v6_layout.py $D/bg_1.png $D/title_1.png assets/output/thumbs_giant_v16/runner_3.png $D/timer.png $D/tmp_b.jpg
+python3 -I scripts/thumbs/office_border.py $D/tmp_b.jpg $D/thumb_3.jpg
+```
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_3.jpg）
