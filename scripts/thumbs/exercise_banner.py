@@ -11,8 +11,9 @@ bw = d0.textlength(big, font=FB); sw = d0.textlength(small, font=FS)
 X, Y = 70, H - 70 - 84 - 30
 d = ImageDraw.Draw(im)
 # 種目の行（赤い帯に白文字）
-d.rounded_rectangle((X - 6, Y - 66, X + sw + 26, Y - 6), 12, fill=(220, 30, 20, 255))
-d.text((X + 10, Y - 62), small, font=FS, fill=(255, 255, 255, 255))
+if small:  # 空文字なら種目の行は描かない
+    d.rounded_rectangle((X - 6, Y - 66, X + sw + 26, Y - 6), 12, fill=(220, 30, 20, 255))
+    d.text((X + 10, Y - 62), small, font=FS, fill=(255, 255, 255, 255))
 # 大きい行：オレンジ外ふち＋黒ふち＋白、強調部分は黄色
 def line():
     x = X

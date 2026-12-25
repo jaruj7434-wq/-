@@ -59,3 +59,10 @@ python3 -I $T/office_v6_bubble.py $D/tmp3.jpg $D/tmp4.jpg 1610 235 1240 315 265 
 python3 -I $T/office_border.py $D/tmp4.jpg $D/thumb_4.jpg
 ```
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_4.jpg）
+
+## 修正（5案目・本番）：種目の文（ランニング・サイドステップ…）を消した
+- exercise_banner.py の種目の行に空文字を渡すと、赤い札ごと描かないようにした。ほかは4案目と同じ。
+```
+python3 -I $T/exercise_banner.py $D/tmp1.jpg $D/tmp2.jpg "" "自宅でできるエクササイズ！" "エクササイズ"
+```
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_5.jpg）
