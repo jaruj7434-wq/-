@@ -1,7 +1,7 @@
 """「逆回りする2本の刃にはさまれた玉が増える!」(83本目・参考動画の仕組みを忠実に再現)
 丸いわくの内がわに、円すい形の刃が2本。中心を軸に、たがいに逆向きに一定の速さで回る(ねらい・補正なし)。
 刃は玉を押して進み、2本がすれちがう瞬間に間にはさまれた玉は、はじけて増える(水色とオレンジが入れかわる)。
-重力はなく、玉は空気抵抗でふわっと止まる。玉が増えると、わくがやわらかくふくらんで赤くなる(割れない)。
+重力はなく、玉は空気抵抗でふわっと止まる。わくは ずっと真円のまま(ユーザー指定「なんで円が変形すんだよ」)。
 TIME_LIMIT 秒以内に TARGET 個になったら成功。
 
 物理は大量の玉を計算できるように numpy で自作(玉どうし・刃・わく の押し合いを毎回解く)。
@@ -45,7 +45,7 @@ BLADES = ((math.radians(166.0), math.radians(-89.0)), (math.radians(323.0), math
 DAMP = 0.22                              # 空気抵抗(1秒あたり)
 RX_MAX, RY_MAX = 522.0, 640.0           # わくがふくらむ限界(横・たて)
 M = 180                                 # わくの節の数
-TARGET = int(env("TARGET", 3350))
+TARGET = int(env("TARGET", 4200))
 TIME_LIMIT = env("TIME_LIMIT", 38.0)
 N_MAX = 20000
 OUTRO, SCARE_DUR, PRE, HOLD_SHOW, WIN_DUR = 4.2, 1.25, 1.6, 1.5, 7.5
@@ -53,7 +53,7 @@ MARKS = (10, 20, 30, 40)
 
 
 def ball_radius(n):
-    return float(np.clip(12.5 * (max(n, 1) / 50.0) ** -0.15, 4.4, 12.5))
+    return float(np.clip(12.5 * (max(n, 1) / 50.0) ** -0.21, 4.4, 12.5))
 
 
 def wrap(a):
@@ -196,30 +196,19 @@ class Game:
             self.p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
             self.v[:, ax] += np.bincount(i, imp[:, ax], n) - np.bincount(j, imp[:, ax], n)
 
-    def _membrane(self, dt):
+    def _rim(self):
         rel = self.p - (CX, CY)
         rho = np.hypot(rel[:, 0], rel[:, 1]) + 1e-6
         phi = np.arctan2(rel[:, 1], rel[:, 0])
         idx = np.round(phi / (2 * math.pi) * M).astype(int) % M
         lim = self.wall[idx] - self.br
         out = rho > lim
-        over = np.where(out, rho - lim, 0.0)
-        load = np.bincount(idx, over, M)
         if out.any():
             f = (lim[out] / rho[out])[:, None]
             self.p[out] = (CX, CY) + rel[out] * f
             nrm = rel[out] / rho[out][:, None]
             vn = (self.v[out] * nrm).sum(1)
             self.v[out] -= nrm * (np.maximum(vn, 0) * 1.94)[:, None]
-        # こみ具合(玉の面積 ÷ わくの面積)が高いほど、わくが外へ押される
-        area = 0.5 * np.sum(self.wall ** 2) * 2 * math.pi / M
-        dens = len(self.p) * math.pi * self.br ** 2 / area
-        self.press = dens
-        grow = self.soft * (np.minimum(load, 80) * 0.8 + max(0.0, dens - 0.28) * 520) * dt * 2.2
-        w = self.wall + grow - (self.wall - R) * 0.55 * dt
-        for _ in range(2):
-            w = 0.5 * w + 0.25 * (np.roll(w, 1) + np.roll(w, -1))
-        self.wall = np.minimum(np.maximum(w, R), self.wmax)
 
     def step(self, dt):
         t1 = self.t + dt
@@ -231,7 +220,7 @@ class Game:
             self._split(np.flatnonzero(crush), t1)
         self.br += (ball_radius(len(self.p)) - self.br) * min(1.0, dt / 0.4)
         self._collide()
-        self._membrane(dt)
+        self._rim()
         if self.result is not None:
             return
         n = len(self.p)
