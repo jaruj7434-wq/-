@@ -9,9 +9,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
-import { DUR, REWIND, segAt, seg1, repTimes, STORY, TAXI, SHUT, ESC } from './timeline.js';
+import { DUR, REWIND, segAt, seg1, repTimes, STORY, TAXI, SHUT, ESC, DODGE, CATCH } from './timeline.js';
 import { PI, ss, lerp, frac, clamp } from './lib.js';
-import { cameraState, toWorld, GROUP, onRoute, dAt, elevAt, fearAt } from './player.js';
+import { cameraState, toWorld, GROUP, onRoute, dAt, elevAt, fearAt, robotState } from './player.js';
 import { buildWorld, makeLightPool, makeFists, makeLeg, loadPhotos, loadLimbModels } from './sets.js';
 import { nightSky, dawnSky } from './textures.js';
 import { drawUI, loadUI } from './ui.js';
@@ -281,9 +281,79 @@ function papersUpdate(t, cam) {
     else s.m.rotation.set(s.w[0] * tau, s.w[1] * tau, s.w[2] * tau * 0.5); }
 }
 
+// ---------- v6：12階 丸めた書類（部長が投げる → 横によける）／1階 差し入れ（2階から → 背伸びしてキャッチ） ----------
+let THROWS = null;
+export const BALLS = [{ tt: 40.9, e: 41.9, lat: 0.6, y: 1.75 }, ...DODGE.ev.map((e) => ({ tt: e - 1.0, e: e + 0.05, lat: 0, y: 1.45 }))];
+function makeThrows() {
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ballM = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.85, flatShading: true });
+  const balls = BALLS.map(() => { const g = new THREE.IcosahedronGeometry(0.17, 1), pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) { const f = 0.72 + 0.45 * rnd(); pa.setXYZ(i, pa.getX(i) * f, pa.getY(i) * f, pa.getZ(i) * f); } g.computeVertexNormals();
+    const m = new THREE.Mesh(g, ballM); m.castShadow = true; scene.add(m); return m; });
+  const S = (c, r = 0.5, e = 0.35) => new THREE.MeshStandardMaterial({ color: c, roughness: r, emissive: c, emissiveIntensity: e });
+  const item = (kind) => { const g = new THREE.Group();
+    if (kind === 0) { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.2, 16), S(0x2a7cd8, 0.3))); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.09, 16), S(0xffffff, 0.4)); g.add(l); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.03, 10), S(0x1858b0)); c.position.y = 0.115; g.add(c); }
+    if (kind === 1) { g.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.03, 0.16), S(0xf08ab0, 0.95))); const b = new THREE.Mesh(new THREE.BoxGeometry(0.342, 0.032, 0.03), S(0xffffff, 0.9)); b.position.x = 0; g.add(b); }
+    if (kind === 2) { const sh = new THREE.Shape(); sh.moveTo(0, 0.08); sh.quadraticCurveTo(0.09, -0.06, 0, -0.06); sh.quadraticCurveTo(-0.09, -0.06, 0, 0.08);
+      const rice = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.01 }), S(0xf4f2ec, 0.7)); rice.position.z = -0.022; g.add(rice);
+      const nori = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.06, 0.075), S(0x14201a, 0.6)); nori.position.y = -0.04; g.add(nori); }
+    if (kind === 3) { g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.16, 16), S(0x111111, 0.25))); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 16), S(0x6aff30, 0.4, 0.8)); g.add(l); }
+    if (kind === 4) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.22, 14), S(0xf0c020, 0.4)); b.rotation.x = PI / 2; g.add(b); const h = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.034, 0.05, 14), S(0x222222, 0.4)); h.rotation.x = PI / 2; h.position.z = -0.12; g.add(h);
+      const le = new THREE.Mesh(new THREE.CircleGeometry(0.04, 16), new THREE.MeshBasicMaterial({ color: 0xfff6c8 })); le.position.z = -0.146; le.rotation.y = PI; g.add(le); }
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(DBG.includes('big') ? 6 : 1.7); scene.add(g); return g; };
+  const items = CATCH.ev.map((_, i) => item(i));
+  // 2 階の手すりの同期（投げてくれる人）：シャツの色を変えて 5 人
+  const pals = CATCH.ev.map((e, i) => { const g = new THREE.Group(), shirt = [0x3a7bd5, 0xf2f2ee, 0xd85a8a, 0x5aa86a, 0xf0b030][i], skinM = S(0xd2a184, 0.6, 0.3), hairM = S(0x1a1410, 0.7, 0), trM = S(0x2a2e36, 0.7, 0.05), shM = S(shirt, 0.6, 0.55);
+    const add = (geo, m, x, y, z, par = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; };
+    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.15, 0.85, 0.17), trM, sd * 0.1, 0.43, 0);
+    add(new THREE.BoxGeometry(0.44, 0.62, 0.25), shM, 0, 1.17, 0);
+    if (i % 2 === 0) add(new THREE.BoxGeometry(0.07, 0.42, 0.02), S(0xb02030, 0.5, 0.2), 0, 1.22, 0.13);
+    add(new THREE.SphereGeometry(0.115, 16, 12), skinM, 0, 1.64, 0); const hr = add(new THREE.SphereGeometry(0.122, 16, 12, 0, PI * 2, 0, PI * 0.55), hairM, 0, 1.66, -0.01); hr.rotation.x = -0.3;
+    const arms = [-1, 1].map((sd) => { const pv = new THREE.Group(); pv.position.set(sd * 0.27, 1.42, 0); g.add(pv); add(new THREE.BoxGeometry(0.11, 0.58, 0.12), shM, 0, -0.27, 0, pv); add(new THREE.SphereGeometry(0.05, 10, 8), skinM, 0, -0.58, 0, pv); return pv; });
+    if (DBG.includes('big')) g.scale.setScalar(3); scene.add(g); return { g, arms, e }; });
+  // キャッチする両手（カメラにくっつく）
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc89a80, roughness: 0.55 }), sleeveM = new THREE.MeshStandardMaterial({ color: 0x23262c, roughness: 0.85 }), cuff = new THREE.MeshStandardMaterial({ color: 0xf2f2f0, roughness: 0.6 });
+  const hands = []; for (const sd of [-1, 1]) { const g = new THREE.Group(), palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.1, 0.028), skin); palm.position.y = 0.05; g.add(palm);
+    for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.075, 0.022), skin); fg.position.set(-0.03 + f * 0.02, 0.135 - Math.abs(f - 1.5) * 0.008, 0.004); fg.rotation.x = 0.25; g.add(fg); }
+    const th = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.022), skin); th.position.set(-sd * 0.052, 0.05, 0.01); th.rotation.z = sd * 0.6; g.add(th);
+    const cf = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.04, 14), cuff); cf.position.y = -0.02; g.add(cf);
+    const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.3, 14), sleeveM); sl.position.y = -0.17; g.add(sl);
+    g.visible = false; fpRoot.add(g); hands.push(g); }
+  return { balls, items, hands, pals };
+}
+const tv = new THREE.Vector3();
+function throwsUpdate(t, cam) {
+  THROWS ||= makeThrows(); const T = THROWS;
+  // 丸めた書類：部長の手から → カメラのいた所（よけた横）を通りすぎ → 前の床に落ちて転がる
+  BALLS.forEach((b, i) => { const m = T.balls[i], on = cam.set === 'A' && t > b.tt && t < b.e + 2.6; m.visible = on; if (!on) return;
+    const o = robotState(b.tt), d0 = dAt('A', b.tt) - Math.max(8.2, 0) * 0 + 0, gap = dAt('A', b.tt) - (o.ph || 0);
+    const dS = dAt('A', b.tt) - gap, dE = dAt('A', b.e), v = (dE - dS) / (b.e - b.tt), u = t - b.tt, y0 = 1.95, T1 = b.e - b.tt;
+    let d = dS + v * u, y = lerp(y0, b.y, u / T1) + 0.35 * 4 * (u / T1) * (1 - u / T1), lt = b.lat;
+    if (u > T1) { const w = u - T1, land = Math.sqrt(2 * b.y / 9.8); if (w < land) y = b.y - 4.9 * w * w; else { const r = w - land; y = 0.1 + 0.25 * Math.abs(Math.sin(r * 6)) * Math.exp(-r * 3); d = dE + v * land + (v * 0.5) * (1 - Math.exp(-r * 1.5)) / 1.5; } if (w < land) d = dE + v * w; }
+    const [x, z] = onRoute('A', d, lt), [wx, wy, wz] = toWorld('A', x, y, z); m.position.set(wx, wy, wz); m.rotation.set(u * 9, u * 7, u * 5); });
+  // 差し入れ：2 階の手すりの上から放物線 → 両手でキャッチ → 下ろしてしまう
+  let reach = 0;
+  CATCH.ev.forEach((e, i) => { const g = T.items[i], tt = e - 1.15, on = cam.set === 'B' && t > tt && t < e + 0.45; g.visible = on;
+    const r = ss((t - e + 0.75) / 0.4) * (1 - ss((t - e - 0.1) / 0.45)); reach = Math.max(reach, r);
+    if (!on) return;
+    if (t < e) { const u = (t - tt) / (e - tt), dA = dAt('B', tt) + 6.2, dB = dAt('B', e) + 0.5, d = lerp(dA, dB, u), lt = lerp(1.45, 0, u), y = lerp(4.6, 2.3, u) + 1.0 * 4 * u * (1 - u);
+      const [x, z] = onRoute('B', d, lt), [wx, wy, wz] = toWorld('B', x, y, z); g.position.set(wx, wy, wz); g.rotation.set(u * 7, u * 4, u * 3); }
+    else { tv.set(0, 0.4 - 0.7 * ss((t - e - 0.05) / 0.4), -0.82).applyQuaternion(camera.quaternion).add(camera.position); g.position.copy(tv); g.quaternion.copy(camera.quaternion); } });
+  T.pals.forEach((p, i) => { const on = cam.set === 'B' && t < 212; p.g.visible = on; if (!on) return;
+    const tt = p.e - 1.15, dP = dAt('B', tt) + 5.2, [x, z, yaw] = onRoute('B', dP, 1.42), [wx, wy, wz] = toWorld('B', x, 3.0, z);
+    p.g.position.set(wx, wy, wz); p.g.rotation.y = yaw + PI - 0.5;   // 通路（カメラの来る方）を向く
+    const wind = ss((t - tt + 0.7) / 0.45), rel = ss((t - tt) / 0.18), cheer = ss((t - p.e) / 0.4);
+    const R = p.arms[1], L = p.arms[0];
+    R.rotation.x = lerp(lerp(-0.2, 2.6, wind), -1.4, rel) * (1 - cheer) + (-2.8 + 0.25 * Math.sin(t * 12)) * cheer * (t < p.e + 3 ? 1 : 0.0);
+    L.rotation.x = -0.15 + 0.15 * Math.sin(t * 2 + i) - 2.6 * cheer * (t < p.e + 3 ? 1 : 0) ; L.rotation.z = -0.25 * cheer;
+    if (t < tt - 2) { R.rotation.x = -2.6 + 0.4 * Math.sin(t * 9 + i); R.rotation.z = 0.3; } else R.rotation.z = 0; });   // 遠くからは手をふって合図
+  T.hands.forEach((h, i) => { const sd = i ? 1 : -1; h.visible = cam.set === 'B' && reach > 0.01; if (!h.visible) return;
+    h.position.set(sd * lerp(0.24, 0.15, reach), lerp(-0.8, 0.3, reach), lerp(-0.6, -0.8, reach)); h.rotation.set(lerp(0.6, -0.25, reach), 0, -sd * lerp(-0.1, 0.25, reach)); });
+}
+
 function firstPerson(t, cam) {
   fpRoot.position.copy(camera.position); fpRoot.quaternion.copy(camera.quaternion);
-  papersUpdate(t, cam);
+  papersUpdate(t, cam); throwsUpdate(t, cam);
   fists.visible = !!cam.fists;
   if (cam.fists) {
     const [L, R] = fists.userData.arms, mv = cam.actMove, p = cam.actP ?? -1, sg = cam.seg, hit = sg.hit ?? 0.5, live = p >= 0 && p <= 1.2;
@@ -348,6 +418,7 @@ function renderAt(t, withHud = true) {
   const rewinding = t >= REWIND.a && t < REWIND.b;
   if (rewinding) tv = lerp(REWIND.from, REWIND.to, ss((t - REWIND.a) / (REWIND.b - REWIND.a)));
   const cam = cameraState(tv);
+  { const q = new URLSearchParams(location.search); if (q.get('cy')) cam.wyaw += +q.get('cy'); if (q.get('cp')) cam.pitch = +q.get('cp'); }   // 確認用：視点を回す
   atmosphere(tv, cam);
   for (const f of world.upd) f(tv, cam);
   setCam(cam, camera);

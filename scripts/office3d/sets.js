@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PI, clamp, ss, lerp, rng, canvas, tex, STD, frac, triplanar, lin } from './lib.js';
 import { lightShaft, facade2, shopfront, vending, neonSign } from './textures.js';
 import { ORIGIN, toWorld, ROUTE, onRoute, dAt, evD, robotState, bell, TAXI_LAT, taxiD, taxiStop, elevAt, SHUT_D, hideD, SHELF_LAT, doorD, doorOpen, STAIR_B } from './player.js';
-import { segAt, seg1, STORY, ESC, SHUT, TAXI } from './timeline.js';
+import { segAt, seg1, STORY, ESC, SHUT, TAXI, CATCH } from './timeline.js';
 import { makeManager, poseManager, MGR_H } from './manager.js';
 import { makeSparks, makeSmoke, wobble, pulse } from './fx.js';
 import { weathering } from './weather.js';
@@ -603,13 +603,28 @@ export function buildWorld(scene, photos) {
     const k = 'B', B = mk(k), R0 = dAt(k, 224), R1 = dAt(k, 256) + 4, SHD = SHUT_D(), END = doorD(k) + 0.12, S0 = STAIR_B.d0, S1 = STAIR_B.d1, yB = (d) => elevAt(k, d), DROP = -yB(END), Hc = 3.2, Wc = 2.6, WL = 12, HL = 9;
     // 連絡通路（ガラス張り・外は夜の街）
     meshTo(B, strip(k, -2, R0, -Wc, Wc, 0, 0, { uvS: 2.5 }), M.stone);
-    meshTo(B, strip(k, -2, R0, -Wc, Wc, Hc, Hc, { uvS: 2.4 }), M.ceilD);
+    // v6：途中は中庭の吹き抜け（天井が高く、右上に 2 階の通路と手すり）。同期が 2 階から差し入れを投げてくれる
+    const A0 = dAt(k, CATCH.t0 - 2.2), A1 = dAt(k, CATCH.t1 + 1.2), HA = 8.0, FW = 3.0, FL = 1.15;
+    for (const [d0, d1] of [[-2, A0], [A1, R0]]) meshTo(B, strip(k, d0, d1, -Wc, Wc, Hc, Hc, { uvS: 2.4 }), M.ceilD);
+    meshTo(B, strip(k, A0, A1, -Wc, Wc, HA, HA, { uvS: 2.4 }), M.ceilD);
+    { const sky = []; for (let d = A0 + 2; d < A1 - 1; d += 3) { const [x, z, yaw] = onRoute(k, d, 0); sky.push(M4(x, HA - 0.03, z, yaw, 3.6, 0.04, 1.6)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xdfeaff, 1.8), sky, false); }
+    for (const dd of [A0, A1]) at(B, box(2 * Wc + 0.9, HA - Hc, 0.3, M.woodW, [0, (HA + Hc) / 2, 0]), k, dd, 0);
+    meshTo(B, wallStrip(k, A0, A1, -(Wc + 0.4), Hc, HA, 30), new THREE.MeshBasicMaterial({ map: cityTex(45), color: 0xe0e8ff })); meshTo(B, strip(k, A0, A1, -Wc, -Wc, Hc, HA, { vert: true }), M.glass);
+    meshTo(B, strip(k, A0, A1, Wc, Wc, Hc, HA, { vert: true }), M.woodW);   // 右：2 階ラウンジの木の壁（明るい窓と植木）
+    { const wn = []; for (let d = A0 + 2; d < A1 - 1; d += 3.2) { const [x, z, yaw] = onRoute(k, d, Wc - 0.03); wn.push(M4(x, FW + 1.7, z, yaw, 0.02, 1.4, 2.2)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xffd8a0, 1.6), wn, false); }
+    for (let d = A0 + 3; d < A1 - 2; d += 6.4) { const p = plant(d); p.scale.setScalar(0.9); at(B, p, k, d, 1.9, FW); }
+    { const sl = [], rl = [], gl = [], ul = []; for (let d = A0 + 0.15; d < A1 - 0.15; d += 2) { const [x, z, yaw] = onRoute(k, d + 1, (FL + Wc) / 2), [x2, z2] = onRoute(k, d + 1, FL);
+        sl.push(M4(x, FW - 0.14, z, yaw, Wc - FL, 0.28, 2.02)); gl.push(M4(x2, FW + 0.55, z2, yaw, 0.04, 1.1, 2.0)); rl.push(M4(x2, FW + 1.12, z2, yaw, 0.07, 0.05, 2.02)); ul.push(M4(x2, FW - 0.3, z2, yaw, 0.05, 0.03, 2.0)); }
+      instanced(B, new THREE.BoxGeometry(1, 1, 1), M.marbleW, sl); instanced(B, new THREE.BoxGeometry(1, 1, 1), M.glass, gl, false); instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xffc860, 2.2), rl, false); instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0x9fd8ff, 2.6), ul, false); }
+    for (let d = A0 + 4; d < A1; d += 9) { lampR(k, d, -0.6, HA - 1.2, 0xeaf0ff, 9, 14); lampR(k, d + 4.5, 1.6, FW - 0.6, 0xfff0d8, 3, 5); lampR(k, d + 2, 0.4, FW + 2.4, 0xfff0e0, 4, 6); }
+    { const sg = plate(['中庭　COURTYARD', { t: '2F　ラウンジ', size: 30 }], 2.4, 0.6, '#1a2a4a', '#fff', 1.4); at(B, sg, k, A0 + 3, -0.4, Hc + 1.6);
+      const bn = plate(['定時退社を、応援します', { t: 'NO OVERTIME DAY', size: 30 }], 4.4, 0.9, '#c0182a', '#fff', 1.6); at(B, bn, k, (A0 + A1) / 2, -0.6, 6.4); }
     for (const s of [-1, 1]) { meshTo(B, wallStrip(k, -2, R0, s * (Wc + 0.4), 0.0, Hc, 30), new THREE.MeshBasicMaterial({ map: cityTex(40 + s), color: 0xe0e8ff })); meshTo(B, strip(k, -2, R0, s * Wc, s * Wc, 0, Hc, { vert: true }), M.glass);
       meshTo(B, strip(k, -2, R0, s * (Wc - 0.02), s * (Wc - 0.02), 0.02, 0.08, { vert: true }), emis(0xffa040, 2.0)); }
-    { const mul = []; for (let d = 0; d < R0; d += 2.4) for (const s of [-1, 1]) { const [x, z, yaw] = onRoute(k, d, s * Wc); mul.push(M4(x, Hc / 2, z, yaw, 0.08, Hc, 0.08)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), M.darkSteel, mul); }
-    { const ln = []; for (let d = 0; d < R0; d += 0.5) for (const l of [-0.9, 0.9]) { const [x, z, yaw] = onRoute(k, d, l); ln.push(M4(x, Hc - 0.02, z, yaw, 0.06, 0.02, 0.52)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xeaf4ff, 2.4), ln, false); }
-    for (let d = 2; d < R0; d += 10) lampR(k, d, 0, Hc - 0.4, 0xeaf0ff, 5, 9);
-    for (let d = 30; d < R0 - 10; d += 60) { const sg = plate(['ロビー　→', { t: 'LOBBY', size: 30 }], 1.4, 0.4, '#1a2a4a', '#fff', 1.2); at(B, sg, k, d, 0, Hc - 0.3); }
+    { const mul = []; for (let d = 0; d < R0; d += 2.4) for (const s of [-1, 1]) { const [x, z, yaw] = onRoute(k, d, s * Wc), hh = d > A0 && d < A1 ? HA : Hc; mul.push(M4(x, hh / 2, z, yaw, 0.08, hh, 0.08)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), M.darkSteel, mul); }
+    { const ln = []; for (let d = 0; d < R0; d += 0.5) for (const l of [-0.9, 0.9]) { if (d > A0 && d < A1) continue; const [x, z, yaw] = onRoute(k, d, l); ln.push(M4(x, Hc - 0.02, z, yaw, 0.06, 0.02, 0.52)); } instanced(B, new THREE.BoxGeometry(1, 1, 1), emis(0xeaf4ff, 2.4), ln, false); }
+    for (let d = 2; d < R0; d += 10) if (d < A0 || d > A1) lampR(k, d, 0, Hc - 0.4, 0xeaf0ff, 5, 9);
+    for (let d = 30; d < R0 - 10; d += 60) { if (d > A0 - 2 && d < A1 + 2) continue; const sg = plate(['ロビー　→', { t: 'LOBBY', size: 30 }], 1.4, 0.4, '#1a2a4a', '#fff', 1.2); at(B, sg, k, d, 0, Hc - 0.3); }
     // ロビー（吹き抜け・大理石・受付・ガラスの正面）
     meshTo(B, strip(k, R0, R1, -WL, WL, 0, 0, { uvS: 4 }), M.marble);
     meshTo(B, strip(k, R0, R1, -WL, WL, HL, HL, { uvS: 4 }), M.ceilD);

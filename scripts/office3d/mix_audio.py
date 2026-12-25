@@ -134,6 +134,17 @@ place(onset('papers', length=1.0), ST['slam'] + 0.08, -12, 0.3)               # 
 place(fade(cut('shout', 0, 3.2), 0.02, 0.4), ST['arm'], -3)                   # 「残業してけーーー！！」
 place(onset('whoosh', length=0.45), ST['back'] + 0.1, -12)                    # ふり向く
 
+# ===================== v6：丸めた書類をよける（12階）／差し入れをキャッチ（1階） =====================
+MV = d['MOVES']
+for tt, e in [(40.9, 41.9)] + [(e - 1.0, e + 0.05) for e in MV[0]['ev']]:
+    place(onset('grunt', length=0.7, nth=int(tt * 7) % 3), tt - 0.1, -17, -0.2)          # 部長：「うりゃ！」
+    place(resample(onset('whoosh', length=0.45), 1.15), e - 0.18, -9, 0.25 if tt != 40.9 else -0.3)   # 横をかすめる
+    place(resample(onset('papers', length=0.5), 1.3), e + 0.55, -18)                     # 前の床に落ちる
+for e in MV[1]['ev']:
+    place(resample(onset('whoosh', length=0.45), 0.85), e - 1.0, -16, 0.3)               # 2 階から放る
+    place(resample(onset('steps', length=0.25), 1.6), e, -9)                             # パシッ（両手でキャッチ）
+    place(onset('beep', length=0.3), e + 0.12, -22)
+
 # ===================== 扉を開けて、次の場所へ =====================
 DR = d['DOORS']
 place(onset('pushbar', length=1.6), DR['A'] - 0.82, -6)                       # 非常口の扉

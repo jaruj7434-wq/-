@@ -1,5 +1,5 @@
 // お手本の人形（線画）のポーズ ＋ 消費カロリー（METs法）＋ リザルトの集計
-import { SEGS, DUR, repTimes, hitTimes } from './timeline.js';
+import { SEGS, DUR, repTimes, hitTimes, DODGE, CATCH } from './timeline.js';
 import { dAt, SETS } from './player.js';
 import { ss, frac, clamp, lerp } from './lib.js';
 
@@ -28,7 +28,7 @@ export function stats() {
   return [
     ['逃げ続けた時間', `${Math.floor(run / 60)}分${run % 60}秒`], ['逃げ切った距離', `${DIST} m`], ['ランニング', `${Math.floor(runS / 60)}分${runS % 60}秒`],
     ['全力ダッシュ', `${SEGS.filter((s) => s.type === 'dash').length} 回（${sec('dash')}秒）`], ['空気椅子', `${sec('wallsit')} 秒`], ['もも上げ', `${sec('knee')} 秒`], ['スクワット', `${cnt('squat')} 回`],
-    ['ジャンプ', `${cnt('jump')} 回`], ['下りた階段', '12階 → 1階'], ['部長との最短距離', '6 m'],
+    ['ジャンプ', `${cnt('jump')} 回`], ['サイドステップ', `${DODGE.ev.length} 回`], ['背伸びキャッチ', `${CATCH.ev.length} 回`], ['下りた階段', '12階 → 1階'],
   ];
 }
 
@@ -61,6 +61,7 @@ export const POSE = {
   ladderB: P(4, [-3, -4], [95, -100], [170, 5], [-10, 10]),
   fold: P(105, [2, 0], [2, 0], [-6, 0], [-2, 0]),
   calf: P(2, [0, 0], [0, 0], [8, 10], [-8, 10]),
+  catchUp: F(0, [4, 0], [4, 0], [168, 8], [168, 8], 0.07),
   // 正面
   jjOpen: F(0, [24, 0], [24, 0], [165, 8], [165, 8], 0.1),
   jjClose: F(0, [4, 0], [4, 0], [12, 10], [12, 10]),
@@ -172,6 +173,8 @@ export function poseFor(type, s, t, sideDir = () => 1) {
     case 'wallsit': { const h = s.hold, a = ss((t - h[0] + 2.2) / 1.6) * (1 - ss((t - h[1] - 0.6) / 1.0));
       if (a <= 0) return t < h[0] ? cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA)) : POSE.stand;
       return { ...blend(POSE.stand, POSE.wallsit, a), shift: 0.004 * Math.sin(t * 25) * a }; }
+    case 'catch': { const d = t - nearEv(s, t), run = cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));   // 走る → つま先立ちで両手を上へ → キャッチして下ろす
+      return { ...keys(d, [[-0.9, run], [-0.5, POSE.fStand], [-0.15, POSE.catchUp], [0.15, POSE.catchUp], [0.5, POSE.fStand], [0.9, run]]), vArrow: d > -0.6 && d < 0.05 ? 1 : 0 }; }
     case 'run': return cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
     case 'slow': return cyc(t, 1.2, POSE.jogA, mirror(POSE.jogA));
     case 'dash': return cyc(t, 2.0, POSE.sprint, mirror(POSE.sprint));

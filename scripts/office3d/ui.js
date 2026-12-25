@@ -1,7 +1,7 @@
 // 画面デザイン：逃走POV を「体を動かす」版に（会社 v3）
 // ・明朝体（しっぽり明朝）。白＝状況、黄＝やること、赤＝危険
 // ・走るのが中心。上に「部長との距離メーター」とペース、右上に部長からのメッセージ通知、右に今いる階
-import { DUR, SEGS, seg1, segsOf, repTimes, segAt, STORY, GUIDE_MOVES, meterAt, LINES, SHUT, TAXI } from './timeline.js';
+import { DUR, SEGS, seg1, segsOf, repTimes, segAt, STORY, GUIDE_MOVES, meterAt, LINES, SHUT, TAXI, MOVES, moveAt, DODGE, CATCH } from './timeline.js';
 import { ss, clamp, lerp, frac, PI } from './lib.js';
 import { KCAL_TOTAL, BODY_KG, stats, poseFor, joints, POSE, kcalAt } from './coach.js';
 import { fearAt, floorAt, dAt, taxiStop } from './player.js';
@@ -77,13 +77,14 @@ export const LABEL = {
   run: ['ランニング', 'ふつうのペースで、腕を振って'], slow: ['ランニング', 'ゆっくり走って、息を整える'], dash: ['全力ダッシュ', '腕を大きく振って、全力で'],
   wallsit: ['空気椅子', 'ひざを90度に曲げて、腰を落としたままキープ'],
   knee: ['もも上げ', 'ももを高く上げて、かけ下りる'], squat: ['スクワット', '腰を落として、バーの下をくぐる'], jump: ['ジャンプ', '軽く跳んで、飛び越える'],
+  dodge: ['サイドステップ', '矢印の方へ、横に一歩よける'], catch: ['背伸びキャッチ', 'つま先立ちで、両手を上に伸ばす'],
   march: ['足ぶみ', '座ったまま、ゆっくり足ぶみ'], cooldown: ['ストレッチ', '片手を上げて、体の横をのばす'],
 };
-const SIG = { wallsit: 'wallsit', run: 'runB', slow: 'jogA', dash: 'sprint', knee: 'knee', squat: 'sjDown', jump: 'hop', march: 'marchA', cooldown: 'bendL' };
+const SIG = { dodge: 'fStand', catch: 'catchUp', wallsit: 'wallsit', run: 'runB', slow: 'jogA', dash: 'sprint', knee: 'knee', squat: 'sjDown', jump: 'hop', march: 'marchA', cooldown: 'bendL' };
 export const EXC = new Set(Object.keys(LABEL));
-const ACC = { wallsit: GOLD, run: MINT, slow: MINT, dash: RED, knee: GOLD, squat: GOLD, jump: GOLD, march: MINT, cooldown: MINT };
+const ACC = { dodge: GOLD, catch: GOLD, wallsit: GOLD, run: MINT, slow: MINT, dash: RED, knee: GOLD, squat: GOLD, jump: GOLD, march: MINT, cooldown: MINT };
 const CHAPTER = { A: '営業部　執務室', B: '1階　ロビー', C: '吹き抜け　エスカレーター', D: '', E: '12階　廊下', F: '', G: '地下駐車場', H: '夜のオフィス街', Z: '' };
-export const sideDir = (i) => (i % 2 === 0 ? 1 : -1);
+export const sideDir = (i) => DODGE.dir[i] ?? (i % 2 === 0 ? 1 : -1);
 
 // タイトルなどのカード
 export const CARDS = [
@@ -110,8 +111,9 @@ alarm(26.5, 29.8, 'ブチギレ部長が、追ってくる！', 'ふり向いて
 // --- 12階：執務室 ---
 cue(30, 32.4, 'デスクの間を、走れ', 'ふつうのペースで、その場ランニング', 'rv');
 cue(32.4, 40, 'ランニング', 'ふつうのペースで', 'seg', { remain: 56 });
-alarm(40.1, 42.9, '部長が、追ってくる', '止まるな、走れ');
-cue(43, 52, 'ランニング', '上の距離メーターを見ろ', 'seg', { remain: 56 });
+alarm(40.1, 42.9, '部長が、丸めた書類を投げてきた！', '矢印の方へ、横によけろ');
+DODGE.ev.forEach((e, i) => cue(e - 1.0, e + 0.4, DODGE.dir[i] > 0 ? 'よけろ　→' : '←　よけろ', DODGE.dir[i] > 0 ? '右へ、サイドステップ' : '左へ、サイドステップ', 'ev'));
+cue(51.0, 52, 'ナイス！', '', 'praise');
 cue(52, 55.9, '部長が、近づいてきた', 'ラウンジの棚の陰に、かくれろ', 'rv');
 cue(56, 59.4, 'しゃがんで、かくれろ！', 'ひざを曲げて、腰を落とす', 'rv');
 cue(59.5, 62.4, '空気椅子', '部長が通り過ぎるまで、キープ', 'rv');
@@ -143,7 +145,10 @@ cue(175.7, 177.6, 'もも上げ', 'あと少しで、1階', 'seg', { remain: 180
 cue(177.6, 180, '1階の扉を、押し開けろ', '連絡通路へ', 'rv');
 // --- 1階：連絡通路・ロビー ---
 cue(180, 182.5, '1階に、着いた！', '連絡通路を、走れ', 'rv');
-cue(182.5, 208, 'ランニング', 'ふつうのペースで', 'seg', { remain: 230 });
+cue(182.5, 185.6, 'ランニング', 'ふつうのペースで', 'seg', { remain: 230 });
+cue(185.8, 189.4, '中庭の2階から、同期の声！', '「差し入れだ、受け取れ！」　背伸びして、両手でキャッチ', 'rv');
+CATCH.ev.forEach((e, i) => { cue(e - 1.0, e + 0.05, 'キャッチ！', '両手を、上へ', 'ev'); cue(e + 0.1, e + 1.2, 'ナイスキャッチ！', CATCH.items[i], 'praise'); });
+cue(205.6, 208, 'ランニング', 'ふつうのペースで', 'seg', { remain: 230 });
 alarm(208.1, 210.9, '部長が、追いついてきた', 'ロビーまで、走れ');
 cue(211, 223, 'ランニング', '', 'seg', { remain: 230 });
 cue(226.6, 230, '入館ゲートが、止まっている', 'バーの下を、スクワットでくぐれ', 'rv');
@@ -209,7 +214,9 @@ function coach(ctx, t, s, u, H) {
   let mode = null, ty = null, seg = s;
   if (nx && !EXC.has(s.type)) { mode = 'next'; ty = nx.type; seg = nx; } else if (EXC.has(s.type)) { mode = 'now'; ty = s.type; }
   if (!mode) return;
-  const a = mode === 'next' ? ss((t - (nx.t0 - 4)) / 0.4) : Math.min(ss((t - s.t0) / 0.4), 1 - ss((t - s.t1 + 0.3) / 0.3));
+  let a = mode === 'next' ? ss((t - (nx.t0 - 4)) / 0.4) : Math.min(ss((t - s.t0) / 0.4), 1 - ss((t - s.t1 + 0.3) / 0.3));
+  const mv = moveAt(t);   // 走りながらの小さなアクション（よける／キャッチ）
+  if (mv && mode === 'now') { ty = mv.type; seg = mv; a = Math.min(ss((t - mv.t0) / 0.3), 1 - ss((t - mv.t1 + 0.3) / 0.3)); }
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
   const x0 = 72 * u, col = ACC[ty] || WHITE;
@@ -321,7 +328,7 @@ function card(ctx, t, c, a, W, H, u) {
 }
 
 // ---------- 冒頭：これは体を動かすエクササイズ。こんな動きをします ----------
-const GUIDE_DESC = { wallsit: '腰を落としてキープ', run: 'その場で走る（メイン）', knee: 'ももを高く上げる', squat: '腰を落としてくぐる', jump: '軽く跳んで飛び越える' };
+const GUIDE_DESC = { dodge: '矢印の方へ横に一歩', catch: '背伸びして両手でキャッチ', wallsit: '腰を落としてキープ', run: 'その場で走る（メイン）', knee: 'ももを高く上げる', squat: '腰を落としてくぐる', jump: '軽く跳んで飛び越える' };
 function guideUI(ctx, t, W, H, u) {
   const end = ss((11.9 - t) / 0.6); if (end <= 0) return;
   ctx.save(); ctx.globalAlpha = end;
@@ -342,18 +349,18 @@ function guideUI(ctx, t, W, H, u) {
   if (a2 > 0) {
     ctx.save(); ctx.globalAlpha *= a2;
     accent(ctx, W / 2, H * 0.1, u * 1.4);
-    head(ctx, '今日の動きは、この5つだけ', W / 2, H * 0.18, 92 * u, t - 4.1, { sp: 0.06 });
-    const cols = GUIDE_MOVES.length, cw = W * 0.18, ch = H * 0.5, x0 = W / 2 - (cols * cw) / 2, y0 = H * 0.28;
+    head(ctx, `今日の動きは、この${GUIDE_MOVES.length}つだけ`, W / 2, H * 0.18, 92 * u, t - 4.1, { sp: 0.06 });
+    const cols = GUIDE_MOVES.length, cw = W * Math.min(0.18, 0.94 / cols), ch = H * 0.5, x0 = W / 2 - (cols * cw) / 2, y0 = H * 0.28;
     GUIDE_MOVES.forEach((ty, i) => {
       const x = x0 + i * cw, y = y0, ap = ss((t - 4.4 - i * 0.2) / 0.35); if (ap <= 0) return;
-      const col = ACC[ty] || WHITE, sg = seg1(ty);
+      const col = ACC[ty] || WHITE, sg = seg1(ty) || MOVES.find((m) => m.type === ty);
       ctx.save(); ctx.globalAlpha *= ap;
       ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(x + 10 * u, y, cw - 20 * u, ch);
       ctx.fillStyle = col; ctx.fillRect(x + 10 * u, y, cw - 20 * u, 5 * u);
       const tf = (sg.ev ? sg.ev[1] - 1.2 : sg.hold ? sg.hold[0] + 3 : sg.t0 + 3) + ((t - 4) % 2.4);
-      lineFigure(ctx, poseFor(ty, sg, tf, sideDir), x + cw / 2, y + ch * 0.66, 160 * u, col, 4.4 * u);
-      txt(ctx, LABEL[ty][0], x + cw / 2, y + ch * 0.79, 50 * u, { w: 800, fill: col, sp: 0.06, maxW: cw - 40 * u });
-      txt(ctx, GUIDE_DESC[ty], x + cw / 2, y + ch * 0.91, 27 * u, { sp: 0.06, alpha: 0.9, maxW: cw - 40 * u });
+      lineFigure(ctx, poseFor(ty, sg, tf, sideDir), x + cw / 2, y + ch * 0.66, (cols > 5 ? 130 : 160) * u, col, 4.4 * u);
+      txt(ctx, LABEL[ty][0], x + cw / 2, y + ch * 0.79, (cols > 5 ? 40 : 50) * u, { w: 800, fill: col, sp: 0.06, maxW: cw - 40 * u });
+      txt(ctx, GUIDE_DESC[ty], x + cw / 2, y + ch * 0.91, (cols > 5 ? 23 : 27) * u, { sp: 0.06, alpha: 0.9, maxW: cw - 40 * u });
       ctx.restore();
     });
     txt(ctx, '上の「部長との距離」を見ながら、ペースの合図に合わせて走ろう！', W / 2, H * 0.9, 38 * u, { w: 800, fill: GOLD, sp: 0.08, alpha: ss((t - 6.2) / 0.6) });

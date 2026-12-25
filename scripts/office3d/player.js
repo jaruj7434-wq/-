@@ -1,7 +1,7 @@
 // カメラ＝視聴者の体の動き と 部長の動き（会社から脱出 v3）
 // 舞台ごとに「道（折れ線）」があり、速さを積分した距離 d でその上を進む。止まる区間はない（ずっと逃げ続ける）。
 // 部長は「部長との距離メーター（meterAt）」の分だけ後ろを追ってくる。
-import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE, DOORS } from './timeline.js';
+import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE, DOORS, DODGE, CATCH } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const SETS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'Z'];
@@ -133,7 +133,15 @@ function routeCam(t, s, c) {
   c.act = 1; c.fov = 74;
   switch (s.type) {
     case 'guide': case 'intro': introCam(t, s, c); break;
-    case 'run': gait(c, t, 3.3, 0.06); lookAll(c, t); break;
+    case 'run': {
+      let g = 1;
+      if (k === 'A') for (let i = 0; i < DODGE.ev.length; i++) {   // 合図の方へ、横に一歩（丸めた書類をよける）
+        const dd = t - DODGE.ev[i], w = ss((dd + 0.45) / 0.38) * (1 - ss((dd - 0.3) / 0.5)), dr = DODGE.dir[i];
+        lat += dr * 0.62 * w; c.roll -= dr * 0.05 * bell((dd + 0.45) / 0.6); c.yaw -= dr * 0.04 * w; g -= 0.6 * bell((dd + 0.45) / 1.2); }
+      if (k === 'B') for (const e of CATCH.ev) {   // つま先立ちで、両手を上へ（上から落ちてくる差し入れをキャッチ）
+        const dd = t - e, up = ss((dd + 0.55) / 0.4) * (1 - ss((dd - 0.15) / 0.45)), look = ss((dd + 1.6) / 0.8) * (1 - ss((dd - 0.05) / 0.55));
+        c.y += 0.11 * up; c.pitch += 0.42 * look - 0.12 * bell((dd - 0.05) / 0.8); g -= 0.7 * up; c.shake += 0.25 * bell((dd + 0.02) / 0.25); }
+      gait(c, t, 3.3, 0.06 * Math.max(0.3, g)); lookAll(c, t); break; }
     case 'slow': gait(c, t, 2.5, 0.045); c.act = 0.8; lookAll(c, t); break;
     case 'dash': { // 全力：歩幅が大きく、前のめり。視野が広がる
       const u = ss((t - s.t0) / 1.0); gait(c, t, 4.2, 0.06 + 0.035 * u); c.fov += 9 * u; c.pitch -= 0.03 * u; c.act = 1.3; c.roll += 0.012 * Math.sin(t * PI * 4.2) * u; lookAll(c, t);
@@ -283,6 +291,7 @@ export function robotState(t) {
   if (k === 'B' && t > SHUT.close - 0.4) o.visible = false;             // シャッターの向こう
   if (k === 'G' && t > 286) o.light = 1;                                  // 地下：懐中電灯で照らしながら追ってくる
   if (k === 'A' && t < 36) chase(o, k, t, lin([[30, 7.4], [36, 9]], t));
+  if (k === 'A') for (const tt of [40.9, ...DODGE.ev.map((e) => e - 1.0)]) o.arm = Math.max(o.arm, bell((t - tt + 0.45) / 0.75));   // 丸めた書類を投げる
   return o;
 }
 export const pressD = () => 0;

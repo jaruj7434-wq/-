@@ -40,8 +40,8 @@ export const breakAt = () => -100;
 export const STORY = { walk: 13.0, arrive: 17.0, put: 17.3, land: 18.0, say: 18.4, look: 20.4, eye: 22.0, turn: 22.6, slam: 23.45, arm: 24.2, alarm: 26.5, back: 26.6, run: 27.5 };
 // 場所が変わるところ：扉を開けて通りぬける（その時刻にカメラが扉を通る）
 export const DOORS = { A: 110, E: 150, C: 180, B: 270, G: 340 };
-// 冒頭で見せる動き（5 つだけ）
-export const GUIDE_MOVES = ['run', 'wallsit', 'knee', 'squat', 'jump'];
+// 冒頭で見せる動き（7 つ）
+export const GUIDE_MOVES = ['run', 'wallsit', 'dodge', 'knee', 'catch', 'squat', 'jump'];
 // 空気椅子：かくれる → キープ → 見つかる
 export const HIDE = { t0: 56, sit: 59.5, peek1: 62.5, near: 69.0, away: 75.5, end: 81.5, spot: 83.4, up: 84.0, go: 86.0 };
 
@@ -78,3 +78,13 @@ export const BRANCH = { t0: -10, t1: -10, pick: -10 };
 export const REWIND = { a: -10, b: -10, from: 0, to: 0 };
 export const BLACKOUT = { boom: -100, wake: -100 };
 export const PRESS = { t: -100 };
+
+// v6：走りながらの小さなアクション（走る区間の上に重ねる。速さ・道はそのまま）
+// 12階：部長が後ろから丸めた書類を投げてくる → 合図の方へサイドステップでよける（dir: +1 右 / -1 左）
+// 1階：上の階の手すりから、同期が差し入れを投げてくれる → つま先立ちで両手を上に伸ばしてキャッチ
+export const MOVES = [
+  { type: 'dodge', set: 'A', t0: 43.0, t1: 51.6, ev: [44.5, 46.5, 48.5, 50.5], dir: [1, -1, 1, -1] },
+  { type: 'catch', set: 'B', t0: 188.6, t1: 205.2, ev: [190.5, 194.0, 197.5, 201.0, 204.5], items: ['スポーツドリンク', 'タオル', 'おにぎり', 'エナジードリンク', '懐中電灯'] },
+];
+export const moveAt = (t) => MOVES.find((m) => t >= m.t0 && t < m.t1) || null;
+export const DODGE = MOVES[0], CATCH = MOVES[1];
