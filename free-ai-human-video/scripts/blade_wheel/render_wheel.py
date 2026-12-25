@@ -49,7 +49,7 @@ def kernel(r):
     return _K[r]
 
 
-def balls_layer(p, c, br, flashes):
+def balls_layer(p, c, br, flashes, age):
     """玉の層(RH_ x W x 3, 0..1)。うっすら光る下地の上に、玉を1個ずつ重ねて描く。"""
     xi = np.clip(np.rint(p[:, 0]).astype(int), 24, W - 25)
     yi = np.clip(np.rint(p[:, 1]).astype(int) - Y0, 24, RH_ - 25)
@@ -66,13 +66,19 @@ def balls_layer(p, c, br, flashes):
         yy, xx = np.mgrid[ya:yb, xa:xb]
         glow[ya:yb, xa:xb] += (amp * 0.7 * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / 150.0))[:, :, None]
     out = (1 - np.exp(-zoom(glow, (4, 4, 1), order=1) * 0.8)).astype(np.float32)
-    ky, kx, ka, ks, kh = kernel(br)
-    order = np.argsort(yi, kind="stable")            # 下にある玉ほど手前
-    idx = ((yi[order][:, None] + ky) * W + (xi[order][:, None] + kx)).ravel()
-    rgb = np.minimum(1.0, col[order][:, None, :] * ks[None, :, None] + kh[None, :, None]).reshape(-1, 3)
-    al = np.broadcast_to(ka, (len(p), len(ka))).ravel()[:, None]
     flat = out.reshape(-1, 3)
-    flat[idx] = flat[idx] * (1 - al) + rgb * al      # 同じ画素は あとの(手前の)玉が勝つ
+    stage = np.digitize(age, (0.07, 0.14, 0.22, 0.32))        # 0..3 = 生まれたて、4 = ふつう
+    for k, (size, white) in zip((4, 3, 2, 1, 0), ((1.0, 0.0), (1.0, 0.3), (0.92, 0.55), (0.75, 0.8), (0.5, 1.0))):
+        sel = np.flatnonzero(stage == k)
+        if not len(sel):
+            continue
+        ky, kx, ka, ks, kh = kernel(br * size)
+        order = sel[np.argsort(yi[sel], kind="stable")]        # 下にある玉ほど手前
+        idx = ((yi[order][:, None] + ky) * W + (xi[order][:, None] + kx)).ravel()
+        cc = col[order] * (1 - white) + white
+        rgb = np.minimum(1.0, cc[:, None, :] * ks[None, :, None] + kh[None, :, None]).reshape(-1, 3)
+        al = np.broadcast_to(ka, (len(sel), len(ka))).ravel()[:, None]
+        flat[idx] = flat[idx] * (1 - al) + rgb * al
     return np.clip(out, 0, 1)
 
 
@@ -126,6 +132,86 @@ def draw_blades(ctx, t):
         ctx.restore()
 
 
+def draw_squeeze(ctx, t, balls):
+    """刃がせまる間、その間が熱く光る(中に玉がある時だけ)。"""
+    a = (S.blade_angle(0, t) - S.blade_angle(1, t)) % (2 * math.pi)   # 2本の間の角度(だんだん 0 へ)
+    lim = math.radians(75)
+    if a > lim or a < 1e-3:
+        return
+    b1 = S.blade_angle(1, t)
+    rel = balls - (CX, CY)
+    d = (np.arctan2(rel[:, 1], rel[:, 0]) - b1) % (2 * math.pi)
+    num = int(((d < a) & (np.hypot(rel[:, 0], rel[:, 1]) > S.tip_r(t))).sum())
+    if not num:
+        return
+    k = (1 - a / lim) ** 1.5 * min(1.0, 0.45 + num / 40)
+    ctx.set_operator(cairo.OPERATOR_ADD)
+    g = cairo.RadialGradient(CX, CY, S.tip_r(t) * 0.6, CX, CY, R)
+    g.add_color_stop_rgba(0, 1, 0.5, 0.1, 0)
+    g.add_color_stop_rgba(0.5, 1, 0.45, 0.1, 0.75 * k)
+    g.add_color_stop_rgba(1, 1, 0.85, 0.5, 1.0 * k)
+    ctx.move_to(CX, CY)
+    ctx.arc(CX, CY, R - 2, b1, b1 + a)
+    ctx.close_path()
+    ctx.set_source(g)
+    ctx.fill()
+    ctx.set_operator(cairo.OPERATOR_OVER)
+
+
+def draw_hits(ctx, t, hits):
+    """挟んだ瞬間:閃光・衝撃の輪・飛びちる光の線・「+○○」。"""
+    for h in hits:
+        u = t - h["t"]
+        x, y = h["x"], h["y"]
+        size = min(1.0, 0.45 + h["add"] ** 0.5 / 28)
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        if u < 0.22:
+            v = u / 0.22
+            rr = (60 + 190 * v) * size
+            g = cairo.RadialGradient(x, y, 0, x, y, rr)
+            g.add_color_stop_rgba(0, 1, 1, 1, 0.95 * (1 - v))
+            g.add_color_stop_rgba(0.35, 1, 0.85, 0.35, 0.6 * (1 - v))
+            g.add_color_stop_rgba(1, 1, 0.5, 0.1, 0)
+            ctx.arc(x, y, rr, 0, 2 * math.pi)
+            ctx.set_source(g)
+            ctx.fill()
+        if u < 0.45:
+            v = u / 0.45
+            e = 1 - (1 - v) ** 2
+            for k, col in enumerate(((1, 1, 1), (1, 0.8, 0.2))):
+                ctx.arc(x, y, max(1.0, (30 + 260 * e - 55 * k) * size), 0, 2 * math.pi)
+                ctx.set_source_rgba(*col, 0.9 * (1 - v))
+                ctx.set_line_width(12 * (1 - v) + 1)
+                ctx.stroke()
+            for i in range(14):
+                an = i * 2 * math.pi / 14 + h["t"] * 7
+                r0 = (25 + 200 * e) * size * (1 + 0.25 * (i % 3))
+                r1 = r0 + 60 * (1 - v) * size
+                ctx.move_to(x + r0 * math.cos(an), y + r0 * math.sin(an))
+                ctx.line_to(x + r1 * math.cos(an), y + r1 * math.sin(an))
+                ctx.set_source_rgba(1, 0.95, 0.6, 1 - v)
+                ctx.set_line_width(7 * (1 - v) + 1)
+                ctx.stroke()
+        ctx.set_operator(cairo.OPERATOR_OVER)
+        if u < 0.9:
+            pop = 1 + 0.6 * max(0.0, 1 - u / 0.14)
+            fade = 1.0 if u < 0.6 else 1 - (u - 0.6) / 0.3
+            tx = min(W - 190.0, max(190.0, x))
+            ty = max(520.0, y - 30 - 90 * u)
+            ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            ctx.set_font_size((60 + 60 * size) * pop)
+            txt = f"+{h['add']}"
+            ext = ctx.text_extents(txt)
+            ctx.move_to(tx - ext.width / 2 - ext.x_bearing, ty)
+            ctx.text_path(txt)
+            ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+            ctx.set_source_rgba(0.45, 0.05, 0.0, fade)
+            ctx.set_line_width(12)
+            ctx.stroke_preserve()
+            ctx.set_source_rgba(1.0, 0.92, 0.25, fade)
+            ctx.fill()
+
+
 def render(seed):
     game = S.Game(seed)
     os.makedirs(S.OUT_DIR, exist_ok=True)
@@ -145,7 +231,7 @@ def render(seed):
              "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", silent],
             stdin=subprocess.PIPE)
     ghost = cut = None
-    events, flashes = [], []
+    events, flashes, hits = [], [], []
     n_show = 1
     fi = 0
     while True:
@@ -164,6 +250,14 @@ def render(seed):
         for b in game.bursts:
             events.append((b[0], b[3]))
             flashes.append((b[0], b[1], b[2], min(1.6, 0.35 + b[3] / 120)))
+            born = b[3] * 2                         # 1個が3個になるので、増えた数は2倍
+            if hits and b[0] - hits[-1]["t"] < 0.45:
+                h = hits[-1]
+                h["x"] += (b[1] - h["x"]) * born / (h["add"] + born)
+                h["y"] += (b[2] - h["y"]) * born / (h["add"] + born)
+                h["add"] += born
+            else:
+                hits.append({"t": b[0], "x": b[1], "y": b[2], "add": born})
         game.bursts.clear()
         end_t, result = game.result_t, game.result
         fail = result == "fail"
@@ -187,18 +281,21 @@ def render(seed):
             frame[:, :, :3] = 0
             flashes = [f for f in flashes if t - f[0] < 0.3]
             fl = [(x, y, a * (1 - (t - t0) / 0.3)) for t0, x, y, a in flashes[-12:]]
-            rgb = balls_layer(game.p, game.c, game.br * DRAW, fl)
+            rgb = balls_layer(game.p, game.c, game.br * DRAW, fl, game.t - game.born if game.first is not None else np.full(len(game.p), 9.0))
             frame[Y0:Y0 + RH_, :, :3] = (rgb[:, :, ::-1] * 255).astype(np.uint8)
             surf.mark_dirty()
             swell = float(np.max(game.wall) - R) / 60
             heat = min(1.0, max(0.0, swell) * min(1.0, max(0.0, (len(game.p) / S.TARGET - 0.25) / 0.6)))
             draw_wall(ctx, game.wall, heat)
+            if not over:
+                draw_squeeze(ctx, game.t, game.p)
             draw_blades(ctx, game.t)
+            draw_hits(ctx, game.t, [h for h in hits[-3:] if game.t - h["t"] < 0.9])
             if not fail:
                 n_show = max(n_show, min(len(game.p), S.TARGET)) if not over else S.TARGET
             else:
                 n_show = max(n_show, len(game.p))
-            number(ctx, f"{n_show}", W / 2, 250, 170)
+            number(ctx, f"{n_show}", W / 2, 250, 170 * (1 + (0.22 * max(0.0, 1 - (game.t - hits[-1]["t"]) / 0.25) if hits else 0)))
             lft = math.ceil(min(S.TIME_LIMIT, max(0.0, S.TIME_LIMIT - (min(t, end_t) if end_t else t))) * 10 - 1e-6) / 10
             chic(ctx, f"目標 {S.TARGET}個", W / 2 - 180, 335, 52, rgb=(1, 1, 1), weight="Medium")
             chic(ctx, f"{lft:4.1f}秒", W / 2 + 210, 335, 52, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
