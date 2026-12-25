@@ -63,7 +63,7 @@ def balls_layer(p, g, br, flashes):
         acc += lay.reshape(RH_, W)[:, :, None] * COLS[c]
         hist = np.bincount((y // 4) * (W // 4) + x // 4, minlength=(RH_ // 4) * (W // 4)).astype(np.float32)
         small += hist.reshape(RH_ // 4, W // 4)[:, :, None] * COLS[c]
-    glow = gaussian_filter(small, (2.2, 2.2, 0)) * (br / 12.5) ** 1.3 * 5.0
+    glow = gaussian_filter(small, (2.2, 2.2, 0)) * 2.2
     for fx, fy, amp in flashes:                       # はじけた所の白い光
         x0, y0 = fx / 4, (fy - Y0) / 4
         xa, xb = max(0, int(x0) - 34), min(W // 4, int(x0) + 34)

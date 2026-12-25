@@ -45,7 +45,7 @@ BLADES = ((math.radians(166.0), math.radians(-89.0)), (math.radians(323.0), math
 DAMP = 0.22                              # 空気抵抗(1秒あたり)
 RX_MAX, RY_MAX = 522.0, 640.0           # わくがふくらむ限界(横・たて)
 M = 180                                 # わくの節の数
-TARGET = int(env("TARGET", 4200))
+TARGET = int(env("TARGET", 850))
 TIME_LIMIT = env("TIME_LIMIT", 38.0)
 N_MAX = 20000
 OUTRO, SCARE_DUR, PRE, HOLD_SHOW, WIN_DUR = 4.2, 1.25, 1.6, 1.5, 7.5
@@ -53,7 +53,7 @@ MARKS = (10, 20, 30, 40)
 
 
 def ball_radius(n):
-    return float(np.clip(12.5 * (max(n, 1) / 50.0) ** -0.21, 4.4, 12.5))
+    return 12.5                                 # 分裂しても小さくしない(ユーザー指定)
 
 
 def wrap(a):
@@ -146,7 +146,7 @@ class Game:
 
     def _split(self, idx, t):
         n = len(self.p)
-        k = 4 if n < 40 else (3 if n < 400 else 2)
+        k = 2                                   # 1個が2個になる
         room = min(N_MAX - n, max(10, int(0.45 * n)))
         if len(idx) * (k - 1) > room:
             idx = self.rng.choice(idx, max(1, room // (k - 1)), replace=False)
