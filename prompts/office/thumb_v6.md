@@ -66,3 +66,15 @@ python3 -I $T/office_border.py $D/tmp4.jpg $D/thumb_4.jpg
 python3 -I $T/exercise_banner.py $D/tmp1.jpg $D/tmp2.jpg "" "自宅でできるエクササイズ！" "エクササイズ"
 ```
 - 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_5.jpg）
+
+## 修正（6案目・本番）：吹き出しを小さく、「部長から逃げろ！」を大きく
+- ロゴ幅 980→1055（「！」が部長の頭にかからない上限）。走る人は少し小さく（高さ 690、中心 x=480）して文字にかからないように。
+- 吹き出しを小さく（半径 265×165→215×135、文字 112→92px）、中心を右上へ（1650,220）。
+```
+SPEED_CX=980 SPEED_CY=470 python3 -I $T/escape_layout.py $D/bg_crop.png assets/output/thumbs_giant_v16/runner_3.png $D/tmp1.jpg 480 690 flip $D/title_2.png 1055
+python3 -I $T/exercise_banner.py $D/tmp1.jpg $D/tmp2.jpg "" "自宅でできるエクササイズ！" "エクササイズ"
+python3 -I $T/place_badge.py $D/tmp2.jpg $D/timer.png $D/tmp3.jpg 1500 560 360 -8
+python3 -I $T/office_v6_bubble.py $D/tmp3.jpg $D/tmp4.jpg 1650 220 1250 310 215 135 92
+python3 -I $T/office_border.py $D/tmp4.jpg $D/thumb_6.jpg
+```
+- 完成：assets/output/office_escape_v6_thumb.jpg（= thumb_6.jpg）
