@@ -153,7 +153,7 @@ def render(seed):
         end_t, result = game.result_t, game.result
         fail = result == "fail"
         if result is not None:
-            stop = end_t + (S.SCARE_DUR + S.OUTRO if fail else S.HOLD_SHOW + S.PRE + S.WIN_DUR)
+            stop = end_t + (S.SCARE_DUR + S.OUTRO if fail else S.WIN_DUR)
             if t > stop or (preview and t > max(preview) + 0.05):
                 break
         elif preview and t > max(preview) + 0.05:
@@ -176,9 +176,9 @@ def render(seed):
         fi += 1
         if not want:
             continue
-        win_b = (t - end_t - S.HOLD_SHOW) if (cut is not None and over) else -1.0
-        if win_b >= S.PRE:
-            cut.draw(ctx, win_b - S.PRE)
+        win_b = (t - end_t) if (cut is not None and over) else -1.0      # 届いた瞬間に虹演出(ユーザー指定)
+        if win_b >= 0:
+            cut.draw(ctx, win_b)
         elif ghost is not None and t - end_t < S.SCARE_DUR:
             ghost.draw(surf, t - end_t)
         else:
@@ -214,8 +214,6 @@ def render(seed):
                 k = min(1.0, max(0.0, (after - 0.2) / 1.4))
                 k = k * k * (3 - 2 * k)
                 P.failed_text(ctx, "Failed...", W / 2, 1010 + 40 * (1 - k), 160, k)
-            if win_b >= 0:
-                cut.draw_pre(ctx, win_b)
         surf.flush()
         if preview:
             surf.write_to_png(os.path.join(S.OUT_DIR, f"bw_preview_{t:.2f}.png"))
@@ -285,7 +283,7 @@ def synth(game, events, duration, path):
     end_t, fail = game.result_t, game.result == "fail"
     rng = np.random.default_rng(83)
     n = int(duration * SR)
-    stop = end_t if fail else end_t + S.HOLD_SHOW
+    stop = end_t
 
     def add(buf, sig, t0, g):
         i = int(t0 * SR)
@@ -329,7 +327,7 @@ def synth(game, events, duration, path):
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, S.OUTRO), end_t + S.SCARE_DUR, 0.6)
     else:
-        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0), end_t + S.HOLD_SHOW, 1.1)
+        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], end_t, 1.1)
     wet = 1.33 * (wet + 0.95 * extra)                 # 全体の音量をシリーズ(約-14.5dB)にそろえる
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
