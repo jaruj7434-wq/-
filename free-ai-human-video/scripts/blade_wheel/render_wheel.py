@@ -26,54 +26,53 @@ import rainbow_kanji as RK  # noqa: E402
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R = S.CX, S.CY, S.R
-DRAW = 1.3                                # 玉の見た目の大きさ(当たり判定の半径の何倍か)
+DRAW = 1.9                                # 玉の見た目の大きさ(当たり判定の半径の何倍か)
 Y0, RH_ = 340, 1340                       # 玉を描く範囲
-COLS = np.array([(0.04, 0.92, 0.95), (1.0, 0.55, 0.03)], np.float32)     # 水色 / オレンジ(分かれるたびに入れかわる)
+COLS = np.array([(0.05, 0.90, 0.95), (1.00, 0.55, 0.05), (1.00, 0.22, 0.30), (1.00, 0.88, 0.10), (0.45, 0.95, 0.15),
+                 (0.10, 0.80, 0.45), (0.22, 0.45, 1.00), (0.66, 0.32, 1.00), (1.00, 0.35, 0.75)], np.float32)
 _K = {}
 
 
 def kernel(r):
+    """玉1個ぶんの画素の位置と、明るさ・白い光・ふちの濃さ。"""
     r = round(r * 4) / 4
     if r not in _K:
         n = int(r + 1.5)
         yy, xx = np.mgrid[-n:n + 1, -n:n + 1]
         d = np.hypot(xx, yy)
-        core = np.clip(r + 0.5 - d, 0, 1) * (0.72 + 0.28 * np.clip(1 - d / (r + 0.5), 0, 1))
-        hl = np.clip(r * 0.36 + 0.5 - np.hypot(xx + r * 0.3, yy + r * 0.32), 0, 1)
-        m = core > 0
-        _K[r] = (yy[m], xx[m], core[m].astype(np.float32), hl[m].astype(np.float32))
+        a = np.clip(r + 0.5 - d, 0, 1)
+        light = np.hypot(xx + r * 0.3, yy + r * 0.34) / (r * 1.45)
+        shade = np.clip(1.16 - 0.62 * light ** 1.7, 0.4, 1.12) * (1 - 0.35 * np.clip((d - r + 2.0) / 2.0, 0, 1))
+        hl = np.clip((r * 0.30 + 0.8 - np.hypot(xx + r * 0.34, yy + r * 0.38)) / 1.4, 0, 1) * 0.85
+        m = a > 0
+        _K[r] = (yy[m], xx[m], a[m].astype(np.float32), shade[m].astype(np.float32), hl[m].astype(np.float32))
     return _K[r]
 
 
-def balls_layer(p, g, br, flashes):
-    """玉の光の層(RH_ x W x 3, 0..1)。"""
-    xi = np.clip(np.rint(p[:, 0]).astype(int), 16, W - 17)
-    yi = np.clip(np.rint(p[:, 1]).astype(int) - Y0, 16, RH_ - 17)
-    ky, kx, kw, kh = kernel(br)
-    acc = np.zeros((RH_, W, 3), np.float32)
+def balls_layer(p, c, br, flashes):
+    """玉の層(RH_ x W x 3, 0..1)。うっすら光る下地の上に、玉を1個ずつ重ねて描く。"""
+    xi = np.clip(np.rint(p[:, 0]).astype(int), 24, W - 25)
+    yi = np.clip(np.rint(p[:, 1]).astype(int) - Y0, 24, RH_ - 25)
+    col = COLS[c]
     small = np.zeros((RH_ // 4, W // 4, 3), np.float32)
-    white = np.zeros(RH_ * W, np.float32)
-    for c in (0, 1):
-        m = (g % 2) == c
-        if not m.any():
-            continue
-        x, y = xi[m], yi[m]
-        idx = ((y[:, None] + ky) * W + (x[:, None] + kx)).ravel()
-        lay = np.bincount(idx, np.broadcast_to(kw, (len(x), len(kw))).ravel(), RH_ * W).astype(np.float32)
-        white += np.bincount(idx, np.broadcast_to(kh, (len(x), len(kh))).ravel(), RH_ * W).astype(np.float32)
-        acc += lay.reshape(RH_, W)[:, :, None] * COLS[c]
-        hist = np.bincount((y // 4) * (W // 4) + x // 4, minlength=(RH_ // 4) * (W // 4)).astype(np.float32)
-        small += hist.reshape(RH_ // 4, W // 4)[:, :, None] * COLS[c]
-    glow = gaussian_filter(small, (2.2, 2.2, 0)) * 2.2
+    cell = (yi // 4) * (W // 4) + xi // 4
+    for ch in range(3):
+        small[:, :, ch] = np.bincount(cell, col[:, ch], (RH_ // 4) * (W // 4)).reshape(RH_ // 4, W // 4)
+    glow = gaussian_filter(small, (3.0, 3.0, 0)) * 1.5
     for fx, fy, amp in flashes:                       # はじけた所の白い光
         x0, y0 = fx / 4, (fy - Y0) / 4
         xa, xb = max(0, int(x0) - 34), min(W // 4, int(x0) + 34)
         ya, yb = max(0, int(y0) - 34), min(RH_ // 4, int(y0) + 34)
         yy, xx = np.mgrid[ya:yb, xa:xb]
-        glow[ya:yb, xa:xb] += (amp * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / 150.0))[:, :, None]
-    glow = zoom(glow, (4, 4, 1), order=1)
-    out = 1 - np.exp(-(acc * 1.6 + glow * 1.1))
-    out += np.clip(white, 0, 1).reshape(RH_, W)[:, :, None] * 0.45
+        glow[ya:yb, xa:xb] += (amp * 0.7 * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / 150.0))[:, :, None]
+    out = (1 - np.exp(-zoom(glow, (4, 4, 1), order=1) * 0.8)).astype(np.float32)
+    ky, kx, ka, ks, kh = kernel(br)
+    order = np.argsort(yi, kind="stable")            # 下にある玉ほど手前
+    idx = ((yi[order][:, None] + ky) * W + (xi[order][:, None] + kx)).ravel()
+    rgb = np.minimum(1.0, col[order][:, None, :] * ks[None, :, None] + kh[None, :, None]).reshape(-1, 3)
+    al = np.broadcast_to(ka, (len(p), len(ka))).ravel()[:, None]
+    flat = out.reshape(-1, 3)
+    flat[idx] = flat[idx] * (1 - al) + rgb * al      # 同じ画素は あとの(手前の)玉が勝つ
     return np.clip(out, 0, 1)
 
 
@@ -188,7 +187,7 @@ def render(seed):
             frame[:, :, :3] = 0
             flashes = [f for f in flashes if t - f[0] < 0.3]
             fl = [(x, y, a * (1 - (t - t0) / 0.3)) for t0, x, y, a in flashes[-12:]]
-            rgb = balls_layer(game.p, game.g, game.br * DRAW, fl)
+            rgb = balls_layer(game.p, game.c, game.br * DRAW, fl)
             frame[Y0:Y0 + RH_, :, :3] = (rgb[:, :, ::-1] * 255).astype(np.uint8)
             surf.mark_dirty()
             swell = float(np.max(game.wall) - R) / 60

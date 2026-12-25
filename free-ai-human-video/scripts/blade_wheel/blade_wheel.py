@@ -88,6 +88,8 @@ class Game:
         self.g = np.zeros(1, np.int16)
         self.immune = np.zeros(1, bool)         # 生まれたばかり(刃がはなれるまで、刃に当たらない)
         self.born = np.zeros(1)
+        self.c = np.zeros(1, np.int16)          # 玉の色の番号(見た目だけ)
+        self.made = 1
         self.wall = np.full(M, R)
         ph = np.linspace(0, 2 * math.pi, M, endpoint=False)
         self.wmax = 1 / np.sqrt((np.cos(ph) / RX_MAX) ** 2 + (np.sin(ph) / RY_MAX) ** 2)
@@ -171,6 +173,8 @@ class Game:
         self.g = np.concatenate([self.g[keep], gg]).astype(np.int16)
         self.immune = np.concatenate([self.immune[keep], np.ones(m, bool)])
         self.born = np.concatenate([self.born[keep], np.full(m, t)])
+        self.c = np.concatenate([self.c[keep], (np.arange(self.made, self.made + m) % 9).astype(np.int16)])
+        self.made += m
         c = base.mean(0)
         self.bursts.append((t, float(c[0]), float(c[1]), len(idx), int(g.max())))
         if self.first is None:
