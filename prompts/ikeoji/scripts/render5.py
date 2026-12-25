@@ -113,7 +113,7 @@ for fi in ([int(x*FPS) for x in ONLY] if ONLY else range(int(T*FPS))):
             cxp=(800 if side==0 else 280)+dirn*(1-eout(p))*300; cyp=760+12*math.sin(lt*5)
             put(fr,pz,cxp-pz.width/2,cyp-pz.height/2,clamp(p*4))
         lb=labels[k]; put(fr,lb,60,1560-lb.height/2+40*(1-eout((lt-0.1)/0.2)),vis(lt,0.1,SEG+0.2,0.1))
-        progress(fr,k,u)
+        if cfg.get("progress",False): progress(fr,k,u)
     else:
         lt=t-TS; src,i=frame(cfg.get("fint",0.5)+lt*cfg.get("finr",1.0)); px,py,ph=part(i,0.5,0.5)
         z=min(1.4,1300/ph)*(1.0+0.03*lt/FIN); din=1-eout(lt/0.2)

@@ -8,6 +8,7 @@
 ## 編集スクリプト
 `scripts/` の `prep3.py` → `flat.py` → `render5.py` の順に使う。
 `render5.py` は背景に出る細い枠線を消す修正を入れた版。
+商品紹介中の上の進行バー(01/03)は出さない(ユーザー指定)。cfg に `"progress": true` を入れたときだけ出る。
 
 ## MAISON KITSUNÉ × Salomon(2026-12)
 - 設定: `2026-12_kitsune_salomon_cfg.json`(`prep3.py` のしきい値は200)
@@ -24,7 +25,7 @@
 - 修正済み静止画 media: `332d204c-968f-4d1e-952f-fea8c8eeca2f`。実物にない胸ポケットとフタ付きポケットを消し、丈を伸ばした(`scripts/fix_sommesso_still.py`)
 - 歩き動画 job: `091710bb-aa50-4543-8016-38a1166f4ed8`(120クレジット)
 - 商品画像 media: ct `38b43afd-adad-4d3f-8a18-46b3254c5900` / kn `68c4e635-887a-4504-802a-b71c60115ea2` / bt `21c5d3a9-96a5-46c0-a83b-89a418d14283`
-- 完成動画 media: `50f1b258-7f2a-4dfd-8bac-f27cc1286b43`(13.1秒、音声は無音)
+- 完成動画 media: `aae853d8-695e-4702-a1f7-a43a766f3eb3`(13.1秒、音声は無音。上の進行バーなしの版)
 
 ## 残りの3本(案は提示済み・未制作)
 - MODE SPACE https://select.modespace.shop : items/157498614, 133149878, 75009999
