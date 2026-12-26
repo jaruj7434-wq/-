@@ -165,7 +165,7 @@ def draw_rod(ctx, g, t):
     ctx.arc(lx, ly, 44, 0, 2 * math.pi)
     ctx.set_source(gg)
     ctx.fill()
-    d = math.atan2(ly - g.rope[-3][1], lx - g.rope[-3][0])
+    d = math.atan2(ly - tip[1], lx - tip[0])
     ctx.save()
     ctx.translate(lx, ly)
     ctx.rotate(d)
