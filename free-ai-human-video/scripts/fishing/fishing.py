@@ -4,7 +4,7 @@
 魚は自分で泳ぎ、わくで向きを変える。TIME_LIMIT 秒以内に TARGET 匹になったら成功。
 
 参考動画から測った値(幅1080に合わせたもの):池の半径500・竿の長さ 半径の0.54・糸の長さ 0.37・
-竿の速さ 250°/秒(時計回り)。
+竿の速さ 160°/秒(時計回り。速すぎるので参考より遅くした)。
 
 使い方:
     python fishing.py search [-n 40]
@@ -33,16 +33,16 @@ CX, CY, R = 540.0, 1010.0, 500.0
 ROD, LINE = 0.54 * R, env("LINE", 0.37) * R
 NODES, SLACK, LINE_DRAG = 18, 1.08, 6.0    # 糸の節の数・糸のたるみ分・糸が水から受ける抵抗
 SWING = env("SWING", 125.0)              # はじめの糸の角度(竿の向きからのずれ・度)
-OMEGA = math.radians(250.0)
+OMEGA = math.radians(160.0)
 FR = env("FR", 22.0)                    # 魚どうしが押し合う半径
 FL, FH = 92.0, 44.0                     # 魚の長さと高さ(見た目と針の当たりは同じ)
 HOOK_D, HOOK_R = 46.0, 19.0             # 針の位置(ルアーから先へ)と 針の当たりの半径
 IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
 TARGET = int(env("TARGET", 500))
-TIME_LIMIT = env("TIME_LIMIT", 46.0)
+TIME_LIMIT = env("TIME_LIMIT", 63.0)
 N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
-MARKS = (10, 20, 30, 40)
+MARKS = (10, 20, 30, 40, 50, 60)
 
 
 class Game:
