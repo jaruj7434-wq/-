@@ -1,7 +1,7 @@
 // カメラ＝視聴者の体の動き と 部長の動き（会社から脱出 v3）
 // 舞台ごとに「道（折れ線）」があり、速さを積分した距離 d でその上を進む。止まる区間はない（ずっと逃げ続ける）。
 // 部長は「部長との距離メーター（meterAt）」の分だけ後ろを追ってくる。
-import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE, DOORS, DODGE, CATCH } from './timeline.js';
+import { DUR, SEGS, segAt, seg1, segsOf, STORY, meterAt, ESC, SHUT, TAXI, HIDE, DOORS, DODGE, CATCH, CLOSE } from './timeline.js';
 import { PI, clamp, ss, lerp, frac, lin } from './lib.js';
 
 export const SETS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'Z'];
@@ -97,7 +97,17 @@ const cutDip = (t) => CUTS.reduce((m, c) => Math.max(m, ss((t - c + 0.4) / 0.32)
 export const SHUT_D = () => dAt('B', SHUT.pass);
 export const TAXI_LAT = 4.2;
 export const taxiStop = () => dAt('H', TAXI.stop) + 0.4;
-const TX = (() => { const a = new Float32Array(NB); let d = 0; for (let i = 0; i < NB; i++) { const t = i * DT; a[i] = d; const v = t < TAXI.go ? 0 : 13 * ss((t - TAXI.go) / 4.5); d += v * DT; } return a; })();
+const TX = (() => { const a = new Float32Array(NB); let d = 0; for (let i = 0; i < NB; i++) { const t = i * DT; a[i] = d; const v = t < TAXI.go ? 0 : 13 * ss((t - TAXI.go) / 10.0); d += v * DT; } return a; })();   // v7：ゆっくり走り出す（部長が追いすがれる）
+// v7：タクシーを追いかける部長（トランクのすぐ後ろまで来る → タクシーが速くなって、少しずつ離される → あきらめて怒鳴る）
+export const TRUNK = 2.35;   // タクシーの中心から、後ろのバンパーまで
+const MG = (() => { const a = new Float32Array(NB), r = new Float32Array(NB); let d = null; for (let i = 0; i < NB; i++) { const t = i * DT;
+  if (t < TAXI.stop) { a[i] = 0; continue; }
+  const T = TX[i] + 0, tc = taxiStop() + T;
+  if (d == null) d = dAt('H', TAXI.stop) - Math.max(8.2, meterAt(TAXI.stop));
+  const v = t < TAXI.giveup ? 6.6 : 6.6 * (1 - ss((t - TAXI.giveup) / 1.6));
+  d = Math.min(d + v * DT, tc - TRUNK - 2.1); a[i] = d; r[i] = clamp(1 - (tc - TRUNK - 2.1 - d) / 2.2, 0, 1); }
+  return { a, r }; })();
+export function mgrTaxi(t) { const f = clamp(t, 0, DUR) / DT, i = Math.floor(f), u = f - i, j = Math.min(i + 1, NB - 1); return [lerp(MG.a[i], MG.a[j], u), lerp(MG.r[i], MG.r[j], u)]; }
 export function taxiD(t) { const f = clamp(t, 0, DUR) / DT, i = Math.floor(f), u = f - i; return taxiStop() + lerp(TX[i], TX[Math.min(i + 1, NB - 1)], u); }
 
 // ================= カメラ =================
@@ -203,7 +213,8 @@ function taxiCam(t, s, c) {
   const u = ss((t - T0) / 2.2);   // 歩道 → 後ろの席
   c.x = lerp(sx, tx, u); c.z = lerp(sz, tz, u); c.y = lerp(1.62, 1.15, u) + 0.04 * bell((t - T0 - 0.1) / 1.2);
   c.yaw = lerp(syaw - PI / 2 * 0.6, tyaw + TAXI_SIDE * ss((t - T0 - 1.2) / 2.5), ss((t - T0 + 0.2) / 2.6)); c.pitch = -0.02; c.act = 0.35; c.fov = 72;
-  if (t > TAXI.go + 0.8) { const b = bell((t - TAXI.go - 0.8) / 7.0); c.yaw += (PI * 0.9 - TAXI_SIDE) * b; }   // 後ろの窓から部長を見る
+  { const b = ss((t - TAXI.look) / 0.7) * (1 - ss((t - TAXI.unlook) / 1.6)); c.yaw += (PI * 0.97 - TAXI_SIDE * ss((t - T0 - 1.2) / 2.5)) * b; c.pitch += 0.2 * b; c.fov += 2 * b;   // 後ろの窓から部長を見る（すぐ後ろまで追ってくる）
+    c.shake += 0.35 * b * bell((t - TAXI.look - 0.2) / 0.6); }
   c.y += 0.01 * Math.sin(t * 9) * ss((t - TAXI.go) / 2);   // 車の振動
   if (s.type === 'march' && t > 433) { c.yaw += 0.25 * ss((t - 433) / 3) * Math.sin((t - 433) * 0.15); c.pitch = -0.04; }
   if (s.type === 'success' || s.type === 'cooldown') { c.yaw = tyaw + TAXI_SIDE * 0.9 + 0.2 * Math.sin(t * 0.3); c.pitch = 0.02; c.fov = 70; }
@@ -227,8 +238,20 @@ function introCam(t, s, c) {
   c.act = 0.2 + 0.3 * up;
   // ふり向いて、走る
   c.yaw += PI * ss((t - S.back) / 0.8);
+  // v7：部長の顔に寄る（メガネが光る → 少し寄る → 机をバン！で一気に顔のアップ → ふり向くまで）
+  { const cu = closeAt(t);
+    if (cu > 0) { const [hx, hy, hz] = faceAt(t), ty = yawTo(hx - c.x, hz - c.z), tp = Math.atan2(hy - c.y, Math.hypot(hx - c.x, hz - c.z));
+      const dy = Math.atan2(Math.sin(ty - c.yaw), Math.cos(ty - c.yaw)); c.yaw += (dy + 0.01 * Math.sin(t * 2.3)) * cu; c.pitch = lerp(c.pitch, tp - 0.05 * cu, cu); c.fov = lerp(c.fov, 25, cu); c.shake *= 1 - 0.45 * cu; } }
   if (t > S.run - 0.3) { const u = ss((t - S.run + 0.3) / 0.6); c.pitch = lerp(c.pitch, -0.02, u); c.fov = lerp(c.fov, 74, u); gait(c, t, 2.8 + 0.5 * u, 0.06 * u); c.act = 1; }
 }
+// 寄りぐあい（0〜1）。最初は半分だけ、机をたたいた瞬間に一気にアップ
+export const closeAt = (t) => { const C = CLOSE; if (t < C.a || t > C.end + 0.5) return 0;
+  return Math.max(0.42 * ss((t - C.a) / 1.1), ss((t - C.b - 0.02) / 0.22)) * (1 - ss((t - C.end) / 0.4)); };
+// 身を乗り出す量（怒鳴るとき、机ごしに顔を近づける）
+export const lungeAt = (t) => ss((t - STORY.arm + 0.35) / 0.45) * (1 - ss((t - STORY.back + 0.1) / 0.45));
+// 顔の位置（導入の部長席）
+export function faceAt(t) { const S = STORY, I = INTRO, st = ss((t - S.turn) / 0.7), l = lungeAt(t), sl = ss((t - S.slam) / 0.12) * (1 - ss((t - S.arm + 0.15) / 0.4));
+  return [I.desk[0], lerp(1.82, 2.36, st) - 0.12 * l - 0.32 * sl, lerp(I.seat, I.stand, st) - 0.42 * l - 0.55 * sl]; }
 
 // ================= 部長の動き =================
 // mode: idle（怒鳴る）/ drive（走る）/ walk（歩く・懐中電灯）。arm：こぶしを振り上げる量
@@ -254,6 +277,7 @@ export function robotState(t) {
     const raise = ss((t - S.slam + 0.45) / 0.3), hit = ss((t - S.slam) / 0.1);
     o.slam = hit * (1 - ss((t - S.arm + 0.15) / 0.4));
     o.arm = raise * (1 - hit) + ss((t - S.arm) / 0.45) * (1 - ss((t - S.run - 0.3) / 0.4));
+    o.lunge = lungeAt(t);
     if (t > S.run + 0.3) {   // 机の横をまわって、走って追ってくる
       const sd = 2.9 * Math.max(0, t - S.run - 0.3) - 1.45 * 0.5 * Math.max(0, 1 - (t - S.run - 0.3) / 0.5) * 0, P = [[dx, I.stand], [1.95, 12.3], [1.95, 10.7], [0, 7.7], [0, -40]];
       let r = sd, i = 0; while (i < P.length - 2 && r > Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])) { r -= Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); i++; }
@@ -267,7 +291,9 @@ export function robotState(t) {
   }
   if (k === 'H' && (s.type === 'march' || s.type === 'success' || s.type === 'cooldown')) {
     // タクシーが走り去る。部長は道路の上で、こぶしを振り上げて怒鳴る（だんだん小さくなる）
-    const d0 = dAt('H', TAXI.stop) - 9 + 6.5 * ss((t - TAXI.stop) / 3.5); fixed(o, 'H', d0, lerp(0, TAXI_LAT - 0.6, ss((t - TAXI.stop - 1) / 2.5)), t < TAXI.go + 0.2 ? 'drive' : 'idle'); o.arm = ss((t - TAXI.go) / 0.6); return o;
+    const [dm, rc] = mgrTaxi(t), stop = t > TAXI.giveup + 1.2;
+    fixed(o, 'H', dm, lerp(0, TAXI_LAT, ss((t - TAXI.stop + 0.3) / 2.0)), stop ? 'idle' : 'drive'); o.ph = dm;
+    o.reach = stop ? 0 : rc * (1 - ss((t - TAXI.giveup) / 0.6)); o.arm = ss((t - TAXI.giveup - 1.0) / 0.6); return o;
   }
   if (s.type === 'wallsit') {
     // 部長：棚の向こうの通路を歩いてくる → 真横で立ち止まって見回す → 引き返す → 振り向いて「いたぞ！」

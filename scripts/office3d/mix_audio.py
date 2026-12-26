@@ -123,6 +123,15 @@ place(GR[1], 69.6, -13, -0.3); place(GR[3], 73.0, -16, -0.3)                    
 place(cut('sting', 0, 6), 83.35, -6); place(fade(cut('shout', 0, 2.6), 0.02, 0.3), 83.5, -4, -0.2)   # 「いたぞーー！」
 bed('boots', [(84.0, OFF), (84.6, -12), (86.5, -10), (87.0, OFF)], start=2)
 
+# ===================== v7：部長の怒鳴り声（吹き出しごと） =====================
+for i, b in enumerate(d.get('SHOUTS', [])):
+    far = 0.0
+    if b['t'] > TX['go']: far = 9 * min(1, max(0, (b['t'] - TX['go'] - 2) / 7))       # タクシーが離れるほど小さく
+    g = -6 - (8 if b.get('quiet') else 0) - 6 * (1 - b['sz']) - far
+    clip = fade(cut('shout', 0, min(2.4, b['d'] + 0.5)), 0.02, 0.35) if b['sz'] >= 0.95 and i % 3 == 0 else SH[(i + 1) % 4]
+    place(clip, b['t'] - 0.05, g, 0.3 if b['x'] > 0.5 else -0.3)
+bed('boots', [(TX['stop'], OFF), (TX['stop'] + 0.6, -9), (TX['giveup'] - 1, -11), (TX['giveup'] + 1.4, OFF)], start=1)   # タクシーを追いかける足音
+
 # ===================== 導入：部長がキレる =====================
 place(onset('beep', length=0.4), ST['walk'] - 0.5, -20)
 place(onset('grunt', length=1.2, nth=1), ST['look'] + 0.2, -12, -0.2)

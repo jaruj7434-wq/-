@@ -1,7 +1,7 @@
 // 画面デザイン：逃走POV を「体を動かす」版に（会社 v3）
 // ・明朝体（しっぽり明朝）。白＝状況、黄＝やること、赤＝危険
 // ・走るのが中心。上に「部長との距離メーター」とペース、右上に部長からのメッセージ通知、右に今いる階
-import { DUR, SEGS, seg1, segsOf, repTimes, segAt, STORY, GUIDE_MOVES, meterAt, LINES, SHUT, TAXI, MOVES, moveAt, DODGE, CATCH } from './timeline.js';
+import { DUR, SEGS, seg1, segsOf, repTimes, segAt, STORY, GUIDE_MOVES, meterAt, LINES, SHUT, TAXI, MOVES, moveAt, DODGE, CATCH, SHOUTS, CLOSE } from './timeline.js';
 import { ss, clamp, lerp, frac, PI } from './lib.js';
 import { KCAL_TOTAL, BODY_KG, stats, poseFor, joints, POSE, kcalAt } from './coach.js';
 import { fearAt, floorAt, dAt, taxiStop } from './player.js';
@@ -13,6 +13,7 @@ export async function loadUI() {
   for (const [w, file] of [['500', 'ShipporiMincho-Medium.ttf'], ['800', 'ShipporiMincho-ExtraBold.ttf']]) {
     const f = new FontFace('Shippori Mincho', `url(./assets/fonts/${file})`, { weight: w }); await f.load(); document.fonts.add(f);
   }
+  { const f = new FontFace('Reggae One', 'url(./assets/fonts/ReggaeOne-Regular.ttf)'); await f.load(); document.fonts.add(f); }
 }
 
 // ---------- 文字 ----------
@@ -181,8 +182,9 @@ cue(398, 400, 'タクシー乗り場が、見えた！', '最後の全力ダッ�
 cue(400, 402.5, '全力ダッシュ！', 'タクシーまで、走りきれ', 'rv');
 cue(402.5, 419, '全力ダッシュ', '', 'seg');
 say(420.4, 422.6, '「駅まで、お願いします！」');
-cue(424.4, 427.6, '走り出した！', '後ろの窓に、部長が見える', 'rv');
-cue(428, 440, '足ぶみ', '座ったまま、ゆっくり足ぶみ', 'seg', { remain: 461 });
+danger(422.5, 423.9, '部長が、すぐ後ろに！', 'トランクに、手が届きそう', { low: true });
+cue(424.0, 427.4, 'タクシーが、走り出した', '少しずつ、部長が離れていく', 'rv', { low: true });
+cue(433.5, 440, '足ぶみ', '座ったまま、ゆっくり足ぶみ', 'seg', { remain: 461 });
 say(447.0, 449.4, '「……え？」');
 say(451.0, 454.0, '「……お疲れさまでした」');
 cue(455, 460.5, 'ネオンが、流れていく', '', 'rv');
@@ -492,6 +494,47 @@ function countUI(ctx, t, s, W, H, u) {
   ctx.restore();
 }
 
+// ---------- v7：部長の怒鳴り声（ギザギザの吹き出し） ----------
+const SHOUT_FONT = '"Reggae One", "Shippori Mincho", serif';
+function shoutUI(ctx, t, W, H, u) {
+  for (const b of SHOUTS) {
+    const age = t - b.t; if (age < 0 || age > b.d) continue;
+    const a = ss(age / 0.08) * ss((b.d - age) / 0.22), pop = age < 0.25 ? 1 + 0.35 * Math.sin(PI * age / 0.25) * (1 - age / 0.25) : 1;
+    const fs = 62 * u * b.sz; ctx.save(); ctx.globalAlpha *= a * (b.quiet ? 0.88 : 1);
+    ctx.font = `${fs}px ${SHOUT_FONT}`; const tw = ctx.measureText(b.s).width;
+    const jx = (b.quiet ? 1.5 : 5) * u * Math.sin(t * 47 + b.t), jy = (b.quiet ? 1 : 4) * u * Math.sin(t * 53 + b.t * 2);
+    let cx = b.x * W + jx, cy = b.y * H + jy; const rx = tw / 2 + fs * 0.75, ry = fs * 1.05;
+    cx = clamp(cx, rx + 24 * u, W - rx - 24 * u);
+    ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.rotate((b.x < 0.5 ? -1 : 1) * 0.04);
+    // しっぽ：話している人の方へ（b＝画面の外、後ろから）
+    const tl = { l: [-rx * 0.95, ry * 0.55], r: [rx * 0.95, ry * 0.55], d: [rx * 0.1, ry * 1.9], b: [(b.x < 0.5 ? -1 : 1) * rx * 0.55, ry * 2.4] }[b.tail] || [0, ry * 1.8];
+    const path = () => { ctx.beginPath(); const N = b.quiet ? 26 : 18;
+      for (let i = 0; i <= N * 2; i++) { const th = (i / (N * 2)) * PI * 2, k = b.quiet ? (i % 2 ? 1.0 : 0.94) : (i % 2 ? 1.0 : 0.78 + 0.08 * Math.sin(i * 2.7 + b.t)), x = Math.cos(th) * rx * (b.quiet ? 1 : 1.12) * k, y = Math.sin(th) * ry * (b.quiet ? 1 : 1.18) * k; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.closePath(); const bx = tl[0] * 0.35, by = Math.abs(tl[1]) > ry ? ry * 0.75 : tl[1] * 0.5; ctx.moveTo(bx - fs * 0.45, by); ctx.lineTo(tl[0], tl[1]); ctx.lineTo(bx + fs * 0.45, by); ctx.closePath(); };
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 18 * u; ctx.shadowOffsetY = 6 * u;
+    path(); ctx.fillStyle = b.quiet ? 'rgba(235,235,240,0.94)' : '#ffffff'; ctx.fill('nonzero');
+    ctx.shadowColor = 'transparent'; ctx.lineJoin = 'round'; ctx.lineWidth = (b.quiet ? 4 : 7) * u; ctx.strokeStyle = '#111'; ctx.stroke();
+    path(); ctx.fillStyle = b.quiet ? 'rgba(235,235,240,1)' : '#ffffff'; ctx.fill('nonzero');   // しっぽの付け根の線を消す
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const g = ctx.createLinearGradient(0, -fs / 2, 0, fs / 2); g.addColorStop(0, b.quiet ? '#555' : '#ff2a22'); g.addColorStop(1, b.quiet ? '#222' : '#8a0008');
+    ctx.lineWidth = fs * 0.16; ctx.strokeStyle = '#111'; ctx.strokeText(b.s, 0, fs * 0.04);
+    ctx.fillStyle = g; ctx.fillText(b.s, 0, fs * 0.04);
+    ctx.restore();
+  }
+}
+// 冒頭のアップ：こめかみの怒りマーク
+function angerMark(ctx, t, W, H, u) {
+  if (t < CLOSE.b || t > CLOSE.end + 0.3) return;
+  const a = ss((t - CLOSE.b - 0.15) / 0.15) * (1 - ss((t - CLOSE.end) / 0.3)); if (a <= 0) return;
+  for (const [x, y, sz, ph] of [[0.62, 0.17, 1.0, 0], [0.37, 0.24, 0.7, 1.7]]) {
+    const p = 1 + 0.12 * Math.sin(t * 14 + ph), r = 46 * u * sz * p;
+    ctx.save(); ctx.globalAlpha *= a; ctx.translate(x * W, y * H); ctx.rotate(0.2 + ph * 0.3);
+    ctx.lineCap = 'round'; for (const [lw, col] of [[r * 0.42, '#fff'], [r * 0.24, '#e3171f']]) { ctx.lineWidth = lw; ctx.strokeStyle = col;
+      for (let q = 0; q < 4; q++) { ctx.save(); ctx.rotate(q * PI / 2); ctx.beginPath(); ctx.moveTo(r * 0.28, -r * 0.95); ctx.quadraticCurveTo(r * 0.3, -r * 0.3, r * 0.95, -r * 0.28); ctx.stroke(); ctx.restore(); } }
+    ctx.restore();
+  }
+}
+
 // ---------- まとめて描く ----------
 export function drawUI(ctx, t, cam, W, H) {
   const u = H / 1080, s = segAt(t);
@@ -506,8 +549,10 @@ export function drawUI(ctx, t, cam, W, H) {
     if (t > 15) hud(ctx, t, cam, W, u);
     const c = cueAt(t), big = c && (c.kind === 'danger' || c.kind === 'alarm');
     if (!big) { coach(ctx, t, s, u, H); meterUI(ctx, t, s, W, H, u); floorUI(ctx, t, s, cam, W, H, u); countUI(ctx, t, s, W, H, u); }
+    angerMark(ctx, t, W, H, u);
     headline(ctx, t, s, u, W, H);
     lineUI(ctx, t, W, H, u);
+    shoutUI(ctx, t, W, H, u);
     ctx.restore();
   }
   if (ca > 0) card(ctx, t, ck, ca, W, H, u);

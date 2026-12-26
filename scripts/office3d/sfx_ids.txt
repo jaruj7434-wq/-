@@ -1,4 +1,4 @@
-# 部長から逃げろ 用の効果音。v6 でも全曲を新規ダウンロード（2026-12-25、assets/source/sfx_office_v6）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# 部長から逃げろ 用の効果音。v7 でも全曲を新規ダウンロード（2026-12-26、assets/source/sfx_office_v7）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 office     147c743f-9838-4da8-80c1-69dba915e02c  Ambience, Room Tone, Empty Office, Hum, Ventilation
 city       f09c5ffe-90b5-48e4-8e3e-098d887c15cc  Ambience, Traffic, City, Boulevard, Night, Transit, Busy 01
 alarm      7ce93843-f061-4b69-b9e9-fff0b26ce88e  Alarms, Bell, Emergency, Ringing

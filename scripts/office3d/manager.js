@@ -53,16 +53,16 @@ export function poseManager(g, st, t) {
   g.visible = st.visible; if (!st.visible) return;
   g.rotation.order = 'YXZ'; g.position.set(st.x, st.y, st.z); g.rotation.set(0, st.yaw + PI, 0);
   const mode = st.mode, walk = mode === 'walk', climb = mode === 'climb', run = mode === 'drive' || walk, stun = mode === 'stunned', cage = mode === 'crushed';
-  const ph = (st.ph || 0) * (walk ? 1.1 : 0.62) * PI, amp = mode === 'drive' ? 0.95 : walk ? 0.42 : 0, rage = st.arm || 0, fall = st.fall || 0, sit = st.sit || 0, slam = st.slam || 0;
+  const ph = (st.ph || 0) * (walk ? 1.1 : 0.62) * PI, amp = mode === 'drive' ? 0.95 : walk ? 0.42 : 0, rage = st.arm || 0, fall = st.fall || 0, sit = st.sit || 0, slam = st.slam || 0, lunge = st.lunge || 0, reach = st.reach || 0;
   // 滑ってころぶ：体ごと後ろへ倒れる
   g.rotation.x = -1.35 * fall; g.position.y += 0.35 * fall;
   const shake = stun ? 1 - 0.8 * (st.lean / 0.35) : 0, jit = (k) => (stun ? 0.08 * shake * n1(t + k, 41) : 0) + (mode === 'idle' ? 0.025 * n1(t + k, 23) : 0);
   // 体の上下・前かがみ
   body.position.y = (run ? (walk ? 0.02 : 0.05) * Math.abs(Math.sin(ph)) - (walk ? 0.02 : 0.06) : 0) + (mode === 'idle' ? 0.012 * Math.sin(t * 6) : 0) - 0.5 * sit;
-  const lean = (run ? (walk ? 0.08 : 0.32) : 0) - 0.1 * fall + (stun ? -0.05 + 0.4 * (st.lean / 0.35) : 0) + (cage ? 0.12 : 0) - 0.12 * rage + 0.42 * slam, twist = amp * 0.14 * Math.sin(ph);
+  const lean = (run ? (walk ? 0.08 : 0.32) : 0) - 0.1 * fall + (stun ? -0.05 + 0.4 * (st.lean / 0.35) : 0) + (cage ? 0.12 : 0) - 0.12 * rage * (1 - lunge) + 0.42 * slam + 0.5 * lunge + 0.12 * reach, twist = amp * 0.14 * Math.sin(ph);
   setJ(J.Spine, eul(lean * 0.35 + jit(1), twist * 0.5, jit(2))); setJ(J.Spine01, eul(lean * 0.35, twist * 0.3, 0)); setJ(J.Spine02, eul(lean * 0.3 - 0.1 * rage, 0, 0));
   // 頭：こちらをにらむ（前かがみでも顔はこちら）。怒鳴るときは上を向く
-  const hx = -lean * 0.8 - 0.35 * rage - 0.25 * slam + (st.head || 0) * 0.6 + jit(3) * 2 + (cage ? 0.12 * Math.sin(t * 7) : 0);
+  const hx = -lean * 0.8 - 0.35 * rage * (1 - lunge) - 0.25 * slam - 0.12 * lunge + 0.12 * Math.sin(t * 13) * 0.25 * lunge + (st.head || 0) * 0.6 + jit(3) * 2 + (cage ? 0.12 * Math.sin(t * 7) : 0);
   setJ(J.neck, eul(hx * 0.4, 0.15 * Math.sin(t * 2.1) * (mode === 'idle' ? 1 : 0), jit(4))); setJ(J.Head, eul(hx * 0.6, 0, 0.1 * (cage ? Math.sin(t * 5) : 0)));
   setJ(J.Hips, eul(0, -twist * 0.6, 0));
   // 脚
@@ -89,6 +89,8 @@ export function poseManager(g, st, t) {
     if (climb) { const c2 = Math.sin(t * 4.2 + (i ? 0 : PI)); ux = -2.6 - 0.35 * c2; uz = s * 0.25; fx = -0.5 - 0.3 * c2; }
     if (fall) { ux = lerp(ux, -2.2 + 0.6 * Math.sin(t * 11 + i * 2.2), fall); uz = lerp(uz, s * (0.9 + 0.3 * Math.sin(t * 8 + i)), fall); fx = lerp(fx, -0.6, fall); }
     if (sit && rage < 0.01) { ux = lerp(ux, -0.15, sit); uz = lerp(uz, s * 0.3, sit); fx = lerp(fx, -1.3, sit); }
+    if (lunge) { const w = 0.12 * Math.sin(t * 11 + i * 2.1); ux = lerp(ux, -1.25 + w, lunge); uz = lerp(uz, s * 0.5, lunge); fx = lerp(fx, -1.9 + w, lunge); }   // 身を乗り出して、こぶしを震わせる
+    if (reach) { const w = 0.18 * Math.sin(t * 7 + i * 2.4); ux = lerp(ux, -1.45 + w, reach); uz = lerp(uz, s * 0.12, reach); fx = lerp(fx, -0.25, reach); }   // タクシーに手を伸ばす
     if (slam) { ux = lerp(ux, -1.05, slam); uz = lerp(uz, s * 0.32, slam); fx = lerp(fx, -0.2, slam); }   // 両手で机をバン！と押さえて、身を乗り出す
     const c = C[sd];
     setJ(J[sd + 'Arm'], eul(ux, 0, uz, tq).multiply(c));

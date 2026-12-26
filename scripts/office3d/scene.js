@@ -426,7 +426,7 @@ function renderAt(t, withHud = true) {
   const tp = rewinding ? lerp(REWIND.from, REWIND.to, ss((t - 1 / 30 - REWIND.a) / (REWIND.b - REWIND.a))) : tv - 1 / 30, pc = cameraState(tp);
   setCam(pc, prevCam);
   const jump = Math.hypot(pc.wx - cam.wx, pc.wy - cam.wy, pc.wz - cam.wz) > 1.2 || GROUP[pc.set] !== GROUP[cam.set];
-  mblur.mat.uniforms.uAmt.value = jump ? 0 : rewinding ? 0.8 : 0.5;
+  mblur.mat.uniforms.uAmt.value = jump ? 0 : rewinding ? 0.8 : cam.set === 'H' && tv > TAXI.look && tv < TAXI.unlook + 1.6 ? 0.0 : 0.5;   // v7：後ろの窓から部長を見る間は、ぶれを弱く
   mblur.mat.uniforms.uInvVP.value.copy(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert());
   mblur.mat.uniforms.uPrevVP.value.multiplyMatrices(prevCam.projectionMatrix, prevCam.matrixWorldInverse);
   gtao.enabled = AO && cam.set !== 'H' && cam.set !== 'Z';
