@@ -31,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 ROD, LINE = 0.54 * R, env("LINE", 0.37) * R
+NODES, SLACK, LINE_DRAG = 18, 1.08, 6.0    # 糸の節の数・糸のたるみ分・糸が水から受ける抵抗
 SWING = env("SWING", 125.0)              # はじめの糸の角度(竿の向きからのずれ・度)
 OMEGA = math.radians(250.0)
 FR = env("FR", 22.0)                    # 魚どうしが押し合う半径
@@ -38,7 +39,7 @@ FL, FH = 92.0, 44.0                     # 魚の長さと高さ(見た目と針�
 HOOK_D, HOOK_R = 46.0, 19.0             # 針の位置(ルアーから先へ)と 針の当たりの半径
 IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
 TARGET = int(env("TARGET", 100))
-TIME_LIMIT = env("TIME_LIMIT", 38.0)
+TIME_LIMIT = env("TIME_LIMIT", 35.0)
 N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 MARKS = (10, 20, 30)
@@ -63,7 +64,8 @@ class Game:
         sw = math.radians(SWING + rng.uniform(-20, 20)) * rng.choice((-1, 1))
         self.th, self.dth = self.a0 + sw, OMEGA           # 糸の向き と その回る速さ
         self.lure = tip + LINE * np.array([math.cos(self.th), math.sin(self.th)])
-        self.rope = np.array([tip, self.lure])
+        self.rope = tip + (self.lure - tip) * np.linspace(0, 1, NODES + 1)[:, None]
+        self.old = self.rope.copy()
         self.t = 0.0
         self.first = None
         self.result, self.result_t = None, None
@@ -85,8 +87,31 @@ class Game:
             self.dth += h * k * math.sin(self.angle(t1 - dt + h * i) - self.th)
             self.th += h * self.dth
         tip = self.tip(t1)
+        was = self.lure
         self.lure = tip + LINE * np.array([math.cos(self.th), math.sin(self.th)])
-        self.rope = np.array([tip, self.lure])
+        self._line(t1, dt, was)
+
+    def _line(self, t1, dt, was):
+        """糸は やわらかい ひも。両端は竿先とルアー。途中は 勢いと水の抵抗で 後ろにふくらみ、しなう。"""
+        h = dt / 4
+        seg = LINE * SLACK / NODES
+        keep = math.exp(-LINE_DRAG * h)
+        for k in range(1, 5):
+            x = self.rope
+            new = x + (x - self.old) * keep
+            self.old = x.copy()
+            new[0] = self.tip(t1 - dt + h * k)
+            new[-1] = was + (self.lure - was) * (k / 4)
+            for it in range(12):
+                i = np.arange(it % 2, NODES, 2)
+                d = new[i + 1] - new[i]
+                dist = np.sqrt((d * d).sum(1)) + 1e-9
+                c = d * (np.maximum(0, dist - seg) / dist * 0.5)[:, None]
+                a, b = np.where(i == 0, 0.0, 1.0), np.where(i + 1 == NODES, 0.0, 1.0)
+                new[i] += c * (a * (2 - b))[:, None]
+                new[i + 1] -= c * (b * (2 - a))[:, None]
+            new[1:-1] += (new[:-2] + new[2:] - 2 * new[1:-1]) * 0.03     # 折れ曲がらない(糸のこし)
+            self.rope = new
 
     def _swim(self, dt):
         n = len(self.p)
@@ -121,7 +146,7 @@ class Game:
 
     def hook(self, t):
         """先端の針の位置。"""
-        d = self.lure - self.rope[0]
+        d = self.lure - self.rope[-5]                  # 針は 糸の先の向きに ぶら下がる
         return self.lure + d / (math.hypot(*d) + 1e-9) * HOOK_D
 
     def _catch(self, t):
