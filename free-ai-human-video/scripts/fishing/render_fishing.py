@@ -408,7 +408,7 @@ def synth(game, events, duration, path):
         add(extra, fail_music(SR, S.OUTRO), end_t + S.SCARE_DUR, 0.6)
     else:
         add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], end_t, 1.1)
-    wet = 1.25 * (wet + 0.95 * extra)
+    wet = 1.45 * (wet + 0.95 * extra)
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
     with wave.open(path, "wb") as wv:
