@@ -38,11 +38,11 @@ FR = env("FR", 22.0)                    # 魚どうしが押し合う半径
 FL, FH = 92.0, 44.0                     # 魚の長さと高さ(見た目と針の当たりは同じ)
 HOOK_D, HOOK_R = 46.0, 19.0             # 針の位置(ルアーから先へ)と 針の当たりの半径
 IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
-TARGET = int(env("TARGET", 100))
-TIME_LIMIT = env("TIME_LIMIT", 35.0)
+TARGET = int(env("TARGET", 500))
+TIME_LIMIT = env("TIME_LIMIT", 46.0)
 N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
-MARKS = (10, 20, 30)
+MARKS = (10, 20, 30, 40)
 
 
 class Game:
