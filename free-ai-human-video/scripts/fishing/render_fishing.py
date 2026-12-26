@@ -28,7 +28,8 @@ CX, CY, R = S.CX, S.CY, S.R
 # 参考動画と同じ 銀緑・うす茶・青みの銀
 BASE = [(0.66, 0.78, 0.62), (0.80, 0.72, 0.52), (0.66, 0.76, 0.82), (0.74, 0.84, 0.70)]
 NANG = 48
-FL, FH = 42.0, 20.0                                  # 魚の見た目の長さと高さ
+FL, FH = S.FL, S.FH                                  # 魚の長さと高さ(当たり判定と同じ)
+NS = int(FL * 1.3)
 _SPR = {}
 
 
@@ -37,7 +38,7 @@ def fish_sprite(col, ang, tail):
     k = int(round(ang / (2 * math.pi) * NANG)) % NANG
     key = (col, k, tail)
     if key not in _SPR:
-        n = 60
+        n = NS
         sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, n, n)
         c = cairo.Context(sf)
         c.translate(n / 2, n / 2)
@@ -49,7 +50,7 @@ def fish_sprite(col, ang, tail):
         shade = 0.9 + 0.1 * (col // 4)
         base = tuple(min(1, x * shade) for x in base)
         dark = tuple(x * 0.55 for x in base)
-        sw = (tail - 1) * 3.0
+        sw = (tail - 1) * FH * 0.15
         c.move_to(-FL * 0.24, 0)                     # 尾びれ
         c.line_to(-FL * 0.52, -FH * 0.46 + sw)
         c.curve_to(-FL * 0.40, sw, -FL * 0.40, sw, -FL * 0.52, FH * 0.46 + sw)
@@ -71,10 +72,10 @@ def fish_sprite(col, ang, tail):
         g.add_color_stop_rgb(1, *[min(1, x * 0.6 + 0.45) for x in base])
         c.set_source(g)
         c.fill()
-        c.arc(FL * 0.30, -FH * 0.10, 2.4, 0, 2 * math.pi)
+        c.arc(FL * 0.30, -FH * 0.10, FH * 0.12, 0, 2 * math.pi)
         c.set_source_rgb(0.95, 0.97, 0.98)
         c.fill()
-        c.arc(FL * 0.31, -FH * 0.10, 1.4, 0, 2 * math.pi)
+        c.arc(FL * 0.31, -FH * 0.10, FH * 0.07, 0, 2 * math.pi)
         c.set_source_rgb(0.05, 0.07, 0.09)
         c.fill()
         _SPR[key] = sf
@@ -169,21 +170,38 @@ def draw_rod(ctx, g, t):
     ctx.restore()
     ctx.set_source_rgb(1.0, 0.86, 0.18)
     ctx.fill()
-    ctx.save()
-    ctx.translate(lx, ly)
-    ctx.rotate(d)
-    ctx.arc(31, 4, 8, -math.pi / 2, math.pi)          # 針
-    ctx.set_source_rgb(0.92, 0.95, 0.98)
-    ctx.set_line_width(3)
+    # 先端の大きな針(3本針)。丸の大きさが当たり判定と同じ
+    hx, hy = g.hook(t)
+    ux, uy = math.cos(d), math.sin(d)
+    ctx.move_to(lx + ux * 24, ly + uy * 24)
+    ctx.line_to(hx, hy)
+    ctx.set_source_rgb(0.92, 0.95, 1.0)
+    ctx.set_line_width(5)
     ctx.stroke()
-    ctx.arc(14, -2, 2.6, 0, 2 * math.pi)
-    ctx.set_source_rgb(0.25, 0.12, 0.0)
-    ctx.fill()
-    ctx.restore()
+    rr = S.HOOK_R
+    for turn in (-1, 1, 0):
+        ctx.save()
+        ctx.translate(hx, hy)
+        ctx.rotate(d)
+        if turn:
+            ctx.scale(1, turn)
+            ctx.move_to(-2, 0)
+            ctx.curve_to(rr * 1.1, 0, rr * 1.1, rr * 1.05, -rr * 0.1, rr * 0.95)
+            ctx.line_to(rr * 0.15, rr * 0.55)          # かえし
+        else:
+            ctx.move_to(-2, 0)
+            ctx.line_to(rr, 0)
+        ctx.restore()
+        ctx.set_source_rgba(0.05, 0.1, 0.14, 0.9)
+        ctx.set_line_width(8)
+        ctx.stroke_preserve()
+        ctx.set_source_rgb(0.93, 0.96, 1.0)
+        ctx.set_line_width(4.5)
+        ctx.stroke()
 
 
 def draw_hits(ctx, t, hits):
-    """当たった瞬間:水しぶきの輪と「+○」。"""
+    """当たった瞬間:水しぶきの輪(数字は出さない・ユーザー指定)。"""
     for h in hits:
         u = t - h["t"]
         x, y = h["x"], h["y"]
@@ -202,21 +220,6 @@ def draw_hits(ctx, t, hits):
                 ctx.arc(x + d * math.cos(an), y + d * math.sin(an) - 40 * v * (1 - v) * 4, 6 * (1 - v) + 1, 0, 2 * math.pi)
                 ctx.set_source_rgba(0.85, 0.97, 1.0, 1 - v)
                 ctx.fill()
-        if u < 0.8:
-            pop = 1 + 0.6 * max(0.0, 1 - u / 0.14)
-            fade = 1.0 if u < 0.55 else 1 - (u - 0.55) / 0.25
-            ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            ctx.set_font_size((44 + 40 * size) * pop)
-            txt = f"+{h['add']}"
-            ext = ctx.text_extents(txt)
-            ctx.move_to(min(W - 160.0, max(160.0, x)) - ext.width / 2, max(560.0, y - 26 - 80 * u))
-            ctx.text_path(txt)
-            ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-            ctx.set_source_rgba(0.02, 0.18, 0.28, fade)
-            ctx.set_line_width(10)
-            ctx.stroke_preserve()
-            ctx.set_source_rgba(1.0, 0.92, 0.3, fade)
-            ctx.fill()
 
 
 def draw_fish(ctx, g, t):
@@ -233,13 +236,13 @@ def draw_fish(ctx, g, t):
             ctx.save()
             ctx.translate(x, y)
             ctx.scale(s, s)
-            ctx.set_source_surface(sf, -30, -30)
+            ctx.set_source_surface(sf, -NS / 2, -NS / 2)
             ctx.paint()
             ctx.set_source_rgba(1, 1, 1, 0.85 * (1 - k))
-            ctx.mask_surface(sf, -30, -30)
+            ctx.mask_surface(sf, -NS / 2, -NS / 2)
             ctx.restore()
         else:
-            ctx.set_source_surface(sf, x - 30, y - 30)
+            ctx.set_source_surface(sf, x - NS / 2, y - NS / 2)
             ctx.paint()
 
 

@@ -1,6 +1,6 @@
 """「ルアーに当たった魚が2匹になる!」(84本目・参考動画の仕組みを忠実に再現)
 丸い池のまん中で、釣り竿が一定の速さで回る(ねらい・補正なし)。竿の先から糸でつながったルアーが、
-水の抵抗を受けながら ふり回される。ルアー(と糸)に当たった魚は2匹になる(当たった数の倍)。
+水の抵抗を受けながら ふり回される。先端の針に当たった魚は2匹になる(当たった数の倍。糸では増えない)。
 魚は自分で泳ぎ、わくで向きを変える。TIME_LIMIT 秒以内に TARGET 匹になったら成功。
 
 参考動画から測った値(幅1080に合わせたもの):池の半径500・竿の長さ 半径の0.54・糸の長さ 0.365・
@@ -32,15 +32,15 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 ROD, LINE = 0.54 * R, 0.365 * R
 OMEGA = math.radians(250.0)
-FR = env("FR", 11.0)                    # 魚の当たりの半径
-LURE_R = env("LURE_R", 24.0)
-LINE_R = env("LINE_R", 3.0)
+FR = env("FR", 22.0)                    # 魚どうしが押し合う半径
+FL, FH = 92.0, 44.0                     # 魚の長さと高さ(見た目と針の当たりは同じ)
+HOOK_D, HOOK_R = 46.0, 19.0             # 針の位置(ルアーから先へ)と 針の当たりの半径
 IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
-TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 32.0)
+TARGET = int(env("TARGET", 100))
+TIME_LIMIT = env("TIME_LIMIT", 40.0)
 N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
-MARKS = (10, 20, 30, 40)
+MARKS = (10, 20, 30)
 
 
 class Game:
@@ -118,15 +118,21 @@ class Game:
         for ax in (0, 1):
             self.p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
 
+    def hook(self, t):
+        """先端の針の位置。"""
+        d = self.lure - self.tip(t)
+        return self.lure + d / (math.hypot(*d) + 1e-9) * HOOK_D
+
     def _catch(self, t):
-        p = self.p
-        hit = np.hypot(p[:, 0] - self.lure[0], p[:, 1] - self.lure[1]) < LURE_R + FR
-        a = self.tip(t)
-        ab = self.lure - a
-        u = np.clip(((p - a) @ ab) / max(1.0, ab @ ab), 0, 1)
-        near = a + ab * u[:, None]
-        hit |= np.hypot(p[:, 0] - near[:, 0], p[:, 1] - near[:, 1]) < LINE_R + FR
+        """先端の針が魚の体に ちゃんと当たった時だけ 増える(ユーザー指定。糸やルアーの胴では増えない)。"""
+        hk = self.hook(t)
+        rel = hk - self.p
+        ang = np.arctan2(self.v[:, 1], self.v[:, 0])
+        along = rel[:, 0] * np.cos(ang) + rel[:, 1] * np.sin(ang)
+        side = -rel[:, 0] * np.sin(ang) + rel[:, 1] * np.cos(ang)
+        hit = (along / (FL * 0.46 + HOOK_R)) ** 2 + (side / (FH * 0.42 + HOOK_R)) ** 2 < 1
         hit &= self.safe <= t
+        p = self.p
         idx = np.flatnonzero(hit)
         if not len(idx):
             return
