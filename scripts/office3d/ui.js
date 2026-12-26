@@ -552,7 +552,7 @@ export function drawUI(ctx, t, cam, W, H) {
     angerMark(ctx, t, W, H, u);
     headline(ctx, t, s, u, W, H);
     lineUI(ctx, t, W, H, u);
-    shoutUI(ctx, t, W, H, u);
+    // v8: 吹き出しは出さない（声だけ残す）
     ctx.restore();
   }
   if (ca > 0) card(ctx, t, ck, ca, W, H, u);
