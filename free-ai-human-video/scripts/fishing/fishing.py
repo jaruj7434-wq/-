@@ -1,0 +1,204 @@
+"""「ルアーに当たった魚が2匹になる!」(84本目・参考動画の仕組みを忠実に再現)
+丸い池のまん中で、釣り竿が一定の速さで回る(ねらい・補正なし)。竿の先から糸でつながったルアーが、
+水の抵抗を受けながら ふり回される。ルアー(と糸)に当たった魚は2匹になる(当たった数の倍)。
+魚は自分で泳ぎ、わくで向きを変える。TIME_LIMIT 秒以内に TARGET 匹になったら成功。
+
+参考動画から測った値(幅1080に合わせたもの):池の半径500・竿の長さ 半径の0.54・糸の長さ 0.365・
+竿の速さ 250°/秒(時計回り)。
+
+使い方:
+    python fishing.py search [-n 40]
+    python fishing.py render --seed N
+"""
+
+import argparse
+import math
+import os
+from multiprocessing import Pool
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+
+def env(k, d):
+    return float(os.environ.get(k, d))
+
+
+W, H = 1080, 1920
+FPS = 60
+SUB = 2
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
+CX, CY, R = 540.0, 1010.0, 500.0
+ROD, LINE = 0.54 * R, 0.365 * R
+OMEGA = math.radians(250.0)
+FR = env("FR", 11.0)                    # 魚の当たりの半径
+LURE_R = env("LURE_R", 24.0)
+LINE_R = env("LINE_R", 3.0)
+IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
+TARGET = int(env("TARGET", 1000))
+TIME_LIMIT = env("TIME_LIMIT", 32.0)
+N_MAX = 6000
+OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
+MARKS = (10, 20, 30, 40)
+
+
+class Game:
+    def __init__(self, seed):
+        self.rng = rng = np.random.default_rng(seed)
+        self.a0 = math.pi / 2                  # はじめ 竿は下向き(参考動画と同じ)
+        a = rng.uniform(0, 2 * math.pi)
+        d = R * rng.uniform(0.45, 0.9)
+        self.p = np.array([[CX + d * math.cos(a), CY + d * math.sin(a)]])
+        self.h = rng.uniform(0, 2 * math.pi, 1)           # 泳ぐ向き
+        self.cruise = rng.uniform(70, 150, 1)             # ふだんの泳ぐ速さ
+        self.v = np.c_[np.cos(self.h), np.sin(self.h)] * self.cruise[:, None]
+        self.c = np.zeros(1, np.int16)                     # 色(見た目だけ)
+        self.born = np.full(1, -9.0)
+        self.safe = np.zeros(1)                            # この時刻まで当たらない
+        self.made = 1
+        tip = self.tip(0.0)
+        self.lure = tip + LINE * np.array([math.cos(self.a0 - 1.1), math.sin(self.a0 - 1.1)])
+        self.lv = np.zeros(2)
+        self.t = 0.0
+        self.first = None
+        self.result, self.result_t = None, None
+        self.hits = []                                     # (t, x, y, 当たった数)
+
+    def angle(self, t):
+        return self.a0 + OMEGA * t
+
+    def tip(self, t):
+        a = self.angle(t)
+        return np.array([CX + ROD * math.cos(a), CY + ROD * math.sin(a)])
+
+    def _lure(self, t1, dt):
+        tip = self.tip(t1)
+        old = self.lure.copy()
+        self.lv *= math.exp(-2.4 * dt)                     # 水の抵抗
+        pos = self.lure + self.lv * dt
+        d = pos - tip
+        dist = math.hypot(*d)
+        if dist > LINE:                                    # 糸はのびない
+            pos = tip + d * (LINE / dist)
+        rr = math.hypot(pos[0] - CX, pos[1] - CY)
+        if rr > R - 14:
+            pos = np.array([CX, CY]) + (pos - (CX, CY)) * ((R - 14) / rr)
+        self.lv = (pos - old) / dt
+        self.lure = pos
+
+    def _swim(self, dt):
+        n = len(self.p)
+        self.h += self.rng.normal(0, 1.6, n) * math.sqrt(dt)
+        want = np.c_[np.cos(self.h), np.sin(self.h)] * self.cruise[:, None]
+        self.v += (want - self.v) * min(1.0, dt * 2.0)
+        self.p += self.v * dt
+        rel = self.p - (CX, CY)
+        rho = np.hypot(rel[:, 0], rel[:, 1]) + 1e-9
+        out = rho > R - FR - 3
+        if out.any():
+            nrm = rel[out] / rho[out][:, None]
+            self.p[out] = (CX, CY) + nrm * (R - FR - 3)
+            vn = (self.v[out] * nrm).sum(1)
+            self.v[out] -= nrm * (np.maximum(vn, 0) * 2)[:, None]
+            self.h[out] = np.arctan2(self.v[out, 1], self.v[out, 0])
+
+    def _separate(self):
+        """魚どうしが重ならないように押し返す。"""
+        if len(self.p) < 2:
+            return
+        pairs = cKDTree(self.p).query_pairs(2 * FR, output_type="ndarray")
+        if not len(pairs):
+            return
+        i, j = pairs[:, 0], pairs[:, 1]
+        d = self.p[j] - self.p[i]
+        dist = np.sqrt((d * d).sum(1)) + 1e-6
+        push = d / dist[:, None] * ((2 * FR - dist) * 0.3)[:, None]
+        n = len(self.p)
+        for ax in (0, 1):
+            self.p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
+
+    def _catch(self, t):
+        p = self.p
+        hit = np.hypot(p[:, 0] - self.lure[0], p[:, 1] - self.lure[1]) < LURE_R + FR
+        a = self.tip(t)
+        ab = self.lure - a
+        u = np.clip(((p - a) @ ab) / max(1.0, ab @ ab), 0, 1)
+        near = a + ab * u[:, None]
+        hit |= np.hypot(p[:, 0] - near[:, 0], p[:, 1] - near[:, 1]) < LINE_R + FR
+        hit &= self.safe <= t
+        idx = np.flatnonzero(hit)
+        if not len(idx):
+            return
+        k = min(len(idx), N_MAX - len(p))
+        idx = idx[:k]
+        if not k:
+            return
+        rng = self.rng
+        ang = rng.uniform(0, 2 * math.pi, k)
+        out = np.c_[np.cos(ang), np.sin(ang)]
+        sp = rng.uniform(220, 430, k)[:, None]
+        self.safe[idx] = t + IMMUNE
+        self.born[idx] = t
+        self.v[idx] = -out * sp
+        self.h[idx] = ang + math.pi
+        newp = self.p[idx] + out * (FR * 2)
+        self.p[idx] -= out * FR * 0.5
+        self.p = np.vstack([self.p, newp])
+        self.v = np.vstack([self.v, out * sp])
+        self.h = np.concatenate([self.h, ang])
+        self.cruise = np.concatenate([self.cruise, rng.uniform(70, 150, k)])
+        self.c = np.concatenate([self.c, (np.arange(self.made, self.made + k) % 12).astype(np.int16)])
+        self.made += k
+        self.born = np.concatenate([self.born, np.full(k, t)])
+        self.safe = np.concatenate([self.safe, np.full(k, t + IMMUNE)])
+        c = newp.mean(0)
+        self.hits.append((t, float(c[0]), float(c[1]), k))
+        if self.first is None:
+            self.first = t
+
+    def step(self, dt):
+        t1 = self.t + dt
+        self._lure(t1, dt)
+        self._swim(dt)
+        self.t = t1
+        if self.result is None:
+            self._catch(t1)
+        for _ in range(3):
+            self._separate()
+        if self.result is not None:
+            return
+        if len(self.p) >= TARGET:
+            self.result, self.result_t = "success", t1
+        elif t1 >= TIME_LIMIT:
+            self.result, self.result_t = "fail", t1
+
+
+def score(seed):
+    g = Game(seed)
+    marks = {}
+    while g.result is None:
+        g.step(1 / FPS / SUB)
+        for T in MARKS:
+            if T not in marks and g.t >= T:
+                marks[T] = len(g.p)
+    return seed, g.result, round(g.result_t, 2), len(g.p), marks, round(g.first or 99, 1)
+
+
+def search(n):
+    with Pool(os.cpu_count()) as p:
+        for r in p.imap(score, range(n)):
+            print(r, flush=True)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=["search", "render"])
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("-n", type=int, default=40)
+    a = ap.parse_args()
+    if a.mode == "search":
+        search(a.n)
+    else:
+        import render_fishing
+        render_fishing.render(a.seed)
