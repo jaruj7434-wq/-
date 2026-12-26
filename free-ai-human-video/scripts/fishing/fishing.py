@@ -1,10 +1,10 @@
 """「ルアーに当たった魚が2匹になる!」(84本目・参考動画の仕組みを忠実に再現)
-丸い池のまん中で、釣り竿が一定の速さで回る(ねらい・補正なし)。竿の先から糸でつながったルアーが、
-水の抵抗を受けながら ふり回される。先端の針に当たった魚は2匹になる(当たった数の倍。糸では増えない)。
+丸い池のまん中で、釣り竿が一定の速さで回る(ねらい・補正なし)。竿の先の糸は節がつながった ひもで、
+先のルアーは うずを巻く水に流され、わくで はね返り、不規則に動く。先端の針に当たった魚は2匹になる(当たった数の倍。糸では増えない)。
 魚は自分で泳ぎ、わくで向きを変える。TIME_LIMIT 秒以内に TARGET 匹になったら成功。
 
 参考動画から測った値(幅1080に合わせたもの):池の半径500・竿の長さ 半径の0.54・糸の長さ 0.365・
-竿の速さ 250°/秒(時計回り)。
+竿の速さ 160°/秒(時計回り。糸が不規則に動くように 参考より遅くした)。
 
 使い方:
     python fishing.py search [-n 40]
@@ -30,14 +30,18 @@ SUB = 2
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
-ROD, LINE = 0.54 * R, 0.365 * R
-OMEGA = math.radians(250.0)
+ROD, LINE = 0.54 * R, env("LINE", 0.66) * R
+SEG = 10                                 # 糸の節の数
+DRAG = env("DRAG", 7.0)                  # 水の抵抗
+FLOW = env("FLOW", 1200.0)                # 水の流れ(うず)の速さ
+BOUNCE = env("BOUNCE", 0.75)             # わくでの はね返り
+OMEGA = math.radians(160.0)
 FR = env("FR", 22.0)                    # 魚どうしが押し合う半径
 FL, FH = 92.0, 44.0                     # 魚の長さと高さ(見た目と針の当たりは同じ)
 HOOK_D, HOOK_R = 46.0, 19.0             # 針の位置(ルアーから先へ)と 針の当たりの半径
 IMMUNE = env("IMMUNE", 0.7)             # 増えたばかりの魚は、少しの間 当たらない
 TARGET = int(env("TARGET", 100))
-TIME_LIMIT = env("TIME_LIMIT", 40.0)
+TIME_LIMIT = env("TIME_LIMIT", 44.0)
 N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 MARKS = (10, 20, 30)
@@ -58,8 +62,15 @@ class Game:
         self.safe = np.zeros(1)                            # この時刻まで当たらない
         self.made = 1
         tip = self.tip(0.0)
-        self.lure = tip + LINE * np.array([math.cos(self.a0 - 1.1), math.sin(self.a0 - 1.1)])
-        self.lv = np.zeros(2)
+        d = np.array([math.cos(self.a0 - 1.1), math.sin(self.a0 - 1.1)])
+        self.rope = tip + d * np.linspace(0, LINE, SEG + 1)[:, None]
+        self.old = self.rope.copy()
+        self.lure = self.rope[-1].copy()
+        self.w = np.r_[0.0, np.full(SEG - 1, 1.0), 0.18]    # 動きやすさ(ルアーは重い)
+        fr = np.random.default_rng([seed, 7])              # 水の流れ(シードで決まる)
+        self.fk = fr.normal(0, 1, (5, 2)) * (2 * math.pi / 420)
+        self.fw = fr.uniform(1.5, 4.5, 5) * fr.choice((-1, 1), 5)
+        self.fp = fr.uniform(0, 2 * math.pi, 5)
         self.t = 0.0
         self.first = None
         self.result, self.result_t = None, None
@@ -72,20 +83,40 @@ class Game:
         a = self.angle(t)
         return np.array([CX + ROD * math.cos(a), CY + ROD * math.sin(a)])
 
+    def flow(self, x, t):
+        """池の中の うずを巻く水の流れ(湧き出しのない流れ)。"""
+        ph = (x - (CX, CY)) @ self.fk.T + self.fw * t + self.fp
+        k = self.fk / np.linalg.norm(self.fk, axis=1)[:, None]
+        return np.cos(ph) @ np.c_[-k[:, 1], k[:, 0]] * (FLOW / math.sqrt(2.5))
+
     def _lure(self, t1, dt):
-        tip = self.tip(t1)
-        old = self.lure.copy()
-        self.lv *= math.exp(-2.4 * dt)                     # 水の抵抗
-        pos = self.lure + self.lv * dt
-        d = pos - tip
-        dist = math.hypot(*d)
-        if dist > LINE:                                    # 糸はのびない
-            pos = tip + d * (LINE / dist)
-        rr = math.hypot(pos[0] - CX, pos[1] - CY)
-        if rr > R - 14:
-            pos = np.array([CX, CY]) + (pos - (CX, CY)) * ((R - 14) / rr)
-        self.lv = (pos - old) / dt
-        self.lure = pos
+        """糸は節がつながった ひも(のびない・たるむ)。先のルアーは水に流され、わくで はね返る。"""
+        x, old = self.rope, self.old
+        v = (x - old) / dt
+        v += (self.flow(x, t1) - v) * (1 - math.exp(-DRAG * dt))
+        self.old = x.copy()
+        x = x + v * dt
+        x[0] = self.tip(t1)
+        seg = LINE / SEG
+        w = self.w
+        for _ in range(12):
+            for start in (0, 1):
+                i = np.arange(start, SEG, 2)
+                d = x[i + 1] - x[i]
+                dist = np.sqrt((d * d).sum(1)) + 1e-9
+                c = d * (np.maximum(0, dist - seg) / dist / (w[i] + w[i + 1]))[:, None]
+                x[i] += c * w[i][:, None]
+                x[i + 1] -= c * w[i + 1][:, None]
+        rel = x[1:] - (CX, CY)
+        rho = np.sqrt((rel * rel).sum(1))
+        for i in np.flatnonzero(rho > R - 56) + 1:
+            n = (x[i] - (CX, CY)) / rho[i - 1]
+            vel = x[i] - self.old[i]
+            vn = max(0.0, vel @ n)
+            x[i] = (CX, CY) + n * (R - 56)
+            self.old[i] = x[i] - (vel - (1 + BOUNCE) * vn * n)
+        self.rope = x
+        self.lure = x[-1].copy()
 
     def _swim(self, dt):
         n = len(self.p)
@@ -120,7 +151,7 @@ class Game:
 
     def hook(self, t):
         """先端の針の位置。"""
-        d = self.lure - self.tip(t)
+        d = self.lure - self.rope[-3]
         return self.lure + d / (math.hypot(*d) + 1e-9) * HOOK_D
 
     def _catch(self, t):

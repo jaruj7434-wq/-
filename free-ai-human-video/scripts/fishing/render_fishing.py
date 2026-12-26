@@ -150,10 +150,14 @@ def draw_rod(ctx, g, t):
     ctx.arc(hx, hy, 5, 0, 2 * math.pi)
     ctx.fill()
     lx, ly = g.lure
-    ctx.move_to(tip[0], tip[1])                       # 糸
-    ctx.line_to(lx, ly)
-    ctx.set_source_rgba(0.9, 0.95, 1.0, 0.85)
-    ctx.set_line_width(2.5)
+    pts = g.rope                                      # 糸(曲がって ゆれる)
+    ctx.move_to(*pts[0])
+    for i in range(1, len(pts) - 1):
+        m = (pts[i] + pts[i + 1]) / 2
+        ctx.curve_to(pts[i][0], pts[i][1], pts[i][0], pts[i][1], m[0], m[1])
+    ctx.line_to(*pts[-1])
+    ctx.set_source_rgba(0.9, 0.95, 1.0, 0.9)
+    ctx.set_line_width(2.8)
     ctx.stroke()
     gg = cairo.RadialGradient(lx, ly, 0, lx, ly, 44)  # ルアー
     gg.add_color_stop_rgba(0, 1, 0.9, 0.3, 0.55)
@@ -161,7 +165,7 @@ def draw_rod(ctx, g, t):
     ctx.arc(lx, ly, 44, 0, 2 * math.pi)
     ctx.set_source(gg)
     ctx.fill()
-    d = math.atan2(ly - tip[1], lx - tip[0])
+    d = math.atan2(ly - g.rope[-3][1], lx - g.rope[-3][0])
     ctx.save()
     ctx.translate(lx, ly)
     ctx.rotate(d)
