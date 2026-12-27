@@ -5,16 +5,16 @@ IT=[('カシミヤ100%タートル','13,000円',(20,290,352,400),(520,395)),('�
 OV={}
 def scene(t,G):
     W,H=G['W'],G['H'];n=min(int(round((t-16)*24)),96);im=Image.open(f'w/{n+1:04d}.jpg').convert('RGB')
-    if t<20:
+    if t<21:
         u=t-16
-        if u<1.15:
+        if u<1.5:
             if 'x' not in OV:
-                L=G['new']();G['band'](L,790,940,165);G['text'](L,'玄関の、その先へ。',864,88,style=G['GOL']);OV['x']=L
-            a=min(u/.15,1,(1.15-u)/.15);im=im.convert('RGBA');im.alpha_composite(G['fade'](OV['x'],a))
+                L=G['new']();G['band'](L,760,985,180);G['text'](L,'さらに、上と靴も替えると',806,64);G['text'](L,'ここまで決まる。',916,104,style=G['GOL']);OV['x']=L
+            a=min(u/.15,1,(1.5-u)/.15);im=im.convert('RGBA');im.alpha_composite(G['fade'](OV['x'],a))
         else:
             im=im.convert('RGBA')
             for i,(s,p,b,_) in enumerate(IT):
-                v=u-1.15-i*.12
+                v=u-1.5-i*.12
                 if v<0:continue
                 if i not in OV:
                     L=G['new']();G['card'](L,*b,215);d=ImageDraw.Draw(L);cx=(b[0]+b[2])//2
@@ -27,7 +27,7 @@ def scene(t,G):
                 OV['k']=L
             im.alpha_composite(OV['k'])
         return im.convert('RGB')
-    u=t-20
+    u=t-21
     if 'e' not in OV:
         L=G['new']();G['band'](L,725,985,190);G['text'](L,'あなたは、何番だった？',796,78);G['text'](L,'保存して、次の休日に',908,66,style=G['GOL'])
         for i in range(4):

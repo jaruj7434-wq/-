@@ -47,15 +47,15 @@ def note(L,s,y=1700,x=W//2):ImageDraw.Draw(L).text((x,y),s,font=F(GM,26),anchor=
 NG=['休日というより、寝起き','膝だけ、先に歩いてる','服のほうが、声が大きい','行けるのは、角のコンビニまで']
 def ov(k):
     L=new()
-    if k=='t':band(L,730,985,185);text(L,'そのスウェット、',790,88);text(L,'玄関まで。',912,124,style=GOL)
+    if k=='t':band(L,730,985,185);text(L,'そのスウェット、',790,88);text(L,'部屋着に見えてます',912,106,style=GOL)
     elif k[0]=='n':
         i=int(k[1]);s=NG[i-1];sz=68 if len(s)<13 else 64;band(L,790,935,170);num(L,i,W//2,752,38);text(L,s,868,sz)
     elif k=='q':
         band(L,800,985,190);text(L,'4つとも、惜しいのは',822,62);text(L,'下。',928,124,style=GOL)
         for i in range(4):num(L,i+1,(i%2)*540+52,(i//2)*960+(700 if i<2 else 960-110),30)
-    elif k=='u':band(L,790,935,165);text(L,'上は、そのままでいい。',862,80)
+    elif k=='u':band(L,790,935,165);text(L,'まず替えるのは、下だけ。',862,78)
     elif k=='c':
-        band(L,640,850,165);text(L,'下を1本、替えるだけ。',716,84,style=GOL)
+        band(L,640,850,165);text(L,'これだけで、外出着になる。',716,74,style=GOL)
     elif k=='p':
         P=Image.open(C+'ref.jpg').convert('RGB').crop((330,20,960,1560));P=P.resize((230,int(230*P.height/P.width)),Image.LANCZOS)
         card(L,772,905,1060,1700);L.paste(P,(801,925));d=ImageDraw.Draw(L);y=925+P.height
@@ -88,13 +88,13 @@ def scene(t):
             b=(i%2*540,i//2*960,i%2*540+540,i//2*960+960);q.paste(dim(q.crop(b),475,930,a),b)
         return put(q,'q',u,.25)
     if t<12:
-        u=t-10;return put(dim(IM[1],-200,960,.5*min(u/.4,1)),'u',u,.2)
+        u=t-10;return put(dim(IM[1],1000,2200,.5*min(u/.4,1)),'u',u,.2)
     if t<16:
         u=t-12;y=int(np.interp(u,[.25,.95],[930,1800]));im=IM[1].copy()
         if u>.25:im.paste(IM[5].crop((0,0,W,y)),(0,0))
         if .25<u<.95:
             d=ImageDraw.Draw(im);d.rectangle((0,y-2,W,y+2),fill=(236,203,128))
-        im=put(im,'c',u,.2)
+        im=put(im,'c',u-.9,.2) if u>.9 else im
         return put(im,'p',u-1.05,.25) if u>1.05 else im
     import scene2;return scene2.scene(t,globals())
 if __name__=='__main__':
