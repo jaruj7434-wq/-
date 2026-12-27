@@ -264,7 +264,7 @@ function makeTools() {
     { const c = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.2, 0.025), S(0x4ab0ff, 0.9)); c.position.set(0, 0.08, 0.03); tools.window = c; }
     { const sh = new THREE.Group(), col = [0xff6a8a, 0xffd040, 0x5ac8ff, 0xffffff][sd > 0 ? 0 : 2], m = S(col, 0.95);
       const bd = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.015), m); bd.position.y = -0.18; sh.add(bd); const sv = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.15, 0.015), m); sv.position.y = 0.0; sh.add(sv);
-      sh.position.set(0, 0.12, 0.05); sh.scale.setScalar(0.42); tools.hang = sh; tools.hangM = m; }
+      sh.position.set(0, 0.12, 0.05); sh.scale.setScalar(0.26); tools.hang = sh; tools.hangM = m; }
     for (const o of Object.values(tools)) if (o.isObject3D) { o.visible = false; g.add(o); }
     g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
     g.userData.tools = tools; g.visible = false; fpRoot.add(g); return g; };

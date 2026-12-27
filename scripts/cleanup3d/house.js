@@ -439,19 +439,19 @@ export function buildHouse(T) {
       for (const s of [-1, 1]) g.add(box(7, 0.2, 4.2, rf, [0, 5.2 + 0.9, s * 1.8], [s * 0.45, 0, 0]));
       const bell = grp(cyl(0.55, 0.75, 1.5, STD({ color: 0x4a5a3a, roughness: 0.4, metalness: 0.8 }), [0, 0, 0], 24), cyl(0.2, 0.2, 0.2, STD({ color: 0x4a5a3a, roughness: 0.4, metalness: 0.8 }), [0, 0.85, 0], 12)); bell.position.y = 3.6; g.add(bell);
       const beam = cyl(0.12, 0.12, 2.4, STD({ color: 0xc8a060, roughness: 0.6 }), [0, 0, 0], 10, [0, 0, PI / 2]); const bp = new THREE.Group(); bp.position.set(-1.9, 3.3, 0); bp.add(beam); beam.position.x = 1.2; g.add(bp);
-      at(G, g, k, dT, -(RW + 9), 0, PI / 2); upd.push((t) => { const ph = frac((t - 368) / 7.5); bp.rotation.y = -0.35 * Math.sin(Math.min(1, ph / 0.2) * PI) * 1; bell.rotation.z = 0.04 * Math.sin(t * 6) * Math.exp(-ph * 3); });
+      at(G, g, k, dT, -(RW + 9), 0, PI / 2); upd.push((t) => { const ph = frac((t - 368) / 7.5); bp.rotation.y = -0.35 * Math.sin(Math.min(1, ph / 0.2) * PI) * 1; bell.rotation.z = ph > 0.2 ? 0.04 * Math.sin(t * 6) * Math.exp(-(ph - 0.2) * 3) : 0; });
       lampR(k, dT, -(RW + 9), 3.2, 0xffb060, 10, 14);
       const gate = grp(box(0.5, 4.5, 0.5, wd, [-2.2, 2.25, 0]), box(0.5, 4.5, 0.5, wd, [2.2, 2.25, 0]), box(6, 0.4, 1.2, rf, [0, 4.6, 0]), box(5, 0.3, 0.3, wd, [0, 3.9, 0])); at(G, gate, k, dT, -(RW + 1.8), 0, PI / 2);
       for (let i = 0; i < 14; i++) { const lan = grp(cyl(0.18, 0.18, 0.42, emis(0xff6a30, 2.2), [0, 0, 0], 12)); at(G, lan, k, tD[0] + i * (tD[1] - tD[0]) / 13, -(RW + 1.6), 2.6); }
       for (let i = 0; i < 9; i++) { const pc = TOYC[i % 6], p = grp(box(0.4, 1.0, 0.25, STD({ color: [0x2a2a3a, 0x6a3a2a, 0x3a5a7a, 0x8a2a3a][i % 4], roughness: 0.9 }), [0, 0.95, 0]), box(0.3, 0.75, 0.2, STD({ color: 0x2a2a30 }), [0, 0.38, 0]), new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), STD({ color: 0x2a1e18 })).translateY(1.58));
         at(G, p, k, dT - 6 + i * 1.3, -(RW + 3.2), 0, PI); } }
     // 家（ゴール）：ピカピカにかがやく
-    { const g = house(4242, 10, 9, 6.0, true); g.traverse((o) => { if (o.isMesh && o.material.emissive && o.material.emissiveIntensity > 1) o.material = emis(0xffe0a0, 1.9); }); at(G, g, k, hd + 2, -(RW + 7), 0, PI / 2);
+    { const g = house(4242, 10, 9, 6.0, true); g.traverse((o) => { if (o.isMesh && o.material.emissive && o.material.emissiveIntensity > 1) o.material = emis(0xffe0a0, 1.2); }); at(G, g, k, hd + 2, -(RW + 7), 0, PI / 2);
       for (const g2 of [-1, 1]) { const km = kadomatsu(); at(G, km, k, hd + 2 + g2 * 1.5, -(RW + 1.2)); }
       blockWall(k, hd - 4, hd + 0.4, -(RW + 1.4), 1.3); blockWall(k, hd + 3.6, hd + 8, -(RW + 1.4), 1.3);
       const sk = shimekazari(); at(G, sk, k, hd + 2, -(RW + 2.45), 2.0, PI / 2);
       for (let i = 0; i < 40; i++) { const R2 = rng(i * 3 + 1); const sp = twinkle(k, hd + 2 + R2.r(-5, 5), -(RW + 2.4 + R2.r(0, 1)), R2.r(1.0, 7.0), R2.r(0.3, 0.8)); SPK[SPK.length - 1].from = HOME.stop - 1; }
-      lampR(k, hd + 2, -(RW + 2), 3.0, 0xffe8b0, 8, 12); }
+      lampR(k, hd + 2, -(RW + 2.5), 4.0, 0xffe8b0, 3.5, 10); }
   }
 
   // ====================== F：こたつで年越しそば ======================
@@ -472,8 +472,7 @@ export function buildHouse(T) {
     G.add(grp(cyl(0.3, 0.35, 0.03, emis(0xffe0b0, 2), [0, 2.45, -0.6], 24)));
     // そばの湯気
     const st = []; const sT = (() => { const c = canvas(64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,0.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return tex(c, { wrap: false }); })();
-    for (let i = 0; i < 12; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sT, transparent: true, depthWrite: false, opacity: 0 })); G.add(sp); st.push({ sp, ph: i / 12, x: [0, 0.35, -0.35][i % 3], z: [-0.55, -1.25, -1.25][i % 3] }); }
-    upd.push((t) => { for (const s of st) { const u = frac(t * 0.35 + s.ph); s.sp.position.set(s.x + 0.03 * Math.sin(t * 2 + s.ph * 9), 0.55 + 0.5 * u, s.z); s.sp.scale.setScalar(0.08 + 0.18 * u); s.sp.material.opacity = 0.35 * Math.sin(PI * u); } });
+    void sT;   // 湯気のスプライトは AO で黒い四角になるので使わない
   }
   return { SPK };
 }
