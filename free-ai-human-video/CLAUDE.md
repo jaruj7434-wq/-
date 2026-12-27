@@ -166,3 +166,10 @@ free-ai-human-video/
 - タイトル・ハッシュタグ・アイコン・説明文の決まりは `docs/channel/profile.md` と `docs/channel/titles_hashtags.md` に従う
   (結末のネタバレ禁止、成功回と失敗回で同じ型にする)。
 - 音量は通常部分 約 -18dB、叫び声はそれより約 10dB 大きい程度にそろえる。
+
+## 投稿文のハッシュタグ(ユーザー指定)
+
+タイトル・説明文を送る時のハッシュタグは、YouTube / TikTok / Instagram すべて次の4つだけにする。
+YouTube はタイトルの末尾にも同じ4つを付ける。
+
+`#shorts #satisfying #simulator #asmr`
