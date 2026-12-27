@@ -51,7 +51,10 @@ def ov(k):
     elif k[0]=='n':
         i=int(k[1]);s=NG[i-1];sz=68 if len(s)<13 else 64;band(L,790,935,170);num(L,i,W//2,752,38);text(L,s,868,sz)
     elif k=='q':
-        band(L,800,985,190);text(L,'4つとも、惜しいのは',822,62);text(L,'下。',928,124,style=GOL)
+        m=new();dd=ImageDraw.Draw(m)
+        dd.rounded_rectangle((225,785,855,862),30,fill=(10,11,16,190));dd.rounded_rectangle((415,850,665,985),30,fill=(10,11,16,190))
+        L.alpha_composite(m.filter(ImageFilter.GaussianBlur(14)))
+        text(L,'4つとも、惜しいのは',822,62);text(L,'下。',920,112,style=GOL)
         for i in range(4):num(L,i+1,(i%2)*540+52,(i//2)*960+(700 if i<2 else 960-110),30)
     elif k=='u':band(L,790,935,165);text(L,'まず替えるのは、下だけ。',862,78)
     elif k=='c':
@@ -83,7 +86,7 @@ def scene(t):
         i=int((t-2)//1.5);u=t-2-i*1.5;fy=[.5,.75,.3,.95][i]
         return put(zoom(IM[i+1],1.0+.05*u/1.5,.5,fy),f'n{i+1}',u,.12)
     if t<10:
-        u=t-8;a=.62*min(u/.4,1);q=QUAD.copy()
+        u=t-8;a=.45*min(u/.4,1);q=QUAD.copy()
         for i in range(4):
             b=(i%2*540,i//2*960,i%2*540+540,i//2*960+960);q.paste(dim(q.crop(b),475,930,a),b)
         return put(q,'q',u,.25)
