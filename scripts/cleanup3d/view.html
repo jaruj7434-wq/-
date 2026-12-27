@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#333}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), W=+q.get('w'),H=+q.get('h');
+const r = new THREE.WebGLRenderer({preserveDrawingBuffer:true}); r.setSize(W,H); document.body.appendChild(r.domElement); r.outputColorSpace=THREE.SRGBColorSpace;
+const sc = new THREE.Scene(); sc.background=new THREE.Color(0x777777); sc.add(new THREE.HemisphereLight(0xffffff,0x444444,2)); const d=new THREE.DirectionalLight(0xffffff,2); d.position.set(1,2,3); sc.add(d);
+const cam = new THREE.PerspectiveCamera(35,W/H,0.01,100);
+const g = await new GLTFLoader().loadAsync('./assets/models/'+q.get('m'));
+const o = g.scene; sc.add(o); const bb=new THREE.Box3().setFromObject(o); const c=bb.getCenter(new THREE.Vector3()), s=bb.getSize(new THREE.Vector3());
+const info={size:s.toArray(),bones:[]}; o.traverse(n=>{ if(n.isBone) info.bones.push(n.name); if(n.isSkinnedMesh) info.skinned=true; }); window.INFO=info; window.ANIMS=g.animations.map(a=>a.name);
+window.renderAt=(t)=>{ const R=Math.max(s.x,s.y,s.z)*2.2; const a=t*Math.PI/2; cam.position.set(c.x+R*Math.sin(a),c.y+R*0.15,c.z+R*Math.cos(a)); cam.lookAt(c); r.render(sc,cam); return r.domElement.toDataURL('image/jpeg',0.9); };
+window.READY=true;
+</script></body></html>
