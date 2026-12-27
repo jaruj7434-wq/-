@@ -35,6 +35,7 @@ TIME_LIMIT = env("TIME_LIMIT", 34.0)
 N_MAX = 14000
 MULT = 5                                   # 閉じこめた玉1個が 5個になる(参考動画の数え方)
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
+HOLD = 1.4                                 # 成功:はさんで増えたのを見せてから 虹演出
 MARKS = (10, 20, 30)
 
 

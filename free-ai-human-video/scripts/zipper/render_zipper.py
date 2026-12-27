@@ -1,5 +1,5 @@
 """zipper の描画と音(ジッパーの「ジジジ」+ はじける ASMR)。絵はすべて自作。
-TARGET に届いた瞬間に虹の漢字演出(わくは割らない・ユーザー指定)。失敗は幽霊。"""
+TARGET に届いたら、増えた玉がはじけ出るのを見せてから 虹の漢字演出(わくは割らない・ユーザー指定)。失敗は幽霊。"""
 
 import math
 import os
@@ -193,11 +193,11 @@ def render(seed):
         t = (fi + 1) / FPS
         end_t, result = game.result_t, game.result
         fail = result == "fail"
-        if result is not None and t > end_t + (S.SCARE_DUR + S.OUTRO if fail else S.WIN_DUR):
+        if result is not None and t > end_t + (S.SCARE_DUR + S.OUTRO if fail else S.HOLD + S.WIN_DUR):
             break
         if preview and t > max(preview) + 0.05:
             break
-        if result is None:
+        if result is None or (result == "success" and t <= end_t + S.HOLD):
             for _ in range(S.SUB):
                 game.step(1 / FPS / S.SUB)
         for h in game.hits:
@@ -208,15 +208,16 @@ def render(seed):
         end_t, result = game.result_t, game.result
         fail = result == "fail"
         over = end_t is not None and t >= end_t
-        if over and not fail and cut is None:
+        win = over and not fail and t >= end_t + S.HOLD      # はじけ出て増えたのを見せてから
+        if win and cut is None:
             cut = RK.RainbowKanji(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
         if over and fail and ghost is None:
             ghost = GhostScare(W, H, seed)
         fi += 1
         if preview and not any(abs(t - pt) < 0.5 / FPS for pt in preview):
             continue
-        if cut is not None and over:                  # 届いた瞬間に虹演出
-            cut.draw(ctx, t - end_t)
+        if win:
+            cut.draw(ctx, t - end_t - S.HOLD)
         elif ghost is not None and t - end_t < S.SCARE_DUR:
             ghost.draw(surf, t - end_t)
         else:
@@ -244,7 +245,7 @@ def render(seed):
             bump = 0.22 * max(0.0, 1 - (tt - hits[-1][0]) / 0.22) if hits else 0
             n = min(count, S.TARGET)
             chic(ctx, f"{n:,}", W / 2, 290, 180 * (1 + bump), rgb=(1, 1 - 0.45 * heat, 1 - 0.75 * heat), weight="Bold")
-            lft = math.ceil(max(0.0, S.TIME_LIMIT - tt) * 10 - 1e-6) / 10
+            lft = math.ceil(max(0.0, S.TIME_LIMIT - (end_t if over else tt)) * 10 - 1e-6) / 10
             chic(ctx, f"目標 {S.TARGET:,}個", W / 2 - 180, 420, 50, rgb=(1, 1, 1), weight="Medium")
             chic(ctx, f"{lft:4.1f}秒", W / 2 + 220, 420, 50, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
             if not over:
@@ -298,7 +299,8 @@ def synth(game, events, duration, path):
     end_t, fail = game.result_t, game.result == "fail"
     rng = np.random.default_rng(85)
     n = int(duration * SR)
-    i_end = min(n, int(end_t * SR))
+    stop = end_t if fail else end_t + S.HOLD             # 虹演出が始まる(または失敗の)時刻
+    i_end = min(n, int(stop * SR))
 
     def add(buf, sig, t0, g):
         i = int(t0 * SR)
@@ -315,7 +317,7 @@ def synth(game, events, duration, path):
     bed *= 10 ** (-27 / 20) / rms
     travel = 0.0                                           # ジッパーの「ジジジ」:引き手が歯1枚ぶん動くごと
     prev = S.slider_x(0)
-    for ts in np.arange(0, end_t, 0.001):
+    for ts in np.arange(0, stop, 0.001):
         x = S.slider_x(ts)
         travel += abs(x - prev)
         closing = x > prev
@@ -336,7 +338,7 @@ def synth(game, events, duration, path):
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, S.OUTRO), end_t + S.SCARE_DUR, 0.6)
     else:
-        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], end_t, 1.1)
+        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], stop, 1.1)
     wet = 1.5 * (wet + 0.95 * extra)
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
