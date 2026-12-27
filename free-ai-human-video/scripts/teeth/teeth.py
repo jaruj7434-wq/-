@@ -35,8 +35,9 @@ TEETH_H = 0.185 * K
 GUM_H = 0.36 * K                         # 歯の根元から はぐきの端まで
 PERIOD = env("PERIOD", 1.6)
 TARGET = int(env("TARGET", 3000))
-TIME_LIMIT = env("TIME_LIMIT", 24.0)
+TIME_LIMIT = env("TIME_LIMIT", 20.5)
 TIP = 0.62 * TEETH_H                      # 歯の先が かむ面より 前に出ている長さ
+ROOT, TOOTH_L, STEP = 0.62 * TEETH_H, 1.22 * TEETH_H, 2 * JW / 11    # 歯の根元・長さ・間隔(絵と同じ)
 SIDE = JW + 11                           # あごの 横のはし
 EYE_X, EYE_R = 0.19 * K, 0.11 * K
 E_BALL, E_JAW, E_WALL, V_MAX, ROUGH, BOUNCE = 0.98, 0.95, 0.98, 1400.0, 0.35, 0.9
@@ -171,10 +172,10 @@ class Game:
         closing = C_START <= u < 1.0 - 0.02
         x, y = p[:, 0], p[:, 1]
         if closing:
-            self.bite |= (np.abs(x) < JW) & (np.abs(y - MID) < g) & (self.free <= t)
+            self.bite |= (np.abs(x) < JW) & (np.abs(y - MID) < g + ROOT - 6) & (self.free <= t)
             self.bite &= np.abs(x) < JW
             k = np.flatnonzero(self.bite)
-            lim = np.maximum(0.0, g - TIP - r[k])
+            lim = np.maximum(0.0, g + ROOT - r[k])
             y[k] = np.clip(y[k], MID - lim, MID + lim)
             v[k, 1] = 0.0
             v[k, 0] *= 0.97
@@ -185,24 +186,24 @@ class Game:
             face, vf = MID + sg * g, sg * vg
             d = (y - face) * sg                               # かむ面から 根元の方へ
             thick = gum_edge(x) + 3
-            k = np.flatnonzero(free & (np.abs(x) < SIDE + r) & (d > -TIP - r) & (d < thick + r))
-            if not len(k):
-                continue
-            pen = np.c_[d[k] + TIP + r[k], thick[k] + r[k] - d[k], SIDE + r[k] - np.abs(x[k])]
-            if g - TIP < r.max():                             # 歯の間が 玉より せまい → 前へは 出せない
-                pen[g - TIP < r[k], 0] = 1e9
-            best = np.argmin(pen, 1)
-            for face_no, nrm in ((0, -sg), (1, sg)):
-                a = k[best == face_no]
-                y[a] = face - sg * (TIP + r[a]) if face_no == 0 else face + sg * (thick[a] + r[a])
-                rel = v[a, 1] - vf
-                hit = rel * nrm < 0
-                v[a[hit], 1] = vf - E_JAW * rel[hit]
-            c = k[best == 2]
-            nrm = np.where(x[c] >= 0, 1.0, -1.0)
-            x[c] = nrm * (SIDE + r[c])
-            hit = v[c, 0] * nrm < 0
-            v[c[hit], 0] *= -E_JAW
+            front = ROOT - 6                                  # 歯ぐきの 前の面(歯の隙間の 一番奥)
+            k = np.flatnonzero(free & (np.abs(x) < SIDE + r) & (d > front - r) & (d < thick + r))
+            if len(k):
+                pen = np.c_[d[k] - front + r[k], thick[k] + r[k] - d[k], SIDE + r[k] - np.abs(x[k])]
+                pen[g + front < r[k], 0] = 1e9
+                best = np.argmin(pen, 1)
+                for face_no, nrm in ((0, -sg), (1, sg)):
+                    a = k[best == face_no]
+                    y[a] = face + sg * (front - r[a]) if face_no == 0 else face + sg * (thick[a] + r[a])
+                    rel = v[a, 1] - vf
+                    hit = rel * nrm < 0
+                    v[a[hit], 1] = vf - E_JAW * rel[hit]
+                c = k[best == 2]
+                nrm = np.where(x[c] >= 0, 1.0, -1.0)
+                x[c] = nrm * (SIDE + r[c])
+                hit = v[c, 0] * nrm < 0
+                v[c[hit], 0] *= -E_JAW
+            self._teeth(p, v, r, free, sg, face, vf)
         ey = MID - g - GUM_H - EYE_R * 0.25 + 6               # 目(上あごと いっしょに動く)
         for side in (-1, 1):
             dx, dy = x - side * EYE_X, y - ey
@@ -217,6 +218,46 @@ class Game:
             imp = np.where(rel < 0, -(1 + E_JAW) * rel, 0.0)
             v[k, 0] += imp * nx
             v[k, 1] += imp * ny
+
+    def _teeth(self, p, v, r, free, sg, face, vf):
+        """歯は 1本ずつの とがった三角。玉は 歯と歯の隙間の 奥まで 入れる。"""
+        n, x0 = (11, -JW) if sg < 0 else (10, -JW + STEP / 2)
+        e = ROOT - (p[:, 1] - face) * sg                      # 根元から 先の方への 高さ
+        near = np.flatnonzero(free & (e > -r) & (e < TOOTH_L * 1.06 + r) & (np.abs(p[:, 0]) < JW + r))
+        if not len(near):
+            return
+        cell = np.floor((p[near, 0] - x0) / STEP).astype(int)
+        for off in (0, -1, 1):
+            ok = (cell + off >= 0) & (cell + off < n)
+            k = near[ok]
+            if not len(k):
+                continue
+            c = cell[ok] + off
+            L = TOOTH_L * np.where((c == 1) | (c == n - 2), 1.06, 1.0)
+            px = p[k, 0] - (x0 + (c + 0.5) * STEP)            # 歯の中心からの 横のずれ
+            pe = ROOT - (p[k, 1] - face) * sg
+            side = np.where(px >= 0, 1.0, -1.0)
+            ax, half = np.abs(px), STEP / 2
+            ex, ee = -half, L                                 # 斜めの辺:(half,0) → (0,L)
+            u = np.clip(((ax - half) * ex + pe * ee) / (ex * ex + ee * ee), 0, 1)
+            qx, qe = half + ex * u, ee * u                    # 一番近い点
+            dx, de = ax - qx, pe - qe
+            dist = np.hypot(dx, de) + 1e-9
+            inside = (pe >= 0) & (pe <= L * (1 - ax / half))
+            hit = inside | ((dist < r[k]) & (pe > -r[k] * 0.3))
+            if not hit.any():
+                continue
+            nlen = np.hypot(L, half)
+            nx = np.where(inside, L / nlen, dx / dist)
+            ne = np.where(inside, half / nlen, de / dist)
+            k, nx, ne, side, qx, qe, c = k[hit], nx[hit], ne[hit], side[hit], qx[hit], qe[hit], c[hit]
+            p[k, 0] = x0 + (c + 0.5) * STEP + side * (qx + nx * r[k])
+            p[k, 1] = face + sg * (ROOT - (qe + ne * r[k]))
+            wx, wy = side * nx, -sg * ne
+            rel = v[k, 0] * wx + (v[k, 1] - vf) * wy
+            imp = np.where(rel < 0, -(1 + E_JAW) * rel, 0.0)
+            v[k, 0] += imp * wx
+            v[k, 1] += imp * wy
 
     def _wall(self, p, v, r):
         rho = np.hypot(p[:, 0], p[:, 1])
