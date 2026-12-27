@@ -377,7 +377,7 @@ def render(seed):
             shake = 0.0
             if caught and 0 <= tt - caught[-1][0] < 0.22:           # ガチン!と 口がゆれる
                 u = tt - caught[-1][0]
-                shake = 13 * (1 - u / 0.22) * math.sin(u * 140)
+                shake = 5 * (1 - u / 0.22) * math.sin(u * 140)
             ctx.save()
             ctx.translate(0, shake)
             draw_toy(ctx, tt, mood, near, count > S.TARGET * 0.5 and mood[0] is None, game)

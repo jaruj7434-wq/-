@@ -28,13 +28,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 480.0
 # ここから下の長さは わくの中心が原点(下が +y)
-MID, OPEN = 0.08 * R, 0.37 * R          # 歯がかみ合う高さ・開いた時の 片側のすきま
-JW = 0.66 * R                            # 歯ならびの半分の幅
-TEETH_H = 0.19 * R
-GUM_H = 0.40 * R                         # 歯の根元から はぐきの端まで
+MID, OPEN = 0.07 * R, 0.37 * R          # 歯がかみ合う高さ・開いた時の 片側のすきま
+JW = 0.64 * R                            # 歯ならびの半分の幅
+TEETH_H = 0.185 * R
+GUM_H = 0.36 * R                         # 歯の根元から はぐきの端まで
 PERIOD = env("PERIOD", 1.12)
 TARGET = int(env("TARGET", 1500))
-TIME_LIMIT = env("TIME_LIMIT", 32.0)
+TIME_LIMIT = env("TIME_LIMIT", 37.5)
+TIP = 0.62 * TEETH_H                      # 歯の先が かむ面より 前に出ている長さ
+SIDE = JW + 11                           # あごの 横のはし
+EYE_X, EYE_R = 0.19 * R, 0.11 * R
+E_BALL, E_JAW, E_WALL, V_MAX, ROUGH = 0.98, 0.95, 0.98, 1400.0, 0.7
 MULT = 5                                 # はさまれた玉1個が 5個になる(参考動画の数え方)
 N_MAX = 4000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
@@ -65,7 +69,7 @@ def gum_edge(x):
     return TEETH_H + (GUM_H - TEETH_H) * np.sqrt(1 - u ** 2.4)
 
 
-R0, R_MIN = 23.0, 8.0                    # はじめの玉の大きさ・かけらの一番小さい大きさ
+R0, R_MIN = 23.0, 6.5                    # はじめの玉の大きさ・かけらの一番小さい大きさ
 SHRINK = 0.72                            # かみ砕かれた玉だけ 小さくなる(ほかの玉は そのまま)
 
 
@@ -75,8 +79,9 @@ class Game:
         side = rng.choice((-1, 1))
         self.p = np.array([[side * R * rng.uniform(0.74, 0.86), R * rng.uniform(-0.3, 0.35)]])
         h = rng.uniform(0, 2 * math.pi)
-        self.cruise = rng.uniform(220, 380, 1)
-        self.v = np.array([[math.cos(h), math.sin(h)]]) * self.cruise[0]
+        self.cruise = rng.uniform(420, 620, 1)
+        speed = self.cruise[0]
+        self.v = np.array([[math.cos(h), math.sin(h)]]) * speed
         self.c = np.full(1, 9, np.int16)                           # 色(9=白)
         self.born = np.full(1, -9.0)
         self.rad = np.full(1, R0)
@@ -86,51 +91,36 @@ class Game:
         self.result, self.result_t = None, None
         self.hits = []                                              # (t, 閉じた時に はさんだ数)
         self.closed = True                                          # この閉じは 判定ずみ
-        self.closing = False
+        self.touch = np.zeros(1, bool)
         self.bite = np.zeros(1, bool)
 
     def step(self, dt):
-        rng = self.rng
+        """重力なしの力学:まっすぐ飛んで、わく・ワニ・玉どうしで 跳ね返る。"""
         t1 = self.t + dt
         g = half_gap(t1)
-        r = self.rad
-        p, v = self.p, self.v
+        vg = (g - half_gap(self.t)) / dt                     # あごの速さ
+        p, v, r = self.p, self.v, self.rad
         n = len(p)
-        sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
-        v *= (1 + (self.cruise / sp - 1) * min(1.0, dt * 2.0))[:, None]     # 軽くて よく動き回る
-        turn = rng.normal(0, 1.1, n) * math.sqrt(dt)
-        v[:] = np.c_[v[:, 0] * np.cos(turn) - v[:, 1] * np.sin(turn), v[:, 0] * np.sin(turn) + v[:, 1] * np.cos(turn)]
-        old = p.copy()
+        sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9                # ぶつかって失った勢いは もどる(よく弾むゴム玉)
+        k = np.where(self.touch, 0.0, min(1.0, dt * 1.5))      # 押し合っている間は 足さない
+        v *= (1 + (self.cruise / sp - 1) * k)[:, None]
         p += v * dt
+        self.touch = np.zeros(n, bool)
         if n > 1:
-            pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
-            if len(pairs):
-                i, j = pairs[:, 0], pairs[:, 1]
-                d = p[j] - p[i]
-                dist = np.sqrt((d * d).sum(1)) + 1e-6
-                over = np.maximum(0.0, r[i] + r[j] - dist)
-                push = d / dist[:, None] * (over * 0.25)[:, None]
-                for ax in (0, 1):
-                    p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
+            for _ in range(3):                                # 何回か ほどいて 重なりを 残さない
+                self._balls(p, v, r)
+                self._wall(p, v, r)
+        self._jaws(p, v, g, vg, r, t1)
+        self._wall(p, v, r)
         # かむ判定(上下の歯が ガッチリ合わさった瞬間)
         if g <= 1.0 and not self.closed:
             self.closed = True
             self._chomp(t1)
-            p, v, r = self.p, self.v, self.rad
-            old = np.vstack([old, p[len(old):]]) if len(p) > len(old) else old
         if g > 1.0:
             self.closed = False
-        self._jaws(p, g, r, t1)
-        rho = np.hypot(p[:, 0], p[:, 1])
-        out = rho > R - r - 3
-        if out.any():
-            p[out] *= ((R - r[out] - 3) / rho[out])[:, None]
-        move = (p - old) / dt
-        changed = (np.hypot(*(move - v).T) > 40) & (self.free <= t1)
-        v[changed] = v[changed] * 0.3 + move[changed] * 0.7
-        s = np.hypot(v[:, 0], v[:, 1])
-        fast = s > 900
-        v[fast] *= (900 / s[fast])[:, None]
+        s = np.hypot(self.v[:, 0], self.v[:, 1])
+        fast = s > V_MAX
+        self.v[fast] *= (V_MAX / s[fast])[:, None]
         self.t = t1
         if self.result is not None:
             return
@@ -139,22 +129,98 @@ class Game:
         elif t1 >= TIME_LIMIT:
             self.result, self.result_t = "fail", t1
 
-    def _jaws(self, p, g, r, t):
-        """玉は おもちゃの後ろ側を 自由に動く。閉じ始めた時に 口の中にいた玉は、上下の歯の間に はさまれる
-        (横からは にげられる)。"""
+    def _balls(self, p, v, r):
+        """玉どうし:重さは 大きさの2乗。ぶつかると 跳ね返る。"""
+        n = len(p)
+        pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
+        if not len(pairs):
+            return
+        i, j = pairs[:, 0], pairs[:, 1]
+        d = p[j] - p[i]
+        dist = np.sqrt((d * d).sum(1)) + 1e-6
+        over = r[i] + r[j] - dist
+        k = over > 0
+        i, j, d, dist, over = i[k], j[k], d[k], dist[k], over[k]
+        self.touch[i[over > 1.0]] = True
+        self.touch[j[over > 1.0]] = True
+        nv = d / dist[:, None]
+        mi, mj = r[i] ** 2, r[j] ** 2
+        vn = ((v[j] - v[i]) * nv).sum(1)
+        cnt = np.maximum(1, np.bincount(i, minlength=n) + np.bincount(j, minlength=n))
+        imp = np.where(vn < 0, -(1 + E_BALL) * vn / (1 / mi + 1 / mj), 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
+        for ax in (0, 1):
+            q = imp * nv[:, ax]
+            v[:, ax] += np.bincount(j, q / mj, n) - np.bincount(i, q / mi, n)
+            push = over * 0.4 * nv[:, ax]
+            p[:, ax] += np.bincount(j, push * mi / (mi + mj), n) - np.bincount(i, push * mj / (mi + mj), n)
+
+    def _jaws(self, p, v, g, vg, r, t):
+        """ワニは かたい:あご・歯・目に当たった玉は 跳ね返る。
+        閉じる時に 上下の歯の間にある玉は はさまれる(横へ出た玉は にげられる)。"""
         u = (t / PERIOD) % 1.0
         closing = 0.55 <= u < 0.90
-        if closing and not self.closing:
-            self.bite = (np.abs(p[:, 0]) < JW) & (np.abs(p[:, 1] - MID) < g - r * 0.3) & (self.free <= t)
-        self.closing = closing
-        if not closing:
-            self.bite = np.zeros(len(p), bool)
-            return
         x, y = p[:, 0], p[:, 1]
-        self.bite &= np.abs(x) < JW                              # 横から にげた
-        k = np.flatnonzero(self.bite)
-        lim = np.maximum(0.0, g - r[k])
-        y[k] = np.clip(y[k], MID - lim, MID + lim)
+        if closing:
+            self.bite |= (np.abs(x) < JW) & (np.abs(y - MID) < g) & (self.free <= t)
+            self.bite &= np.abs(x) < JW
+            k = np.flatnonzero(self.bite)
+            lim = np.maximum(0.0, g - TIP - r[k])
+            y[k] = np.clip(y[k], MID - lim, MID + lim)
+            v[k, 1] = 0.0
+            v[k, 0] *= 0.97
+        else:
+            self.bite = np.zeros(len(p), bool)
+        free = ~self.bite
+        for sg in (-1, 1):                                    # -1=上あご, +1=下あご
+            face, vf = MID + sg * g, sg * vg
+            d = (y - face) * sg                               # かむ面から 根元の方へ
+            thick = gum_edge(x) + 3
+            k = np.flatnonzero(free & (np.abs(x) < SIDE + r) & (d > -TIP - r) & (d < thick + r))
+            if not len(k):
+                continue
+            pen = np.c_[d[k] + TIP + r[k], thick[k] + r[k] - d[k], SIDE + r[k] - np.abs(x[k])]
+            if g - TIP < r.max():                             # 歯の間が 玉より せまい → 前へは 出せない
+                pen[g - TIP < r[k], 0] = 1e9
+            best = np.argmin(pen, 1)
+            for face_no, nrm in ((0, -sg), (1, sg)):
+                a = k[best == face_no]
+                y[a] = face - sg * (TIP + r[a]) if face_no == 0 else face + sg * (thick[a] + r[a])
+                rel = v[a, 1] - vf
+                hit = rel * nrm < 0
+                v[a[hit], 1] = vf - E_JAW * rel[hit]
+            c = k[best == 2]
+            nrm = np.where(x[c] >= 0, 1.0, -1.0)
+            x[c] = nrm * (SIDE + r[c])
+            hit = v[c, 0] * nrm < 0
+            v[c[hit], 0] *= -E_JAW
+        ey = MID - g - GUM_H - EYE_R * 0.25 + 6               # 目(上あごと いっしょに動く)
+        for side in (-1, 1):
+            dx, dy = x - side * EYE_X, y - ey
+            dist = np.hypot(dx, dy) + 1e-6
+            k = np.flatnonzero(free & (dist < EYE_R * 1.3 + 3 + r))
+            if not len(k):
+                continue
+            nx, ny = dx[k] / dist[k], dy[k] / dist[k]
+            need = EYE_R * 1.3 + 3 + r[k]
+            x[k], y[k] = side * EYE_X + nx * need, ey + ny * need
+            rel = v[k, 0] * nx + (v[k, 1] + vg) * ny
+            imp = np.where(rel < 0, -(1 + E_JAW) * rel, 0.0)
+            v[k, 0] += imp * nx
+            v[k, 1] += imp * ny
+
+    def _wall(self, p, v, r):
+        rho = np.hypot(p[:, 0], p[:, 1])
+        k = np.flatnonzero(rho > R - r - 3)
+        if not len(k):
+            return
+        nrm = p[k] / rho[k][:, None]
+        p[k] = nrm * (R - r[k] - 3)[:, None]
+        vn = (v[k] * nrm).sum(1)
+        v[k] -= np.where(vn > 0, (1 + E_WALL) * vn, 0.0)[:, None] * nrm
+        hit = k[vn > 60]                                      # わくの 小さなでこぼこで 向きが少し散る
+        a = self.rng.normal(0, ROUGH, len(hit))
+        ca, sa = np.cos(a), np.sin(a)
+        v[hit] = np.c_[v[hit, 0] * ca - v[hit, 1] * sa, v[hit, 0] * sa + v[hit, 1] * ca]
 
     def _chomp(self, t):
         """閉じた:歯の間の玉が かみ砕かれて、小さい5個になって 両わきから はじけ出る。"""
@@ -172,8 +238,11 @@ class Game:
         rng = self.rng
         n2, add = k * MULT, k * (MULT - 1)
         side = np.where(np.arange(n2) % 2 == 0, -1.0, 1.0) * rng.choice((-1, 1))
-        start = np.c_[side * (JW + 12 + rng.uniform(2, 24 + math.sqrt(k) * 4, n2)),
-                      MID + rng.uniform(-1, 1, n2) * (10 + math.sqrt(k) * 6)]
+        spread = min(1.0, math.sqrt(k) / 16)                        # 数が多いほど 広く はじける
+        start = np.c_[side * (SIDE + 8 + rng.uniform(0, 1, n2) * (R - SIDE - 30) * (0.15 + 0.85 * spread)),
+                      MID + rng.uniform(-1, 1, n2) * R * (0.04 + 0.5 * spread)]
+        rho = np.hypot(start[:, 0], start[:, 1])
+        start *= np.minimum(1.0, (R - 14) / rho)[:, None]
         ang = rng.uniform(-1.35, 1.35, n2)
         vel = np.c_[side * np.cos(ang), np.sin(ang)] * rng.uniform(350, 800, n2)[:, None]
         self.p[idx], self.v[idx] = start[:k], vel[:k]
@@ -185,9 +254,10 @@ class Game:
         self.rad = np.concatenate([self.rad, np.tile(small, MULT - 1)])
         self.p = np.vstack([self.p, start[k:]])
         self.v = np.vstack([self.v, vel[k:]])
+        self.touch = np.zeros(len(self.p), bool)
         self.bite = np.zeros(len(self.p), bool)
-        self.cruise = np.concatenate([self.cruise, rng.uniform(150, 300, add)])
         self.c = np.concatenate([self.c, col[rng.integers(0, 5, add)].astype(np.int16)])
+        self.cruise = np.concatenate([self.cruise, rng.uniform(300, 520, add)])
         self.born = np.concatenate([self.born, np.full(add, t)])
         self.free = np.concatenate([self.free, np.full(add, t + 0.12)])
         if self.first is None:
