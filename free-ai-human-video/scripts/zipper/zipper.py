@@ -30,9 +30,9 @@ CX, CY, R = 540.0, 1010.0, 480.0
 XMIN, XMAX = -0.88 * R, 0.50 * R          # 引き手の左端と右端(中心からの位置)
 PERIOD = env("PERIOD", 2.1)
 TAPE = 11.0                                # ジッパーの帯の半分の太さ
-TARGET = int(env("TARGET", 5000))
-TIME_LIMIT = env("TIME_LIMIT", 32.0)
-N_MAX = 7000
+TARGET = int(env("TARGET", 10000))
+TIME_LIMIT = env("TIME_LIMIT", 34.0)
+N_MAX = 14000
 MULT = 5                                   # 閉じこめた玉1個が 5個になる(参考動画の数え方)
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 MARKS = (10, 20, 30)
@@ -72,7 +72,12 @@ def loop_curve(xs):
 
 
 def radius(n):
-    return float(np.clip(18.0 * (max(n, 1) / 20) ** -0.23, 5.0, 18.0))
+    return float(np.clip(23.0 * (max(n, 1) / 20) ** -0.23, 6.5, 23.0))
+
+
+def body_radius(n):
+    """当たりの半径。わくに入りきらない数になったら 見た目より少し小さくする(ふるえないように)。"""
+    return min(radius(n), math.sqrt(0.8 * R * R / max(n, 1)))
 
 
 class Game:
@@ -102,7 +107,7 @@ class Game:
         t1 = self.t + dt
         xs = slider_x(t1)
         curve, q = loop_curve(xs)
-        r = radius(len(self.p))
+        r = body_radius(len(self.p))
         p, v = self.p, self.v
         n = len(p)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
