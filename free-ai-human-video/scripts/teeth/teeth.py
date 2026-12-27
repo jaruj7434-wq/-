@@ -26,21 +26,22 @@ FPS = 60
 SUB = 4
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
-CX, CY, R = 540.0, 1010.0, 480.0
+CX, CY, R = 540.0, 1010.0, 525.0
+K = 480.0                                # ワニの大きさの基準(わくを広げても ワニは そのまま)
 # ここから下の長さは わくの中心が原点(下が +y)
-MID, OPEN = 0.07 * R, 0.37 * R          # 歯がかみ合う高さ・開いた時の 片側のすきま
-JW = 0.64 * R                            # 歯ならびの半分の幅
-TEETH_H = 0.185 * R
-GUM_H = 0.36 * R                         # 歯の根元から はぐきの端まで
+MID, OPEN = 0.07 * K, 0.37 * K          # 歯がかみ合う高さ・開いた時の 片側のすきま
+JW = 0.64 * K                            # 歯ならびの半分の幅
+TEETH_H = 0.185 * K
+GUM_H = 0.36 * K                         # 歯の根元から はぐきの端まで
 PERIOD = env("PERIOD", 1.12)
-TARGET = int(env("TARGET", 1500))
-TIME_LIMIT = env("TIME_LIMIT", 37.5)
+TARGET = int(env("TARGET", 3000))
+TIME_LIMIT = env("TIME_LIMIT", 30.0)
 TIP = 0.62 * TEETH_H                      # 歯の先が かむ面より 前に出ている長さ
 SIDE = JW + 11                           # あごの 横のはし
-EYE_X, EYE_R = 0.19 * R, 0.11 * R
-E_BALL, E_JAW, E_WALL, V_MAX, ROUGH = 0.98, 0.95, 0.98, 1400.0, 0.7
-MULT = 5                                 # はさまれた玉1個が 5個になる(参考動画の数え方)
-N_MAX = 4000
+EYE_X, EYE_R = 0.19 * K, 0.11 * K
+E_BALL, E_JAW, E_WALL, V_MAX, ROUGH, BOUNCE = 0.98, 0.95, 0.98, 1400.0, 0.35, 0.9
+MULT = 8                                 # はさまれた玉1個が 5個になる(参考動画の数え方)
+N_MAX = 6000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 1.4                               # 成功:はさんで増えたのを見せてから 虹演出
 MARKS = (10, 15, 20)
@@ -69,8 +70,8 @@ def gum_edge(x):
     return TEETH_H + (GUM_H - TEETH_H) * np.sqrt(1 - u ** 2.4)
 
 
-R0, R_MIN = 23.0, 6.5                    # はじめの玉の大きさ・かけらの一番小さい大きさ
-SHRINK = 0.72                            # かみ砕かれた玉だけ 小さくなる(ほかの玉は そのまま)
+R0, R_MIN = 23.0, 8.0                    # はじめの玉の大きさ・かけらの一番小さい大きさ
+SHRINK = 0.80                            # かみ砕かれた玉だけ 小さくなる(ほかの玉は そのまま)
 
 
 class Game:
@@ -79,7 +80,7 @@ class Game:
         side = rng.choice((-1, 1))
         self.p = np.array([[side * R * rng.uniform(0.74, 0.86), R * rng.uniform(-0.3, 0.35)]])
         h = rng.uniform(0, 2 * math.pi)
-        self.cruise = rng.uniform(420, 620, 1)
+        self.cruise = rng.uniform(600, 850, 1)
         speed = self.cruise[0]
         self.v = np.array([[math.cos(h), math.sin(h)]]) * speed
         self.c = np.full(1, 9, np.int16)                           # 色(9=白)
@@ -102,7 +103,7 @@ class Game:
         p, v, r = self.p, self.v, self.rad
         n = len(p)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9                # ぶつかって失った勢いは もどる(よく弾むゴム玉)
-        k = np.where(self.touch, 0.0, min(1.0, dt * 1.5))      # 押し合っている間は 足さない
+        k = np.where(self.touch, 0.0, min(1.0, dt * 0.8))     # ぶつかっていない玉だけ 勢いを保つ
         v *= (1 + (self.cruise / sp - 1) * k)[:, None]
         p += v * dt
         self.touch = np.zeros(n, bool)
@@ -217,10 +218,14 @@ class Game:
         p[k] = nrm * (R - r[k] - 3)[:, None]
         vn = (v[k] * nrm).sum(1)
         v[k] -= np.where(vn > 0, (1 + E_WALL) * vn, 0.0)[:, None] * nrm
-        hit = k[vn > 60]                                      # わくの 小さなでこぼこで 向きが少し散る
-        a = self.rng.normal(0, ROUGH, len(hit))
-        ca, sa = np.cos(a), np.sin(a)
-        v[hit] = np.c_[v[hit, 0] * ca - v[hit, 1] * sa, v[hit, 0] * sa + v[hit, 1] * ca]
+        sp = np.hypot(v[k, 0], v[k, 1])
+        go = vn > 0
+        hit, m, sp = k[go], -nrm[go], sp[go]                 # ふちは バンパー:当たった玉を 内側へ はじき返す
+        sp = np.maximum(sp, self.cruise[hit])
+        th = np.arctan2(m[:, 0] * v[hit, 1] - m[:, 1] * v[hit, 0], (m * v[hit]).sum(1))
+        th = np.clip(th + self.rng.normal(0, ROUGH, len(hit)), -BOUNCE, BOUNCE)
+        ca, sa = np.cos(th), np.sin(th)
+        v[hit] = np.c_[m[:, 0] * ca - m[:, 1] * sa, m[:, 0] * sa + m[:, 1] * ca] * sp[:, None]
 
     def _chomp(self, t):
         """閉じた:歯の間の玉が かみ砕かれて、小さい5個になって 両わきから はじけ出る。"""
@@ -257,7 +262,7 @@ class Game:
         self.touch = np.zeros(len(self.p), bool)
         self.bite = np.zeros(len(self.p), bool)
         self.c = np.concatenate([self.c, col[rng.integers(0, 5, add)].astype(np.int16)])
-        self.cruise = np.concatenate([self.cruise, rng.uniform(300, 520, add)])
+        self.cruise = np.concatenate([self.cruise, rng.uniform(500, 800, add)])
         self.born = np.concatenate([self.born, np.full(add, t)])
         self.free = np.concatenate([self.free, np.full(add, t + 0.12)])
         if self.first is None:

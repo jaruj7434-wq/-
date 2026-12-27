@@ -188,9 +188,9 @@ def draw_toy(ctx, t, mood, look, wide, game):
     _fangs(ctx, lo, 1)
     _fangs(ctx, up, -1)
     kind, k = mood
-    er = R * 0.11
+    er = S.EYE_R
     for side in (-1, 1):
-        ex, ey = CX + side * R * 0.19, up - S.GUM_H - er * 0.25
+        ex, ey = CX + side * S.EYE_X, up - S.GUM_H - er * 0.25
         ctx.arc(ex, ey + 6, er * 1.30, 0, 2 * math.pi)        # 目の もり上がり
         ctx.set_source_rgb(0.30, 0.60, 0.18)
         ctx.fill_preserve()
