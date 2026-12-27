@@ -27,8 +27,16 @@
 - 商品画像 media: ct `38b43afd-adad-4d3f-8a18-46b3254c5900` / kn `68c4e635-887a-4504-802a-b71c60115ea2` / bt `21c5d3a9-96a5-46c0-a83b-89a418d14283`
 - 完成動画 media: `aae853d8-695e-4702-a1f7-a43a766f3eb3`(13.1秒、音声は無音。上の進行バーなしの版)
 
-## 残りの3本(案は提示済み・未制作)
-- MODE SPACE https://select.modespace.shop : items/157498614, 133149878, 75009999
+## MODE SPACE(2026-12)
+- 設定: `2026-12_modespace_cfg.json`(`prep3.py` のしきい値は200)。`flat.py` の後に `scripts/shadow.py` で足元の影の切れ目をぼかす
+- 商品: ジャケット items/157498614(ブルー)/ パンツ items/133149878(ブラウン)/ ブーツ items/75009999(ブラック)。店は https://select.modespace.shop
+- 静止画 job: `c198351a-de43-4170-85f8-338d21eda6a5`(2クレジット)
+- 修正済み静止画 media: `e858ba1e-4fd5-4e16-9634-647ec5f86743`。裾の折り返しを消して幅を広げ、色を実物に寄せた(`scripts/fix_modespace_still.py`)
+- 歩き動画 job: `6df3c644-1a9c-4481-984a-c2c5daee0f26`(120クレジット)
+- 商品画像 media: jk `b6d46a8c-b10e-434e-b7e8-053d5f46469e` / pt `90254361-2dbc-4eeb-ab44-56c06f892fa8` / bt `d9a52462-27a8-4e65-903f-094c85c381f9`
+- 完成動画 media: `f5b04eb9-e4f8-49af-8475-2ddd64677f5f`(13.1秒、音声は無音)
+
+## 残りの2本(案は提示済み・未制作)
 - LUMARQ https://lumarq.base.shop (バッグ専門): items/166366719
 - UNION & FORGE https://ktclothing.base.ec : items/156000016, 131957554, 154681525
 - BASEの店はcurlだと429になるが、Playwrightのブラウザなら開ける。
