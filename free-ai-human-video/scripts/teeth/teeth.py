@@ -29,19 +29,20 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 525.0
 K = 480.0                                # ワニの大きさの基準(わくを広げても ワニは そのまま)
 # ここから下の長さは わくの中心が原点(下が +y)
-MID, OPEN = 0.07 * K, 0.37 * K          # 歯がかみ合う高さ・開いた時の 片側のすきま
+MID, OPEN = 0.07 * K, 0.45 * K          # 歯がかみ合う高さ・開いた時の 片側のすきま
 JW = 0.64 * K                            # 歯ならびの半分の幅
 TEETH_H = 0.185 * K
 GUM_H = 0.36 * K                         # 歯の根元から はぐきの端まで
-PERIOD = env("PERIOD", 1.12)
+PERIOD = env("PERIOD", 1.6)
 TARGET = int(env("TARGET", 3000))
-TIME_LIMIT = env("TIME_LIMIT", 30.0)
+TIME_LIMIT = env("TIME_LIMIT", 24.0)
 TIP = 0.62 * TEETH_H                      # 歯の先が かむ面より 前に出ている長さ
 SIDE = JW + 11                           # あごの 横のはし
 EYE_X, EYE_R = 0.19 * K, 0.11 * K
 E_BALL, E_JAW, E_WALL, V_MAX, ROUGH, BOUNCE = 0.98, 0.95, 0.98, 1400.0, 0.35, 0.9
+NOISE = 8.0
 MULT = 8                                 # はさまれた玉1個が 5個になる(参考動画の数え方)
-N_MAX = 6000
+N_MAX = 3200
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 1.4                               # 成功:はさんで増えたのを見せてから 虹演出
 MARKS = (10, 15, 20)
@@ -52,15 +53,18 @@ def smooth(a, b, x):
     return u * u * (3 - 2 * u)
 
 
+O_END, C_START, C_END = 0.14, 0.80, 0.91   # 1周期のうち:開き終わり・閉じ始め・閉じ終わり
+
+
 def half_gap(t):
-    """歯のすきま(片側)。開いて止まる → すばやく閉じる → 閉じたまま少し → 開く。"""
+    """歯のすきま(片側)。すばやく開く → 大きく開けたまま 長く待つ → バクッと閉じる。"""
     u = (t / PERIOD) % 1.0
-    if u < 0.30:
-        return OPEN * smooth(0.0, 0.30, u)
-    if u < 0.55:
+    if u < O_END:
+        return OPEN * smooth(0.0, O_END, u)
+    if u < C_START:
         return OPEN
-    if u < 0.80:
-        return OPEN * (1 - ((u - 0.55) / 0.25) ** 2)
+    if u < C_END:
+        return OPEN * (1 - ((u - C_START) / (C_END - C_START)) ** 2)
     return 0.0
 
 
@@ -103,9 +107,14 @@ class Game:
         p, v, r = self.p, self.v, self.rad
         n = len(p)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9                # ぶつかって失った勢いは もどる(よく弾むゴム玉)
-        k = np.where(self.touch, 0.0, min(1.0, dt * 0.8))     # ぶつかっていない玉だけ 勢いを保つ
+        k = np.where(self.touch & (NOISE == 0), 0.0, min(1.0, dt * (0.8 + NOISE * 0.4)))
         v *= (1 + (self.cruise / sp - 1) * k)[:, None]
         p += v * dt
+        if NOISE:                                             # ぶつかり合う玉は 向きが バラバラに 変わる
+            j = np.flatnonzero(self.touch)
+            th = self.rng.normal(0, NOISE * math.sqrt(dt), len(j))
+            ca, sa = np.cos(th), np.sin(th)
+            v[j] = np.c_[v[j, 0] * ca - v[j, 1] * sa, v[j, 0] * sa + v[j, 1] * ca]
         self.touch = np.zeros(n, bool)
         if n > 1:
             for _ in range(3):                                # 何回か ほどいて 重なりを 残さない
@@ -159,7 +168,7 @@ class Game:
         """ワニは かたい:あご・歯・目に当たった玉は 跳ね返る。
         閉じる時に 上下の歯の間にある玉は はさまれる(横へ出た玉は にげられる)。"""
         u = (t / PERIOD) % 1.0
-        closing = 0.55 <= u < 0.90
+        closing = C_START <= u < 1.0 - 0.02
         x, y = p[:, 0], p[:, 1]
         if closing:
             self.bite |= (np.abs(x) < JW) & (np.abs(y - MID) < g) & (self.free <= t)
@@ -248,7 +257,7 @@ class Game:
                       MID + rng.uniform(-1, 1, n2) * R * (0.04 + 0.5 * spread)]
         rho = np.hypot(start[:, 0], start[:, 1])
         start *= np.minimum(1.0, (R - 14) / rho)[:, None]
-        ang = rng.uniform(-1.35, 1.35, n2)
+        ang = rng.uniform(-2.6, 2.6, n2)
         vel = np.c_[side * np.cos(ang), np.sin(ang)] * rng.uniform(350, 800, n2)[:, None]
         self.p[idx], self.v[idx] = start[:k], vel[:k]
         col = np.array([0, 3, 8, 7, 1])

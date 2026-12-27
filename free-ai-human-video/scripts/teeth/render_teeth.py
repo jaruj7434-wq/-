@@ -464,7 +464,7 @@ def synth(game, events, duration, path):
     for ts in np.arange(0.05, stop, 0.14):                 # ゼンマイの「チッチッ」
         add(front, tick, ts, 0.07)
     k = 0
-    for c in np.arange(0.80 * S.PERIOD, stop, S.PERIOD):    # 閉じるたびに「カチッ」
+    for c in np.arange(S.C_END * S.PERIOD, stop, S.PERIOD):    # 閉じるたびに「カチッ」
         add(front, CLACKS[k % 4], c, 0.5)
         k += 1
     for k, (t, num) in enumerate([e for e in events if e[1]]):
