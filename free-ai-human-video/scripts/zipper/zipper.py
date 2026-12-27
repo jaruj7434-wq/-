@@ -1,7 +1,7 @@
-"""「ジッパーに閉じこめられた玉が5倍!」(85本目・参考動画の仕組みを忠実に再現)
+"""「ジッパーに閉じこめられた玉が2倍!」(85本目・参考動画の仕組みを忠実に再現)
 丸いわくの左から まん中へ ジッパーが のびていて、引き手が一定のリズムで左右に動く(ねらい・補正なし)。
 引き手が左へ行くと 右側が大きく開いて C の形になり、右へ戻ると 輪になって しぼんでいく。
-輪が閉じた時に 中にいた玉は 1個が5個になって 引き手の先から はじけ出る。TIME_LIMIT 秒以内に TARGET 個で成功。
+輪が閉じた時に 中にいた玉は 2倍になって 引き手の先から はじけ出る。TIME_LIMIT 秒以内に TARGET 個で成功。
 
 使い方:
     python zipper.py search [-n 40]
@@ -31,9 +31,9 @@ XMIN, XMAX = -0.88 * R, 0.50 * R          # 引き手の左端と右端(中心�
 PERIOD = env("PERIOD", 2.1)
 TAPE = 11.0                                # ジッパーの帯の半分の太さ
 TARGET = int(env("TARGET", 10000))
-TIME_LIMIT = env("TIME_LIMIT", 34.0)
-N_MAX = 14000
-MULT = 5                                   # 閉じこめた玉1個が 5個になる(参考動画の数え方)
+TIME_LIMIT = env("TIME_LIMIT", 88.0)
+N_MAX = 100000                             # 数は 切り捨てない
+MULT = 2                                   # 中に入った玉の数が 2倍になる(ユーザー指定)
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 1.4                                 # 成功:はさんで増えたのを見せてから 虹演出
 MARKS = (10, 20, 30)
@@ -196,7 +196,7 @@ class Game:
         self.px = x.copy()
 
     def _burst(self, t, xs):
-        """輪が閉じた:中にいた玉が 5倍になって はじけ出る。"""
+        """輪が閉じた:中にいた玉が 2倍になって はじけ出る。"""
         idx = np.flatnonzero(self.inside)
         self.inside[:] = False
         if not len(idx):

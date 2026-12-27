@@ -243,7 +243,7 @@ def render(seed):
             draw_zipper(ctx, tt, glow, hits[-1][3] if hits else (0.3, 0.9, 0.9))
             draw_hits(ctx, tt, hits[-3:])
             bump = 0.22 * max(0.0, 1 - (tt - hits[-1][0]) / 0.22) if hits else 0
-            n = min(count, S.TARGET)
+            n = count                                   # 本当の数を そのまま出す(丸めない)
             chic(ctx, f"{n:,}", W / 2, 290, 180 * (1 + bump), rgb=(1, 1 - 0.45 * heat, 1 - 0.75 * heat), weight="Bold")
             lft = math.ceil(max(0.0, S.TIME_LIMIT - (end_t if over else tt)) * 10 - 1e-6) / 10
             chic(ctx, f"目標 {S.TARGET:,}個", W / 2 - 180, 420, 50, rgb=(1, 1, 1), weight="Medium")
