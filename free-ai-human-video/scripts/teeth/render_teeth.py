@@ -387,7 +387,7 @@ def render(seed):
             draw_shards(ctx, tt, hits[-3:])
             last = caught[-1][0] if caught else -9
             bump = 0.22 * max(0.0, 1 - (tt - last) / 0.22)
-            n = min(count, S.TARGET)
+            n = count                                   # 本当の数を そのまま出す(丸めない)
             chic(ctx, f"{n:,}", W / 2, 290, 180 * (1 + bump), rgb=(1, 1 - 0.45 * heat, 1 - 0.75 * heat), weight="Bold")
             lft = math.ceil(max(0.0, S.TIME_LIMIT - (end_t if over else tt)) * 10 - 1e-6) / 10
             chic(ctx, f"目標 {S.TARGET:,}個", W / 2 - 180, 420, 50, rgb=(1, 1, 1), weight="Medium")
