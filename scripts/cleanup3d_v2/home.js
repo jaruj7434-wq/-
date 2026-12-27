@@ -161,10 +161,10 @@ export function buildHome(scene, O = {}) {
   BX(6.0, 7.2, -0.25, -0.15, -7.2, -6.1, M.tile); BX(6.0, 7.2, -0.15, 0, -6.14, -6.08, M.dark);   // 玄関の土間・上がり框
   BX(8.4, 10, -0.1, 0, -7.2, 0, M.floorH);
   // 天井
-  BX(0, 8.4, H1, H1 + 0.08, -7.2, 0, M.ceil); BX(8.4, 10, H1, H1 + 0.08, -7.2, 0, M.ceil);
+  BX(0, 7.2, H1, H1 + 0.08, -7.2, 0, M.ceil); BX(7.2, 8.4, H1, H1 + 0.08, -7.2, -4.3, M.ceil); BX(7.2, 8.4, H1, H1 + 0.08, -1.0, 0, M.ceil); BX(7.2, 8.4, H1 + 0.08, FL2 - 0.12, -4.32, -4.28, M.ceil); BX(8.4, 10, H1, H1 + 0.08, -7.2, 0, M.ceil);
   // 外壁（内側は壁紙、外は外壁材）。南：掃き出し窓 2 つ、北：台所の窓・玄関、西：小窓
   const ext = (s) => ({ m: M.ext, side: s });
-  wallX(0, 0, 10, 0, FL2 + 0.1, M.wall, [[0.3, 2.9, 0, 2.05], [3.3, 5.7, 0, 2.05], [7.4, 8.2, 0.9, 1.8], [8.9, 9.6, 1.2, 1.8], [0.4, 2.9, FL2 - 0.0, FL2 + 0.1], [3.8, 6.8, FL2, FL2 + 0.1]], 0.16, ext(1));
+  wallX(0, 0, 10, 0, FL2, M.wall, [[0.3, 2.9, 0, 2.05], [3.3, 5.7, 0, 2.05], [7.4, 8.2, 0.9, 1.8], [8.9, 9.6, 1.2, 1.8]], 0.16, ext(1));
   wallX(-7.2, 0, 10, -0.25, FL2 + 0.35, M.wall, [[1.9, 3.3, 1.4, 2.3], [6.1, 7.1, 0.1, 2.3], [8.8, 9.6, 1.6, 2.1]], 0.16, ext(-1));
   wallZ(0, -7.2, 0, -0.1, FL2 + 0.2, M.wall, [[-4.0, -3.2, 1.4, 2.1]], 0.16, ext(-1));
   wallZ(10, -7.2, 0, -0.1, FL2 + 0.2, M.wall, [[-5.6, -4.9, 1.3, 1.9]], 0.16, ext(1));
@@ -177,10 +177,11 @@ export function buildHome(scene, O = {}) {
   // 台所の北壁の窓の穴を開け直す（上の 1 枚は不要だったので、窓の部分だけ外す代わりに窓まわりを作る）
   STAT.get(M.wall).pop();
   // ドア枠・ドア（A1・A2：開き戸。カメラが近づくと開く）
-  const swingDoor = (x, z, axis, hinge, openDir, dd, w = 0.8, h = 2.0, mat = M.door, glassy = true) => {
+  const swingDoor = (x, z, axis, hinge, openDir, dd, w = 0.8, h = 2.0, mat = M.door, glassy = true, fy = 0) => {
     // 枠
-    if (axis === 'z') { BX(x - 0.08, x + 0.08, h, h + 0.06, z - w / 2 - 0.04, z + w / 2 + 0.04, M.frame); for (const s of [-1, 1]) BX(x - 0.08, x + 0.08, 0, h, z + s * (w / 2 + 0.02) - 0.02, z + s * (w / 2 + 0.02) + 0.02, M.frame); }
-    else { BX(x - w / 2 - 0.04, x + w / 2 + 0.04, h, h + 0.06, z - 0.08, z + 0.08, M.frame); for (const s of [-1, 1]) BX(x + s * (w / 2 + 0.02) - 0.02, x + s * (w / 2 + 0.02) + 0.02, 0, h, z - 0.08, z + 0.08, M.frame); }
+    const BXf = (x0, x1, y0, y1, z0, z1, m) => BX(x0, x1, y0 + fy, y1 + fy, z0, z1, m);
+    if (axis === 'z') { BXf(x - 0.08, x + 0.08, h, h + 0.06, z - w / 2 - 0.04, z + w / 2 + 0.04, M.frame); for (const s of [-1, 1]) BXf(x - 0.08, x + 0.08, 0, h, z + s * (w / 2 + 0.02) - 0.02, z + s * (w / 2 + 0.02) + 0.02, M.frame); }
+    else { BXf(x - w / 2 - 0.04, x + w / 2 + 0.04, h, h + 0.06, z - 0.08, z + 0.08, M.frame); for (const s of [-1, 1]) BXf(x + s * (w / 2 + 0.02) - 0.02, x + s * (w / 2 + 0.02) + 0.02, 0, h, z - 0.08, z + 0.08, M.frame); }
     const piv = new THREE.Group(), lf = new THREE.Group(); piv.add(lf); root.add(piv);
     const lw = w - 0.02;
     if (axis === 'z') { piv.position.set(x, 0, z + hinge * w / 2); lf.position.z = -hinge * lw / 2; mesh(boxG(0.035, h - 0.01, lw, 2.2), mat, lf, 0, h / 2, 0);
@@ -208,7 +209,7 @@ export function buildHome(scene, O = {}) {
     if (open) upd.push((t) => { const o = doorOpenD(open, t); panes[1].g.position.x = panes[1].px - half * 0.95 * o; });
     return panes;
   };
-  sash(0.3, 2.9, 0, 2.05, 0); sash(3.3, 5.7, 0, 2.05, 0, dOf(4.55, 0, 0) - 0.2);
+  sash(0.3, 2.9, 0, 2.05, 0); sash(3.3, 5.7, 0, 2.05, 0, dOf(5.1, 0, 0) - 0.2);
   // レースのカーテン（半分開けてある）
   const lace = STD({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
   for (const [a, b] of [[0.3, 2.9], [3.3, 5.7]]) { for (const [x0, x1] of [[a - 0.05, a + 0.45], [b - 0.45, b + 0.05]]) { const g = new THREE.PlaneGeometry(x1 - x0, 2.2, 24, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.04 * Math.sin(p.getX(i) * 30)); g.computeVertexNormals(); put(g, lace, (x0 + x1) / 2, 1.15, -0.14); }
@@ -303,7 +304,7 @@ export function buildHome(scene, O = {}) {
   const dustM = new THREE.MeshStandardMaterial({ map: dustTex(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
   const dusts = [];
   const sb = seg1('sidebend');
-  for (let i = 0; i < 6; i++) { const x = 1.0 + i * 0.5, m = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.36), dustM.clone()); m.rotation.x = -PI / 2; m.position.set(x, 2.255, -7.02); root.add(m); dusts.push({ m, t: sb.ev[Math.min(sb.ev.length - 1, 1 + i)] }); }
+  for (let i = 0; i < 6; i++) { const x = 1.1 + i * 0.45, m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.62), dustM.clone()); m.position.set(x, 1.9, -6.835); root.add(m); dusts.push({ m, t: sb.ev[Math.min(sb.ev.length - 1, 1 + i)] }); }
   for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), dustM.clone()); m.position.set(3.55, 1.82 - i * 0.12, -6.94); m.rotation.x = -0.2 * i; root.add(m); dusts.push({ m, t: sb.ev[6 + i] || sb.ev[sb.ev.length - 1] }); }
   upd.push((t) => { for (const D of dusts) { const u = ss((t - D.t + 0.2) / 0.5); D.m.material.opacity = 1 - u; D.m.visible = u < 1; } });
 
@@ -349,9 +350,9 @@ export function buildHome(scene, O = {}) {
   wallZ(3.4, -4.3, 0, FL2, H2, M.wallW); wallZ(7.2, -4.3, 0, FL2, H2, M.wallW); wallZ(8.4, -7.2, 0, FL2, H2, M.wall); wallX(-1.0, 7.2, 8.4, FL2, H2, M.wall);
   // 階段の吹き抜けの手すり（2階の廊下側は開いている）
   // 閉まったドア（北の部屋）
-  for (const x of [4.0, 6.4]) { const d = swingDoor(x, -5.5, 'x', 1, 1, 1e9, 0.78, 2.0, M.door, false); d.piv.position.y = FL2; }
+  for (const x of [4.0, 6.4]) { const d = swingDoor(x, -5.5, 'x', 1, 1, 1e9, 0.78, 2.0, M.door, false, FL2); d.piv.position.y = FL2; }
   // 子ども部屋のドア（開き戸）・和室のふすま（引き戸）
-  { const d = swingDoor(2.6, -4.3, 'x', -1, -1, dOf(2.6, -4.3, FL2), 0.8, 2.0, M.door, false); d.piv.position.y = FL2; DOORS.push(d); }
+  { const d = swingDoor(2.6, -4.3, 'x', -1, -1, dOf(2.6, -4.3, FL2), 0.8, 2.0, M.door, false, FL2); d.piv.position.y = FL2; DOORS.push(d); }
   { const fz = STD({ map: fusumaTex(3), roughness: 0.9 }), x0 = 4.4, x1 = 5.3, h = 1.85; BX(x0 - 0.03, x1 + 0.03, FL2 + h, FL2 + h + 0.05, -4.36, -4.24, M.frame);
     const lf = new THREE.Group(); root.add(lf); mesh(boxG(0.9, h, 0.03), fz, lf, 0, h / 2, 0); lf.position.set(4.85, FL2, -4.32); const dd = dOf(4.85, -4.3, FL2) - 0.4; upd.push((t) => { lf.position.x = 4.85 + 0.88 * doorOpenD(dd, t); }); }
   ceilLamp(4.2, -4.9, C2, 0.2, 2.0, 0xfff1dc, 6);
@@ -360,7 +361,7 @@ export function buildHome(scene, O = {}) {
   // ---- 子ども部屋（x 0〜3.4）：ベッド・机・おもちゃ箱・ブロック・ぬいぐるみ・ラグ ----
   { const fy = FL2;
     wallX(-4.3 + 0.07, 0, 3.4, fy, 0.01, M.wallKid);
-    for (const [x0, x1, z0, z1] of [[0.07, 0.08, -4.3, 0], [0, 3.4, -0.08, -0.07]]) BX(x0, x1, fy, fy + 2.2, z0, z1, M.wallKid);
+    BX(0.07, 0.08, fy, fy + 2.2, -4.3, 0, M.wallKid); wallX(-0.085, 0, 3.4, fy, 2.2, M.wallKid, [[0.4, 2.9, 0, 1.95]], 0.01);
     Bf(2.0, 0.35, 1.0, M.oak, 0.6 + 0.4, fy, -3.6, 0, 0.02); Bf(1.95, 0.18, 0.95, STD({ color: 0xe8f0ff, roughness: 1 }), 1.0, fy + 0.35, -3.6, 0, 0.06); Bf(1.6, 0.06, 0.96, futonMatK(), 1.15, fy + 0.53, -3.6, 0, 0.03); Bf(0.5, 0.12, 0.32, STD({ color: 0xfff6e8, roughness: 1 }), 0.25, fy + 0.53, -3.6, 0, 0.05);
     Bf(1.1, 0.04, 0.55, M.oak, 3.05, fy + 0.7, -2.2, PI / 2, 0.01); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) Bf(0.04, 0.7, 0.04, M.oak, 3.05 + a * 0.24, fy, -2.2 + b * 0.5);
     Bf(0.4, 0.5, 0.4, plast(0x3a7ad8, 0.4), 2.7, fy, -2.0, 0.3, 0.04);   // 椅子
@@ -380,7 +381,7 @@ export function buildHome(scene, O = {}) {
     for (const [x0, x1, z0, z1] of mats) { const w = x1 - x0, d = z1 - z0, long = w > d; const g = boxG(long ? w : d, 0.05, long ? d : w, 1.8); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.0, uv.getY(i) * 0.5); put(g, M.tatami, (x0 + x1) / 2, fy + 0.025, (z0 + z1) / 2, long ? 0 : PI / 2); }
     BX(3.4, 7.2, fy + 0.045, fy + 0.05, -4.3, 0, M.tatami); STAT.get(M.tatami).pop();
     BX(3.4, 7.2, C2 - 0.02, C2, -4.3, 0, MP('dark_wood', { tile: 1.6, color: 0xd8c0a8 }));
-    wallX(-4.3 + 0.07, 3.4, 7.2, fy, 0.01, M.wallW); for (const [x0, x1, z0, z1] of [[3.47, 3.48, -4.3, 0], [7.12, 7.13, -4.3, 0], [3.4, 7.2, -0.08, -0.07]]) BX(x0, x1, fy, fy + H2, z0, z1, M.wallW);
+    wallX(-4.3 + 0.07, 3.4, 7.2, fy, 0.01, M.wallW); for (const [x0, x1, z0, z1] of [[3.47, 3.48, -4.3, 0], [7.12, 7.13, -4.3, 0]]) BX(x0, x1, fy, fy + H2, z0, z1, M.wallW); wallX(-0.085, 3.4, 7.2, fy, H2, M.wallW, [[3.8, 6.8, 0, 1.95]], 0.01);
     BX(3.4, 7.2, fy + 1.85, fy + 1.92, -4.26, -4.2, M.frame); BX(3.4, 7.2, fy + 1.92, fy + 1.95, -0.12, -0.06, M.frame);   // 鴨居
     // 座卓・座布団
     Bf(1.2, 0.05, 0.8, M.walnut, 5.3, fy + 0.3, -2.25, PI / 2, 0.012); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) Bf(0.06, 0.3, 0.06, M.walnut, 5.3 + a * 0.32, fy, -2.25 + b * 0.52);
@@ -390,11 +391,11 @@ export function buildHome(scene, O = {}) {
     Bf(1.0, 0.12, 0.5, M.walnut, 6.65, fy + 0.05, -4.0); const kk = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.0), STD({ map: signTex([{ t: '迎春', size: 120 }], 256, 712, '#f0e8d4', '#222'), roughness: 0.9 })); kk.position.set(6.65, fy + 1.15, -4.23); root.add(kk);
     CY(0.05, 0.07, 0.2, plast(0x2a3a5a, 0.3), 6.9, fy + 0.27, -4.0, 12); for (let i = 0; i < 5; i++) SP(0.04, plast(i % 2 ? 0xff4a5a : 0x3a7a3a, 0.7), 6.9 + (i - 2) * 0.03, fy + 0.45 + (i % 3) * 0.05, -4.0);
     // 丸い和紙の照明
-    CY(0.004, 0.004, 0.5, M.black, 5.3, C2 - 0.25, -2.25, 4); SP(0.24, emis(0xfff0d8, 1.4), 5.3, C2 - 0.65, -2.25, 1, 0.75, 1, 24); lamp(5.3, C2 - 0.8, -2.25, 0xffe8c8, 2.6, 6);
+    CY(0.004, 0.004, 0.2, M.black, 5.3, C2 - 0.1, -2.25, 4); SP(0.2, emis(0xfff0d8, 1.4), 5.3, C2 - 0.33, -2.25, 1, 0.75, 1, 24); lamp(5.3, C2 - 0.6, -2.25, 0xffe8c8, 2.6, 6);
     // 窓の内側の障子（開けてある）
     for (const x of [3.9, 6.6]) Bf(0.5, 1.9, 0.03, M.shoji, x, fy, -0.2); }
   // 2階の掃き出し窓（子ども部屋・和室）。子ども部屋の窓は、ベランダから中へ戻るときに開く
-  sash(0.4, 2.9, FL2, 1.95, 0, dOf(1.6, 0, FL2) - 0.2); sash(3.8, 6.8, FL2, 1.95, 0, dOf(5.3, 0, FL2) - 0.3);
+  sash(0.4, 2.9, FL2, 1.95, 0, dOf(2.27, 0, FL2) - 0.2); sash(3.8, 6.8, FL2, 1.95, 0, dOf(6.05, 0, FL2) - 0.3);
   // 窓の汚れ（外側）：窓ふきでふいたところから消える
   const smM = STD({ map: smudgeTex(), transparent: true, depthWrite: false, roughness: 1, opacity: 1 }), wSeg = seg1('window'), smudges = [];
   for (const [x0, x1] of [[0.4, 1.65], [1.65, 2.9], [3.8, 5.3], [5.3, 6.8]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 1.85), smM.clone()); m.position.set((x0 + x1) / 2, FL2 + 1.0, 0.1); root.add(m); smudges.push({ m, d: dOf((x0 + x1) / 2, 0.55, FL2, dCam(wSeg.t0) - 1) }); }
@@ -454,7 +455,7 @@ export function buildHome(scene, O = {}) {
     BX(-1.2, 0, g - 0.1, g, -7.2, 0, M.gravel);
     BX(5.8, 7.4, g, -0.15, -8.2, -7.2, M.tile); BX(5.9, 7.3, g, g + 0.13, -8.6, -8.2, M.tile);   // 玄関ポーチ・ステップ
     // 沓脱石（ダイニングの窓の下）と飛び石
-    Bf(0.7, 0.18, 0.45, M.conc, 4.55, g, 0.45, 0, 0.04); for (let i = 0; i < 6; i++) Bf(0.42, 0.04, 0.34, M.conc, 5.4 + i * 0.7, g, 1.2 + (i % 2) * 0.2, i * 0.4, 0.06);
+    Bf(0.7, 0.18, 0.45, M.conc, 5.1, g, 0.45, 0, 0.04); for (let i = 0; i < 6; i++) Bf(0.42, 0.04, 0.34, M.conc, 5.4 + i * 0.7, g, 1.2 + (i % 2) * 0.2, i * 0.4, 0.06);
     // ブロック塀（庭のまわり）＋上のフェンス
     const blk = (x0, x1, z0, z1, h = 1.2) => { BX(x0, x1, g, g + h, z0, z1, M.block); BX(x0 - 0.01, x1 + 0.01, g + h, g + h + 0.04, z0 - 0.01, z1 + 0.01, M.conc); };
     blk(-1.3, 12.1, 6.3, 6.45); blk(-1.45, -1.3, -9.8, 6.45); blk(12.0, 12.15, -9.8, 6.45);
@@ -533,11 +534,11 @@ export function buildHome(scene, O = {}) {
     // 北の道の南側（自分の家の両どなり）
     for (const x of [-38.5, -27, -15.5, 20.5, 32, 43.5]) nhouse(x, -10.0 + 6.0, 0, seed++);
     // 西の道
-    for (let z = 0; z < 34; z += 11) { nhouse(-52.2 - 7.0, z, 3, seed++); nhouse(-47.8 + 6.5, z + 4, 2, seed++); }
+    for (let z = 0; z < 26; z += 11) { nhouse(-52.2 - 7.0, z, 3, seed++); nhouse(-47.8 + 6.5, z + 4, 2, seed++); }
     // 南の道
-    for (let x = -42; x < 52; x += 11.5) { nhouse(x, 38.2 + 7.0, 0, seed++); nhouse(x + 4, 33.8 - 6.5, 1, seed++); }
+    for (let x = -42; x < 52; x += 11.5) { nhouse(x, 38.2 + 7.0, 0, seed++); if (x + 4 < 50 && x + 4 > -44) nhouse(x + 4, 33.8 - 6.5, 1, seed++); }
     // 東の道
-    for (let z = -2; z < 34; z += 11) { nhouse(58.2 + 7.0, z, 2, seed++); nhouse(53.8 - 6.5, z + 5, 3, seed++); }
+    for (let z = -2; z < 24; z += 11) { nhouse(58.2 + 7.0, z, 2, seed++); nhouse(53.8 - 6.5, z + 5, 3, seed++); }
     // 自分の家の両どなりの家（庭の東西）
     nhouse(-8.5, -4.0, 0, 90); nhouse(18.8, -4.0, 0, 91);
     // 電柱・電線・街灯

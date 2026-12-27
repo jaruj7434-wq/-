@@ -38,7 +38,11 @@ const srv = await serve();
 const port = srv.address().port;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
-if (mode === 'shots') {
+if (mode === 'clip') {   // すり抜け検査: node render.mjs clip [t0] [t1] [dt]
+  const page = await openPage(browser, port, 320, 180);
+  const bad = await page.evaluate(([t0, t1, dt]) => window.clipTest(t0, t1, dt), [+(a[0] || 27), +(a[1] || 446), +(a[2] || 0.1)]);
+  console.log('CLIP', bad.length); for (const b of bad) console.log(JSON.stringify(b));
+} else if (mode === 'shots') {
   const [dir, w, h, ...ts] = a;
   fs.mkdirSync(dir, { recursive: true });
   const page = await openPage(browser, port, +w, +h);

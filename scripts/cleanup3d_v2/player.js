@@ -44,14 +44,14 @@ const WP = [
   // つま先小走り：子ども部屋を一周（ブロックをよけながら）
   W(2.6, f2, -4.75), W(2.6, f2, -3.6), W(1.0, f2, -2.9), W(0.95, f2, -1.0), W(2.5, f2, -0.75), W(2.85, f2, -2.3), W(2.6, f2, -3.6), W(2.6, f2, -4.75), W(2.6, f2, -4.9, 174),
   // 走る：2階の廊下 → 和室（座卓のまわり）→ ベランダ
-  W(4.85, f2, -4.9), W(4.85, f2, -3.8), W(4.0, f2, -2.6), W(4.25, f2, -0.95), W(6.45, f2, -0.9), W(6.5, f2, -3.0), W(5.4, f2, -3.1), W(5.3, f2, -0.7), W(5.3, f2, -0.05), W(5.45, f2, 0.45, 200),
+  W(4.85, f2, -4.9), W(4.85, f2, -3.8), W(4.0, f2, -2.6), W(4.25, f2, -0.95), W(6.45, f2, -0.9), W(6.5, f2, -3.0), W(5.4, f2, -3.1), W(6.05, f2, -0.7), W(6.05, f2, -0.05), W(5.6, f2, 0.45, 200),
   // 布団たたき：手すりの布団の前を、西へ少しずつ
   W(3.75, f2, 0.45, 226),
   // 窓ふき：ふり返って、和室・子ども部屋の窓を外からふく（西へ横歩き）
   W(3.4, f2, 0.55), W(0.95, f2, 0.55, 252),
   // 全力ダッシュ：子ども部屋の窓から中へ → 廊下 → 階段をかけ下りる → リビング → 庭へ
-  W(1.6, f2, 0.4), W(1.6, f2, -0.4), W(1.6, f2, -1.4), W(2.6, f2, -3.5), W(2.6, f2, -4.9), W(6.4, f2, -4.9), W(7.8, f2, -4.9), W(7.8, f2, -4.35), W(7.8, 0, -1.05), W(7.8, 0, -0.6), W(7.2, 0, -0.45),
-  W(6.6, 0, A2[1]), W(A2[0] + 0.45, 0, A2[1]), W(A2[0] - 0.45, 0, A2[1]), W(4.9, 0, -0.75), W(4.55, 0, -0.25), W(4.55, 0, 0.3), W(4.55, g, 1.0, 268),
+  W(2.27, f2, 0.4), W(2.27, f2, -0.4), W(2.2, f2, -1.4), W(2.6, f2, -3.5), W(2.6, f2, -4.9), W(6.4, f2, -4.9), W(7.8, f2, -4.9), W(7.8, f2, -4.35), W(7.8, 0, -1.05), W(7.8, 0, -0.6), W(7.2, 0, -0.45),
+  W(6.6, 0, A2[1]), W(A2[0] + 0.45, 0, A2[1]), W(A2[0] - 0.45, 0, A2[1]), W(5.1, 0, -0.75), W(5.1, 0, -0.25), W(5.1, 0, 0.3), W(5.1, g, 1.0, 268),
   // 走る：庭をひとまわり → 物干し台の西のはし
   W(8.9, g, 1.5), W(9.2, g, 4.9), W(0.45, g, 5.0), W(0.4, g, 2.45), W(1.15, g, 2.4, 282),
   // 洗たく物干し：物干し台の前を東へ
@@ -61,7 +61,7 @@ const WP = [
   // 夜の町内をひとまわり（西 → 南 → 東 → 北 → 自分の家の前）
   W(-50, g, -12.0, null, 6), W(-50, g, 36, null, 6), W(56, g, 36, null, 6), W(56, g, -12.0, null, 6), W(8.4, g, -12.0, null, 2), W(6.6, g, -11.0, null, 0.8), W(6.6, g, -10.0, HOME.gate),
   // 家へ：門 → 玄関 → 廊下 → 台所 → リビング（こたつ）
-  W(6.6, g, -9.2), W(6.6, -0.15, -7.4, HOME.door), W(6.6, -0.15, -6.5), W(6.6, 0, -6.0, HOME.inside), W(A1[0] + 0.45, 0, A1[1]), W(A1[0] - 0.45, 0, A1[1]), W(4.6, 0, -5.95), W(2.2, 0, -5.9, HOME.look), W(0.9, 0, -5.4), W(0.65, 0, -4.2), W(1.7, 0, -3.6), W(SEAT[0], 0, SEAT[1], HOME.sit),
+  W(6.6, g, -9.2), W(6.6, -0.15, -7.4, HOME.door), W(6.6, -0.15, -6.5), W(6.6, 0, -6.0, HOME.inside), W(A1[0] + 0.45, 0, A1[1]), W(A1[0] - 0.45, 0, A1[1]), W(4.6, 0, -5.95), W(2.7, 0, -5.85, HOME.look), W(2.62, 0, -5.82, HOME.smile + 2.0), W(1.2, 0, -5.7), W(0.65, 0, -5.0), W(0.65, 0, -4.2), W(2.0, 0, -3.9), W(2.45, 0, -3.1), W(SEAT[0], 0, SEAT[1], HOME.sit),
 ];
 // 角を丸めた折れ線（直線は直線のまま。角だけ 2 次ベジェで丸める）→ 細かい点列
 function buildPath(wps) {
@@ -167,11 +167,11 @@ function routeCam(t, s, c) {
     case 'dash': { const u = ss((t - s.t0) / 1.0); gait(c, t, 3.9, 0.055 + 0.03 * u); c.fov += (out ? 9 : 5) * u; c.pitch -= 0.025 * u; c.act = 1.25; c.roll += 0.01 * Math.sin(t * PI * 3.9) * u; lookAll(c, t); break; }
     case 'sidebend': { // 台所：流しの上の吊り戸棚・換気扇を見上げ、はたきを持った両腕を上げて、体を左右に倒す
       const u = sideIn(t, s), e = nearest(s.ev, t), i = s.ev.indexOf(e), side = i % 2 ? 1 : -1, ph = bell((t - e + 1.0) / 2.0);
-      turnTo(c, 0, u * 0.9); c.pitch += 0.42 * u; c.roll += side * 0.17 * ph * u; c.x -= side * 0.1 * ph * u; c.y -= 0.03 * ph * u; gait(c, t, 1.2, 0.015);
+      turnTo(c, 0, u * 0.9); c.pitch += 0.12 * u; c.roll += side * 0.17 * ph * u; c.x -= side * 0.1 * ph * u; c.y -= 0.03 * ph * u; gait(c, t, 1.2, 0.015);
       c.act = 0.45; c.tool = 'duster'; c.toolP = u; break; }
     case 'twist': { // 廊下：掃除機の柄を両手で持ち、腰をひねって左右に大きく振る（足ぶみしながら前へ）
       const u = sideIn(t, s, 1.0), ph = Math.sin((t - s.t0) * PI * 0.9);
-      c.pitch -= 0.2 * u; c.yaw += 0.3 * ph * u; c.roll += -0.03 * ph * u; gait(c, t, 2.2, 0.035);
+      c.pitch -= 0.32 * u; c.yaw += 0.3 * ph * u; c.roll += -0.03 * ph * u; gait(c, t, 2.2, 0.035);
       c.act = 0.6; c.tool = 'vacuum'; c.toolP = u; lookAll(c, t); break; }
     case 'tiptoe': { // つま先立ちで、ブロックをよけながら小走り（足もとを見る）
       const u = sideIn(t, s, 1.0); c.y += 0.07 * u; c.pitch -= 0.36 * u; gait(c, t, 4.2, 0.025 * u + 0.045 * (1 - u), 0.4); c.act = 0.8; lookAll(c, t); break; }
@@ -203,8 +203,8 @@ function homeCam(t, s, c) {
   // 台所 → リビングを見わたす（ピカピカ）
   if (t > H.inside && t < H.look + 1) c.pitch += 0.05 * bell((t - H.inside) / (H.look + 1 - H.inside));
   // ふり返ると、お母さんがにっこり
-  const back = ss((t - H.look) / 0.9) * (1 - ss((t - H.smile - 1.6) / 1.0));
-  c.yaw += PI * 0.9 * back; c.pitch = lerp(c.pitch, -0.02, back);
+  const back = ss((t - H.look + 0.4) / 0.9) * (1 - ss((t - H.smile - 1.7) / 0.8));
+  turnTo(c, yawTo(5.2 - c.x, -5.66 - c.z), back); c.pitch = lerp(c.pitch, -0.04, back);
   // こたつに座る
   const sit = ss((t - H.sit + 1.2) / 1.2); c.y = lerp(c.y, 1.12, sit); turnTo(c, PI / 2, sit); c.pitch = lerp(c.pitch, -0.16, sit);
 }
@@ -276,8 +276,8 @@ export function robotState(t) {
   if (s.type === 'success' || s.type === 'cooldown') {   // こたつの向こう（台所の前）で、にっこり
     o.visible = true; o.mode = 'idle'; o.x = 3.6; o.z = -3.9; o.y = 0; o.yaw = yawTo(SEAT[0] - 3.6, SEAT[1] + 3.9); o.calm = 1; o.eye = 0; o.duster = 0; o.arm = 0; return o; }
   if (s.type === 'home') {   // 少し遅れて家に入ってくる → 台所で立ち止まって見わたす → にっこり
-    const H = HOME, gap = lerp(6, 2.4, ss((t - H.gate) / 3)), dStop = MAMA_STOP(), dm = Math.min(dCam(t) - gap, dStop);
-    chase(o, t, dCam(t) - dm); const stop = dm >= dStop - 0.05;
+    const H = HOME, gap = lerp(6, 2.4, ss((t - H.gate) / 3)), dStop = MAMA_STOP(), dm = Math.min(dCam(t) - gap, dStop, dCam(H.look - 0.3) - 2.3);
+    chase(o, t, dCam(t) - dm); const stop = dm >= dStop - 0.05 || t > H.look - 0.3;
     if (stop) { o.mode = 'idle'; o.yaw = yawTo(Math.cos(t * 0.3) * 0.5 - 1, 1); }
     o.calm = ss((t - H.look - 0.6) / 1.2); o.eye = 1 - o.calm; o.duster = 1 - o.calm; o.head = -0.2 * o.calm;
     if (t > H.look + 0.4) { const [cx, , cz] = pathAt(dCam(t)); o.yaw = lerpAng(o.yaw, yawTo(cx - o.x, cz - o.z), ss((t - H.look - 0.4) / 0.8)); }

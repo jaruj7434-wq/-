@@ -1,0 +1,38 @@
+# 大掃除から逃げろ v2 用の効果音。v2 で全曲を新規ダウンロード（2026-12-27、assets/source/sfx_cleanup_v2）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+room      04776f09-2aee-4831-a4e5-642ebb824a82  Ambience, Room Tone, Living Room A
+steps     cf01bd0e-4641-4afb-9a64-7e7002788b24  Footsteps, Human, Wood, Sneakers, Running
+stairs    79544f08-8536-4169-b278-b8e9f2345fa7  Footsteps, Human, Stairs, Wood, Sneakers, Running
+mama      d6004131-e5c6-46e0-8c08-a02cc5b88b4d  お母さんの足音（スリッパ・木の床・近い）
+mamafar   1a80e264-6945-4f74-b5f4-7121c8577130  お母さんの足音（スリッパ・木の床・遠い）
+shout     32b5f63d-d8c1-4811-b8c8-620760ee3759  Voices, Scream, Female 04, Attack, Yell, Shout
+shout2    4f92a050-aba8-4315-9dff-1a9876be2ba8  Voices, Scream, Female 02, Attack, Yell, Shout 03
+grunt     9ddd0ba6-e055-4e85-8288-afb5595249a3  Voices, Reaction, Female, Frustrated, Angry, Grunts, Very Mad
+grunt2    0d9d723d-4bb8-4e58-94d5-9dba99098222  Voices, Reaction, Female, Frustrated, Angry, Grunts, Loud
+swish     fc2ead45-3357-4bd3-9ed3-239aa6d94b71  はたきを振る（Swooshes, Swish, Short, Harsh, Dry 02）
+slam      9ba60a8b-d49c-46e2-931a-539872e870aa  机をバン！（Wood, Impact, Hit, Table, Hard）
+futon     97ef58fd-8f8e-4f8e-bbff-8c384db387cb  布団たたき（Cloth, Impact, Carpet Whip On Cloth 01）
+window    83b41f08-7b1d-4c56-8b07-603e7f123ec1  窓ふき（Glass, Friction, Window, Wash With Cloth, Squeaks）
+laundry   63afcf34-08dc-4714-9cd1-383e249cbc70  洗たく物をパンッ（Cloth, Flap, Blanket, Shake, Multiple Times）
+toys      60574a0a-a586-4c69-991a-a20b471bc1d9  おもちゃのブロック（Toys, Doll House, Plastic, Rattle）
+slide     ae939e1d-3f61-43bd-9142-b931a167931c  ふすま・引き戸（Doors, Sliding, Wooden, Open, Close 01）
+glassdoor a70622c7-0f79-4e3a-ae7c-9cb8dc5c8306  ベランダのガラス戸（Doors, Sliding, Greenhouse, Open）
+gate      f010880a-755b-4673-8c26-752b2f29b421  庭の門（Metal, Squeak, Gate Open, Long 02）
+dusk      e9681c13-dc45-4c25-b292-180672ab5db8  夕方の外（Birds, Crows Calling, Quiet City Background, Evening）
+night     1c92f76e-7b3f-41f0-8f86-cb366cf6de0b  夜の住宅街（Ambience, Suburban, Evening, Traffic Hum, Distant, Quiet Night 01）
+bell      d5e5b489-39f1-4623-8aa4-29633c709daa  除夜の鐘（Bells, Large, Giant Bell Strike）
+notify    33f962bf-d319-4904-af43-83522d3318a0  家族グループの通知（Smartphone, Message Tone, Notification 06）
+tension   221f777d-4359-407f-8022-c86bc74fcfae  Loop, Cinematic Bass Pulses, 100 Bpm, Arpeggiator
+funny     b9ebd7d6-440c-40d9-a854-15a19105a718  Loop, Funny Orchestra, Slight Suspense
+game      763eae2a-3680-49d9-a0c4-d53617996b3d  冒頭のゲームの音（Games, Video, Retro, Music, Level 02）
+sting     e716fe61-0ca1-43e9-b27e-acc3cfad462c  Stinger, Cinematic Hit, Impact, Horror
+heart     3b450a60-4050-425a-b757-edb650ce881e  Heartbeat, Cinematic, 100 BPM
+drone     4bb60754-bae8-4434-a5eb-95a9b29ad3af  Drone, Horror, Dark Atmosphere 04
+success   1af25229-e1cc-4049-92e1-a3e9eb5ef959  Stinger, Shimmering 02
+ending    d654d091-472a-4ab6-8877-3b2a2cc800f9  Loop, Logo, Calm, Piano 01
+sparkle   bf81899c-45a9-4b6f-a006-11c32d2040fd  ピカピカのキラッ（Magic, Shimmer, Shing, Ringing Chime）
+whoosh    0b66a972-0aa7-4886-a1ae-f06cf284d626  Swooshes, Swish, Fast, Clothy
+vacuum    f9d51a07-e671-4774-a07d-3cf7e52a3b96  掃除機（Machines, Appliance, Vacuum Cleaner, Turn On, Steady）
+door      381f2abc-b31a-451f-95c4-b942f9409efb  開き戸（Doors, Wood, Open）
+frontdoor bb06316e-841f-481e-ab35-7f6f75c09dd2  玄関（Doors, Wood, Entrance, Exterior, Open, Close）
+duster    287d8894-053a-484e-b84f-d439d8fa3d08  はたきのパタパタ（Swooshes, Swish, Organic, Cloth）
+bag       b5b958c0-a959-47fc-a725-2808ea3ddcfe  ゴミ袋（Plastic, Handle, Trash, Bag, Grab, Movement, Crease）

@@ -243,11 +243,17 @@ function makeHands() {
   const wood = STD({ color: 0xc89a62, roughness: 0.55 }), cane = STD({ color: 0xd2a868, roughness: 0.7 }), steel = STD({ color: 0xc8ccd0, roughness: 0.25, metalness: 0.9 });
   // はたき（両手で頭の上に持つ長い柄。先に布のふさ）
   const duster = new THREE.Group();
-  { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 10), wood); st.rotation.z = PI / 2; duster.add(st);
-    const cols = [0x3a3634, 0x5a5450, 0x2a2826, 0x7a726a];
-    for (let i = 0; i < 40; i++) { const a = i * 2.4, r = 0.01 + 0.03 * ((i * 7) % 5) / 5, L = 0.26 + 0.08 * ((i * 13) % 7) / 7;
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.035, L), STD({ color: cols[i % 4], roughness: 1, side: THREE.DoubleSide }));
-      f.geometry.translate(0, -L / 2, 0); f.position.set(0.45, Math.cos(a) * r, Math.sin(a) * r); f.rotation.set(a, 0, PI / 2 + 0.25 * Math.sin(a * 3)); duster.add(f); } }
+  { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.72, 10), wood); st.rotation.z = PI / 2; st.position.x = -0.06; duster.add(st);
+    // 羽根（ふわふわの灰色の羽：先が細い羽の形のテクスチャ）
+    const fc = document.createElement('canvas'); fc.width = 64; fc.height = 256; const fg = fc.getContext('2d');
+    for (let k = 0; k < 160; k++) { const y = k * 1.6, w = 30 * Math.sin(Math.min(1, y / 230) * PI) ** 0.6; fg.strokeStyle = `rgba(${200 + (k * 7) % 40},${195 + (k * 5) % 40},${190 + (k * 3) % 40},0.8)`; fg.lineWidth = 1.2;
+      fg.beginPath(); fg.moveTo(32, y); fg.lineTo(32 - w, y + 14); fg.moveTo(32, y); fg.lineTo(32 + w, y + 14); fg.stroke(); }
+    fg.strokeStyle = '#d8d0c4'; fg.lineWidth = 2; fg.beginPath(); fg.moveTo(32, 0); fg.lineTo(32, 250); fg.stroke();
+    const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+    const cols = [0x6a625c, 0x8a827a, 0x4a4440, 0xa89e94];
+    for (let i = 0; i < 90; i++) { const a = i * 2.4, r = 0.008 + 0.035 * ((i * 7) % 5) / 5, L = 0.3 + 0.12 * ((i * 13) % 7) / 7;
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.075, L), STD({ color: cols[i % 4], map: ft, alphaTest: 0.25, transparent: false, roughness: 1, side: THREE.DoubleSide }));
+      f.geometry.translate(0, -L / 2, 0); f.position.set(0.3, Math.cos(a) * r, Math.sin(a) * r); f.rotation.set(a, 0, PI / 2 + 0.35 * Math.sin(a * 3)); duster.add(f); } }
   // 掃除機の柄（パイプ・手もと・床ノズル）。位置は毎フレーム、床のノズルまで伸ばす
   const vac = new THREE.Group();
   { const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 12), steel); pipe.name = 'pipe'; vac.add(pipe);
@@ -272,8 +278,11 @@ function makeHands() {
     for (const s of [-1, 1]) { const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.2), m); sl.position.set(s * 0.27, -0.13, 0); sl.rotation.z = s * 0.55; g.add(sl); }
     return g; };
   // ゴミ袋（結び目をこぶしで持つ）
-  const bag = () => { const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: 0xf4f4f0, roughness: 0.32, transparent: true, opacity: 0.88, clearcoat: 0.6 });
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), m); b.scale.set(1, 1.3, 0.9); b.position.y = -0.33; g.add(b);
+  const bag = () => { const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: 0xdfe6ea, roughness: 0.42, transparent: true, opacity: 0.72, clearcoat: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const bg = new THREE.SphereGeometry(0.2, 40, 30), bp = bg.attributes.position;   // しわ・ふくらみ（ゴミの形がでこぼこ）
+    for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), n = 1 + 0.07 * Math.sin(x * 41 + y * 13) * Math.cos(z * 37 - y * 9) + 0.05 * Math.sin(y * 60 + x * 20) + (y > 0.12 ? -0.35 * (y - 0.12) / 0.08 : 0);
+      bp.setXYZ(i, x * n, y * (y > 0 ? 1.1 : 1), z * n); }
+    bg.computeVertexNormals(); const b = new THREE.Mesh(bg, m); b.scale.set(1, 1.3, 0.9); b.position.y = -0.33; g.add(b);
     const k2 = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.12, 10), m); k2.position.y = -0.06; k2.rotation.x = PI; g.add(k2);
     for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), STD({ color: [0xd8a060, 0x3a6a3a, 0xc83030, 0x8a8a8a][i], roughness: 0.6 })); c.position.set(0.06 * Math.cos(i * 1.7), -0.38 + 0.08 * Math.sin(i * 2.3), 0.05 * Math.sin(i * 1.7)); g.add(c); }
     return g; };
@@ -303,8 +312,8 @@ function handsFrame(t, cam) {
     const ph = Math.sin((t - s.t0) * PI * 0.9) * w;
     // 床のノズル：体の前 1.2m の床。腰のひねり（カメラの左右）と逆に振って、床をなでる
     const yw = cam.wyaw, fx0 = -Math.sin(yw), fz0 = -Math.cos(yw), rx0 = Math.cos(yw), rz0 = -Math.sin(yw), fy = cam.wy - 1.6 + 0.005;
-    _a.set(cam.wx + fx0 * 1.15 - rx0 * 0.05 * ph, fy, cam.wz + fz0 * 1.15 - rz0 * 0.05 * ph); camera.worldToLocal(_a);
-    const hR = _b.set(0.13, -0.17 - 0.7 * hide, -0.42), hL = _c.copy(hR).lerp(_a, 0.2);
+    _a.set(cam.wx + fx0 * 1.5 - rx0 * 0.05 * ph, fy, cam.wz + fz0 * 1.5 - rz0 * 0.05 * ph); camera.worldToLocal(_a);
+    const hR = _b.set(0.1, -0.22 - 0.7 * hide, -0.52), hL = _c.copy(hR).lerp(_a, 0.15);
     vac.visible = true; const pipe = vac.getObjectByName('pipe'), handle = vac.getObjectByName('handle'), head = vac.getObjectByName('head'), hose = vac.getObjectByName('hose');
     const dir = _a.clone().sub(hR), Lp = dir.length(); dir.normalize();
     pipe.position.copy(hR).addScaledVector(dir, Lp / 2); pipe.scale.set(1, Lp, 1); pipe.quaternion.setFromUnitVectors(Yv, dir);
@@ -313,7 +322,7 @@ function handsFrame(t, cam) {
     head.position.copy(_a); head.quaternion.copy(camera.quaternion).invert().multiply(new THREE.Quaternion().setFromAxisAngle(Yv, yw));
     hose.visible = false;
     const aim = (h, p, rz) => { h.visible = true; h.position.copy(p); h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir); h.rotateZ(rz); };
-    aim(R, hR, -1.2); aim(L, hL, 1.0);
+    set(R, hR.x + 0.03, hR.y + 0.7 * hide - 0.01, hR.z + 0.03, 0.15, 0.25, -1.3); set(L, hL.x - 0.03, hL.y + 0.7 * hide - 0.01, hL.z + 0.03, 0.05, -0.3, 1.3);
   } else if (k === 'futon') { // 布団たたき：左右交互に、上からふり下ろす
     const e = nearEv(s, t), idx = s.ev.indexOf(e), dd = t - e;
     hands.forEach((h, i) => { const sd = i ? 1 : -1, me = idx % 2 === i;
@@ -328,7 +337,7 @@ function handsFrame(t, cam) {
       set(h, sd * lerp(0.28, 0.14, upv), -0.34 + 0.66 * upv, -0.55 - 0.12 * upv, 0.1 + 0.9 * upv, 0, sd * 0.1); const sh = h.userData.tools.shirt; sh.visible = me && dd < 0.05; sh.scale.setScalar(0.7); sh.rotation.set(-(0.1 + 0.9 * upv), 0, 0); });
   } else if (k === 'bags') { // ゴミ袋を両手にさげて走る
     hands.forEach((h, i) => { const sd = i ? 1 : -1, sw = Math.sin(t * PI * 3.4 + i * PI);
-      set(h, sd * 0.24, -0.5 + 0.03 * sw, -0.34 + 0.04 * sw, -0.5, 0, sd * 0.1); const b = h.userData.tools.bag; b.visible = true; b.rotation.set(0.5 + 0.15 * sw, 0, 0); });
+      set(h, sd * 0.3, -0.36 + 0.025 * sw, -0.44 + 0.03 * sw, -0.55, 0, sd * 0.15); const b = h.userData.tools.bag; b.visible = true; b.rotation.set(0.5 + 0.15 * sw, 0, 0); });
   }
 }
 function firstPerson(t, cam) {
@@ -379,7 +388,7 @@ window.clipTest = (t0 = 27, t1 = 446, dt = 0.1) => {
   for (let t = t0; t <= t1; t += dt) {
     const c = cameraState(t); for (const f of world.upd) f(t, c); scene.updateMatrixWorld(true);
     const P = new THREE.Vector3(c.x, c.y, c.z);
-    if (prev) { const d = P.clone().sub(prev), L = d.length(); if (L > 1e-4) { rc.set(prev, d.normalize()); rc.far = L + 0.12; const h = rc.intersectObjects(meshes, false)[0]; if (h) bad.push([+t.toFixed(2), 'cross', h.object.name || h.object.material.name || h.object.material.type, +h.distance.toFixed(2)]); } }
+    if (prev) { const d = P.clone().sub(prev), L = d.length(); if (L > 1e-4) { rc.set(prev, d.normalize()); rc.far = L + 0.12; const h = rc.intersectObjects(meshes, false)[0]; if (h) bad.push([+t.toFixed(2), 'cross', [P.x, P.y, P.z].map((v) => +v.toFixed(2)), [h.point.x, h.point.y, h.point.z].map((v) => +v.toFixed(2)), h.object.material.map ? h.object.material.map.image?.src?.split('/').pop() : h.object.material.color.getHexString()]); } }
     for (let k = 0; k < 8; k++) { const a = k * PI / 4; rc.set(P, new THREE.Vector3(Math.cos(a), 0, Math.sin(a))); rc.far = 0.14; const h = rc.intersectObjects(meshes, false)[0]; if (h) { bad.push([+t.toFixed(2), 'near', +h.distance.toFixed(2)]); break; } }
     prev = P;
   }

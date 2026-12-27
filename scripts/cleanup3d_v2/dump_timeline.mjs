@@ -14,7 +14,7 @@ function passes(x, z, y, r = 0.5) { const out = []; let inside = false;
     if (e && !inside) out.push(+t.toFixed(2)); inside = e; } return out; }
 const EV = {
   door: [...passes(A1[0], A1[1], 0, 0.3), ...passes(A2[0], A2[1], 0, 0.3), ...passes(2.6, -4.3, FL2, 0.3)].sort((a, b) => a - b),   // 開き戸
-  fusuma: passes(4.85, -4.3, FL2), sash: [...passes(4.55, 0, 0, 0.6), ...passes(5.3, 0, FL2, 0.6), ...passes(1.6, 0, FL2, 0.45)].sort((a, b) => a - b),
+  fusuma: passes(4.85, -4.3, FL2), sash: [...passes(5.1, 0, 0, 0.6), ...passes(6.05, 0, FL2, 0.6), ...passes(2.27, 0, FL2, 0.45)].sort((a, b) => a - b),
   stairsUp: passes(7.8, -1.3, 0.2, 0.3).filter((t) => t < 200), stairsDown: passes(7.8, -4.0, FL2 - 0.3, 0.3).filter((t) => t > 250),
   gate: [...passes(6.6, -9.9, GND, 0.6)], front: [HOME.door - 0.6],
 };
