@@ -34,7 +34,7 @@ TEETH_H = 0.19 * R
 GUM_H = 0.40 * R                         # 歯の根元から はぐきの端まで
 PERIOD = env("PERIOD", 1.12)
 TARGET = int(env("TARGET", 1500))
-TIME_LIMIT = env("TIME_LIMIT", 29.5)
+TIME_LIMIT = env("TIME_LIMIT", 32.0)
 MULT = 5                                 # はさまれた玉1個が 5個になる(参考動画の数え方)
 N_MAX = 4000
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
@@ -65,8 +65,8 @@ def gum_edge(x):
     return TEETH_H + (GUM_H - TEETH_H) * np.sqrt(1 - u ** 2.4)
 
 
-def radius(n):
-    return float(np.clip(23.0 * (max(n, 1) / 20) ** -0.24, 8.0, 23.0))
+R0, R_MIN = 23.0, 8.0                    # はじめの玉の大きさ・かけらの一番小さい大きさ
+SHRINK = 0.72                            # かみ砕かれた玉だけ 小さくなる(ほかの玉は そのまま)
 
 
 class Game:
@@ -79,6 +79,7 @@ class Game:
         self.v = np.array([[math.cos(h), math.sin(h)]]) * self.cruise[0]
         self.c = np.full(1, 9, np.int16)                           # 色(9=白)
         self.born = np.full(1, -9.0)
+        self.rad = np.full(1, R0)
         self.free = np.zeros(1)
         self.t, self.cycle = 0.0, 0
         self.first = None
@@ -92,7 +93,7 @@ class Game:
         rng = self.rng
         t1 = self.t + dt
         g = half_gap(t1)
-        r = radius(len(self.p))
+        r = self.rad
         p, v = self.p, self.v
         n = len(p)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
@@ -102,27 +103,28 @@ class Game:
         old = p.copy()
         p += v * dt
         if n > 1:
-            pairs = cKDTree(p).query_pairs(2 * r, output_type="ndarray")
+            pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
             if len(pairs):
                 i, j = pairs[:, 0], pairs[:, 1]
                 d = p[j] - p[i]
                 dist = np.sqrt((d * d).sum(1)) + 1e-6
-                push = d / dist[:, None] * ((2 * r - dist) * 0.25)[:, None]
+                over = np.maximum(0.0, r[i] + r[j] - dist)
+                push = d / dist[:, None] * (over * 0.25)[:, None]
                 for ax in (0, 1):
                     p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
-        # かむ判定(歯のすきまが 玉の大きさまで せまくなった時)
-        if g <= r * 0.9 and not self.closed:
+        # かむ判定(上下の歯が ガッチリ合わさった瞬間)
+        if g <= 1.0 and not self.closed:
             self.closed = True
-            self._chomp(t1, g, r)
-            p, v = self.p, self.v
+            self._chomp(t1)
+            p, v, r = self.p, self.v, self.rad
             old = np.vstack([old, p[len(old):]]) if len(p) > len(old) else old
-        if g > r * 0.9:
+        if g > 1.0:
             self.closed = False
         self._jaws(p, g, r, t1)
         rho = np.hypot(p[:, 0], p[:, 1])
         out = rho > R - r - 3
         if out.any():
-            p[out] *= ((R - r - 3) / rho[out])[:, None]
+            p[out] *= ((R - r[out] - 3) / rho[out])[:, None]
         move = (p - old) / dt
         changed = (np.hypot(*(move - v).T) > 40) & (self.free <= t1)
         v[changed] = v[changed] * 0.3 + move[changed] * 0.7
@@ -151,11 +153,11 @@ class Game:
         x, y = p[:, 0], p[:, 1]
         self.bite &= np.abs(x) < JW                              # 横から にげた
         k = np.flatnonzero(self.bite)
-        lim = max(0.0, g - r)
+        lim = np.maximum(0.0, g - r[k])
         y[k] = np.clip(y[k], MID - lim, MID + lim)
 
-    def _chomp(self, t, g, r):
-        """閉じた:歯の間にいた玉が 5倍になって 両わきから はじけ出る。"""
+    def _chomp(self, t):
+        """閉じた:歯の間の玉が かみ砕かれて、小さい5個になって 両わきから はじけ出る。"""
         if self.result is not None:
             return
         p = self.p
@@ -170,7 +172,7 @@ class Game:
         rng = self.rng
         n2, add = k * MULT, k * (MULT - 1)
         side = np.where(np.arange(n2) % 2 == 0, -1.0, 1.0) * rng.choice((-1, 1))
-        start = np.c_[side * (JW + r + rng.uniform(2, 24 + math.sqrt(k) * 4, n2)),
+        start = np.c_[side * (JW + 12 + rng.uniform(2, 24 + math.sqrt(k) * 4, n2)),
                       MID + rng.uniform(-1, 1, n2) * (10 + math.sqrt(k) * 6)]
         ang = rng.uniform(-1.35, 1.35, n2)
         vel = np.c_[side * np.cos(ang), np.sin(ang)] * rng.uniform(350, 800, n2)[:, None]
@@ -178,6 +180,9 @@ class Game:
         col = np.array([0, 3, 8, 7, 1])
         self.c[idx] = col[rng.integers(0, 5, k)]
         self.born[idx], self.free[idx] = t, t + 0.12
+        small = np.maximum(R_MIN, self.rad[idx] * SHRINK)          # 砕かれた玉の かけらだけ 小さい
+        self.rad[idx] = small
+        self.rad = np.concatenate([self.rad, np.tile(small, MULT - 1)])
         self.p = np.vstack([self.p, start[k:]])
         self.v = np.vstack([self.v, vel[k:]])
         self.bite = np.zeros(len(self.p), bool)

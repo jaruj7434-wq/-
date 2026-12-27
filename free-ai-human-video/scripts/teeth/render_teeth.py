@@ -16,7 +16,8 @@ import teeth as S  # noqa: E402
 
 sys.path.insert(0, os.path.join(HERE, "..", "blade_wheel"))
 import render_wheel  # noqa: E402  (press_one と common のパスもここで通る)
-from render_wheel import CRUNCH, POPS, SQUELCH, Y0, RH_, balls_layer  # noqa: E402
+from render_wheel import CRUNCH, POPS, SQUELCH, Y0, RH_, kernel  # noqa: E402
+from scipy.ndimage import gaussian_filter, zoom  # noqa: E402
 import press_one as P  # noqa: E402
 from jumpscare import GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
@@ -109,36 +110,81 @@ def _jaw(ctx, face, sg):
 
 
 def _fangs(ctx, face, sg):
-    """とがった歯。上下が たがい違いに かみ合う。"""
+    """とがった歯。上下が たがい違いに すき間なく かみ合う。"""
     n = 11 if sg < 0 else 10
     step = 2 * S.JW / 11
     x = CX - S.JW + (0 if sg < 0 else step / 2)
     root = face + sg * S.TEETH_H * 0.62
     for k in range(n):
-        big = 1.0 if k in (1, n - 2) else 0.74 + 0.10 * (k % 2)
-        tip = root - sg * S.TEETH_H * 0.74 * big
+        big = 1.06 if k in (1, n - 2) else 1.0
+        tip = root - sg * S.TEETH_H * 1.22 * big             # 閉じると 反対の歯ぐきまで とどく
         xm = x + step / 2
-        ctx.move_to(x + 2, root)
-        ctx.curve_to(x + step * 0.18, root - sg * 30, xm - 6, tip + sg * 18, xm, tip)
-        ctx.curve_to(xm + 6, tip + sg * 18, x + step * 0.82, root - sg * 30, x + step - 2, root)
+        ctx.move_to(x, root)
+        ctx.curve_to(x + step * 0.14, root + (tip - root) * 0.30, xm - 7, tip - (tip - root) * 0.10, xm, tip)
+        ctx.curve_to(xm + 7, tip - (tip - root) * 0.10, x + step * 0.86, root + (tip - root) * 0.30, x + step, root)
         ctx.close_path()
         g = cairo.LinearGradient(x, 0, x + step, 0)
-        for u, v in ((0, 0.80), (0.35, 1.0), (1, 0.78)):
+        for u, v in ((0, 0.74), (0.35, 1.0), (1, 0.72)):
             g.add_color_stop_rgb(u, v, v, v * 0.90)
         ctx.set_source(g)
         ctx.fill_preserve()
-        ctx.set_source_rgba(0.30, 0.25, 0.12, 0.8)
-        ctx.set_line_width(2.5)
+        ctx.set_source_rgba(0.25, 0.18, 0.08, 0.95)
+        ctx.set_line_width(3)
         ctx.stroke()
         x += step
 
 
-def draw_toy(ctx, t, mood, look, wide):
+def draw_bitten(ctx, game, t):
+    """はさまれた玉は 歯と歯の間で つぶれていくのが見える。"""
+    g = S.half_gap(t)
+    for k in np.flatnonzero(game.bite):
+        x, y = game.p[k] + (CX, CY)
+        r = game.rad[k]
+        sq = float(np.clip((g + 14) / (r + 14), 0.45, 1.0))
+        col = render_wheel.COLS[game.c[k]]
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(2 - sq, sq)
+        ctx.arc(0, 0, r, 0, 2 * math.pi)
+        ctx.restore()
+        ctx.set_source_rgb(*[float(v) for v in col])
+        ctx.fill()
+
+
+def draw_shards(ctx, t, crushes):
+    """かみ砕いた かけらが 口から 飛び散る。"""
+    for tt, num in crushes:
+        u = t - tt
+        if not (0 <= u < 0.55 and num):
+            continue
+        r = np.random.default_rng(int(tt * 1000))
+        n = int(min(90, 14 + num / 3))
+        x0 = r.uniform(-S.JW, S.JW, n)
+        vx = x0 * r.uniform(0.3, 1.6, n) + r.normal(0, 120, n)
+        vy = r.choice((-1, 1), n) * r.uniform(150, 750, n)
+        e = (1 - math.exp(-4 * u)) / 4
+        for i in range(n):
+            x, y = CX + x0[i] + vx[i] * e, CY + S.MID + vy[i] * e
+            if (x - CX) ** 2 + (y - CY) ** 2 > (R - 8) ** 2:
+                continue
+            a = r.uniform(0, 6.3) + u * r.uniform(-18, 18)
+            sz = r.uniform(6, 14) * (1 - u / 0.7)
+            for j in range(3):
+                px, py = x + sz * math.cos(a + j * 2.2), y + sz * math.sin(a + j * 2.2)
+                ctx.move_to(px, py) if j == 0 else ctx.line_to(px, py)
+            ctx.close_path()
+            col = render_wheel.COLS[(0, 3, 8, 7, 1, 9)[i % 6]]
+            ctx.set_source_rgba(*[float(v) for v in col], 1 - u / 0.55)
+            ctx.fill()
+
+
+def draw_toy(ctx, t, mood, look, wide, game):
     """ワニの口。mood は ("angry"|"happy"|None, 強さ)。"""
     g = S.half_gap(t)
     up, lo = CY + S.MID - g, CY + S.MID + g
     _jaw(ctx, lo, 1)
     _jaw(ctx, up, -1)
+    draw_bitten(ctx, game, t)
     _fangs(ctx, lo, 1)
     _fangs(ctx, up, -1)
     kind, k = mood
@@ -196,6 +242,40 @@ def draw_toy(ctx, t, mood, look, wide):
             ctx.set_line_width(6)
             ctx.stroke()
             ctx.restore()
+
+
+def balls_layer(p, c, br, flashes, age):
+    """玉の層(RH_ x W x 3, 0..1)。うっすら光る下地の上に、玉を1個ずつ重ねて描く。"""
+    xi = np.clip(np.rint(p[:, 0]).astype(int), 24, W - 25)
+    yi = np.clip(np.rint(p[:, 1]).astype(int) - Y0, 24, RH_ - 25)
+    col = render_wheel.COLS[c]
+    small = np.zeros((RH_ // 4, W // 4, 3), np.float32)
+    cell = (yi // 4) * (W // 4) + xi // 4
+    for ch in range(3):
+        small[:, :, ch] = np.bincount(cell, col[:, ch], (RH_ // 4) * (W // 4)).reshape(RH_ // 4, W // 4)
+    glow = gaussian_filter(small, (3.0, 3.0, 0)) * 1.5
+    for fx, fy, amp in flashes:                       # はじけた所の白い光
+        x0, y0 = fx / 4, (fy - Y0) / 4
+        xa, xb = max(0, int(x0) - 34), min(W // 4, int(x0) + 34)
+        ya, yb = max(0, int(y0) - 34), min(RH_ // 4, int(y0) + 34)
+        yy, xx = np.mgrid[ya:yb, xa:xb]
+        glow[ya:yb, xa:xb] += (amp * 0.7 * np.exp(-((xx - x0) ** 2 + (yy - y0) ** 2) / 150.0))[:, :, None]
+    out = (1 - np.exp(-zoom(glow, (4, 4, 1), order=1) * 0.8)).astype(np.float32)
+    flat = out.reshape(-1, 3)
+    stage = np.digitize(age, (0.07, 0.14, 0.22, 0.32))        # 0..3 = 生まれたて、4 = ふつう
+    for rv in np.unique(br)[::-1]:                              # 大きい玉から(玉ごとに 大きさがちがう)
+        for k, (size, white) in zip((4, 3, 2, 1, 0), ((1.0, 0.0), (1.0, 0.3), (0.92, 0.55), (0.75, 0.8), (0.5, 1.0))):
+            sel = np.flatnonzero((stage == k) & (br == rv))
+            if not len(sel):
+                continue
+            ky, kx, ka, ks, kh = kernel(float(rv) * size)
+            order = sel[np.argsort(yi[sel], kind="stable")]     # 下にある玉ほど手前
+            idx = ((yi[order][:, None] + ky) * W + (xi[order][:, None] + kx)).ravel()
+            cc = col[order] * (1 - white) + white
+            rgb = np.minimum(1.0, cc[:, None, :] * ks[None, :, None] + kh[None, :, None]).reshape(-1, 3)
+            al = np.broadcast_to(ka, (len(sel), len(ka))).ravel()[:, None]
+            flat[idx] = flat[idx] * (1 - al) + rgb * al
+    return np.clip(out, 0, 1)
 
 
 def draw_hits(ctx, t, hits):
@@ -281,7 +361,7 @@ def render(seed):
             caught = [h for h in hits if h[1]]
             flashes = [(CX + sd * (S.JW + 20), CY + S.MID, max(0.0, 1 - (tt - h[0]) / 0.3))
                        for h in caught[-1:] if 0 <= tt - h[0] < 0.3 for sd in (-1, 1)]
-            layer = balls_layer(game.p + (CX, CY), game.c, S.radius(count) * 1.04, flashes, tt - game.born)
+            layer = balls_layer(game.p + (CX, CY), game.c, game.rad * 1.04, flashes, tt - game.born)
             surf.flush()                              # 玉の層を 足し算で重ねる(おもちゃは この上に描く)
             arr = np.ndarray((H, W, 4), np.uint8, surf.get_data())
             reg = arr[Y0:Y0 + RH_, :, :3]
@@ -294,9 +374,17 @@ def render(seed):
                 u = tt - hits[-1][0]
                 mood = ("happy" if hits[-1][1] else "angry", min(1.0, u / 0.08) * min(1.0, (0.75 - u) / 0.15))
             near = game.p[np.argmin(((game.p - (0, S.MID)) ** 2).sum(1))] + (CX, CY)
-            draw_toy(ctx, tt, mood, near, count > S.TARGET * 0.5 and mood[0] is None)
+            shake = 0.0
+            if caught and 0 <= tt - caught[-1][0] < 0.22:           # ガチン!と 口がゆれる
+                u = tt - caught[-1][0]
+                shake = 13 * (1 - u / 0.22) * math.sin(u * 140)
+            ctx.save()
+            ctx.translate(0, shake)
+            draw_toy(ctx, tt, mood, near, count > S.TARGET * 0.5 and mood[0] is None, game)
+            ctx.restore()
             ring(ctx, heat)
             draw_hits(ctx, tt, hits[-3:])
+            draw_shards(ctx, tt, hits[-3:])
             last = caught[-1][0] if caught else -9
             bump = 0.22 * max(0.0, 1 - (tt - last) / 0.22)
             n = min(count, S.TARGET)
@@ -381,7 +469,8 @@ def synth(game, events, duration, path):
         k += 1
     for k, (t, num) in enumerate([e for e in events if e[1]]):
         size = min(1.0, 0.55 + num ** 0.5 / 30)
-        add(front, CRUNCH[k % 4], t, 0.34 * size)
+        add(front, CRUNCH[k % 4], t, 0.55 * size)
+        add(front, CRUNCH[(k + 1) % 4], t + 0.07, 0.35 * size)      # バリッ、ボリッ
         add(front, SQUELCH[k % 4], t + 0.02, 0.45 * size)
         for _ in range(int(min(50, 3 + num // 2))):
             add(front, POPS[rng.integers(len(POPS))], t + rng.gamma(1.6, 0.06), 0.22 * rng.uniform(0.4, 1.0))
