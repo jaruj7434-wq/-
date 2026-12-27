@@ -1,4 +1,4 @@
-"""teeth の描画と音(歯の「カチッ」+ はさんだ時の ASMR)。絵はすべて自作。
+"""teeth の描画と音(ワニの口。歯の「カチッ」+ はさんだ時の ASMR)。絵はすべて自作。
 TARGET に届いたら、増えた玉がはじけ出るのを見せてから 虹の漢字演出。失敗は幽霊。"""
 
 import math
@@ -52,112 +52,148 @@ def ring(ctx, heat):
         ctx.stroke()
 
 
-def _gum(ctx, face, sg, col_top, col_bot):
-    """はぐき。face は かむ面の高さ(画面座標)、sg は 根元の向き(-1=上)。"""
-    xs = np.linspace(-S.JW - 6, S.JW + 6, 80)
+def _jaw(ctx, face, sg):
+    """ワニのあご。face は かむ面の高さ(画面座標)、sg は 根元の向き(-1=上)。"""
+    xs = np.linspace(-S.JW - 10, S.JW + 10, 90)
     th = S.gum_edge(xs)
-    root = face + sg * S.TEETH_H * 0.72
+    root = face + sg * S.TEETH_H * 0.62
     ctx.move_to(CX + xs[0], root)
     for x, t in zip(xs, th):
         ctx.line_to(CX + x, face + sg * t)
     ctx.line_to(CX + xs[-1], root)
     ctx.close_path()
     g = cairo.LinearGradient(0, face, 0, face + sg * S.GUM_H)
-    g.add_color_stop_rgb(0, *col_top)
-    g.add_color_stop_rgb(1, *col_bot)
+    g.add_color_stop_rgb(0, 0.42, 0.74, 0.22)
+    g.add_color_stop_rgb(1, 0.10, 0.40, 0.14)
     ctx.set_source(g)
     ctx.fill_preserve()
-    ctx.set_source_rgba(0.45, 0.02, 0.10, 0.9)
-    ctx.set_line_width(4)
+    ctx.set_source_rgba(0.03, 0.18, 0.06, 0.95)
+    ctx.set_line_width(5)
     ctx.stroke()
-    ctx.move_to(CX - S.JW * 0.72, face + sg * S.GUM_H * 0.80)          # つや
-    ctx.curve_to(CX - S.JW * 0.45, face + sg * S.GUM_H * 0.94, CX - S.JW * 0.15, face + sg * S.GUM_H * 0.96,
-                 CX + S.JW * 0.05, face + sg * S.GUM_H * 0.95)
-    ctx.set_source_rgba(1, 0.8, 0.84, 0.55)
-    ctx.set_line_width(9)
+    ctx.move_to(CX - S.JW, root)                       # 口のふち(ピンク)
+    ctx.line_to(CX + S.JW, root)
+    ctx.set_source_rgb(0.93, 0.42, 0.46)
+    ctx.set_line_width(13)
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.stroke()
+    rows = ((0.60, (-0.78, -0.55, -0.32, 0.32, 0.55, 0.78)), (0.80, (-0.60, -0.36, 0.36, 0.60)))
+    for depth, cols in rows:                           # うろこ
+        for u in cols:
+            x = u * S.JW
+            y = face + sg * float(S.gum_edge(x)) * depth
+            ctx.save()
+            ctx.translate(CX + x, y)
+            ctx.scale(1.35, 1.0)
+            ctx.arc(0, 0, 11, 0, 2 * math.pi)
+            ctx.restore()
+            ctx.set_source_rgba(0.06, 0.30, 0.10, 0.75)
+            ctx.fill()
+    if sg < 0:                                         # 鼻のあな
+        for side in (-1, 1):
+            x, y = CX + side * 44, face - S.TEETH_H * 0.62 - 38
+            ctx.save()
+            ctx.translate(x, y)
+            ctx.scale(1.0, 0.8)
+            ctx.arc(0, 0, 25, 0, 2 * math.pi)
+            ctx.restore()
+            ctx.set_source_rgb(0.36, 0.66, 0.20)
+            ctx.fill()
+            ctx.save()
+            ctx.translate(x, y - 3)
+            ctx.rotate(side * 0.5)
+            ctx.scale(0.65, 1.0)
+            ctx.arc(0, 0, 13, 0, 2 * math.pi)
+            ctx.restore()
+            ctx.set_source_rgb(0.04, 0.16, 0.06)
+            ctx.fill()
 
 
-def _tooth_row(ctx, face, sg):
-    widths = np.array([0.72, 0.86, 1.0, 1.1, 1.1, 1.0, 0.86, 0.72])
-    widths = widths / widths.sum() * (2 * S.JW - 14)
-    x = CX - S.JW + 7
-    for w in widths:
-        h = S.TEETH_H * (0.86 + 0.14 * w / widths.max())
-        x0, x1, rr = x + 2, x + w - 2, 13
-        y_face, y_root = face, face + sg * h
-        ctx.move_to(x0, y_root)
-        ctx.line_to(x0, y_face + sg * rr)
-        ctx.curve_to(x0, y_face, x0, y_face, x0 + rr, y_face)
-        ctx.line_to(x1 - rr, y_face)
-        ctx.curve_to(x1, y_face, x1, y_face, x1, y_face + sg * rr)
-        ctx.line_to(x1, y_root)
+def _fangs(ctx, face, sg):
+    """とがった歯。上下が たがい違いに かみ合う。"""
+    n = 11 if sg < 0 else 10
+    step = 2 * S.JW / 11
+    x = CX - S.JW + (0 if sg < 0 else step / 2)
+    root = face + sg * S.TEETH_H * 0.62
+    for k in range(n):
+        big = 1.0 if k in (1, n - 2) else 0.74 + 0.10 * (k % 2)
+        tip = root - sg * S.TEETH_H * 0.74 * big
+        xm = x + step / 2
+        ctx.move_to(x + 2, root)
+        ctx.curve_to(x + step * 0.18, root - sg * 30, xm - 6, tip + sg * 18, xm, tip)
+        ctx.curve_to(xm + 6, tip + sg * 18, x + step * 0.82, root - sg * 30, x + step - 2, root)
         ctx.close_path()
-        g = cairo.LinearGradient(x0, 0, x1, 0)
-        for u, v in ((0, 0.82), (0.25, 1.0), (0.7, 0.97), (1, 0.80)):
-            g.add_color_stop_rgb(u, v, v, v * 0.95)
+        g = cairo.LinearGradient(x, 0, x + step, 0)
+        for u, v in ((0, 0.80), (0.35, 1.0), (1, 0.78)):
+            g.add_color_stop_rgb(u, v, v, v * 0.90)
         ctx.set_source(g)
         ctx.fill_preserve()
-        ctx.set_source_rgba(0.45, 0.15, 0.18, 0.75)
+        ctx.set_source_rgba(0.30, 0.25, 0.12, 0.8)
         ctx.set_line_width(2.5)
         ctx.stroke()
-        x += w
+        x += step
 
 
 def draw_toy(ctx, t, mood, look, wide):
-    """目のついた かみかみ歯。mood は ("angry"|"happy"|None, 強さ)。"""
+    """ワニの口。mood は ("angry"|"happy"|None, 強さ)。"""
     g = S.half_gap(t)
     up, lo = CY + S.MID - g, CY + S.MID + g
-    _gum(ctx, lo, 1, (1.0, 0.36, 0.45), (0.80, 0.08, 0.22))
-    _tooth_row(ctx, lo, 1)
-    _gum(ctx, up, -1, (1.0, 0.30, 0.40), (1.0, 0.46, 0.55))
-    _tooth_row(ctx, up, -1)
+    _jaw(ctx, lo, 1)
+    _jaw(ctx, up, -1)
+    _fangs(ctx, lo, 1)
+    _fangs(ctx, up, -1)
     kind, k = mood
-    er = R * 0.125
+    er = R * 0.11
     for side in (-1, 1):
-        ex, ey = CX + side * R * 0.155, up - S.GUM_H - er * 0.35
+        ex, ey = CX + side * R * 0.19, up - S.GUM_H - er * 0.25
+        ctx.arc(ex, ey + 6, er * 1.30, 0, 2 * math.pi)        # 目の もり上がり
+        ctx.set_source_rgb(0.30, 0.60, 0.18)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0.03, 0.18, 0.06, 0.95)
+        ctx.set_line_width(5)
+        ctx.stroke()
         ctx.arc(ex, ey, er, 0, 2 * math.pi)
         rad = cairo.RadialGradient(ex - er * 0.3, ey - er * 0.3, 0, ex, ey, er)
-        rad.add_color_stop_rgb(0, 1, 1, 1)
-        rad.add_color_stop_rgb(1, 0.82, 0.85, 0.92)
+        rad.add_color_stop_rgb(0, 1.0, 0.97, 0.55)
+        rad.add_color_stop_rgb(1, 0.95, 0.70, 0.05)
         ctx.set_source(rad)
         ctx.fill_preserve()
-        ctx.set_source_rgba(0.1, 0.05, 0.1, 0.9)
+        ctx.set_source_rgba(0.08, 0.10, 0.03, 0.95)
         ctx.set_line_width(4)
         ctx.stroke()
         dx, dy = look[0] - ex, look[1] - ey
         d = math.hypot(dx, dy) + 1e-6
-        off = er * 0.40
-        px, py = ex + dx / d * off, ey + dy / d * off
-        pr = er * (0.30 if wide else 0.48)
-        ctx.arc(px, py, pr, 0, 2 * math.pi)
-        ctx.set_source_rgb(0.07, 0.05, 0.10)
+        px, py = ex + dx / d * er * 0.36, ey + dy / d * er * 0.36
+        ctx.save()                                            # たて長のひとみ
+        ctx.translate(px, py)
+        ctx.scale(0.22 if wide else 0.40, 0.64)
+        ctx.arc(0, 0, er, 0, 2 * math.pi)
+        ctx.restore()
+        ctx.set_source_rgb(0.05, 0.06, 0.03)
         ctx.fill()
-        ctx.arc(px - pr * 0.35, py - pr * 0.35, pr * 0.28, 0, 2 * math.pi)
+        ctx.arc(px - er * 0.14, py - er * 0.24, er * 0.11, 0, 2 * math.pi)
         ctx.set_source_rgb(1, 1, 1)
         ctx.fill()
-        if kind:                                          # まぶた
+        if kind:                                              # まぶた
             ctx.save()
             ctx.arc(ex, ey, er + 2, 0, 2 * math.pi)
             ctx.clip()
-            if kind == "angry":                           # 内側へ下がる
+            if kind == "angry":                               # 内側へ下がる
                 ctx.move_to(ex - er - 4, ey - er - 4)
                 ctx.line_to(ex + er + 4, ey - er - 4)
                 inner, outer = ey + er * 0.10 * k - er * (1 - k), ey - er * 0.55 * k - er * (1 - k)
                 ctx.line_to(ex + er + 4, outer if side > 0 else inner)
                 ctx.line_to(ex - er - 4, inner if side > 0 else outer)
-            else:                                         # 満足げに 半分とじる
+            else:                                             # 満足げに 半分とじる
                 y = ey - er + er * 1.15 * k
                 ctx.move_to(ex - er - 4, ey - er - 4)
                 ctx.line_to(ex + er + 4, ey - er - 4)
                 ctx.line_to(ex + er + 4, y)
                 ctx.curve_to(ex + er * 0.4, y - 8, ex - er * 0.4, y - 8, ex - er - 4, y)
             ctx.close_path()
-            ctx.set_source_rgb(1.0, 0.42, 0.52)
+            ctx.set_source_rgb(0.34, 0.66, 0.20)
             ctx.fill_preserve()
-            ctx.set_source_rgba(0.4, 0.02, 0.1, 0.9)
-            ctx.set_line_width(5)
+            ctx.set_source_rgba(0.03, 0.18, 0.06, 0.95)
+            ctx.set_line_width(6)
             ctx.stroke()
             ctx.restore()
 
