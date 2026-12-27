@@ -178,6 +178,24 @@ def draw_shards(ctx, t, crushes):
             ctx.fill()
 
 
+def _heart(ctx, x, y, h):
+    ctx.move_to(x, y + h * 0.82)
+    ctx.curve_to(x - h * 1.35, y - h * 0.05, x - h * 0.62, y - h * 1.12, x, y - h * 0.38)
+    ctx.curve_to(x + h * 0.62, y - h * 1.12, x + h * 1.35, y - h * 0.05, x, y + h * 0.82)
+    ctx.close_path()
+    g = cairo.LinearGradient(0, y - h, 0, y + h)
+    g.add_color_stop_rgb(0, 1.0, 0.35, 0.55)
+    g.add_color_stop_rgb(1, 0.90, 0.02, 0.20)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(0.45, 0.0, 0.08, 0.95)
+    ctx.set_line_width(3)
+    ctx.stroke()
+    ctx.arc(x - h * 0.42, y - h * 0.38, h * 0.17, 0, 2 * math.pi)
+    ctx.set_source_rgba(1, 1, 1, 0.9)
+    ctx.fill()
+
+
 def draw_toy(ctx, t, mood, look, wide, game):
     """ワニの口。mood は ("angry"|"happy"|None, 強さ)。"""
     g = S.half_gap(t)
@@ -206,6 +224,10 @@ def draw_toy(ctx, t, mood, look, wide, game):
         ctx.set_source_rgba(0.08, 0.10, 0.03, 0.95)
         ctx.set_line_width(4)
         ctx.stroke()
+        if kind == "happy":                                   # 噛み砕いた!目が ハートになる
+            h = er * 0.74 * (0.6 + 0.4 * k) * (1 + 0.10 * math.sin(t * 22))
+            _heart(ctx, ex, ey, h)
+            continue
         dx, dy = look[0] - ex, look[1] - ey
         d = math.hypot(dx, dy) + 1e-6
         px, py = ex + dx / d * er * 0.36, ey + dy / d * er * 0.36
@@ -229,12 +251,6 @@ def draw_toy(ctx, t, mood, look, wide, game):
                 inner, outer = ey + er * 0.10 * k - er * (1 - k), ey - er * 0.55 * k - er * (1 - k)
                 ctx.line_to(ex + er + 4, outer if side > 0 else inner)
                 ctx.line_to(ex - er - 4, inner if side > 0 else outer)
-            else:                                             # 満足げに 半分とじる
-                y = ey - er + er * 1.15 * k
-                ctx.move_to(ex - er - 4, ey - er - 4)
-                ctx.line_to(ex + er + 4, ey - er - 4)
-                ctx.line_to(ex + er + 4, y)
-                ctx.curve_to(ex + er * 0.4, y - 8, ex - er * 0.4, y - 8, ex - er - 4, y)
             ctx.close_path()
             ctx.set_source_rgb(0.34, 0.66, 0.20)
             ctx.fill_preserve()
@@ -370,9 +386,9 @@ def render(seed):
             surf.mark_dirty()
             heat = min(1.0, max(0.0, (count / S.TARGET - 0.3) / 0.7))
             mood = (None, 0.0)
-            if hits and tt - hits[-1][0] < 0.75:
+            if hits and tt - hits[-1][0] < 0.9:
                 u = tt - hits[-1][0]
-                mood = ("happy" if hits[-1][1] else "angry", min(1.0, u / 0.08) * min(1.0, (0.75 - u) / 0.15))
+                mood = ("happy" if hits[-1][1] else "angry", min(1.0, u / 0.08) * min(1.0, (0.9 - u) / 0.15))
             near = game.p[np.argmin(((game.p - (0, S.MID)) ** 2).sum(1))] + (CX, CY)
             shake = 0.0
             if caught and 0 <= tt - caught[-1][0] < 0.22:           # ガチン!と 口がゆれる
