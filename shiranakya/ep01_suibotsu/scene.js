@@ -1,7 +1,7 @@
 // EP01 車が水没したら(実写調) ― 車内に入る一続きのカメラ。巻き戻しだけで「別の手」を試す
 // 座標: 進行方向=-z、左側通行(車はx=-1.9)、運転席=右(+x)
 import * as THREE from 'three';
-import { drawCaptions, drawGauge, topShade, canvasTex, rng, key, ss, span, lerp, clamp, W, H } from 'stage';
+import { drawCaptions, drawGauge, topShade, canvasTex, drawFollow, rng, key, ss, span, lerp, clamp, W, H } from 'stage';
 import { makePhoto } from '../engine/photo.js';
 import { makeWater, makeWindowWater, makeGlass } from '../engine/water.js';
 import { buildCar } from '../engine/car.js';
@@ -74,7 +74,7 @@ export async function build(tl, scale) {
     [T.push + .8, [-.50, 1.34, -.36, .6, 1.13, -.04, 69]], [opened + .55, [-.10, 1.36, -.22, 1.4, 1.36, -.12, 66]], [rew2, [.12, 1.37, -.20, 1.9, 1.38, .0, 62]],
     [park, [.9, 2.0, 8.4, .4, .9, -9, 45]], [T.keep - .1, [.8, 1.85, 7.8, .4, .9, -9, 45]],
     [T.keep + .45, [-1.55, 1.36, 1.2, 0, .85, -.5, 52]], [T.keep + 1.0, [-.42, 1.10, .04, .12, .80, -.5, 48]], [T.send - .1, [-.38, 1.08, .0, .12, .80, -.5, 45]],
-    [T.send + .45, [-1.55, 1.40, 1.4, 0, .85, -.8, 52]], [T.send + 1.1, [.9, 2.3, 8.6, .4, .8, -9, 45]], [dur, [.8, 2.45, 9.4, .4, .8, -9, 45]]]);
+    [T.send + .45, [-1.55, 1.40, 1.4, 0, .85, -.8, 52]], [T.send + 1.1, [.9, 2.3, 8.6, .4, .8, -9, 45]], [T.follow, [.8, 2.45, 9.2, .4, .8, -9, 45]], [dur, [.5, 3.0, 11.6, .4, 1.1, -9, 45]]]);
   const camPose = t => { const z = carZ(t), y = roadY(z), c = cam(t), vz = (carZ(t - .02) - carZ(t + .02)) / .04, s = clamp(vz / 14) * .012 + .0028; const p = V(CX + c[0] + (Math.sin(t * 2.1) + Math.sin(t * 7.3) * .4) * s, y + c[1] + (Math.sin(t * 2.7 + 1) + Math.sin(t * 9.7) * .5) * s, z + c[2]);
     const slope = (roadY(z + .5) - roadY(z - .5)); if (Math.abs(c[0]) < .8 && Math.abs(c[2]) < 1.5) p.y += c[2] * slope; else p.y = Math.max(p.y, roadY(p.z) + .5, t > T.depth && t < rew2 ? DEEP + depth(t) + .12 : -9);
     return { p, l: V(CX + c[3], y + c[4] + (Math.abs(c[5]) > 5 ? (roadY(z + c[5]) - y) * .35 : c[5] * slope), z + c[5]), f: c[6], inside: Math.abs(c[0]) < .80 && c[2] > -1.0 && c[2] < 1.5 }; };
@@ -139,8 +139,9 @@ export async function build(tl, scale) {
     grade.uniforms.uT.value = t; grade.uniforms.uRew.value = clamp(rw + mini); grade.uniforms.uRed.value = t < rew1 ? .8 : span(t, T.wait, E.wait) * .5;
     P.render({ level: cp.inside && here < .95 ? L : cp.inside ? y + I : L, reflect: here > .01 || cp.p.z < 60, lookAt: cp.l, prev: pv });
     // 2D
-    g.globalAlpha = 1; g.drawImage(renderer.domElement, 0, 0, W, H); topShade(g); drawGauge(g, { label: '水深', value: String(Math.round(here * 100)), unit: 'cm', frac: here / 1.1 });
-    drawCaptions(g, t, tl.lines, { color: { hook: '#ff5a4a', dont: '#ffd23a' } });
+    g.globalAlpha = 1; g.drawImage(renderer.domElement, 0, 0, W, H); topShade(g); if (t < T.follow - .06) drawGauge(g, { label: '水深', value: String(Math.round(here * 100)), unit: 'cm', frac: here / 1.1 });
+    drawCaptions(g, t, tl.lines, { color: { hook: '#ff5a4a', dont: '#ffd23a', follow: '#ffd23a' } });
+    drawFollow(g, t, T.follow + .25, E.follow - 1.35);
     const lk = span(t, T.wait + 1.0, T.push + .3); if (lk > .01) for (const [txt, q, c] of [['外の水', V(.66, here, -.40), '#ffd9a0'], ['中の水', V(.05, I, .05), '#aef0ff']]) { const v = car.localToWorld(q).project(camera), px = clamp((v.x + 1) * W / 2, 130, W - 130), py = (1 - v.y) * H / 2; g.save(); g.globalAlpha = lk; g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.moveTo(px - 105, py); g.lineTo(px + 105, py); g.stroke(); g.font = '900 46px "Noto Sans JP"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2,12,20,.85)'; g.lineWidth = 11; g.strokeText(txt, px, py - 38); g.fillStyle = c; g.fillText(txt, px, py - 38); g.restore(); }
     if (inRew || mini > .3) { g.save(); g.fillStyle = '#fff'; g.globalAlpha = .9; g.shadowColor = '#000'; g.shadowBlur = 20; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(430 + i * 110, 960); g.lineTo(530 + i * 110, 895); g.lineTo(530 + i * 110, 1025); g.fill(); } g.restore(); }
   };

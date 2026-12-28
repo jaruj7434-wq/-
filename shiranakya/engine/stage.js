@@ -104,6 +104,15 @@ export function drawGauge(g, { label, value, unit, frac, y = 225 }) {
   }
   g.restore();
 }
+// フォローを促すボタン: a秒に現れ、tap秒に押されて「フォロー中」に変わる
+export function drawFollow(g, t, a, tap, y = 1290) {
+  if (t < a) return; const k = ss(a, a + .25, t), on = t > tap, d = t - tap, s = (.8 + .2 * k) * (1 - .09 * Math.exp(-((d / .07) ** 2))) * (on ? 1 : 1 + .018 * Math.sin((t - a) * 7));
+  g.save(); g.globalAlpha = k; g.translate(W / 2, y);
+  if (on && d < .6) { g.globalAlpha = k * (1 - d / .6) * .8; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect(-270 - d * 130, -72 - d * 130, 540 + d * 260, 144 + d * 260, 72 + d * 130); g.stroke(); g.globalAlpha = k; }
+  g.scale(s, s); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 34; g.shadowOffsetY = 8; g.fillStyle = on ? '#fff' : '#1f7bff'; g.beginPath(); g.roundRect(-270, -72, 540, 144, 72); g.fill(); g.shadowColor = 'transparent';
+  g.fillStyle = g.strokeStyle = on ? '#10233c' : '#fff'; g.font = F(66); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(on ? 'フォロー中' : 'フォロー', 44, 3);
+  g.lineWidth = 13; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const x = on ? -182 : -160; if (on) { g.moveTo(x - 24, 2); g.lineTo(x - 6, 21); g.lineTo(x + 28, -20); } else { g.moveTo(x - 25, 0); g.lineTo(x + 25, 0); g.moveTo(x, -25); g.lineTo(x, 25); } g.stroke(); g.restore();
+}
 export function topShade(g) {
   const s = g.createLinearGradient(0, 0, 0, 640); s.addColorStop(0, 'rgba(3,9,18,.72)'); s.addColorStop(.6, 'rgba(3,9,18,.4)'); s.addColorStop(1, 'rgba(3,9,18,0)');
   g.fillStyle = s; g.fillRect(0, 0, W, 640);

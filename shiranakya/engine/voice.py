@@ -1,54 +1,62 @@
 """台本(script.json) → ナレーション音声 + timeline.json
-使い方: python3 voice.py <エピソードdir> <出力dir> [voice] [speed]
-Kokoro-82M (Apache-2.0) を MODEL_DIR から読む。読みは OpenJTalk で決める。"""
-import sys, os, json, types
-import numpy as np, soundfile as sf, onnxruntime as ort, pyopenjtalk
-_f = types.ModuleType("fugashi"); _f.Tagger = object; sys.modules["fugashi"] = _f  # MeCab辞書は不要
-from misaki import ja
-import jaconv
+使い方: python3 voice.py <エピソードdir> <出力dir>
+Qwen3-TTS (Apache-2.0) を MODEL_DIR から読む。声は VoiceDesign で1度だけ設計し(ref.wav)、Base で全行をその声に読ませる。
+各行 TAKES 回録り、聞き取り(Whisper)と標準語アクセント(OpenJTalkの抑揚)に一番近いテイクを選ぶ。
+テイクは <出力dir>/takes に残り、台本を変えた行だけ録り直す。"""
+import sys, os, json, hashlib, gc, difflib
+import numpy as np, soundfile as sf, librosa, pyopenjtalk
+ep, out = sys.argv[1:3]; MD = os.environ["MODEL_DIR"]; SR = 24000; TAKES = int(os.environ.get("TAKES", 3)); TEMPO = float(os.environ.get("TEMPO", 1.0))
+REF_TEXT = "水の事故は、ある日突然起こります。大切なのは、慌てずに、正しい順番で動くことです。"
+REF_VOICE = "30代の日本人女性。テレビの防災番組を担当するプロのナレーター。落ち着いた中低音で、芯のある明るく通る声。標準語の正確なアクセントで、一語ずつはっきり、自然な抑揚をつけて、テンポよく真剣に語りかける。近いマイクで録音したスタジオ音質、雑音なし。"
+S = json.load(open(f"{ep}/script.json")); os.makedirs(f"{out}/takes", exist_ok=True)
+say = lambda l: l.get("read", l["say"])  # 読み間違える語は read にひらがなで書く
+path = lambda l, k: f"{out}/takes/{hashlib.md5(say(l).encode()).hexdigest()[:10]}_{k}.wav"
 
-ep, out = sys.argv[1:3]
-voice = sys.argv[3] if len(sys.argv) > 3 else "jm_kumo"
-speed = float(sys.argv[4]) if len(sys.argv) > 4 else 1.15
-MD = os.environ["MODEL_DIR"]; SR = 24000
-g = ja.JAG2P()
-vocab = json.load(open(f"{MD}/tok.json"))["model"]["vocab"]
-sess = ort.InferenceSession(f"{MD}/k.onnx")
-style = np.fromfile(f"{MD}/{voice}.bin", np.float32).reshape(-1, 1, 256)
-PUNCT = {"、": ", ", "。": ". ", "？": "? ", "！": "! "}
+def load(name):
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    torch.set_num_threads(os.cpu_count()); torch.manual_seed(7)
+    return Qwen3TTSModel.from_pretrained(f"{MD}/{name}", device_map="cpu", dtype=torch.bfloat16)
+ref = f"{MD}/ref.wav"
+if not os.path.exists(ref):
+    m = load("VoiceDesign"); w, sr = m.generate_voice_design(text=[REF_TEXT] * 2, language=["Japanese"] * 2, instruct=[REF_VOICE] * 2)
+    sf.write(ref, w[1], sr); del m; gc.collect()
+todo = sorted([(say(l), path(l, k)) for l in S["lines"] for k in range(TAKES) if not os.path.exists(path(l, k))], key=lambda x: len(x[0]))
+if todo:
+    m = load("Base"); p = m.create_voice_clone_prompt(ref_audio=ref, ref_text=REF_TEXT)
+    for i in range(0, len(todo), 6):
+        b = todo[i:i + 6]; w, sr = m.generate_voice_clone(text=[x[0] for x in b], language=["Japanese"] * len(b), voice_clone_prompt=p)
+        for (_, f), a in zip(b, w): sf.write(f, a, sr)
+        print(f"{i + len(b)}/{len(todo)}", flush=True)
+    del m; gc.collect()
 
-def phonemes(text):
-    groups = []
-    for w in pyopenjtalk.run_frontend(text):
-        p = w["pron"].replace("’", "")
-        if w["string"] in PUNCT or p in PUNCT:
-            groups.append(PUNCT.get(w["string"]) or PUNCT[p]); continue
-        if w["chain_flag"] == 1 and groups and groups[-1][-1] != " ": groups[-1] += p
-        else: groups.append(p)
-    s = ""
-    for x in groups:
-        s += x if x[-1] == " " else g._romaji_word(ja.Word(x, jaconv.kata2hira(x), 6)) + " "
-    for c in ",.?!": s = s.replace(f" {c}", c)
-    return s.strip()
-
-def synth(text):
-    ids = [vocab[c] for c in phonemes(text) if c in vocab]
-    a = sess.run(None, {"input_ids": np.array([[0] + ids + [0]]), "style": style[len(ids)],
-                        "speed": np.array([speed], np.float32)})[0].ravel()
-    loud = np.where(np.abs(a) > 0.012)[0]
-    a = a[max(0, loud[0] - 500): loud[-1] + 1800]
-    a = a * (0.1 / np.sqrt(np.mean(a[np.abs(a) > 0.01] ** 2)))
-    a[-600:] *= np.linspace(1, 0, 600)
-    return np.clip(a, -.95, .95)
-
-S = json.load(open(f"{ep}/script.json")); t = S["lead"]; clips = []
+from faster_whisper import WhisperModel
+W = WhisperModel("small", compute_type="int8"); kana = lambda s: "".join(c for c in pyopenjtalk.g2p(s, kana=True) if c not in "、。？！?!・ ’")
+f0 = lambda a: librosa.pyin(a, fmin=90, fmax=450, sr=16000, hop_length=256)[0]
+mf = lambda a: librosa.feature.mfcc(y=a, sr=16000, n_mfcc=20, hop_length=256)[1:]
+def trim(a):
+    e = librosa.feature.rms(y=a, frame_length=720, hop_length=240)[0]; v = np.where(e > e.max() * .03)[0]
+    a = a[max(0, v[0] * 240 - 480): (v[-1] + 1) * 240 + 1200].copy(); a[:120] *= np.linspace(0, 1, 120); a[-720:] *= np.linspace(1, 0, 720); return a
+def judge(text, a):
+    x = librosa.resample(a, orig_sr=SR, target_sr=16000).astype(np.float32); s = list(W.transcribe(x, language="ja")[0]); hear = "".join(z.text for z in s)
+    ok = difflib.SequenceMatcher(None, kana(text), kana(hear)).ratio()
+    r, sr = pyopenjtalk.tts(text); r = librosa.resample(r / 32768, orig_sr=sr, target_sr=16000).astype(np.float32)
+    A, B = mf(x), mf(r); n = lambda m: (m - m.mean(1, keepdims=True)) / (m.std(1, keepdims=True) + 1e-6)
+    wp = librosa.sequence.dtw(n(A), n(B), metric="cosine")[1]; fa, fb = np.log(f0(x)), np.log(f0(r))
+    q = np.array([(fa[i], fb[j]) for i, j in wp if i < len(fa) and j < len(fb)]); q = q[~np.isnan(q).any(1)]
+    return ok, float(np.corrcoef(q.T)[0, 1]), hear
+t = S["lead"]; clips = []
 for l in S["lines"]:
-    a = synth(l["say"]); l["t0"] = round(t, 3); l["t1"] = round(t + len(a) / SR, 3)
-    clips.append((t, a)); t = l["t1"] + l.get("gap", S["gap"])
-S["duration"] = round(t + S["tail"], 2)
-mix = np.zeros(int(S["duration"] * SR) + SR)
+    best = None
+    for k in range(TAKES):
+        a = trim(sf.read(path(l, k))[0]); ok, acc, hear = judge(say(l), a); sec = len(a) / SR; rate = len(kana(say(l))) / sec
+        score = ok * 2 + acc - .12 * abs(rate - 7.6); print(f"  {l['id']} {k} 聞取{ok:.2f} 抑揚{acc:.2f} {sec:.2f}s {rate:.1f}字/s {hear}", flush=True)
+        if best is None or score > best[0]: best = (score, a, k)
+    a = best[1]; print(f"→ {l['id']} take{best[2]}")
+    if TEMPO != 1: a = librosa.effects.time_stretch(a, rate=TEMPO)
+    a = a * (.1 / np.sqrt(np.mean(a[np.abs(a) > .01] ** 2)))
+    l["t0"] = round(t, 3); l["t1"] = round(t + len(a) / SR, 3); clips.append((t, a)); t = l["t1"] + l.get("gap", S["gap"])
+S["duration"] = round(t + S["tail"], 2); mix = np.zeros(int(S["duration"] * SR) + SR)
 for s, a in clips: i = int(s * SR); mix[i:i + len(a)] += a
-os.makedirs(out, exist_ok=True)
-sf.write(f"{out}/voice.wav", mix[:int(S["duration"] * SR)], SR)
-json.dump(S, open(f"{out}/timeline.json", "w"), ensure_ascii=False, indent=1)
-print(voice, S["duration"], "s")
+sf.write(f"{out}/voice.wav", mix[:int(S["duration"] * SR)], SR, subtype="FLOAT")
+json.dump(S, open(f"{out}/timeline.json", "w"), ensure_ascii=False, indent=1); print(S["duration"], "s")

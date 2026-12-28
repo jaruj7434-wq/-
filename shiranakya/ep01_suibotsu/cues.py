@@ -8,7 +8,8 @@ def cues(at, end, dur):
          (crack - .55, "thud", .6), (crack, "thud", .8), (crack, "glass", .35), (crack + .22, "glass", .6), (crack + .5, "splash", .25),
          (hitB, "thud", .9), (hitB, "click", .9), (hitB + .5, "thud", .9), (hitB + .5, "click", .8),
          (at["push"] + .45, "thud", .8), (opened - .2, "thud", 1.), (opened, "splash", .7), (end["wait"] - .5, "good", .3)]
-    h += [(at[k] - .04, "pop", .28) for k in ("belt", "door", "window", "hammer", "front", "wait", "push", "keep", "send")]
+    h += [(at[k] - .04, "pop", .28) for k in ("belt", "door", "window", "hammer", "front", "wait", "push", "keep", "send", "follow")]
+    h += [(end["follow"] - 1.35, "click", .8), (end["follow"] - 1.33, "good", .45)]
     h += [(.35 + .698 * i, "thud", .5) for i in range(6)]
     e = 1e-3
     return dict(bpm=124, hits=h,

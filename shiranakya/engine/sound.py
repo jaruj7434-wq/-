@@ -48,8 +48,15 @@ for i in range(int(D/B*2)):
         if ok: a = SFX[nm]()*gg; n = min(len(a), N-j); mus[j:j+max(0, n)] += a[:max(0, n)]
 pad = lp(sum(np.sin(2*np.pi*f*tt+p) for f, p in [(110, 0), (110.6, 1), (164.8, 2), (220.7, .5)]), 900)*.018
 v, vs = sf.read(f"{out}/voice.wav"); v = resample_poly(v, SR//vs, 1)[:N]; v = np.pad(v, (0, N-len(v)))
-v = v + .25*bp(v, 2500, 7000)
-duck = 1-.62*np.clip(lp(np.abs(v), 5)*9, 0, 1)
-a = mix*(.55+.45*duck) + (mus+pad)*on*duck + v*1.7
-a = np.tanh(a*1.1); a *= .89/np.abs(a).max(); a[-int(.25*SR):] *= np.linspace(1, 0, int(.25*SR))
+# 声の処理: 低域の濁りを切る → 明瞭さ(子音の帯域)を足す → 圧縮して小さい音節も持ち上げる
+def follow(x, up, dn):  # 音量の追従(5ms刻み)
+    h = SR//200; e = np.sqrt(np.add.reduceat(x**2, np.arange(0, len(x), h))/h); o = np.zeros(len(e)); s = 0.
+    for i, q in enumerate(e): s += (q-s)*(1-np.exp(-.005/(up if q > s else dn))); o[i] = s
+    return np.interp(np.arange(len(x)), np.arange(len(e))*h, o)
+v = sosfilt(butter(2, 85, "high", fs=SR, output="sos"), v); v = v - .22*bp(v, 220, 420, 1) + .5*bp(v, 2200, 5200, 1)
+e = follow(v, .008, .12); th = .05; v = v*np.where(e > th, (np.maximum(e, 1e-6)/th)**(-.62), 1); r = lambda x: np.sqrt(np.mean(x[np.abs(x) > .01]**2)); v *= .20/r(v)
+# 声が鳴っている間は、曲と効果音をしっかり下げる
+act = np.clip(follow(v, .02, .22)/.06, 0, 1); bed = mix*(1-.62*act)*.8 + (mus+pad)*on*(1-.74*act)*.8
+if "--check" in sys.argv: k = act > .9; print("声と背景の差 %.1f dB" % (20*np.log10(np.sqrt(np.mean(v[k]**2))/np.sqrt(np.mean(bed[k]**2)))))
+a = v + bed; a = np.where(np.abs(a) > .6, np.sign(a)*(.6+.38*np.tanh((np.abs(a)-.6)/.38)), a); a *= .89/np.abs(a).max(); a[-int(.25*SR):] *= np.linspace(1, 0, int(.25*SR))
 sf.write(f"{out}/audio.wav", np.stack([a, a], 1), SR)

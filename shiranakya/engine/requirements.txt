@@ -1,9 +1,8 @@
+qwen-tts
+faster-whisper
+librosa
 numpy
 scipy
 soundfile
-onnxruntime
 pyopenjtalk-plus
-jaconv
-mojimoji
-regex
-addict
+huggingface_hub
