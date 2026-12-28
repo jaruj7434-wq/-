@@ -2,7 +2,7 @@
 three.js の3D映像、Pythonで合成した効果音・BGM、無料の音声合成だけで動画を書き出す。Higgs Field のクレジットは使わない。
 
 - `account.md` アカウント設計・動画の型・題材リスト
-- `engine/` 共通部品(`stage.js` 描画とテロップ / `render.mjs` 書き出し / `voice.py` 音声 / `sound.py` 音)
+- `engine/` 共通部品(`stage.js` テロップ・計器 / `photo.js` 実写風の描画 / `water.js` 水とガラス / `sdf.js` 立体作り / `car.js` 車 / `human.js` 人 / `render.mjs` 書き出し / `voice.py` 音声 / `sound.py` 音)
 - `epNN_*/` 1話ごとの `script.json`(台本)・`scene.js`(3D場面)・`cues.py`(音の時間割)
 
 ## 準備(初回のみ)
@@ -15,7 +15,7 @@ Playwright の Chromium と ffmpeg も必要。
 ```bash
 bash engine/make.sh ep01_suibotsu
 ```
-`assets/output/shiranakya/<ep>/final.mp4` にできる(git管理外)。台本を変えると、声の長さに合わせて映像の時間割も自動でずれる。
+`assets/output/shiranakya/<ep>/final.mp4` にできる(git管理外)。1話の書き出しは4コアCPUで約40分。台本を変えると、声の長さに合わせて映像の時間割も自動でずれる。
 
 1場面だけ確認: `node engine/render.mjs <ep> <出力dir> --at 3,10 --scale .5`
 
