@@ -53,7 +53,7 @@ def follow(x, up, dn):  # 音量の追従(5ms刻み)
     h = SR//200; e = np.sqrt(np.add.reduceat(x**2, np.arange(0, len(x), h))/h); o = np.zeros(len(e)); s = 0.
     for i, q in enumerate(e): s += (q-s)*(1-np.exp(-.005/(up if q > s else dn))); o[i] = s
     return np.interp(np.arange(len(x)), np.arange(len(e))*h, o)
-v = sosfilt(butter(2, 85, "high", fs=SR, output="sos"), v); v = v - .22*bp(v, 220, 420, 1) + .5*bp(v, 2200, 5200, 1)
+v = sosfilt(butter(2, 85, "high", fs=SR, output="sos"), v); v = v - .22*bp(v, 220, 420, 1) + .95*bp(v, 2200, 5200, 1)
 e = follow(v, .008, .12); th = .05; v = v*np.where(e > th, (np.maximum(e, 1e-6)/th)**(-.62), 1); r = lambda x: np.sqrt(np.mean(x[np.abs(x) > .01]**2)); v *= .20/r(v)
 # 声が鳴っている間は、曲と効果音をしっかり下げる
 act = np.clip(follow(v, .02, .22)/.06, 0, 1); bed = mix*(1-.62*act)*.8 + (mus+pad)*on*(1-.74*act)*.8
