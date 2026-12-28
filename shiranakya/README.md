@@ -15,7 +15,7 @@ Playwright の Chromium と ffmpeg も必要。
 ```bash
 bash engine/make.sh ep01_suibotsu
 ```
-`assets/output/shiranakya/<ep>/final.mp4` にできる(git管理外)。1話の書き出しは4コアCPUで約40分。台本を変えると、声の長さに合わせて映像の時間割も自動でずれる。
+`assets/output/shiranakya/<ep>/final.mp4` にできる(git管理外)。1話の書き出しは4コアCPUで約17分。台本を変えると、声の長さに合わせて映像の時間割も自動でずれる。
 
 1場面だけ確認: `node engine/render.mjs <ep> <出力dir> --at 3,10 --scale .5`
 
