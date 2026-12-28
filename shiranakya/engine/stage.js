@@ -105,7 +105,7 @@ export function drawGauge(g, { label, value, unit, frac, y = 225 }) {
   g.restore();
 }
 // フォローを促すボタン: a秒に現れ、tap秒に押されて「フォロー中」に変わる
-export function drawFollow(g, t, a, tap, y = 1290) {
+export function drawFollow(g, t, a, tap, y = 1425) {
   if (t < a) return; const k = ss(a, a + .25, t), on = t > tap, d = t - tap, s = (.8 + .2 * k) * (1 - .09 * Math.exp(-((d / .07) ** 2))) * (on ? 1 : 1 + .018 * Math.sin((t - a) * 7));
   g.save(); g.globalAlpha = k; g.translate(W / 2, y);
   if (on && d < .6) { g.globalAlpha = k * (1 - d / .6) * .8; g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect(-270 - d * 130, -72 - d * 130, 540 + d * 260, 144 + d * 260, 72 + d * 130); g.stroke(); g.globalAlpha = k; }

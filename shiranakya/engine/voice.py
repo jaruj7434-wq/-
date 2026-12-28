@@ -1,7 +1,7 @@
 """台本(script.json) → ナレーション音声 + timeline.json
 使い方: python3 voice.py <エピソードdir> <出力dir>
 Qwen3-TTS (Apache-2.0) を MODEL_DIR から読む。声は VoiceDesign で1度だけ設計し(ref.wav)、Base で全行をその声に読ませる。
-各行 TAKES 回録り、聞き取り(Whisper)と標準語アクセント(OpenJTalkの抑揚)に一番近いテイクを選ぶ。
+各行 TAKES 回(行ごとに takes で増やせる)録り、聞き取り(Whisper)と標準語アクセント(OpenJTalkの抑揚)に一番近いテイクを選ぶ。
 テイクは <出力dir>/takes に残り、台本を変えた行だけ録り直す。"""
 import sys, os, json, hashlib, gc, difflib
 import numpy as np, soundfile as sf, librosa, pyopenjtalk
@@ -21,7 +21,7 @@ ref = f"{MD}/ref.wav"
 if not os.path.exists(ref):
     m = load("VoiceDesign"); w, sr = m.generate_voice_design(text=[REF_TEXT] * 2, language=["Japanese"] * 2, instruct=[REF_VOICE] * 2)
     sf.write(ref, w[1], sr); del m; gc.collect()
-todo = sorted([(say(l), path(l, k)) for l in S["lines"] for k in range(TAKES) if not os.path.exists(path(l, k))], key=lambda x: len(x[0]))
+todo = sorted([(say(l), path(l, k)) for l in S["lines"] for k in range(l.get("takes", TAKES)) if not os.path.exists(path(l, k))], key=lambda x: len(x[0]))
 if todo:
     m = load("Base"); p = m.create_voice_clone_prompt(ref_audio=ref, ref_text=REF_TEXT)
     for i in range(0, len(todo), 6):
@@ -48,7 +48,7 @@ def judge(text, a):
 t = S["lead"]; clips = []
 for l in S["lines"]:
     best = None
-    for k in range(TAKES):
+    for k in range(l.get("takes", TAKES)):
         a = trim(sf.read(path(l, k))[0]); ok, acc, hear = judge(say(l), a); sec = len(a) / SR; rate = len(kana(say(l))) / sec
         score = ok * 2 + acc - .12 * abs(rate - 7.6); print(f"  {l['id']} {k} 聞取{ok:.2f} 抑揚{acc:.2f} {sec:.2f}s {rate:.1f}字/s {hear}", flush=True)
         if best is None or score > best[0]: best = (score, a, k)
