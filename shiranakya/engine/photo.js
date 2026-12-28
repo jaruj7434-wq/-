@@ -49,6 +49,7 @@ export function makePhoto(scale) {
     // 動きのブレ(車は車自身の動きで)
     vec3 cl=(uCarI*vec4(wp,1.)).xyz;bool ic=abs(cl.x)<1.08&&cl.y>.02&&cl.y<1.75&&abs(cl.z)<2.1;vec4 pp=uPV*(ic?uCar*vec4(cl,1.):vec4(wp,1.));vec2 vel=(v-(pp.xy/pp.w*.5+.5))*uBlur;float vl=length(vel);vel*=min(1.,.09/max(vl,1e-5));
     vec3 c=vec3(0.);if(vl*uRes.y>1.){for(int i=0;i<9;i++)c+=texture2D(tC,v+vel*((float(i)+jt)/9.-.5)).rgb;c/=9.;}else c=texture2D(tC,v).rgb;
+    c*=min(1.,5./max(max(c.r,c.g),max(c.b,1e-4))); // 1コマだけの光りすぎを防ぐ
     // 霧
     float st=smoothstep(.8,3.,D)*(1.-uIn*.8);vec3 fc=vec3(.010,.017,.029);c=mix(fc*(1.+max(rd.y,0.)*.6),c,exp(-D*uFog*(1.-uIn*.5)));
     for(int i=0;i<${L};i++){vec3 o=uLP[i]-ro;float b=dot(o,rd),hh=sqrt(max(dot(o,o)-b*b,.012));c+=uLC[i]*uFog*(atan((D-b)/hh)+atan(b/hh))/hh*st;}
