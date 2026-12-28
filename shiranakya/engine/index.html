@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8>
+<link rel=stylesheet href="/nm/@fontsource/noto-sans-jp/700.css"><link rel=stylesheet href="/nm/@fontsource/noto-sans-jp/900.css">
+<style>body{margin:0;background:#000}canvas{height:100vh}</style><canvas id=out></canvas>
+<script type=importmap>{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/","stage":"/engine/stage.js"}}</script>
+<script type=module>
+const q=new URLSearchParams(location.search);
+try{
+const tl=await(await fetch('/timeline.json')).json();
+const txt=tl.lines.map(l=>l.cap+(l.sub??'')).join('')+'外の中水深冠水注意制限高この先アンダーパス巻戻し0123456789.cm◀';
+await Promise.all([700,900].map(w=>document.fonts.load(w+' 50px "Noto Sans JP"',txt)));
+const m=await import('/ep/scene.js');
+const frame=await m.build(tl,+(q.get('scale')??1));
+window.shot=async(t,ql)=>{frame(t);const c=document.getElementById('out');return c.toDataURL('image/jpeg',ql)};
+window.ready=true;
+if(q.has('play')){const s=performance.now();const f=()=>{frame((performance.now()-s)/1000%tl.duration);requestAnimationFrame(f)};f()}
+}catch(e){window.err=String(e.stack||e)}
+</script>

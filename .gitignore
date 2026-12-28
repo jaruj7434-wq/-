@@ -12,3 +12,9 @@ assets/source/
 
 # OS / エディタ
 .DS_Store
+
+# コード動画(shiranakya)
+node_modules/
+__pycache__/
+shiranakya/engine/voice_model/
+shiranakya/engine/package-lock.json

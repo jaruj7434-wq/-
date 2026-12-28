@@ -1,0 +1,9 @@
+numpy
+scipy
+soundfile
+onnxruntime
+pyopenjtalk-plus
+jaconv
+mojimoji
+regex
+addict
