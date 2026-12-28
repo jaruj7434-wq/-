@@ -107,6 +107,13 @@ export function trunkMat() {
   return (TRUNK_M = new THREE.MeshStandardMaterial({ ...o, color: 0x9a8a7a, roughness: 1 }));
 }
 
+// ---------- 影用の形（段になった円すい 3 つ） ----------
+const SHADOW_M = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+let SHG = null;
+function shadowGeo() { if (SHG) return SHG; const parts = [];
+  for (const [r, h, y] of [[2.9, 4.2, 1.0], [2.1, 3.6, 3.6], [1.2, 3.4, 6.4]]) { const g = new THREE.ConeGeometry(r, h, 9, 1, true); g.translate(0, y + h / 2, 0); parts.push(g); }
+  return (SHG = mergeGeometries(parts)); }
+
 // ---------- 植える ----------
 // list: [{ x, y, z, ry, s, sy, snow, lod }]
 const GEOS = {};
@@ -124,7 +131,10 @@ export function plantSpruces(scene, list, { bucket = 90 } = {}) {
     arr.forEach((o, k) => { e.set(0, o.ry, 0); q.setFromEuler(e); m4.compose(p.set(o.x, o.y, o.z), q, sc.set(o.s, o.sy, o.s)); im.setMatrixAt(k, m4); tr.setMatrixAt(k, m4); sn[k] = o.snow; });
     const g2 = geo.clone(); g2.setAttribute('isnow', new THREE.InstancedBufferAttribute(sn, 1)); im.geometry = g2;   // 木ごとの雪の量（インスタンス属性）
     im.computeBoundingSphere(); tr.computeBoundingSphere();
-    im.castShadow = tr.castShadow = true; im.receiveShadow = tr.receiveShadow = true; scene.add(im, tr);
+    im.castShadow = false; tr.castShadow = true; im.receiveShadow = tr.receiveShadow = true; scene.add(im, tr);
+    // 影だけを落とす見えない円すい（枝の板そのものに影を落とさせると重いので）
+    const sh = new THREE.InstancedMesh(shadowGeo(), SHADOW_M, arr.length); for (let k = 0; k < arr.length; k++) { im.getMatrixAt(k, m4); sh.setMatrixAt(k, m4); }
+    sh.computeBoundingSphere(); sh.castShadow = true; sh.receiveShadow = false; scene.add(sh);
     nTri += arr.length * geo.index.count / 3;
   }
   return nTri;

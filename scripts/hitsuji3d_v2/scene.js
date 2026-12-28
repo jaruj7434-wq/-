@@ -52,9 +52,27 @@ class MotionBlurPass extends Pass {
   constructor() {
     super();
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uAmt: { value: 0.5 }, ...VOL_UNIFORMS },
+      uniforms: { tColor: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uAmt: { value: 0.5 }, uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uRay: { value: 0 }, uRayC: { value: new THREE.Vector3(1, 0.7, 0.4) }, uAsp: { value: W / H }, ...VOL_UNIFORMS },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-      fragmentShader: `uniform sampler2D tColor, tDepth; uniform mat4 uInvVP, uPrevVP; uniform float uAmt; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D tColor, tDepth; uniform mat4 uInvVP, uPrevVP; uniform float uAmt, uRay, uAsp; uniform vec2 uSunUV; uniform vec3 uRayC; varying vec2 vUv;
+        // 光の筋（ゴッドレイ）：太陽に向かって、空が見えている明るい所を集める。木・ひつじ・人がさえぎると影の筋になる
+        float skySrc(vec2 uv) { if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) return 0.; float m = texture2D(tDepth, uv).x > 0.99999 ? 1. : 0.; vec3 c = texture2D(tColor, uv).rgb; return m * smoothstep(0.5, 3.5, dot(c, vec3(.3, .5, .2))); }
+        vec3 godRays(vec2 uv) {
+          vec2 dlt = (uSunUV - uv) / 28.; float acc = 0., w = 1.; vec2 p = uv;
+          for (int i = 0; i < 28; i++) { acc += skySrc(p) * w; w *= 0.965; p += dlt; }
+          float dd = length((uv - uSunUV) * vec2(uAsp, 1.)); return uRayC * acc / 28. * 1.6 * exp(-dd * 1.6);
+        }
+        float sunVis() { float v = 0.; for (int i = 0; i < 9; i++) { vec2 o = vec2(float(i % 3) - 1., float(i / 3) - 1.) * 0.006; v += texture2D(tDepth, uSunUV + o).x > 0.99999 ? 1. : 0.; } return v / 9.; }
+        vec3 flare(vec2 uv) {   // レンズのゴースト（太陽→画面の中心の線上）と横のすじ
+          vec2 sv = uSunUV, ax = vec2(.5) - sv; vec3 c = vec3(0.);
+          float f[5]; f[0] = .45; f[1] = .8; f[2] = 1.2; f[3] = 1.55; f[4] = 2.0; float r[5]; r[0] = .03; r[1] = .06; r[2] = .025; r[3] = .09; r[4] = .045;
+          vec3 col[5]; col[0] = vec3(.9,.6,.3); col[1] = vec3(.3,.6,.9); col[2] = vec3(.9,.5,.8); col[3] = vec3(.4,.9,.6); col[4] = vec3(1.,.7,.4);
+          for (int i = 0; i < 5; i++) { vec2 g = sv + ax * f[i] * 2.0; float d = length((uv - g) * vec2(uAsp, 1.)); c += col[i] * (smoothstep(r[i], r[i] * 0.3, d) * 0.018 + smoothstep(r[i] * 1.03, r[i], d) * smoothstep(r[i] * 0.85, r[i], d) * 0.012); }
+          c *= smoothstep(0.08, 0.3, length(ax));
+          vec2 q = (uv - sv) * vec2(uAsp, 1.); c += vec3(1., .72, .45) * exp(-abs(q.y) * 260.) * exp(-abs(q.x) * 3.0) * 0.5;
+          c += vec3(1., .8, .6) * 0.12 * exp(-length(q) * 14.);
+          return c;
+        }
         ${VOL_GLSL}
         void main(){
           float d = texture2D(tDepth, vUv).x;
@@ -66,6 +84,7 @@ class MotionBlurPass extends Pass {
           for (int i = 0; i < 12; i++) { float k = float(i) / 11. - .5; c += texture2D(tColor, vUv + v * k).rgb; n += 1.; }
           c /= n;
           if (uVD > 0.) c += volLight(wp.xyz, d > 0.99999);
+          if (uRay > 0.) { c += godRays(vUv) * uRay; c += flare(vUv) * uRay * sunVis(); }
           gl_FragColor = vec4(c, 1.);
         }`,
       depthTest: false, depthWrite: false,
@@ -123,7 +142,7 @@ const lumC = document.createElement('canvas'); lumC.width = 32; lumC.height = 18
 const SKY = {}, ENV = {}, SKYU = {};
 async function loadSkies() {
   const L = new THREE.TextureLoader(), pm = new THREE.PMREMGenerator(renderer);
-  for (const [k, f] of [['sunset', 'qwantani_sunset_puresky'], ['dusk', 'qwantani_dusk_2_puresky'], ['night', 'qwantani_night_puresky']]) {
+  for (const [k, f] of [['sunset', 'qwantani_sunrise_puresky'], ['dusk', 'qwantani_dusk_2_puresky'], ['night', 'qwantani_night_puresky']]) {
     const t = await L.loadAsync(`./assets/sky/${f}_4k.jpg`); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; SKY[k] = t; ENV[k] = pm.fromEquirectangular(t).texture;
     // 写真の中で一番明るい所（太陽・光の方角）を探す：u（横の位置）と高さ
     const c = canvas(256, 128), g = c.getContext('2d'); g.drawImage(t.image, 0, 0, 256, 128); const px = g.getImageData(0, 0, 256, 128).data; let best = -1, bu = 0, bv = 0;
@@ -133,11 +152,23 @@ async function loadSkies() {
 }
 // 空の球：2 枚の写真を混ぜる。写真の太陽が、初日の出の方角（SUN_YAW）に来るように回す
 const skyMat = new THREE.ShaderMaterial({
-  uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, uOffA: { value: 0 }, uOffB: { value: 0 }, uI: { value: 1 } },
+  uniforms: { tA: { value: null }, tB: { value: null }, uMix: { value: 0 }, uOffA: { value: 0 }, uOffB: { value: 0 }, uI: { value: 1 }, uSun: { value: new THREE.Vector3(0, 0, -1) }, uSunI: { value: 0 }, uGlow: { value: 0 }, uDeep: { value: 0 } },
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize((modelMatrix * vec4(position, 0.0)).xyz); vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-  fragmentShader: `uniform sampler2D tA, tB; uniform float uMix, uOffA, uOffB, uI; varying vec3 vD;
+  fragmentShader: `uniform sampler2D tA, tB; uniform float uMix, uOffA, uOffB, uI, uSunI, uGlow, uDeep; uniform vec3 uSun; varying vec3 vD;
     vec4 eq(sampler2D t, vec3 d, float off){ vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2831853 + 0.5 + off), asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5); return texture2D(t, uv); }
-    void main(){ vec3 d = normalize(vD); vec3 c = mix(eq(tA, d, uOffA).rgb, eq(tB, d, uOffB).rgb, uMix); gl_FragColor = vec4(c * uI, 1.0);
+    void main(){ vec3 d = normalize(vD); vec3 c = mix(eq(tA, d, uOffA).rgb, eq(tB, d, uOffB).rgb, uMix) * uI;
+      { float zen = smoothstep(-0.02, 0.55, d.y); c *= mix(vec3(1.0), vec3(0.5, 0.62, 1.0) * 0.72, zen * uDeep); c = mix(c, c * vec3(1.15, 0.92, 0.8), (1.0 - zen) * uDeep * 0.6); }
+      // 本物の太陽：まぶしい円盤（周辺減光・地平線で赤くつぶれる）＋光のにじみ＋地平線の金色の帯
+      float cosA = dot(d, uSun), ang = acos(clamp(cosA, -1.0, 1.0)), hz = max(0.0, uSun.y);
+      vec3 sunC = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.78, 0.5), smoothstep(0.0, 0.12, hz));
+      vec2 q = vec2(ang, d.y - uSun.y); float flt = 1.0 + 0.25 * (1.0 - smoothstep(0.0, 0.05, hz));   // 地平線近くは上下につぶれる
+      float rr = length(vec2(sqrt(max(0.0, ang * ang - q.y * q.y)), q.y * flt)) / 0.0105;
+      float disc = (1.0 - smoothstep(0.92, 1.0, rr)) * (0.55 + 0.45 * sqrt(max(0.0, 1.0 - rr * rr)));
+      c += uSunI * disc * sunC * 60.0;
+      c += uGlow * sunC * (exp(-ang * 40.0) * 1.2 + exp(-ang * 12.0) * 0.45 + exp(-ang * 4.0) * 0.3);
+      float az = dot(normalize(d.xz + 1e-5), normalize(uSun.xz + 1e-5)), band = exp(-max(0.0, d.y) * 22.0) * smoothstep(-0.4, 1.0, az);
+      c += uGlow * band * vec3(1.0, 0.5, 0.22) * 0.5;
+      gl_FragColor = vec4(c, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -151,7 +182,7 @@ const offFor = (k, yawOff = 0) => { const a = Math.atan2(SUNV.z, SUNV.x) + yawOf
 const ENVS = {
   night: { sky: 'night', envI: 0.7, bgI: 1.6, hemi: [0x8fa4d8, 0x2a2e3a, 0.75], sun: [0xa8b8e8, 0.9], sunEl: 0.9, sunYaw: 2.4, exp: 1.45, bloom: [0.45, 0.82], fog: [0x26324c, 40, 700], tint: [0.98, 0.99, 1.05], sat: 1.04, lamp: 1.4, vol: 0.0006 },
   dusk: { sky: 'dusk', envI: 0.85, bgI: 1.05, hemi: [0xb8b8e0, 0x3e3a48, 0.8], sun: [0xffb898, 0.9], sunEl: 0.35, sunYaw: 0, exp: 1.2, bloom: [0.35, 0.86], fog: [0x8e8aa6, 60, 1400], tint: [1.0, 0.99, 1.02], sat: 1.05, lamp: 1.1, vol: 0.0003 },
-  sunset: { sky: 'sunset', envI: 1.0, bgI: 1.0, hemi: [0xffe2c8, 0x5a4a48, 0.75], sun: [0xffb070, 3.6], sunEl: 0.16, sunYaw: 0, exp: 1.0, bloom: [0.32, 0.88], fog: [0xd8b0a0, 120, 4200], tint: [1.03, 1.0, 0.97], sat: 1.08, lamp: 0.8, vol: 0 },
+  sunset: { sky: 'sunset', envI: 0.75, bgI: 0.9, hemi: [0xc8c8e8, 0x4a4050, 0.55], sun: [0xff9a50, 4.2], sunEl: 0.16, sunYaw: 0, exp: 0.82, bloom: [0.4, 0.86], fog: [0xb89a9a, 300, 7000], tint: [1.04, 0.99, 0.95], sat: 1.16, lamp: 0.8, vol: 0 },
 };
 const cA = new THREE.Color(), cB = new THREE.Color();
 const mixHex = (a, b, u) => cA.setHex(a).lerp(cB.setHex(b), u).getHex();
@@ -162,6 +193,8 @@ function mixEnv(A, B, u) { if (u <= 0) return { ...A, skyA: A.sky, skyB: A.sky, 
   o.bloom = A.bloom.map((v, i) => lerp(v, B.bloom[i], u)); o.fog = [mixHex(A.fog[0], B.fog[0], u), lerp(A.fog[1], B.fog[1], u), lerp(A.fog[2], B.fog[2], u)]; o.tint = A.tint.map((v, i) => lerp(v, B.tint[i], u));
   o.skyA = A.sky; o.skyB = B.sky; o.skyU = u; o.env = u < 0.5 ? A.sky : B.sky; return o; }
 const T_DUSK = [150, 215], T_SUN = [340, GOAL.sun + 1];
+// 太陽の高さ（ラジアン）：GOAL.sun に雲の海のふちから顔を出し、ゆっくり昇る
+const sunElAt = (t) => -0.013 + 0.0022 * (t - GOAL.sun);
 function envAt(t) {
   if (t < T_SUN[0]) return mixEnv(ENVS.night, ENVS.dusk, ss((t - T_DUSK[0]) / (T_DUSK[1] - T_DUSK[0])));
   return mixEnv(ENVS.dusk, ENVS.sunset, ss((t - T_SUN[0]) / (T_SUN[1] - T_SUN[0])));
@@ -180,14 +213,21 @@ function applyAtmo(e, cam, t) {
   hemi.color.setHex(e.hemi[0]); hemi.groundColor.setHex(e.hemi[1]); hemi.intensity = e.hemi[2];
   sun.color.setHex(e.sun[0]); sun.intensity = e.sun[1]; sun.visible = e.sun[1] > 0.01;
   // 光の向き：日の出の方角（SUN_YAW）から sunYaw だけ回した方角、高さ sunEl
-  const a = SUN_YAW + e.sunYaw, ce = Math.cos(e.sunEl), dx = -Math.sin(a) * ce, dz = -Math.cos(a) * ce, dy = Math.sin(e.sunEl);
+  const lel = lerp(e.sunEl, Math.max(0.035, sunElAt(t) + 0.05), ss((t - 395) / 20)), a = SUN_YAW + e.sunYaw, ce = Math.cos(lel), dx = -Math.sin(a) * ce, dz = -Math.cos(a) * ce, dy = Math.sin(lel);
   const step = 60 / 2048, cx = Math.round(cam.wx / step) * step, cz = Math.round(cam.wz / step) * step, cy = Math.round(cam.wy / step) * step;
   sun.position.set(cx + dx * 80, cy + dy * 80, cz + dz * 80); sun.target.position.set(cx, cy, cz);
   renderer.toneMappingExposure = e.exp; bloom.strength = e.bloom[0]; bloom.threshold = e.bloom[1];
   grade.uniforms.uTint.value.set(...e.tint); grade.uniforms.uSat.value = e.sat;
   fpHemi.color.setHex(e.hemi[0]); fpHemi.groundColor.setHex(e.hemi[1]); fpHemi.intensity = 0.35 + e.hemi[2];
   VOL.dens.value = DBG.includes('novol') ? 0 : e.vol;
-  SKYSUN.el = SKYU.sunset.el;
+  // 初日の出：太陽が雲の海から昇ってくる
+  const el = sunElAt(t), ca = Math.cos(el), sdir = tmpV.set(-Math.sin(SUN_YAW) * ca, Math.sin(el), -Math.cos(SUN_YAW) * ca);
+  SKYSUN.el = el; SKYSUN.dir.copy(sdir); SKYSUN.k = ss((t - 330) / 60); SKYSUN.rise = ss((t - (GOAL.sun - 3)) / 8);
+  skyMat.uniforms.uSun.value.copy(sdir); skyMat.uniforms.uSunI.value = SKYSUN.rise; skyMat.uniforms.uGlow.value = ss((t - 370) / 45) * (0.6 + 0.4 * SKYSUN.rise); skyMat.uniforms.uDeep.value = ss((t - 360) / 50); grade.uniforms.uCon.value = 1.06 + 0.08 * ss((t - 380) / 40);
+  const sp = sdir.clone().multiplyScalar(1000).add(camera.position).project(camera), front = camera.getWorldDirection(new THREE.Vector3()).dot(sdir) > 0.1;
+  mblur.mat.uniforms.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+  const onS = front ? 1 - ss((Math.max(Math.abs(sp.x), Math.abs(sp.y)) - 1.0) / 0.6) : 0;
+  mblur.mat.uniforms.uRay.value = DBG.includes('noray') ? 0 : onS * SKYSUN.rise;
 }
 // 近い明かり 12 個だけを実際の光にする
 function placeLights(cam, e) {

@@ -131,8 +131,8 @@ float fpH(vec2 q) {
     float lane = (kk - 1.0) * 0.34 + 0.1 * sin(q.y * 0.09 + kk * 2.3), stride = 0.7 + 0.07 * kk, sc = q.y / stride + kk * 0.37, ci = floor(sc);
     for (int j = 0; j < 2; j++) { float c = ci + float(j), side = mod(c, 2.0) < 1.0 ? -1.0 : 1.0, r = sh1(vec2(c, kk * 7.1 + 1.0));
       vec2 ctr = vec2(lane + side * 0.11 + (r - 0.5) * 0.07, (c - kk * 0.37 + 0.5) * stride);
-      vec2 d = (q - ctr) / vec2(0.06, 0.15); float e = dot(d, d);
-      h = min(h, -0.035 * (1.0 - smoothstep(0.55, 1.0, e)) * step(0.2, r)); } }
+      vec2 d = (q - ctr) / vec2(0.075, 0.16); float e = dot(d, d);
+      h = min(h, -0.02 * (1.0 - smoothstep(0.2, 1.0, e)) * step(0.25, r)); } }
   return h;
 }`)
       .replace('#include <map_fragment>', `
@@ -154,12 +154,12 @@ float fpH(vec2 q) {
   float snowPath = smoothstep(0.25, 0.6, vSplat.z);
   float fpd = pathW > 0.01 ? fpH(pq) : 0.0;
   vec3 dirtP = texture2D(tPD, vSW.xz * 0.35).rgb * vec3(0.95, 0.9, 0.85);
-  vec3 packedC = scol * vec3(0.86, 0.885, 0.93) * (1.0 + fpd * 3.5) * (0.95 + 0.1 * m3);
+  vec3 packedC = scol * vec3(0.88, 0.9, 0.94) * (1.0 + fpd * 2.5) * (0.95 + 0.1 * m3);
   c = mix(c, mix(dirtP, packedC, snowPath), pathW);
   snowW = mix(snowW, 0.85 * snowPath, pathW);
   diffuseColor.rgb *= c;
   float tRough = 0.97 * w.x + 0.7 * w.y + mix(0.62, 0.86, sAv.g) * w.z + 0.85 * w.w;
-  tRough = mix(tRough, mix(0.92, 0.4 + 0.28 * m3, snowPath), pathW);
+  tRough = mix(tRough, mix(0.92, 0.62 + 0.2 * m3, snowPath), pathW);
   float tAO = mix(1.0, clamp(sAv.r * 1.7, 0.6, 1.0), w.z) * (1.0 + fpd * 4.0);
 `)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
@@ -173,11 +173,15 @@ float fpH(vec2 q) {
   vec3 tgr = tg * 1.1 * w.x + tmn * w.y + tsn * 1.4 * w.z;
   tgr = mix(tgr, mix(tpn, tsn * 0.6, snowPath), pathW);
   vec3 wn = gN + vec3(tgr.x, 0.0, tgr.y) * (1.0 - w.w);
+  { // 風でできた雪のうね（大きなゆるい起伏）
+    vec2 mq = vSW.xz * vec2(0.045, 0.11); float a0 = texture2D(tMac, mq).r, ax = texture2D(tMac, mq + vec2(0.004, 0.0)).r, az = texture2D(tMac, mq + vec2(0.0, 0.004)).r;
+    vec2 mq2 = vSW.xz * 0.17; float b0 = texture2D(tMac, mq2).r, bx = texture2D(tMac, mq2 + vec2(0.004, 0.0)).r, bz = texture2D(tMac, mq2 + vec2(0.0, 0.004)).r;
+    wn += vec3(-(ax - a0) * 9.0 - (bx - b0) * 4.0, 0.0, -(az - a0) * 9.0 - (bz - b0) * 4.0) * w.z * (1.0 - pathW); }
   { vec3 rx = texture2D(tRN, vSW.zy * 0.11).xyz * 2.0 - 1.0, ry = texture2D(tRN, vSW.xz * 0.11).xyz * 2.0 - 1.0, rz = texture2D(tRN, vSW.xy * 0.11).xyz * 2.0 - 1.0;
     vec3 rn = vec3(0.0, rx.y, rx.x) * tw.x + vec3(ry.x, 0.0, ry.y) * tw.y + vec3(rz.x, rz.y, 0.0) * tw.z; wn += rn * 1.3 * w.w; }
   if (fpd < 0.0) { float e = 0.02; float hx = fpH(pq + vec2(e, 0.0)), hy = fpH(pq + vec2(0.0, e));
     float dl = (hx - fpd) / e, ds = (hy - fpd) / e; vec2 R = vec2(cos(vPC.w), -sin(vPC.w)), F = vec2(-sin(vPC.w), -cos(vPC.w));
-    vec2 gw = dl * R + ds * F; wn += vec3(-gw.x, 0.0, -gw.y) * snowPath * pathW * 2.5; }
+    vec2 gw = dl * R + ds * F; wn += vec3(-gw.x, 0.0, -gw.y) * snowPath * pathW * 1.2; }
   vec3 wN = normalize(wn);
   normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz);
 `)
@@ -538,7 +542,7 @@ function buildObstacles(scene) {
       const grp = new THREE.Group(); grp.position.set(tx, ty, tz); grp.rotation.y = yw + (sd > 0 ? PI : 0); scene.add(grp);
       // 木（幹＋上の枝）
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.26, 9, 10), limbM); trunk.position.y = 4.5; trunk.castShadow = true; grp.add(trunk);
-      const crown = new THREE.Mesh(spruceGeo(931 + i, 0), bm); crown.scale.set(1.05, 1.1, 1.05); crown.geometry.setAttribute('isnow', new THREE.BufferAttribute(new Float32Array(crown.geometry.attributes.position.count).fill(1), 1)); crown.castShadow = true; grp.add(crown);
+      const crown = new THREE.Mesh(spruceGeo(931 + i, 0), bm); crown.scale.set(1.05, 1.1, 1.05); crown.geometry.setAttribute('isnow', new THREE.BufferAttribute(new Float32Array(crown.geometry.attributes.position.count).fill(1), 1)); crown.castShadow = false; grp.add(crown);
       // 道へのびる太い枝（先が垂れる）＋針葉の束
       const limb = new THREE.Group(); limb.position.set(0, 1.62, 0); grp.add(limb);
       const lg = new THREE.CylinderGeometry(0.035, 0.07, 4.2, 8); lg.rotateZ(PI / 2); lg.translate(2.1, 0, 0); const lm = new THREE.Mesh(lg, limbM); lm.rotation.z = -0.1; lm.castShadow = true; limb.add(lm);
@@ -615,22 +619,55 @@ function buildSummit(scene, lights) {
 // ---------- 雲の海・遠い山・朝日 ----------
 function buildSky(scene) {
   const [ex, ey, ez] = pathAt(Z.end), fx = -Math.sin(SUN_YAW), fz = -Math.cos(SUN_YAW);
-  // 雲の海（山頂の東、ずっと下）
-  const CT = (() => { const c = canvas(512), g = c.getContext('2d'), im = g.createImageData(512, 512); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const n = fbm(x / 512 * 6, y / 512 * 6, 6, 6, 521); const a = clamp((n - 0.36) * 2.6); const i = (y * 512 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 200 + 55 * n; im.data[i + 3] = 255 * a; } g.putImageData(im, 0, 0); return tex(c); })();
-  CT.repeat.set(10, 10);
-  const clouds = [];
-  for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ map: CT, transparent: true, depthWrite: false, roughness: 1, color: 0xffffff, fog: false, opacity: [1, 0.7, 0.5][k] }));
-    m.rotation.x = -PI / 2; m.position.set(ex + fx * 2500, ey - 70 + k * 6, ez + fz * 2500); m.renderOrder = -1 + k; scene.add(m); clouds.push(m); }
+  // 雲の海：もくもくした雲の上面を、光線で追いかけて描く（高さの場）。朝日が当たる面は金色、反対側は青い影、ふちは透けて光る
+  const NT = (() => { const N = 256, c = canvas(N), g = c.getContext('2d'), im = g.createImageData(N, N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4; im.data[i] = 255 * fbm(x / N * 4, y / N * 4, 5, 4, 521); im.data[i + 1] = 255 * (1 - voronoi(x / N * 8, y / N * 8, 8, 523)[0]); im.data[i + 2] = 255 * fbm(x / N * 8, y / N * 8, 4, 8, 527); im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = tex(c); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; })();
+  const CY = ey - 70, CH = 85;
+  const cloudU = { tN: { value: NT }, uTop: { value: CY }, uH: { value: CH }, uSun: { value: SKYSUN.dir }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } };
+  const cloudM = new THREE.ShaderMaterial({ uniforms: cloudU, fog: false,
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform sampler2D tN; uniform float uTop, uH, uTime; uniform vec3 uSun, uSunC, uAmb, uHaze, uCam; varying vec3 vW;
+      vec2 wind;
+      float H(vec2 p) {   // 雲の上面の高さ（0..1、1 が一番上）
+        vec2 q = p + wind;
+        float a = texture2D(tN, q / 5200.0).r, v = texture2D(tN, q / 1400.0 + a * 0.3).g, b = texture2D(tN, q / 420.0 + 0.37).g, c2 = texture2D(tN, q / 120.0).b;
+        float h = a * 0.55 + v * 0.55 + b * 0.25 + c2 * 0.08 - 0.32;
+        return clamp(h, 0.0, 1.0);
+      }
+      void main() {
+        wind = vec2(uTime * 2.2, uTime * 0.9);
+        vec3 ro = uCam, rd = normalize(vW - uCam); float dist = length(vW - uCam);
+        // 上の面から下へ進み、雲に当たる所を探す
+        float tt = dist, dy = max(0.004, -rd.y), stepL = min(uH / dy / 20.0, 260.0), hit = 0.0; vec3 p = vW; float hv = 0.0;
+        for (int i = 0; i < 26; i++) { p = ro + rd * tt; hv = H(p.xz); float top = uTop - uH * (1.0 - hv); if (p.y <= top) { hit = 1.0; break; } tt += stepL; }
+        // 二分法で詰める
+        float t0 = tt - stepL, t1 = tt; for (int i = 0; i < 5; i++) { float tm = 0.5 * (t0 + t1); vec3 pm = ro + rd * tm; if (pm.y <= uTop - uH * (1.0 - H(pm.xz))) t1 = tm; else t0 = tm; }
+        p = ro + rd * t1; hv = H(p.xz);
+        float e = 6.0 + t1 * 0.004, hx = H(p.xz + vec2(e, 0.0)), hz = H(p.xz + vec2(0.0, e));
+        vec3 n = normalize(vec3(-(hx - hv) * uH / e, 1.0, -(hz - hv) * uH / e));
+        vec3 L = normalize(uSun + vec3(0.0, 0.06, 0.0));
+        float dif = clamp(dot(n, L) * 0.8 + 0.2, 0.0, 1.0), depthK = hv * hv;   // 谷は暗い
+        float fwd = pow(max(0.0, dot(rd, normalize(uSun))), 6.0), rim = pow(1.0 - max(0.0, n.y), 2.0) * fwd;   // ふちが透けて光る
+        vec3 col = uAmb * (0.45 + 0.55 * depthK) * (0.7 + 0.3 * n.y) + uSunC * dif * (0.25 + 0.75 * depthK) + uSunC * (rim * 2.4 + fwd * 0.35 * depthK);
+        // 遠くはかすむ（地平線の空の色へ）
+        float fogK = 1.0 - exp(-t1 / 7000.0); col = mix(col, uHaze, fogK * 0.85);
+        float edge = 1.0 - smoothstep(9000.0, 10800.0, length(vW.xz - uCam.xz));
+        gl_FragColor = vec4(col, edge);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`, transparent: true, depthWrite: true });
+  const cloud = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), cloudM); cloud.rotation.x = -PI / 2; cloud.position.y = CY; cloud.frustumCulled = false; cloud.renderOrder = -2; scene.add(cloud);
   // 遠い山なみ：山頂を中心にした輪の地形（尾根のあるノイズ）。日の出の方角だけ低い（雲の海が見える）
   let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (let s2 = -80; s2 <= S_END; s2 += 10) { const p = pathAt(s2); mnx = Math.min(mnx, p[0]); mxx = Math.max(mxx, p[0]); mnz = Math.min(mnz, p[2]); mxz = Math.max(mxz, p[2]); }
   const mcx = (mnx + mxx) / 2, mcz = (mnz + mxz) / 2, R0 = Math.hypot(mxx - mnx, mxz - mnz) / 2 + 900;
-  const NA = 720, RR = [...Array(18).keys()].map((j) => R0 + j * j * 22), pos = [], col = [], idx = [], sunA = Math.atan2(fx, fz);
+  const NA = 1100, RR = [...Array(38).keys()].map((j) => R0 + j * j * 4.4), pos = [], col = [], idx = [], sunA = Math.atan2(fx, fz);
   for (let j = 0; j < RR.length; j++) for (let i = 0; i <= NA; i++) {
     const a = i / NA * PI * 2, r = RR[j] * (1 + 0.05 * Math.sin(a * 7 + j)), x = mcx - ex + Math.sin(a) * r, z = mcz - ez + Math.cos(a) * r;
-    const ridge = 1 - Math.abs(fbm(x / 900 + 3, z / 900 + 7, 6, 0, 541) * 2 - 1), n2 = fbm(x / 260, z / 260, 5, 0, 542);
+    const ridge = 1 - Math.abs(fbm(x / 900 + 3, z / 900 + 7, 7, 0, 541) * 2 - 1), r2 = 1 - Math.abs(fbm(x / 300 + 9, z / 300, 5, 0, 543) * 2 - 1), n2 = fbm(x / 260, z / 260, 5, 0, 542);
     const dir = Math.cos(Math.atan2(x, z) - sunA), low = ss((dir - 0.55) / 0.35);
     const edge = j === 0 || j === RR.length - 1 ? 0 : 1;
-    const hgt = edge * (ridge ** 2.5 * 620 + (n2 - 0.5) * 160 + 60) * (1 - 0.9 * low) * ss(j / 4) * (0.6 + 0.4 * ss(j / 10)) - 230 - 80 * low;
+    const hgt = edge * (ridge ** 2.5 * 620 + r2 ** 3 * 120 + (n2 - 0.5) * 160 + 60) * (1 - 0.9 * low) * ss(j / 8) * (0.6 + 0.4 * ss(j / 20)) - 230 - 80 * low;
     pos.push(ex + x, ey + hgt, ez + z);
     const sn = ss((hgt - 120 - 120 * n2) / 160), rock = 0.28 + 0.12 * n2;
     col.push(...mix3([rock, rock * 1.03, rock * 1.1], [0.9, 0.93, 0.98], sn));
@@ -638,11 +675,36 @@ function buildSky(scene) {
   }
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); mg.setIndex(idx); mg.computeVertexNormals();
   const mtnM = STD({ vertexColors: true, roughness: 0.95, fog: false, color: 0xffffff });
+  // 遠い山：写真の岩（三方向から貼る）＋斜面で決まる雪＋遠いほど空気でかすむ
+  mtnM.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { tRD: { value: SNOWTEX.rD }, tRN: { value: SNOWTEX.rN }, tSD: { value: SNOWTEX.sD }, uHaze: cloudU.uHaze, uMC: { value: new THREE.Vector3(ex, ey, ez) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMW; varying vec3 vMN;').replace('#include <project_vertex>', '#include <project_vertex>\nvMW = (modelMatrix * vec4(transformed, 1.0)).xyz; vMN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMW; varying vec3 vMN; uniform sampler2D tRD, tRN, tSD; uniform vec3 uHaze, uMC;\n' + SNOW_COMMON)
+      .replace('#include <map_fragment>', `
+      vec3 mn = normalize(vMN), tw = pow(abs(mn), vec3(4.0)); tw /= tw.x + tw.y + tw.z;
+      vec3 rk = (texture2D(tRD, vMW.zy / 55.0).rgb * tw.x + texture2D(tRD, vMW.xz / 55.0).rgb * tw.y + texture2D(tRD, vMW.xy / 55.0).rgb * tw.z);
+      rk = mix(vec3(dot(rk, vec3(0.33))), rk, 0.25) * 0.75;
+      float nz = sfbm(vMW.xz / 90.0) * 0.6 + sfbm(vMW.xz / 18.0) * 0.4, hh = vMW.y - uMC.y;
+      float snowM = smoothstep(0.6, 0.8, mn.y + (nz - 0.5) * 0.45 + clamp((hh + 150.0) / 900.0, 0.0, 0.3));
+      vec3 sc = texture2D(tSD, vMW.xz / 40.0).rgb * 1.35;
+      diffuseColor.rgb = mix(rk, sc, snowM) * (vColor.rgb * 0.0 + 1.0);
+      float mRough = mix(0.9, 0.75, snowM);`)
+      .replace('#include <color_fragment>', '')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mRough;')
+      .replace('#include <normal_fragment_maps>', `{ vec3 rx = texture2D(tRN, vMW.zy / 55.0).xyz * 2.0 - 1.0, ry = texture2D(tRN, vMW.xz / 55.0).xyz * 2.0 - 1.0, rz = texture2D(tRN, vMW.xy / 55.0).xyz * 2.0 - 1.0;
+        vec3 wn = normalize(mn + (vec3(0.0, rx.y, rx.x) * tw.x + vec3(ry.x, 0.0, ry.y) * tw.y + vec3(rz.x, rz.y, 0.0) * tw.z) * (1.0 - snowM * 0.7) * 0.9); normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz); }`)
+      .replace('#include <dithering_fragment>', `float md = length(vMW - cameraPosition); gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze * 0.85, (1.0 - exp(-md / 6500.0)) * 0.8);
+      #include <dithering_fragment>`);
+  };
+  mtnM.customProgramCacheKey = () => 'mtn2';
   const mtn = new THREE.Mesh(mg, mtnM); mtn.frustumCulled = false; scene.add(mtn);
   return (t, cam) => {
-    for (const [k, c] of clouds.entries()) c.material.map.offset.set(t * 0.0006 * (k + 1), t * 0.0003);
-    const vis = ss((t - 330) / 40);
-    for (const c of clouds) c.material.color.setRGB(lerp(0.45, 1.0, vis), lerp(0.48, 0.86, vis), lerp(0.6, 0.78, vis));
+    cloud.position.x = cam.wx; cloud.position.z = cam.wz; cloudU.uCam.value.set(cam.wx, cam.wy, cam.wz); cloudU.uTime.value = t;
+    { const k = SKYSUN.k, r = SKYSUN.rise, el = SKYSUN.el;   // 夜明け前（青い）→ 朝焼け → 日の出（金色）
+      cloudU.uAmb.value.setRGB(lerp(0.08, 0.26, k), lerp(0.1, 0.28, k), lerp(0.17, 0.46, k));
+      const warm = 1 - ss(el / 0.12);
+      cloudU.uSunC.value.setRGB(lerp(0.12, 2.4, r) + 0.3 * k, lerp(0.1, 1.05 + 0.7 * (1 - warm), r) + 0.12 * k, lerp(0.14, 0.42 + 0.8 * (1 - warm), r) + 0.1 * k);
+      cloudU.uHaze.value.setRGB(lerp(0.2, 1.1, k), lerp(0.22, 0.72, k), lerp(0.34, 0.6, k)); }
     { const d = ss((t - 150) / 70), m = ss((t - 340) / 70); mtnM.color.setRGB(lerp(lerp(0.32, 0.62, d), 1.0, m), lerp(lerp(0.36, 0.6, d), 0.88, m), lerp(lerp(0.5, 0.7, d), 0.82, m)); }
   };
 }
@@ -658,4 +720,4 @@ export function buildWorld(scene) {
   buildHut(scene, lights); upd.push(buildSummit(scene, lights), buildSky(scene));
   return { lights, upd };
 }
-export const SKYSUN = { el: 0.05 };
+export const SKYSUN = { el: 0.05, dir: new THREE.Vector3(0, 0, -1), k: 0, rise: 0 };

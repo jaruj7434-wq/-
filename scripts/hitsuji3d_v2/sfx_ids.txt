@@ -1,4 +1,4 @@
-# 巨大ひつじから逃げろ v1 用の効果音。全曲を新規ダウンロード（2026-12-28、assets/source/sfx_hitsuji）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# 巨大ひつじから逃げろ v2 用の効果音。全曲を新規ダウンロード（assets/source/sfx_hitsuji_v2）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 wind      eb7e2883-d0ab-4dd7-a0bb-a5bb54e08a5a  高原の風（Wind, Cold, Mountain Wind, Gusts）
 summit    10e91035-a3d1-4988-9ba8-025bd83bba63  山頂（Ambience, Alpine, Mountain Top, Calm Wind）
 farm      b3282b47-9b74-44bb-b6ca-a70e143351b1  夜明け前の牧場（Ambience, Rural, Quiet）
@@ -16,7 +16,7 @@ splash    a8abd984-e435-49e2-9b6c-593d0fdfec8a  飛び石のパシャ（Water, S
 windmill  4745a907-1fc4-4d38-a44c-ec58d44e4ab8  風車のきしみ（Pulley, Rotating, Wood Squeaks 01）
 throw     5e428354-01a0-4d2b-bdb7-6ec15cabe375  雪玉（Snowball, Throw, Impact 01）
 snowhit   e43e6ef2-145c-4f7b-b06a-4299d9aca3f9  雪玉が当たる（Snowball, Impact, Bushes Snow 02）
-deepsnow  0e394194-8912-48e8-8125-5e0a39a92b4f  四股ふみ（Snow, Deep, Jump, Land, Close）
+deepsnow  0e394194-8912-48e8-8125-5e0a39a92b4f  ジャンプの着地（Snow, Deep, Jump, Land, Close）
 bell      d5e5b489-39f1-4623-8aa4-29633c709daa  山頂の鐘（Bells, Large, Giant Bell Strike）
 barn      40c5d3a0-19fa-4e24-b4fa-85753d4abdfe  小屋の物音（Wood, Crash & Debris）
 boom      47d83a22-8d8e-46a3-ba58-57a672705070  足をドン！（Boom, Impact, Dark, Cinematic, Heavy Hit）
@@ -31,3 +31,6 @@ sparkle   11f6b5c0-1c8a-4dda-9fbd-fe821f01d669  日が昇るキラッ（Christma
 whoosh    8b68f429-88d2-4467-b1c6-d5e2d09cf97e  腕を振る（Swish, Cloth, Arm Swing 01）
 adventure db4f8a48-68d8-4b97-8b58-e59a41076628  運動中の音楽（Pizzicato, Low, Adventure 01）
 dawn      a7249393-aa78-4f2d-9176-cd7c06deb486  夜明けの鳥（Birdsong, Mountain, Dawn）
+logroll   4d154d5f-6736-4e90-a443-76bf283b91a6  転がる丸太（Swooshes, Whoosh, Wood, Roll Long）
+snowdrop  f69eb793-26f4-4095-8de3-c8f8370a705a  枝から雪がドサッ（Snow, Crash & Debris, Soft）
+hooves    dbc7f04f-23d0-4a78-b49d-a2fc44b7211d  走ってくるひつじの足音（Footsteps, Horse, Run, Gallop, Earth, Gravel を高くして使用）

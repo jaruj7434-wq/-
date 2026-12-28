@@ -1,4 +1,4 @@
-# 効果音ミックス（巨大ひつじから逃げろ v1：牧場→ひつじの群れ→小川→風車の丘→雪原→山道→山頂の鐘→初日の出）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
+# 効果音ミックス（巨大ひつじから逃げろ v2：牧場→ひつじの群れをよける→小川→風車の丘の丸太ジャンプ→雪原→雪の林でしゃがむ→山道→山頂の鐘→初日の出）：timeline（node で書き出した JSON）に合わせて効果音を配置し、1本の WAV にする。
 # 使い方: python3 mix_audio.py <timeline.json> <効果音フォルダ> <出力.wav>
 # 効果音は Epidemic Sound（Higgsfield 経由で取得、sfx_ids.txt 参照）。音源ファイル自体はリポジトリに入れない。
 import os, json, subprocess, sys
@@ -17,8 +17,9 @@ def load(name, af=None):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 NAMES = ['wind', 'summit', 'farm', 'flock', 'flockmany', 'bleat', 'roar', 'roar2', 'gstep', 'gstep2', 'steps', 'snowsteps', 'stream', 'splash', 'windmill', 'throw', 'snowhit',
-         'deepsnow', 'bell', 'barn', 'boom', 'notify', 'tension', 'heart', 'drone', 'sting', 'success', 'ending', 'sparkle', 'whoosh', 'adventure', 'dawn']
+         'deepsnow', 'bell', 'barn', 'boom', 'notify', 'tension', 'heart', 'drone', 'sting', 'success', 'ending', 'sparkle', 'whoosh', 'adventure', 'dawn', 'logroll', 'snowdrop', 'hooves']
 S = {n: load(n) for n in NAMES}
+S['hooves_s'] = load('hooves', 'asetrate=48000*1.35,aresample=48000')   # 馬の足音を高く速く＝ひつじ
 S['bell_far'] = load('bell', 'lowpass=f=1200')
 S['gstep_far'] = load('gstep2', 'lowpass=f=900')
 S['roar_low'] = load('roar', 'asetrate=48000*0.8,aresample=48000')
@@ -105,7 +106,7 @@ bed('tension', sorted(tk))
 fk = [(30, OFF), (31, -26)]                                                       # 運動中は軽い冒険の音楽を重ねる
 for s in SEGS:
     if s['t0'] < 30 or s['t0'] >= GL['sun']: continue
-    g = -21 if s['type'] in ('swim', 'kenken', 'windmill', 'snowball', 'shiko', 'bell') else -28
+    g = -21 if s['type'] in ('side', 'kenken', 'jump', 'snowball', 'duck', 'bell') else -28
     fk += [(s['t0'] + 0.3, g), (s['t1'] - 0.3, g)]
 fk += [(GL['sun'] - 0.5, -26), (GL['sun'] + 1.5, OFF)]
 bed('adventure', sorted(fk))
@@ -135,7 +136,7 @@ def run_steps(name, t0, t1, g, rate=1.0, start=0.0):
     x = x[:int((t1 - t0) * SR)]
     env = np.interp(np.arange(len(x)) / SR, [0, 0.3, t1 - t0 - 0.3, t1 - t0], [0, 1, 1, 0]).astype(np.float32)
     place(x * env[:, None], t0, g)
-RATE = {'run': 1.0, 'dash': 1.25, 'slow': 0.75, 'goal': 0.7}
+RATE = {'run': 1.0, 'dash': 1.25, 'slow': 0.75, 'goal': 0.7, 'side': 1.05, 'jump': 1.0, 'duck': 0.95}
 run_steps('steps', ST['run'], 30, -14)
 for s in SEGS:
     ty, a, b = s['type'], s['t0'], s['t1']
@@ -145,16 +146,20 @@ for s in SEGS:
     run_steps(nm, a, b, {'slow': -17, 'goal': -21}.get(ty, -14), RATE[ty], start=(a * 0.37) % 5)
 
 # ===================== 運動ごとの音 =====================
-for s in segs('swim'):                                                            # 平泳ぎで群れをかき分ける：ひつじが鳴いてよける
-    for k in range(int((s['t1'] - s['t0']) / 1.6)):
-        t = s['t0'] + 0.8 + k * 1.6
-        place(onset('whoosh', length=0.4), t, -15)
-        if k % 2 == 0: place(BL[(k // 2) % 5], t + 0.3, -12 - (k % 3) * 2, 0.4 if k % 4 else -0.4)
+for s in segs('side'):                                                            # サイドステップ：ひつじが走ってきて、横をすれちがう
+    for i, e in enumerate(s['ev']):
+        pan = -0.5 if i % 2 == 0 else 0.5                                         # よけた反対側を通る
+        x = fade(S['hooves_s'][int(((i * 1.3) % 6) * SR):int(((i * 1.3) % 6 + 3.2) * SR)], 0.8, 0.9)
+        place(x, e - 2.4, -10, pan)
+        place(onset('whoosh', length=0.45), e - 0.1, -12, pan)
+        if i % 2 == 0: place(BL[i % 5], e - 0.2, -10, pan)
 for s in segs('kenken'):                                                          # 飛び石：着地のたびにパシャ
     for i, e in enumerate(s['ev']):
         for j in range(3): place(onset('splash', length=0.8), e - 0.6 + j * 0.55, -12 - j * 1.5, 0.2 if (i + j) % 2 else -0.2)
-for s in segs('windmill'):
-    for i, e in enumerate(s['ev']): place(onset('whoosh', length=0.5), e - 0.4, -13, 0.25 if i % 2 else -0.25)
+for s in segs('jump'):                                                            # ジャンプ：丸太がゴロゴロ転がってきて、足の下を通る
+    for i, e in enumerate(s['ev']):
+        place(fade(S['logroll'][:int(4.0 * SR)], 1.5, 0.6), e - 3.2, -9, 0.1 if i % 2 else -0.1)
+        place(onset('deepsnow', length=0.8, nth=i % 4), e + 0.35, -11)        # 着地
 TH = [onset('throw', length=0.5, nth=k) for k in range(3)]
 HI = [onset('snowhit', length=0.9, nth=k) for k in range(2)]
 for s in segs('snowball'):                                                        # 雪玉：投げる → 当たる
@@ -162,10 +167,10 @@ for s in segs('snowball'):                                                      
         place(onset('whoosh', length=0.45), e - 0.05, -12)
         place(HI[i % 2], e + FLY, -6)
         if i % 3 == 2: place(BL[i % 5], e + FLY + 0.3, -10)
-for s in segs('shiko'):                                                           # 四股ふみ：深い雪をズシン
+for s in segs('duck'):                                                            # しゃがみ：頭の上の枝をくぐると、雪がドサッ
     for i, e in enumerate(s['ev']):
-        place(onset('deepsnow', length=1.0, nth=i % 4), e - 0.05, -5, 0.2 if i % 2 else -0.2)
-        place(onset('boom', length=1.4), e - 0.02, -20)
+        place(onset('whoosh', length=0.4), e - 0.35, -16)
+        place(onset('snowdrop', length=2.0), e + 0.15, -9, 0.25 if i % 2 else -0.25)
 BE = segs('bell')[0]['ev']
 for i, e in enumerate(BE):                                                        # 山頂の鐘：綱を引くと「ゴーン」
     place(cut('bell', 0, 12), e + 0.15, -8 if i == len(BE) - 1 else -11)
