@@ -1,0 +1,33 @@
+# 巨大ひつじから逃げろ v1 用の効果音。全曲を新規ダウンロード（2026-12-28、assets/source/sfx_hitsuji）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+wind      eb7e2883-d0ab-4dd7-a0bb-a5bb54e08a5a  高原の風（Wind, Cold, Mountain Wind, Gusts）
+summit    10e91035-a3d1-4988-9ba8-025bd83bba63  山頂（Ambience, Alpine, Mountain Top, Calm Wind）
+farm      b3282b47-9b74-44bb-b6ca-a70e143351b1  夜明け前の牧場（Ambience, Rural, Quiet）
+flock     0884fd28-77d1-4587-bf12-c5c8514d5dc9  ひつじの群れ（Sheep Bleating, Prairie）
+flockmany 0f4fad96-dbcd-45a9-b6d5-6bc3a673caec  ひつじが騒ぐ（Sheep, Bleating, Many 01）
+bleat     ac9ea12b-8eee-426b-bbde-fc9cfc0f8d91  メェ（Sheep, Bleat 01）
+roar      8ae68fe7-c1d4-40a0-9c45-8a291ad9ce15  親分ひつじのうなり（Creatures, Monster, Roar）
+roar2     a2059886-72f6-4098-ad3a-e1f9957c3333  親分ひつじのうなり2（Rock Giant, Roar, Growl 02）
+gstep     21c90332-b273-4e41-aca5-80f05c185a78  立ち上がる（Monster, Footsteps, Heavy, Ground Shake 03）
+gstep2    f4d9090c-0e41-4ebb-80c3-e7fd62419625  親分ひつじの足音（Rock Giant, Huge Steps 03）
+steps     d5812259-4d9e-4a7d-ae51-780bcf8c67e7  自分の足音・土（Footsteps, Run, Gravel, Dirt）
+snowsteps 28f5953a-f5c8-47cb-a7d6-8ed7a63035b7  自分の足音・雪（Footsteps, Snow, Run 11）
+stream    c5b1c470-6610-4de8-afb6-bb89598c4f15  小川（Water, Creek, Gentle, Flowing）
+splash    a8abd984-e435-49e2-9b6c-593d0fdfec8a  飛び石のパシャ（Water, Splash, Small, Stone）
+windmill  4745a907-1fc4-4d38-a44c-ec58d44e4ab8  風車のきしみ（Pulley, Rotating, Wood Squeaks 01）
+throw     5e428354-01a0-4d2b-bdb7-6ec15cabe375  雪玉（Snowball, Throw, Impact 01）
+snowhit   e43e6ef2-145c-4f7b-b06a-4299d9aca3f9  雪玉が当たる（Snowball, Impact, Bushes Snow 02）
+deepsnow  0e394194-8912-48e8-8125-5e0a39a92b4f  四股ふみ（Snow, Deep, Jump, Land, Close）
+bell      d5e5b489-39f1-4623-8aa4-29633c709daa  山頂の鐘（Bells, Large, Giant Bell Strike）
+barn      40c5d3a0-19fa-4e24-b4fa-85753d4abdfe  小屋の物音（Wood, Crash & Debris）
+boom      47d83a22-8d8e-46a3-ba58-57a672705070  足をドン！（Boom, Impact, Dark, Cinematic, Heavy Hit）
+notify    33f962bf-d319-4904-af43-83522d3318a0  家族 LINE（Message Tone, Notification 06）
+tension   221f777d-4359-407f-8022-c86bc74fcfae  Loop, Cinematic Bass Pulses, 100 Bpm
+heart     3b450a60-4050-425a-b757-edb650ce881e  Heartbeat, Cinematic, 100 BPM
+drone     4bb60754-bae8-4434-a5eb-95a9b29ad3af  Drone, Horror, Dark Atmosphere 04
+sting     e716fe61-0ca1-43e9-b27e-acc3cfad462c  Stinger, Cinematic Hit, Horror
+success   1af25229-e1cc-4049-92e1-a3e9eb5ef959  Stinger, Shimmering 02
+ending    499b79e3-06f4-43b7-bbd9-4e0b2153e252  初日の出（Soft Piano, Strings, Calm, Intro 01）
+sparkle   11f6b5c0-1c8a-4dda-9fbd-fe821f01d669  日が昇るキラッ（Christmas Chimes, Shimmer Dust 03）
+whoosh    8b68f429-88d2-4467-b1c6-d5e2d09cf97e  腕を振る（Swish, Cloth, Arm Swing 01）
+adventure db4f8a48-68d8-4b97-8b58-e59a41076628  運動中の音楽（Pizzicato, Low, Adventure 01）
+dawn      a7249393-aa78-4f2d-9176-cd7c06deb486  夜明けの鳥（Birdsong, Mountain, Dawn）
