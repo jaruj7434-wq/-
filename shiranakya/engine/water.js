@@ -14,12 +14,15 @@ export function makeWater(P, U, inner) {
      ${inner ? 'if(!cab)discard;' : 'if(uCar.z>.5&&cab)discard;'}
      float zs=lz(u),zw=1./gl_FragCoord.w;if(zw>zs)discard;float dist=length(cameraPosition-w);
      float e=.02+dist*.004,am=${inner ? '.55' : '1.'};float a=hgt(w.xz,uT,uCar,am);vec3 n=normalize(vec3(a-hgt(w.xz+vec2(e,0.),uT,uCar,am),e*${inner ? '5.' : '3.4'},a-hgt(w.xz+vec2(0.,e),uT,uCar,am)));
+     if(cameraPosition.y<w.y){vec3 W=normalize(cameraPosition-w);float up=abs(W.y)+(n.x*W.x+n.z*W.z)*.9;float sn=smoothstep(.45,.72,up);float g=vn(w.xz*3.1+n.xz*3.+uT*.5)*.6+vn(w.xz*8.+n.xz*5.-uT*.8)*.4;
+      vec3 b=mix(vec3(.012,.017,.012),vec3(.26,.27,.20)*(.35+g),sn)+vec3(.9,.8,.6)*pow(g,7.)*sn*1.3;gl_FragColor=vec4(b,1.);return;}
      vec3 V=normalize(cameraPosition-w);float f=.02+.98*pow(1.-clamp(dot(n,V),0.,1.),5.);
      vec2 ru=u+n.xz*vec2(1.,-1.)*.10/(1.+dist*.35);float z2=lz(ru);if(z2<zw){ru=u;z2=zs;}float path=(z2-zw)*dist/zw;
      vec3 dl=uDm-w;float dd=dot(dl,dl);float dk=uDi/(1.+dd*1.4)*step(-dl.y,0.);vec3 il=uIL+vec3(.11,.092,.062)*dk*(.7+.6*vn(w.xz*3.+uT*.2));
-     vec3 c=murk(texture2D(tA,ru).rgb,path*${inner ? '3.6' : '2.0'},il);c+=vec3(1.,.86,.66)*dk*.7*pow(max(dot(n,normalize(V+normalize(dl))),0.),420.);
+     vec3 c=murk(texture2D(tA,ru).rgb,path*${inner ? '7.0' : '2.0'},il);c+=vec3(1.,.86,.66)*dk*.7*pow(max(dot(n,normalize(V+normalize(dl))),0.),420.);
+     if(dl.y<0.)c+=(vec3(.34,.25,.13)*exp(-length(dl)*1.15)+vec3(.05,.055,.035)*exp(-length(dl)*.4))*uDi*(.55+.9*vn(w.xz*2.3+n.xz*4.+uT*.3))*smoothstep(0.,.25,-dl.y); // 沈んだ車内の灯り
      vec4 q=uRM*vec4(w,1.);vec2 r=q.xy/q.w+n.xz*vec2(.35,.55)*min(1.,.35+1.2/dist);vec3 rf=${inner ? 'min(texture2D(tR,clamp(r,.002,.998)).rgb,vec3(.35))*.45' : 'texture2D(tR,clamp(r,.002,.998)).rgb'};
-     c=mix(c,rf,clamp(f,0.,1.));float ed=smoothstep(.05,.0,(zs-zw)*dist/zw);c+=ed*vec3(.02,.025,.025);
+     c=mix(c,rf,clamp(f,0.,1.));float ed=smoothstep(.05,.0,(zs-zw)*dist/zw);c+=${inner ? 'smoothstep(.028,.004,(zs-zw)*dist/zw)*vec3(.15,.15,.11)' : 'ed*vec3(.02,.025,.025)'};
      gl_FragColor=vec4(c,1.);}` });
 }
 // 窓ガラスの外側に押し寄せた水(車内カメラ用)
@@ -28,7 +31,7 @@ export function makeWindowWater(P, U) {
     vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
     fragmentShader: `varying vec3 w;${P.ZC}uniform float uL;${NOISE}${MURK}
     void main(){vec2 u=gl_FragCoord.xy/uRes;float zw=1./gl_FragCoord.w,zs=lz(u);if(zw>zs)discard;float s=w.z+w.x;float y=uL+(vn(vec2(s*5.,uT*1.6))-.5)*.035+(vn(vec2(s*13.,uT*2.6))-.5)*.012;float d=y-w.y;if(d<-.012)discard;
-     vec2 k=vec2(vn(w.zy*9.+uT*.7),vn(w.zy*9.+9.-uT*.6))-.5;float path=min((zs-zw)*1.1,3.);vec3 c=murk(texture2D(tA,u+k*.03).rgb,path*1.4,vec3(.016,.026,.020)*(1.-clamp(d*.9,0.,.7)));
+     vec2 k=vec2(vn(w.zy*9.+uT*.7),vn(w.zy*9.+9.-uT*.6))-.5;float path=min((zs-zw)*1.1,3.);vec3 c=murk(texture2D(tA,u+k*.03).rgb,path*1.4,vec3(.026,.032,.022)*(1.-clamp(d*.6,0.,.4))*(.6+.8*vn(w.zy*4.+vec2(uT*.3,-uT*.5))));
      float sp=smoothstep(.62,.8,vn(vec2(s*60.,w.y*60.-uT*3.)))*.02;c+=sp*(1.-smoothstep(0.,.3,d));float m=exp(-pow(d/.006,2.));c+=m*vec3(.10,.13,.13);gl_FragColor=vec4(c,smoothstep(-.012,-.004,d));}` });
 }
 export function makeGlass(P, tDrops, o = {}) {

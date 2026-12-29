@@ -27,6 +27,12 @@ def glass():
     for _ in range(26): f, s = rnd.uniform(2500, 9500), rnd.uniform(0, .3); a += .13*np.sin(2*np.pi*f*t)*np.exp(-np.maximum(0, t-s)*rnd.uniform(18, 45))*(t > s)
     return a
 def motor(d): t = T(d); e = np.minimum(1, t*30)*np.minimum(1, (d-t)*30); return lp(np.sign(np.sin(2*np.pi*(118*t+3*np.sin(9*t)))), 900)*e*.35 + bp(noise(len(t)), 700, 2600)*e*.12
+def inhale(): t = T(.75); return bp(noise(len(t)), 900, 5200)*np.minimum(1, t*4)*np.clip((.75-t)*7, 0, 1)*.5
+def gulp(d):  # 水中の泡
+    a = np.zeros(int((d+.3)*SR))
+    for s in np.sort(rnd.uniform(0, d, int(d*26))):
+        t = T(rnd.uniform(.05, .14)); f = rnd.uniform(180, 620); b = np.sin(2*np.pi*(f*t+f*3.2*t*t))*np.exp(-t*30)*np.minimum(1, t*300)*rnd.uniform(.15, .5); i = int(s*SR); a[i:i+len(b)] += b[:len(a)-i]
+    return a
 def click(): t = T(.06); return bp(noise(len(t)), 1500, 6000)*np.exp(-t*90)
 SFX = {k: v for k, v in globals().items() if callable(v)}
 spec = importlib.util.spec_from_file_location("cues", f"{ep}/cues.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)

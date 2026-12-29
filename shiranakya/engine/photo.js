@@ -42,14 +42,19 @@ export function makePhoto(scale) {
    gl_FragColor=vec4(vec3(clamp(1.-o/12.*2.3,0.,1.)),1.);}`, S);
   const cp = quad(`varying vec2 v;${ZC}uniform sampler2D tO;void main(){vec4 c=texture2D(tA,v);float z=lz(v),s=0.,k=0.;for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){vec2 u=v+(vec2(x,y)-.5)*2./uRes;float q=exp(-abs(lz(u)-z)*14./(.3+z*.2));s+=texture2D(tO,u).r*q;k+=q;}gl_FragColor=vec4(c.rgb*mix(.12,1.,s/max(k,1e-3)),1.);}`, { ...S, tO: { value: AO.texture } });
   const cp2 = quad('varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=texture2D(t,v);}', { t: { value: B.texture } });
-  const L = 7, lens = { tC: { value: C.texture }, uLP: { value: Array.from({ length: L }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: L }, () => new THREE.Vector3()) }, uPV: { value: new THREE.Matrix4() }, uCar: { value: new THREE.Matrix4() }, uCarI: { value: new THREE.Matrix4() }, uBlur: { value: 1 }, uHP: { value: new THREE.Vector3() }, uHD: { value: new THREE.Vector3() }, uHK: { value: 0 }, uFog: { value: .016 }, uIn: { value: 0 }, ...S };
-  const comb = { uniforms: lens, vertexShader: FV, fragmentShader: `varying vec2 v;${ZC}uniform sampler2D tC;uniform mat4 uIP,uCW,uPV,uCar,uCarI;uniform vec3 uLP[${L}],uLC[${L}],uHP,uHD;uniform float uBlur,uHK,uFog,uIn;${NOISE}
+  const L = 7, lens = { tC: { value: C.texture }, uLP: { value: Array.from({ length: L }, () => new THREE.Vector3()) }, uLC: { value: Array.from({ length: L }, () => new THREE.Vector3()) }, uPV: { value: new THREE.Matrix4() }, uCar: { value: new THREE.Matrix4() }, uCarI: { value: new THREE.Matrix4() }, uBlur: { value: 1 }, uHP: { value: new THREE.Vector3() }, uHD: { value: new THREE.Vector3() }, uHK: { value: 0 }, uFog: { value: .016 }, uIn: { value: 0 }, uUW: { value: 0 }, uWL: { value: 0 }, ...S };
+  const comb = { uniforms: lens, vertexShader: FV, fragmentShader: `varying vec2 v;${ZC}uniform sampler2D tC;uniform mat4 uIP,uCW,uPV,uCar,uCarI;uniform vec3 uLP[${L}],uLC[${L}],uHP,uHD;uniform float uBlur,uHK,uFog,uIn,uUW,uWL;${NOISE}
    void main(){float z=texture2D(tZ,v).x;vec4 q=uIP*vec4(vec3(v,z)*2.-1.,1.);vec3 vp=q.xyz/q.w,wp=(uCW*vec4(vp,1.)).xyz,ro=uCW[3].xyz;float D=min(length(vp),140.);vec3 rd=normalize(wp-ro);
     float jt=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));
     // 動きのブレ(車は車自身の動きで)
-    vec3 cl=(uCarI*vec4(wp,1.)).xyz;bool ic=abs(cl.x)<1.08&&cl.y>.02&&cl.y<1.75&&abs(cl.z)<2.1;vec4 pp=uPV*(ic?uCar*vec4(cl,1.):vec4(wp,1.));vec2 vel=(v-(pp.xy/pp.w*.5+.5))*uBlur;float vl=length(vel);vel*=min(1.,.09/max(vl,1e-5));
-    vec3 c=vec3(0.);if(vl*uRes.y>1.){for(int i=0;i<9;i++)c+=texture2D(tC,v+vel*((float(i)+jt)/9.-.5)).rgb;c/=9.;}else c=texture2D(tC,v).rgb;
+    vec3 cl=(uCarI*vec4(wp,1.)).xyz;bool ic=abs(cl.x)<1.08&&cl.y>.02&&cl.y<1.75&&abs(cl.z)<2.1;vec4 pp=uPV*(ic?uCar*vec4(cl,1.):vec4(wp,1.));vec2 vel=(v-(pp.xy/pp.w*.5+.5))*uBlur;float vl=length(vel);vel*=min(1.,.09/max(vl,1e-5));vec2 v0=v+uUW*vec2(sin(v.y*21.+uT*2.6),cos(v.x*17.+uT*2.1))*.0024;
+    vec3 c=vec3(0.);if(vl*uRes.y>1.){for(int i=0;i<9;i++)c+=texture2D(tC,v0+vel*((float(i)+jt)/9.-.5)).rgb;c/=9.;}else c=texture2D(tC,v0).rgb;
     c*=min(1.,5./max(max(c.r,c.g),max(c.b,1e-4))); // 1コマだけの光りすぎを防ぐ
+    // 水中: 濁り・上からの光の筋・漂う粒
+    if(uUW>.5){float Ds=D;if(rd.y>.01)Ds=min(D,(uWL-ro.y)/rd.y);c*=exp(-Ds*vec3(.42,.36,.52));vec3 wc=vec3(.024,.031,.021)*(1.+2.0*smoothstep(-.3,.95,rd.y));
+     float s=0.,M=min(Ds,5.);for(int i=0;i<10;i++){float t=(float(i)+jt)/10.*M;vec3 p=ro+rd*t;float dp=uWL-p.y;vec2 q=p.xz+dp*vec2(.22,.12);s+=smoothstep(.55,.85,vn(q*2.3+uT*.25)*.6+vn(q*5.1-uT*.35)*.4)*exp(-dp*.55)*exp(-t*.4);}c+=vec3(.15,.155,.10)*s*M/10.*.55;
+     c+=wc*(1.-exp(-Ds*.62));for(int k=0;k<5;k++){float t=.35+.3*float(k);if(t>Ds)break;vec3 q=(ro+rd*t+vec3(uT*.03,uT*.02,0.))*(11.-float(k));float h=h2(floor(q.xy)+floor(q.z)*17.3);c+=step(.9,h)*smoothstep(.14,.03,length(fract(q)-.5))*vec3(.030,.036,.028)/(1.+t);}
+     gl_FragColor=vec4(c,1.);return;}
     // 霧
     float st=smoothstep(.8,3.,D)*(1.-uIn*.8);vec3 fc=vec3(.010,.017,.029);c=mix(fc*(1.+max(rd.y,0.)*.6),c,exp(-D*uFog*(1.-uIn*.5)));
     for(int i=0;i<${L};i++){vec3 o=uLP[i]-ro;float b=dot(o,rd),hh=sqrt(max(dot(o,o)-b*b,.012));c+=uLC[i]*uFog*(atan((D-b)/hh)+atan(b/hh))/hh*st;}
