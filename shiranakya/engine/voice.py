@@ -56,7 +56,7 @@ def judge(text, a):
     A, B = mf(x), mf(r); n = lambda m: (m - m.mean(1, keepdims=True)) / (m.std(1, keepdims=True) + 1e-6)
     wp = librosa.sequence.dtw(n(A), n(B), metric="cosine")[1]; fa, fb = np.log(f0(x)), np.log(f0(r))
     q = np.array([(fa[i], fb[j]) for i, j in wp if i < len(fa) and j < len(fb)]); q = q[~np.isnan(q).any(1)]
-    return ok, float(np.corrcoef(q.T)[0, 1]), hear
+    return ok, float(np.nan_to_num(np.corrcoef(q.T)[0, 1])), hear
 t = S["lead"]; clips = []
 for l in S["lines"]:
     best = None
