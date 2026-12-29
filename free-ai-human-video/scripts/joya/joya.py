@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 100.0)
+TIME_LIMIT = env("TIME_LIMIT", 58.0)
 PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
@@ -71,7 +71,7 @@ def log_y(off):
 
 
 def radius(n):
-    return float(np.clip(23.0 * (max(n, 1) / 20) ** -0.22, 8.5, 23.0))
+    return float(np.clip(21.0 * (max(n, 1) / 20) ** -0.24, 7.0, 21.0))
 
 
 class Game:
@@ -115,10 +115,10 @@ class Game:
         n = len(p)
         r = np.where(self.rain, BIG_R, radius(n))          # 虹玉は 分かれた後も 大きいまま(当たり判定も)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
-        want = np.clip(sp, 260.0, 520.0)
-        v *= (1 + (want / sp - 1) * min(1.0, dt * 0.8))[:, None]
+        want = np.clip(sp, 430.0, 700.0)                   # 軽いゴム玉:勢いが 落ちない
+        v *= (1 + (want / sp - 1) * min(1.0, dt * 4.0))[:, None]
         p += v * dt
-        if n > 1:
+        for _ in range(2 if n > 1 else 0):          # 2回に分けて ほどく(固まりを 残さない)
             pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
             if len(pairs):
                 i, j = pairs[:, 0], pairs[:, 1]
@@ -147,8 +147,8 @@ class Game:
             v[out] -= np.where(vn > 0, 2.0 * vn, 0.0)[:, None] * nv      # 入った角度と 同じ角度で 跳ね返る
             p[out] = nv * (R - r[out])[:, None]
         s = np.hypot(v[:, 0], v[:, 1])
-        fast = s > 900
-        v[fast] *= (900 / s[fast])[:, None]
+        fast = s > 1000
+        v[fast] *= (1000 / s[fast])[:, None]
         self.t = t1
         if self.result is not None:
             return
