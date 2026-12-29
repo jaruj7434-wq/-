@@ -6,7 +6,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const W = 1080, H = 1920;
+// 既定は縦型。ヘッダー画像などは render.mjs --size 2560x1440 で変える
+const size = (new URLSearchParams(location.search).get('size') ?? '1080x1920').split('x').map(Number);
+export const W = size[0], H = size[1];
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a, b, k) => a + (b - a) * k;
 export const ss = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };

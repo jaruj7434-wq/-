@@ -18,7 +18,7 @@ const srv = http.createServer((q, s) => {
   s.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
 }).listen(0, '127.0.0.1');
 await new Promise(k => srv.once('listening', k));
-const url = `http://127.0.0.1:${srv.address().port}/?scale=${arg('scale', 1)}`;
+const url = `http://127.0.0.1:${srv.address().port}/?scale=${arg('scale', 1)}&size=${arg('size', '1080x1920')}`;
 const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 async function open() {
   const b = await chromium.launch({ args }), p = await b.newPage();
