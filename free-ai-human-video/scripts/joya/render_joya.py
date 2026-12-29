@@ -159,14 +159,12 @@ def draw_bell(ctx, game, t):
 def draw_log(ctx, t):
     off = S.log_off(t)
     x0 = CX + S.TIP0 + off
-    lift = (off ** 2) / 900.0                                 # 吊り縄の 弧の分だけ 持ち上がる(見た目)
-    lift = min(lift, 6.0)
-    y = CY + S.HIT_Y - lift
-    for dx, sx in ((52, 60), (S.LOG_L - 52, 195)):            # 縄
-        ctx.move_to(CX + S.TIP0 + sx, CY - R)
+    y = CY + S.log_y(off)
+    for dx in (80, S.LOG_L - 80):                             # 縄(ブランコ)
+        ctx.move_to(CX + S.TIP0 + S.PULL / 2 + dx, CY + S.HIT_Y - S.ROPE)
         ctx.line_to(x0 + dx, y - S.LOG_R + 4)
         ctx.set_source_rgb(0.72, 0.60, 0.40)
-        ctx.set_line_width(7)
+        ctx.set_line_width(9)
         ctx.stroke()
     g = cairo.LinearGradient(0, y - S.LOG_R, 0, y + S.LOG_R)
     g.add_color_stop_rgb(0, 0.80, 0.56, 0.30)
@@ -184,7 +182,7 @@ def draw_log(ctx, t):
     ctx.set_source_rgb(0.14, 0.07, 0.02)
     ctx.set_line_width(4)
     ctx.stroke()
-    for dx in (52, S.LOG_L - 52):
+    for dx in (80, S.LOG_L - 80):
         ctx.rectangle(x0 + dx - 9, y - r, 18, 2 * r)
         ctx.set_source_rgb(0.20, 0.20, 0.22)
         ctx.fill()
@@ -215,7 +213,7 @@ def draw_hits(ctx, t, hits):
             continue
         v = u / 0.45
         size = min(1.0, 0.45 + n ** 0.5 / 20)
-        x, y = CX + S.TIP0, CY + S.HIT_Y
+        x, y = CX + S.TIP0, CY + S.log_y(0.0)
         g = cairo.RadialGradient(x, y, 0, x, y, 230 * size)
         g.add_color_stop_rgba(0, 1, 1, 0.95, max(0.0, 1 - u / 0.2))
         g.add_color_stop_rgba(1, 1, 0.8, 0.3, 0)
@@ -308,7 +306,7 @@ def render(seed):
             draw_balls(ctx, game, tt)
             if 0 <= ring < 0.8:                                 # 打った瞬間の 波紋
                 v = ring / 0.8
-                ctx.arc(CX + S.TIP0, CY + S.HIT_Y, 40 + 700 * (1 - (1 - v) ** 2), 0, 2 * math.pi)
+                ctx.arc(CX + S.TIP0, CY + S.log_y(0.0), 40 + 700 * (1 - (1 - v) ** 2), 0, 2 * math.pi)
                 ctx.set_source_rgba(1.0, 0.92, 0.65, 0.55 * (1 - v))
                 ctx.set_line_width(12 * (1 - v) + 1)
                 ctx.stroke()

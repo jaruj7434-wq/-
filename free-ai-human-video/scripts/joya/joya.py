@@ -26,15 +26,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 117.0)
-PERIOD = env("PERIOD", 1.0)                  # 撞木が 打つ間かく
+TIME_LIMIT = env("TIME_LIMIT", 114.0)
+PERIOD = env("PERIOD", 1.4)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
-BX = -75.0
+BX = -180.0
 PIVOT = np.array([BX, -R + 6])
 TOP, BOT = -190.0, 185.0                     # 鐘の 上と下
 YS = np.array([TOP, TOP + 14, TOP + 42, TOP + 90, 60.0, 145.0, BOT])
@@ -42,8 +42,9 @@ WS = np.array([42.0, 82.0, 108.0, 120.0, 130.0, 142.0, 160.0])      # その高�
 G_L = 2600.0 / 470.0                         # 振り子の g/L
 # 撞木
 HIT_Y = 95.0                                 # 打つ高さ(撞座)
-LOG_L, LOG_R, PULL = 235.0, 34.0, env("PULL", 180.0)
-C_START = 0.76                               # ここから 打ちこむ
+LOG_L, LOG_R, PULL = 340.0, 52.0, env("PULL", 225.0)      # PULL は 振れはば
+ROPE = 95.0 + 500.0                          # 撞木を吊る縄の長さ
+C_START = 0.70                               # ここから 打ちこむ
 TIP0 = BX + float(np.interp(HIT_Y, YS, WS))
 
 
@@ -57,13 +58,13 @@ def smooth(u):
 
 
 def log_off(t):
-    """撞木の 引きの量(0=鐘に当たる位置)。打ったら すぐ大きく引いて 待ち、振り子のように 加速して打つ。"""
-    u = t % PERIOD / PERIOD
-    if u < 0.20:
-        return PULL * smooth(u / 0.20) if t >= PERIOD else PULL
-    if u < C_START:
-        return PULL
-    return PULL * math.cos(math.pi / 2 * (u - C_START) / (1 - C_START))
+    """撞木の 位置(0=鐘に当たる位置)。縄で吊られて ブランコのように ぶらぶら 揺れ、左の端で 鐘を打つ。"""
+    return PULL * (1 - math.cos(2 * math.pi * t / PERIOD)) / 2
+
+
+def log_y(off):
+    """撞木の 高さ。振れの まん中が いちばん低く、両はしで 持ち上がる(弧を えがく)。"""
+    return HIT_Y - (ROPE - math.sqrt(ROPE ** 2 - (off - PULL / 2) ** 2))
 
 
 def radius(n):
@@ -163,15 +164,16 @@ class Game:
         c, s = math.cos(self.th), math.sin(self.th)
         q = (p - PIVOT) @ np.array([[c, -s], [s, c]]) + PIVOT
         y = p[:, 1]
+        hy = log_y(log_off(t))
         face = p[:, 0] - (q[:, 0] - BX - half_w(np.clip(q[:, 1], TOP, BOT)))     # その高さの 鐘の 右の面
         tip = TIP0 + log_off(t)
-        new = (np.abs(y - HIT_Y) < LOG_R) & (p[:, 0] > face - r * 0.5) & (p[:, 0] < tip + r * 0.5) & (self.free <= t)
+        new = (np.abs(y - hy) < LOG_R) & (p[:, 0] > face - r * 0.5) & (p[:, 0] < tip + r * 0.5) & (self.free <= t)
         self.held |= new
         k = np.flatnonzero(self.held)
         if len(k):
             lo, hi = face[k] + r, tip - r
             p[k, 0] = np.where(lo < hi, np.clip(p[k, 0], lo, np.maximum(lo, hi)), (lo + hi) / 2)
-            p[k, 1] = np.clip(p[k, 1], HIT_Y - LOG_R + 4, HIT_Y + LOG_R - 4)
+            p[k, 1] = np.clip(p[k, 1], hy - LOG_R + 4, hy + LOG_R - 4)
             v[k] *= 0.9
 
     def _double(self, t):
@@ -186,7 +188,7 @@ class Game:
         m = n * MULT
         r = radius(len(self.p) + n * (MULT - 1))
         side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
-        start = np.c_[TIP0 + rng.uniform(0, 150, m), HIT_Y + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
+        start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
         ang = rng.uniform(0.05, 1.5, m)
         vel = np.c_[np.cos(ang), side * np.sin(ang)] * rng.uniform(350, 800, m)[:, None]
         add = m - n
@@ -233,9 +235,11 @@ class Game:
         off = log_off(t)
         vx = (off - log_off(t - dt)) / dt
         x0 = TIP0 + off
+        hy = log_y(off)
+        vy = (hy - log_y(log_off(t - dt))) / dt
         cr = 17.0                                                      # 角の丸み
         px = np.clip(p[:, 0], x0 + cr, x0 + LOG_L - cr)
-        py = np.clip(p[:, 1], HIT_Y - LOG_R + cr, HIT_Y + LOG_R - cr)
+        py = np.clip(p[:, 1], hy - LOG_R + cr, hy + LOG_R - cr)
         d = p - np.c_[px, py]
         dist = np.hypot(d[:, 0], d[:, 1])
         k = np.flatnonzero((dist < cr + r) & ~self.held & (self.free <= t))
@@ -243,12 +247,12 @@ class Game:
             return
         deep = dist[k] < 1e-6                                          # 中に 入りこんだ玉は 上か下へ
         nv = d[k] / np.maximum(dist[k], 1e-6)[:, None]
-        nv[deep] = np.c_[np.zeros(deep.sum()), np.where(p[k[deep], 1] >= HIT_Y, 1.0, -1.0)]
+        nv[deep] = np.c_[np.zeros(deep.sum()), np.where(p[k[deep], 1] >= hy, 1.0, -1.0)]
         depth = cr + r - dist[k]
         if deep.any():
-            depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - HIT_Y) + cr + r
+            depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - hy) + cr + r
         p[k] += nv * depth[:, None]
-        vn = (v[k, 0] - vx) * nv[:, 0] + v[k, 1] * nv[:, 1]
+        vn = (v[k, 0] - vx) * nv[:, 0] + (v[k, 1] - vy) * nv[:, 1]
         v[k] -= np.where(vn < 0, 1.9 * vn, 0.0)[:, None] * nv
 
 
