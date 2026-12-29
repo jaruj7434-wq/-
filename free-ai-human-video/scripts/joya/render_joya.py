@@ -266,13 +266,13 @@ def _draw_again(ctx, game, t, r):
 
 def draw_hits(ctx, t, hits):
     """はさんで 増えた瞬間:白い光と 火花。"""
-    for tt, n in hits:
+    for tt, n, hx, hy in hits:
         u = t - tt
         if not (n and 0 <= u < 0.45):
             continue
         v = u / 0.45
         size = min(1.0, 0.45 + n ** 0.5 / 20)
-        x, y = CX + S.TIP0, CY + S.log_y(0.0)
+        x, y = CX + hx, CY + hy
         g = cairo.RadialGradient(x, y, 0, x, y, 230 * size)
         g.add_color_stop_rgba(0, 1, 1, 0.95, max(0.0, 1 - u / 0.2))
         g.add_color_stop_rgba(1, 1, 0.8, 0.3, 0)
@@ -373,7 +373,7 @@ def render(seed):
                 ctx.stroke()
             ctx.restore()
             draw_log(ctx, tt)
-            draw_hits(ctx, tt, game.hits[-2:])
+            draw_hits(ctx, tt, game.hits[-4:])
             draw_snow(ctx, t)
             ctx.arc(CX, CY, R + 2, 0, 2 * math.pi)
             ctx.set_source_rgba(1.0, 0.86, 0.50, 0.9)
@@ -452,7 +452,7 @@ def synth(game, duration, path):
     for t in game.strikes:
         if t < stop:
             add(front, bell, t, 0.42)
-    for k, (t, num) in enumerate([h for h in game.hits if h[1]]):
+    for k, (t, num) in enumerate([h[:2] for h in game.hits if h[1]]):
         size = min(1.0, 0.5 + num ** 0.5 / 20)
         add(front, CRUNCH[k % 4], t, 0.45 * size)
         add(front, SQUELCH[k % 4], t + 0.02, 0.35 * size)

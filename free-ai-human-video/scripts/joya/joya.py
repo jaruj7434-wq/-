@@ -26,13 +26,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 110.0)
+TIME_LIMIT = env("TIME_LIMIT", 59.0)
 PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
-MULT_FIRST = 50                              # 虹色の玉は はさまれると 50個に はじける(ユーザー指定で 大量に)
+MULT_FIRST = 50                              # 虹色の玉は 撞木に当たるか はさまれると 50個に はじける(ユーザー指定)
 RAINBOW_AGAIN = 2                            # 最初の虹玉が 分かれる時、また虹玉になる数(ユーザー指定)
+RAIN_EVERY = env("RAIN_EVERY", 10.0)        # この秒数ごとに 虹玉が 1個 入ってくる(ユーザー指定)
 BIG_R = 30.0                                 # 虹色の玉の 大きさ
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
@@ -89,9 +90,10 @@ class Game:
         self.c = rng.integers(0, 6, N_START).astype(np.int16)
         self.born = np.full(N_START, -9.0)
         self.rain = np.ones(N_START, bool)    # 虹色の玉
+        self.arm = np.zeros(N_START)          # この時刻より後は 撞木に当たると はじける
         self.free = np.zeros(N_START)         # はじけ出た直後は 撞木と鐘に はさまれない
         self.held = np.zeros(N_START, bool)   # はさまれた玉
-        self.t, self.k = 0.0, 0
+        self.t, self.k, self.added = 0.0, 0, 0
         self.th, self.om = 0.0, 0.0
         self.strike_t = -9.0
         self.strikes, self.hits = [], []      # 打った時刻 / (t, はさんだ数)
@@ -111,6 +113,9 @@ class Game:
                 self._double(t1)
         self.om += (-G_L * math.sin(self.th) - 2.6 * self.om) * dt
         self.th += self.om * dt
+        if self.result is None and int(t1 / RAIN_EVERY) > self.added and t1 < TIME_LIMIT - 1:
+            self.added += 1
+            self._add_rainbow(t1)
         p, v = self.p, self.v
         n = len(p)
         r = np.where(self.rain, BIG_R, radius(n))          # 虹玉は 分かれた後も 大きいまま(当たり判定も)
@@ -138,7 +143,7 @@ class Game:
                     p[:, ax] += np.bincount(j, push[:, ax] * mi / (mi + mj), n) - np.bincount(i, push[:, ax] * mj / (mi + mj), n)
         self._pinch(p, v, r, t1)
         self._bell(p, v, r)
-        self._log(p, v, r, t1, dt)
+        near = self._log(p, v, r, t1, dt)
         rho = np.hypot(p[:, 0], p[:, 1])
         out = rho > R - r
         if out.any():                     # わくで 跳ね返る
@@ -152,10 +157,29 @@ class Game:
         self.t = t1
         if self.result is not None:
             return
+        for i in np.flatnonzero(near & self.rain & (self.arm <= t1) & ~self.held)[::-1]:
+            self._burst(int(i), t1)
         if len(self.p) >= TARGET:
             self.result, self.result_t = "success", t1
         elif t1 >= TIME_LIMIT:
             self.result, self.result_t = "fail", t1
+
+    def _add_rainbow(self, t):
+        """わくの端の どこかから、虹玉が 1個 入ってくる(場所と向きは 乱数・ねらいなし)。"""
+        rng = self.rng
+        a = rng.uniform(0, 2 * math.pi)
+        d = np.array([math.cos(a), math.sin(a)])
+        h = a + math.pi + rng.uniform(-1.0, 1.0)
+        sp = rng.uniform(300, 520)
+        self.p = np.vstack([self.p, d * (R - BIG_R - 1)])
+        self.v = np.vstack([self.v, np.array([math.cos(h), math.sin(h)]) * sp])
+        self.cruise = np.append(self.cruise, sp)
+        self.c = np.append(self.c, np.int16(0))
+        self.born = np.append(self.born, t)
+        self.free = np.append(self.free, t)
+        self.held = np.append(self.held, False)
+        self.rain = np.append(self.rain, True)
+        self.arm = np.append(self.arm, t + 0.5)
 
     def _pinch(self, p, v, r, t):
         """打ちこむ間に 鐘と撞木の間に いた玉は はさまれる。"""
@@ -182,9 +206,10 @@ class Game:
         self.held[:] = False
         n = len(idx)
         if not n:
-            self.hits.append((t, 0))
+            self.hits.append((t, 0, TIP0, HIT_Y))
             return
         rng = self.rng
+        x0, y0 = TIP0, log_y(0.0)
         nr = int(self.rain[idx].sum())                       # はさまれた 虹玉の数
         m = (n - nr) * MULT + nr * MULT_FIRST
         r = radius(len(self.p) + m - n)
@@ -198,6 +223,8 @@ class Game:
             born_rain[:RAINBOW_AGAIN] = True
         self.rain[idx] = born_rain[:n]
         self.rain = np.concatenate([self.rain, born_rain[n:]])
+        self.arm[idx] = t + 2.0
+        self.arm = np.concatenate([self.arm, np.full(add, t + 2.0)])
         self.p[idx], self.v[idx] = start[:n], vel[:n]
         self.born[idx], self.free[idx] = t, t + 0.3
         self.c[idx] = self.k % 6
@@ -208,9 +235,36 @@ class Game:
         self.born = np.concatenate([self.born, np.full(add, t)])
         self.free = np.concatenate([self.free, np.full(add, t + 0.3)])
         self.held = np.zeros(len(self.p), bool)
-        self.hits.append((t, n))
+        self.hits.append((t, n, x0, y0))
         if self.first is None:
             self.first = t
+
+    def _burst(self, i, t):
+        """虹玉が 撞木に当たった:その場で MULT_FIRST 個に はじける。"""
+        rng = self.rng
+        m, add = MULT_FIRST, MULT_FIRST - 1
+        x, y = self.p[i]
+        a = rng.uniform(0, 2 * math.pi, m)
+        d = np.c_[np.cos(a), np.sin(a)]
+        start = np.array([x, y]) + d * rng.uniform(0, 45, m)[:, None]
+        vel = d * rng.uniform(300, 700, m)[:, None]
+        born_rain = np.zeros(m, bool)
+        if self.first is None:
+            born_rain[:RAINBOW_AGAIN] = True
+            self.first = t
+        col = int(rng.integers(6))
+        self.p[i], self.v[i], self.rain[i] = start[0], vel[0], born_rain[0]
+        self.born[i], self.free[i], self.arm[i], self.c[i] = t, t + 0.3, t + 2.0, col
+        self.p = np.vstack([self.p, start[1:]])
+        self.v = np.vstack([self.v, vel[1:]])
+        self.cruise = np.concatenate([self.cruise, rng.uniform(300, 520, add)])
+        self.c = np.concatenate([self.c, np.full(add, col, np.int16)])
+        self.born = np.concatenate([self.born, np.full(add, t)])
+        self.free = np.concatenate([self.free, np.full(add, t + 0.3)])
+        self.rain = np.concatenate([self.rain, born_rain[1:]])
+        self.arm = np.concatenate([self.arm, np.full(add, t + 2.0)])
+        self.held = np.concatenate([self.held, np.zeros(add, bool)])
+        self.hits.append((t, 25, x, y))
 
     def _bell(self, p, v, r):
         """鐘は かたくて 重い:玉は 表面で 跳ね返る(揺れる速さも もらう)。はさまれた玉は のぞく。"""
@@ -248,9 +302,10 @@ class Game:
         py = np.clip(p[:, 1], hy - LOG_R + cr, hy + LOG_R - cr)
         d = p - np.c_[px, py]
         dist = np.hypot(d[:, 0], d[:, 1])
+        near = (dist < cr + r + 2) & (self.free <= t)                  # 撞木に 当たった玉
         k = np.flatnonzero((dist < cr + r) & ~self.held & (self.free <= t))
         if not len(k):
-            return
+            return near
         deep = dist[k] < 1e-6                                          # 中に 入りこんだ玉は 上か下へ
         nv = d[k] / np.maximum(dist[k], 1e-6)[:, None]
         nv[deep] = np.c_[np.zeros(deep.sum()), np.where(p[k[deep], 1] >= hy, 1.0, -1.0)]
@@ -260,6 +315,7 @@ class Game:
         p[k] += nv * depth[:, None]
         vn = (v[k, 0] - vx) * nv[:, 0] + (v[k, 1] - vy) * nv[:, 1]
         v[k] -= np.where(vn < 0, 2.0 * vn, 0.0)[:, None] * nv
+        return near
 
 
 def score(seed):
