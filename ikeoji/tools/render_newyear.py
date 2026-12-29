@@ -24,12 +24,13 @@ def ov(k):
     elif k=='a':lines(L,('横に広がると、',1130,72),('重く見える',1240,92,GOL)) if V==1 else lines(L,('立ち姿より、',860,72),('座り姿が目立つ',970,86,GOL))
     elif k=='b':lines(L,('首元は、',1530,64),('薄いカシミヤ1枚',1635,84,GOL)) if V==1 else lines(L,('ゆとりのあるパンツに、',860,72),('長い靴下',975,100,GOL))
     elif k=='c':lines(L,('さらに、ひざが隠れる長いコートで',1530,56),('縦にすっきり',1635,92,GOL)) if V==1 else lines(L,('座っても、すねが見えない',330,72,GOL),('出かける前に、家で一度座ってみる',440,52))
-    elif k=='g1':tag(L,14,560,'カシミヤウールコート','37,000円','細身で、ひざが隠れる') if V==1 else tag(L,14,1010,'ツイードパンツ','13,390円','座っても裾が上がりにくい')
-    elif k=='g2':tag(L,838,560,'カシミヤモックネック','13,000円','首元が低く、首が見える') if V==1 else tag(L,838,1440,'ラウンドトゥローファー','14,900円','丸い形で足元が締まる')
+    elif k=='g1':tag(L,14,560,'カシミヤウールコート','37,000円','細身で、ひざが隠れる') if V==1 else tag(L,14,1010,'ツイードパンツ','13,390円','裾が上がりにくい')
+    elif k=='g2':tag(L,838,560,'カシミヤモックネック','13,000円','首が短く見えない') if V==1 else tag(L,838,1440,'ラウンドトゥローファー','14,900円','丸い形で足元が締まる')
     elif k=='g3':tag(L,14,1300,'ストライプスラックス','15,000円','縦じまで脚がまっすぐ')
     elif k=='g4':tag(L,838,1300,'レースアップブーツ','26,000円','細身で足元が軽い')
     elif k=='s':
-        note(L,('SOMMESSO' if V==1 else 'MODE SPACE')+' ／ 税込・2026年12月29日時点',1710 if V==1 else 1850)
+        d=ImageDraw.Draw(L)
+        for y,q,z in((128,'SOMMESSO' if V==1 else 'MODE SPACE',44),(178,'税込・2026年12月29日時点',26)):d.text((W//2,y),q,font=F(GB,z),anchor='mm',fill=(255,255,255,255),stroke_width=4,stroke_fill=(0,0,0,200))
     elif k=='e':lines(L,('初詣の前に見返せるよう、' if V==1 else '親戚に会う前に見返せるよう、',850,68),('保存をお忘れなく',965,108,GOL))
     elif k=='ng':note(L,'※この服は商品外',1770 if V==2 else 1808,24,'lm')
     elif k=='kn':note(L,'※ニット・靴下は商品外',1770,24,'lm')
@@ -74,11 +75,12 @@ def _s(t):
         if u<4.4:return put(im,'b',u-2.3)
         v=ease((u-4.4)/.6);return put(raw_g(540,960+v*520,1+.5*v),'c',u-4.8)
     if t<21:
-        u=t-15;im=vid(u);S=G if V==1 else N
-        if u<.25 and V==1:im=Image.blend(S,im,u/.25)
+        u=t-15;im=vid(u)
+        if V==1 and u<.25:im=Image.blend(G,im,u/.25)
+        if V==1 and u>4.75:im=Image.blend(im,G,min((u-4.75)/.25,1))  # 歩く途中で止めず、立ち姿につなぐ
         for i,k in enumerate(['g1','g2','g3','g4'] if V==1 else ['g1','g2']):im=put(im,k,u-(.3+.45*i if V==1 else .8+.8*i),.25)
         return put(im,'s',u-.3)
-    return put(zoom(vid(9),1+.025*(t-21)/3,.5,.4),'e',t-21)
+    return put(zoom(G if V==1 else vid(9),1+.025*(t-21)/3,.5,.4),'e',t-21)
 def raw_g(x,y,z):return raw(GOOD,x,y,z)
 if __name__=='__main__':
     if sys.argv[1]=='still':
