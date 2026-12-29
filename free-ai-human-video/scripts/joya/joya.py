@@ -26,12 +26,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 43.0)
-PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
+TIME_LIMIT = env("TIME_LIMIT", 46.0)
+PERIOD = env("PERIOD", 4.0)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
-RAINBOW_ADD = 100                            # 虹色の玉が はさまると 一気に 100個 増える(ユーザー指定)
+RAINBOW_ADD = 500                            # 虹色の玉が はさまると 一気に 500個 増える(ユーザー指定)
 RAINBOW_AGAIN = 2                            # 虹玉が はじける時、また虹玉になる数
 BIG_R = 30.0
 WALL_KICK = env("WALL_KICK", 0.85)             # わくに当たると 速さの この割合以上で 中へ はね返る                                 # 虹色の玉の 大きさ
@@ -117,7 +117,7 @@ class Game:
         r = np.where(self.rain, BIG_R, radius(n))          # 虹玉は 分かれた後も 大きいまま(当たり判定も)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
         want = np.clip(sp, 430.0, 700.0)                   # 軽いゴム玉:勢いが 落ちない
-        v *= (1 + (want / sp - 1) * min(1.0, dt * 4.0))[:, None]
+        v *= np.where(self.rain, 1.0, 1 + (want / sp - 1) * min(1.0, dt * 4.0))[:, None]      # 虹玉は 加速させない
         p += v * dt
         for _ in range(2 if n > 1 else 0):          # 2回に分けて ほどく(固まりを 残さない)
             pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
@@ -145,7 +145,7 @@ class Game:
         if out.any():                     # わくで 跳ね返る
             nv = p[out] / rho[out][:, None]
             vn = (v[out] * nv).sum(1)
-            back = np.maximum(vn, WALL_KICK * np.hypot(v[out, 0], v[out, 1]))     # 弾むゴムのわく:中へ しっかり 弾き返す
+            back = np.where(self.rain[out], vn, np.maximum(vn, WALL_KICK * np.hypot(v[out, 0], v[out, 1])))   # 虹玉は そのまま 鏡のように 跳ね返る
             v[out] -= np.where(vn > 0, vn + back, 0.0)[:, None] * nv
             p[out] = nv * (R - r[out])[:, None]
         s = np.hypot(v[:, 0], v[:, 1])
@@ -161,7 +161,8 @@ class Game:
 
     def _pinch(self, p, v, r, t):
         """打ちこむ間に 鐘と撞木の間に いた玉は はさまれる。"""
-        if t % PERIOD / PERIOD < C_START:
+        phase = t % PERIOD / PERIOD
+        if phase < 0.5:                               # 打ちこむ 向きの 時だけ
             return
         c, s = math.cos(self.th), math.sin(self.th)
         q = (p - PIVOT) @ np.array([[c, -s], [s, c]]) + PIVOT
@@ -169,7 +170,7 @@ class Game:
         hy = log_y(log_off(t))
         face = p[:, 0] - (q[:, 0] - BX - half_w(np.clip(q[:, 1], TOP, BOT)))     # その高さの 鐘の 右の面
         tip = TIP0 + log_off(t)
-        new = (np.abs(y - hy) < LOG_R) & (p[:, 0] > face - r * 0.5) & (p[:, 0] < tip + r * 0.5) & (self.free <= t)
+        new = (np.abs(y - hy) < LOG_R) & (p[:, 0] > face - r * 0.5) & (p[:, 0] < tip + r * 0.5) & (self.free <= t) & np.where(self.rain, tip - face <= 2 * r + 4, phase >= C_START)   # 虹玉は 両側に 触れる せまさに なってから
         self.held |= new
         k = np.flatnonzero(self.held)
         if len(k):
@@ -189,7 +190,7 @@ class Game:
         rng = self.rng
         x0, y0 = TIP0, log_y(0.0)
         nr = int(self.rain[idx].sum())                       # はさまれた 虹玉の数
-        m = (n - nr) * MULT + nr * (RAINBOW_ADD + 1)         # 虹玉1個は 101個に(100個 増える)
+        m = (n - nr) * MULT + nr * (RAINBOW_ADD + 1)         # 虹玉1個は 501個に(500個 増える)
         r = radius(len(self.p) + m - n)
         side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
         start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + BIG_R + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
