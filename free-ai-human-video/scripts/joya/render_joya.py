@@ -189,9 +189,8 @@ def draw_log(ctx, t):
         ctx.fill()
 
 
-def draw_rainbow(ctx, x, y, t):
-    """最初の玉:虹色で ギラギラ。大きさは 当たり判定と 同じ。"""
-    r = S.BIG_R
+def draw_rainbow(ctx, x, y, t, r, key=0):
+    """虹色で ギラギラの玉。大きさは 当たり判定と 同じ。"""
     hue = lambda h: colorsys.hsv_to_rgb(h % 1.0, 0.95, 1.0)
     for k, (size, a) in enumerate(((3.4, 0.12), (2.4, 0.20), (1.7, 0.32))):   # 虹色の 後光
         g = cairo.RadialGradient(x, y, r * 0.8, x, y, r * size * (1 + 0.12 * math.sin(t * 11 + k)))
@@ -226,7 +225,7 @@ def draw_rainbow(ctx, x, y, t):
     ctx.set_source_rgb(1, 1, 1)
     ctx.set_line_width(2.5)
     ctx.stroke()
-    rr = np.random.default_rng(int(t * 14))                   # きらめき
+    rr = np.random.default_rng(int(t * 14) + 977 * key)                   # きらめき
     for _ in range(7):
         a, d, s = rr.uniform(0, 2 * math.pi), rr.uniform(0.4, 2.3) * r, rr.uniform(6, 16)
         qx, qy = x + d * math.cos(a), y + d * math.sin(a)
@@ -241,11 +240,11 @@ def draw_rainbow(ctx, x, y, t):
 def draw_balls(ctx, game, t):
     if game.first is None:
         for x, y in game.p + (CX, CY):
-            draw_rainbow(ctx, x, y, t)
+            draw_rainbow(ctx, x, y, t, S.BIG_R)
         return
     r = S.radius(len(game.p))
     for c in range(len(COLS)):                                 # 色ごとに まとめて 塗る
-        sel = np.flatnonzero(game.c % len(COLS) == c)
+        sel = np.flatnonzero((game.c % len(COLS) == c) & ~game.rain)
         if not len(sel):
             continue
         col = COLS[c]
@@ -257,6 +256,12 @@ def draw_balls(ctx, game, t):
                 ctx.arc(x + off * r, y + off * r, r * scale, 0, 2 * math.pi)
             ctx.set_source_rgb(*rgb)
             ctx.fill()
+
+
+def _draw_again(ctx, game, t, r):
+    """分かれた後の 虹玉は、ほかの玉の 上に 光らせて描く。"""
+    for k, i in enumerate(np.flatnonzero(game.rain)):
+        draw_rainbow(ctx, CX + game.p[i, 0], CY + game.p[i, 1], t + 0.37 * k, r, k + 1)
 
 
 def draw_hits(ctx, t, hits):
@@ -358,6 +363,8 @@ def render(seed):
             ctx.clip()
             draw_bell(ctx, game, tt)
             draw_balls(ctx, game, tt)
+            if game.first is not None:
+                _draw_again(ctx, game, tt, S.radius(len(game.p)))
             if 0 <= ring < 0.8:                                 # 打った瞬間の 波紋
                 v = ring / 0.8
                 ctx.arc(CX + S.TIP0, CY + S.log_y(0.0), 40 + 700 * (1 - (1 - v) ** 2), 0, 2 * math.pi)

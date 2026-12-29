@@ -26,12 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 117.0)
+TIME_LIMIT = env("TIME_LIMIT", 122.0)
 PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
-MULT_FIRST = 10                              # 最初の虹色の玉は はさまれると 10倍
+MULT_FIRST = 10                              # 虹色の玉は はさまれると 10倍
+RAINBOW_AGAIN = 2                            # 最初の虹玉が 分かれる時、また虹玉になる数(ユーザー指定)
 BIG_R = 30.0                                 # 虹色の玉の 大きさ
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
@@ -87,6 +88,7 @@ class Game:
         self.v = np.c_[np.cos(h), np.sin(h)] * self.cruise[:, None]
         self.c = rng.integers(0, 6, N_START).astype(np.int16)
         self.born = np.full(N_START, -9.0)
+        self.rain = np.ones(N_START, bool)    # 虹色の玉
         self.free = np.zeros(N_START)         # はじけ出た直後は 撞木と鐘に はさまれない
         self.held = np.zeros(N_START, bool)   # はさまれた玉
         self.t, self.k = 0.0, 0
@@ -180,14 +182,19 @@ class Game:
             self.hits.append((t, 0))
             return
         rng = self.rng
-        mult = MULT_FIRST if self.first is None else MULT
-        m = n * mult
-        r = radius(len(self.p) + n * (mult - 1))
+        nr = int(self.rain[idx].sum())                       # はさまれた 虹玉の数
+        m = (n - nr) * MULT + nr * MULT_FIRST
+        r = radius(len(self.p) + m - n)
         side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
         start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
         ang = rng.uniform(0.05, 1.5, m)
         vel = np.c_[np.cos(ang), side * np.sin(ang)] * rng.uniform(350, 800, m)[:, None]
         add = m - n
+        born_rain = np.zeros(m, bool)
+        if self.first is None:                               # 最初の虹玉からは 虹玉が また生まれる
+            born_rain[:RAINBOW_AGAIN] = True
+        self.rain[idx] = born_rain[:n]
+        self.rain = np.concatenate([self.rain, born_rain[n:]])
         self.p[idx], self.v[idx] = start[:n], vel[:n]
         self.born[idx], self.free[idx] = t, t + 0.3
         self.c[idx] = self.k % 6
