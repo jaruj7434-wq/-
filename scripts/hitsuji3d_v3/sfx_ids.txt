@@ -1,4 +1,4 @@
-# 巨大ひつじから逃げろ v2 用の効果音。全曲を新規ダウンロード（assets/source/sfx_hitsuji_v2）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# 巨大ひつじから逃げろ v3 用の効果音。全曲を新規ダウンロード（assets/source/sfx_hitsuji_v3）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 wind      eb7e2883-d0ab-4dd7-a0bb-a5bb54e08a5a  高原の風（Wind, Cold, Mountain Wind, Gusts）
 summit    10e91035-a3d1-4988-9ba8-025bd83bba63  山頂（Ambience, Alpine, Mountain Top, Calm Wind）
 farm      b3282b47-9b74-44bb-b6ca-a70e143351b1  夜明け前の牧場（Ambience, Rural, Quiet）
@@ -34,3 +34,6 @@ dawn      a7249393-aa78-4f2d-9176-cd7c06deb486  夜明けの鳥（Birdsong, Moun
 logroll   4d154d5f-6736-4e90-a443-76bf283b91a6  転がる丸太（Swooshes, Whoosh, Wood, Roll Long）
 snowdrop  f69eb793-26f4-4095-8de3-c8f8370a705a  枝から雪がドサッ（Snow, Crash & Debris, Soft）
 hooves    dbc7f04f-23d0-4a78-b49d-a2fc44b7211d  走ってくるひつじの足音（Footsteps, Horse, Run, Gallop, Earth, Gravel を高くして使用）
+treecrack ce19e9fb-a06b-45b5-99ca-81a4f7ef8d1c  木がメキメキ（Wood, Break, Tree Crack, Fall 04）
+treefall  697caf3e-1d2e-4bb8-9d72-39bfabdeabea  木が倒れてドーン（Wood, Break, Tree Crack, Fall 07）
+snowroll  2fe3fe0c-2f31-4b5b-a524-feb2c1d05cbf  転がってくる雪玉（Snow, Crash & Debris, Rolling Down）
