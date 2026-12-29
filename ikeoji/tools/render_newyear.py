@@ -2,7 +2,7 @@
 # 部品は render_back.py を使う。動画コマは ../ny/v1 ../ny/v2 に %04d.png で展開しておく
 import sys,os,functools
 import numpy as np
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFilter
 from multiprocessing import Pool
 import render_back as R
 from render_back import load,raw,lines,note,tag,ease,W,H,new,F,GB,SIL,GOL,fade,zoom,num
@@ -49,8 +49,48 @@ def arrow(im,p,q,a):  # 中央から両側へ伸びる矢印
             for k in(1,-1):d.line((*e,*(e+s*u*30+k*n*22)),fill=c,width=w)
     im=im.convert('RGBA');im.alpha_composite(L);return im.convert('RGB')
 def vid(u):return Image.open(VD+f'{min(int(u*FPS)+1,NV):04d}.png').convert('RGB')
+T0=2.6  # 冒頭の比較(ダメ/正解)の長さ。以降は元の構成を T0-2 秒うしろへずらす
+def mark(L,x,y,r,ok):
+    d=ImageDraw.Draw(L)
+    for w,c in((24,(0,0,0,150)),(13,(246,214,136,255) if ok else (236,240,246,255))):
+        if ok:d.ellipse((x-r-w/2,y-r-w/2,x+r+w/2,y+r+w/2),outline=c,width=w)
+        else:
+            for k in(1,-1):d.line((x-r,y-k*r,x+r,y+k*r),fill=c,width=w)
+@functools.lru_cache(None)
+def cmp_base():
+    o=Image.new('RGB',(W,H))
+    if V==1:  # 左右に全身。幅が切れないよう3/4に縮め、上は木立・下は石畳を足す
+        top,sc=400,.75
+        for i,I in enumerate((A,G)):
+            q=I.crop((180,0,900,H)).resize((540,int(H*sc)),Image.LANCZOS);a=np.asarray(q)
+            up=np.zeros((top,540,3),np.uint8)
+            dn=np.asarray(Image.fromarray(a[-24:][::-1]).resize((540,H-top-a.shape[0]),Image.BICUBIC))
+            o.paste(Image.fromarray(np.concatenate([up,a,dn])),(540*i,0))
+        # 上の余白は、元画像の木立を縦横同じ比率で拡大してつなぐ
+        B2=np.asarray(A.crop((40,0,40+400,163)).resize((W,top+40),Image.LANCZOS).filter(ImageFilter.GaussianBlur(2))).astype(float);q=np.asarray(o).astype(float).copy()
+        k=np.clip((top+40-np.arange(top+40))/40,0,1)[:,None,None];q[:top+40]=B2*k+q[:top+40]*(1-k);o=Image.fromarray(q.astype(np.uint8))
+        ImageDraw.Draw(o).rectangle((537,0,542,H),fill=(236,203,128))
+    else:  # 上下に足元
+        o.paste(A.crop((0,900,W,1860)),(0,0));o.paste(G.crop((0,900,W,1860)),(0,960));ImageDraw.Draw(o).rectangle((0,957,W,962),fill=(236,203,128))
+    return o
+@functools.lru_cache(None)
+def cmp_text():
+    L=new()
+    if V==1:
+        lines(L,('初詣、着ぶくれ',300,96),('してませんか',425,108,GOL))
+        for i,(q,st) in enumerate((('着ぶくれ',SIL),('すっきり',GOL))):
+            x=270+540*i;mark(L,x,1385,42,i);R.text(L,q,1500,82,style=st,cx=x)
+        note(L,'※左の服は商品外',1808,24,'lm')
+    else:
+        lines(L,('親戚の集まり、座った瞬間に',150,66),('見られてます',268,108,GOL))
+        for i,(q,st) in enumerate((('すねが丸見え',SIL),('すねが隠れる',GOL))):
+            y=488+960*i;mark(L,540,y-88,34,i);R.text(L,q,y,70,style=st)
+        note(L,'※上の服、下のニット・靴下は商品外',1846 if V==2 else 1808,24,'lm')
+    note(L,'AI生成の着用イメージ',1884 if V==2 else 1846,24,'lm');return L
 def scene(t):
-    im=_s(t)
+    if t<T0:
+        im=zoom(cmp_base(),1+.02*t/T0,.5,.5).convert('RGBA');im.alpha_composite(cmp_text());return im.convert('RGB')
+    t-=T0-2;im=_s(t)
     if t<8 or (t<9.7):im=put(im,'ng',1)
     elif V==2 and t<21:im=put(im,'kn',1)
     return put(im,'ai',1)
