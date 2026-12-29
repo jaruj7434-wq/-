@@ -3,14 +3,14 @@
 Qwen3-TTS (Apache-2.0) を MODEL_DIR から読む。声は VoiceDesign で1度だけ設計し(ref.wav)、Base で全行をその声に読ませる。
 各行 TAKES 回(行ごとに takes で増やせる)録り、聞き取り(Whisper)と標準語アクセント(OpenJTalkの抑揚)に一番近いテイクを選ぶ。
 テイクは <出力dir>/takes に残り、台本を変えた行だけ録り直す。"""
-import sys, os, json, hashlib, gc, difflib
+import sys, os, json, hashlib, gc, difflib, subprocess
 import numpy as np, soundfile as sf, librosa, pyopenjtalk
-ep, out = sys.argv[1:3]; MD = os.environ["MODEL_DIR"]; SR = 24000; TAKES = int(os.environ.get("TAKES", 3)); TEMPO = float(os.environ.get("TEMPO", 1.0))
+ep, out = sys.argv[1:3]; MD = os.environ["MODEL_DIR"]; SR = 24000; TAKES = int(os.environ.get("TAKES", 3)); TEMPO = float(os.environ.get("TEMPO", 1.15))
 REF_TEXT = "水の事故は、ある日突然起こります。大切なのは、慌てずに、正しい順番で動くことです。"
-REF_VOICE = "30代の日本人女性。テレビの防災番組を担当するプロのナレーター。落ち着いた中低音で、芯のある明るく通る声。標準語の正確なアクセントで、一語ずつはっきり、自然な抑揚をつけて、テンポよく真剣に語りかける。近いマイクで録音したスタジオ音質、雑音なし。"
+REF_VOICE = "30代の日本人男性。テレビのドキュメンタリーを担当するプロのナレーター。低めで芯のある、よく通る声。標準語の正確なアクセントで、一語ずつはっきり、自然な抑揚をつけて、テンポよく真剣に語りかける。近いマイクで録音したスタジオ音質、雑音なし。"
 S = json.load(open(f"{ep}/script.json")); os.makedirs(f"{out}/takes", exist_ok=True)
 say = lambda l: l.get("read", l["say"])  # 読み間違える語は read にひらがなで書く
-path = lambda l, k: f"{out}/takes/{hashlib.md5(say(l).encode()).hexdigest()[:10]}_{k}.wav"
+path = lambda l, k: f"{out}/takes/{hashlib.md5((say(l) + REF_VOICE).encode()).hexdigest()[:10]}_{k}.wav"
 
 def load(name):
     import torch
@@ -37,6 +37,18 @@ mf = lambda a: librosa.feature.mfcc(y=a, sr=16000, n_mfcc=20, hop_length=256)[1:
 def trim(a):
     e = librosa.feature.rms(y=a, frame_length=720, hop_length=240)[0]; v = np.where(e > e.max() * .03)[0]
     a = a[max(0, v[0] * 240 - 480): (v[-1] + 1) * 240 + 1200].copy(); a[:120] *= np.linspace(0, 1, 120); a[-720:] *= np.linspace(1, 0, 720); return a
+def tight(a, keep=.09):  # 文中の間が長ければ keep 秒まで詰める
+    e = librosa.feature.rms(y=a, frame_length=480, hop_length=120)[0]; q = e < e.max() * .035; o = []; i = 0; n = int(keep * SR / 120)
+    while i < len(q):
+        j = i
+        while j < len(q) and q[j] == q[i]: j += 1
+        if q[i] and j - i > n and 0 < i and j < len(q): o += [a[i * 120:(i + n // 2) * 120], a[(j - n + n // 2) * 120:j * 120]]
+        else: o.append(a[i * 120:j * 120])
+        i = j
+    return np.concatenate(o)
+def faster(a, r):  # 声の高さを変えずに速くする
+    p = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"rubberband=tempo={r}:pitchq=quality:formant=preserved:transients=crisp", "-f", "f32le", "-"], input=a.astype(np.float32).tobytes(), capture_output=True, check=True)
+    return np.frombuffer(p.stdout, np.float32).astype(float).copy()
 def judge(text, a):
     x = librosa.resample(a, orig_sr=SR, target_sr=16000).astype(np.float32); s = list(W.transcribe(x, language="ja")[0]); hear = "".join(z.text for z in s)
     ok = difflib.SequenceMatcher(None, kana(text), kana(hear)).ratio()
@@ -49,11 +61,11 @@ t = S["lead"]; clips = []
 for l in S["lines"]:
     best = None
     for k in range(l.get("takes", TAKES)):
-        a = trim(sf.read(path(l, k))[0]); ok, acc, hear = judge(say(l), a); sec = len(a) / SR; rate = len(kana(say(l))) / sec
-        score = ok * 2 + acc - .12 * abs(rate - 7.6); print(f"  {l['id']} {k} 聞取{ok:.2f} 抑揚{acc:.2f} {sec:.2f}s {rate:.1f}字/s {hear}", flush=True)
+        a = tight(trim(sf.read(path(l, k))[0])); ok, acc, hear = judge(say(l), a); sec = len(a) / SR; rate = len(kana(say(l))) / sec
+        score = ok * 2 + acc - .1 * abs(rate - 9); print(f"  {l['id']} {k} 聞取{ok:.2f} 抑揚{acc:.2f} {sec:.2f}s {rate:.1f}字/s {hear}", flush=True)
         if best is None or score > best[0]: best = (score, a, k)
     a = best[1]; print(f"→ {l['id']} take{best[2]}")
-    if TEMPO != 1: a = librosa.effects.time_stretch(a, rate=TEMPO)
+    if TEMPO != 1: a = trim(faster(a, TEMPO))
     a = a * (.1 / np.sqrt(np.mean(a[np.abs(a) > .01] ** 2)))
     l["t0"] = round(t, 3); l["t1"] = round(t + len(a) / SR, 3); clips.append((t, a)); t = l["t1"] + l.get("gap", S["gap"])
 S["duration"] = round(t + S["tail"], 2); mix = np.zeros(int(S["duration"] * SR) + SR)
