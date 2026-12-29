@@ -33,7 +33,7 @@ cp $D/thumb_2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 ```
 - 走る人は反転しない（もともと正面向き）。タイマーは X=1700 だと右端で切れたので 1500 に。
 
-## 年末年始版（採用）：これまでのサムネとの差別化
+## 年末年始版：これまでのサムネとの差別化
 ユーザーの指摘「今まで作ってきたサムネと配置などが同じすぎる。年末年始ネタなんだからそれ系の文言を入れたり差別化して」を受けて、
 同じ背景・ロゴ・走る人のまま、合成を `scripts/thumbs/hitsuji_v3_newyear.py` で作り直した（追加の費用なし）。
 
@@ -50,4 +50,15 @@ cp $D/thumb_2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 D=assets/output/thumbs_hitsuji_v3
 python3 -I scripts/thumbs/hitsuji_v3_newyear.py $D/bg_1.png $D/runner_v3.png $D/title_1.png $D/thumb_ny2.jpg
 cp $D/thumb_ny2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
+```
+
+## 年末年始版・改（採用）
+ユーザー指定：タイトルを「今年の干支　巨大ひつじから逃げろ！」に、集中線をもっとくっきり。
+- ロゴは作り直さず（費用なし）、ロゴの上に朱の札「今年の干支」（白い明朝・金ふち）を手元で描いて足した。ロゴは幅 700 で少し下げた。
+- 光の筋をやめて、くっきりした白い集中線（細く鋭い、うすい影つき）。中心はひつじの顔と走る人のあいだ（1150, 430）。
+- 走る人は中心 x=1080 に。
+```bash
+D=assets/output/thumbs_hitsuji_v3
+python3 -I scripts/thumbs/hitsuji_v3_newyear.py $D/bg_1.png $D/runner_v3.png $D/title_1.png $D/thumb_ny3.jpg
+cp $D/thumb_ny3.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 ```

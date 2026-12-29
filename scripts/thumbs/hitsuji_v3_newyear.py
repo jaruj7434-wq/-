@@ -1,5 +1,5 @@
 # 巨大ひつじ v3 サムネ（年末年始版）：これまでのサムネ（集中線・ハザード縁・左下の帯・タイマー）と差別化する。
-#   初日の出の光の筋、左の赤い短冊（2027 元旦 未年）、ロゴ下の紅白リボン「初日の出エクササイズ」、
+#   くっきりした集中線、「今年の干支」の札、左の赤い短冊（2027 元旦 未年）、ロゴ下の紅白リボン「初日の出エクササイズ」、
 #   左下の絵馬（正月太り解消！ 自宅でできるエクササイズ＋種目）、右下の朱印「8分間」、金と朱の額縁。
 # usage: hitsuji_v3_newyear.py bg.png runner.png title.png out.jpg
 #   環境変数 RX/RH（走る人の中心xと高さ）、SUN_X/SUN_Y（光の筋の中心）
@@ -15,19 +15,19 @@ F = lambda p, s: ImageFont.truetype(p, s)
 GOLD = (255, 214, 90); RED = (200, 20, 30); DEEP = (130, 8, 18)
 im = Image.open(bg).convert('RGB').resize((W, H), Image.LANCZOS).convert('RGBA')
 
-# 1) 初日の出の光の筋（集中線のかわり）：太陽から放射状に金色
-def sun_rays(im, cx, cy, n=46, seed=7):
-    random.seed(seed); SS = 2; m = Image.new('L', (W * SS, H * SS), 0); d = ImageDraw.Draw(m); R = 2600 * SS
+# 1) くっきりした集中線（ひつじの顔と走る人のあいだから外へ）。中心付近は空ける
+def speed_lines(im, cx, cy, n=220, inner=380, seed=3):
+    random.seed(seed); SS = 3; m = Image.new('L', (W * SS, H * SS), 0); d = ImageDraw.Draw(m); R = 2800 * SS
     for i in range(n):
-        a = (i + random.random() * 0.6) / n * 2 * math.pi; w = random.uniform(0.012, 0.035)
+        a = (i + random.random() * 0.8) / n * 2 * math.pi; w = random.uniform(0.004, 0.016)
+        r0 = (inner + random.uniform(-60, 280)) * SS
         p = lambda ang, r: (cx * SS + math.cos(ang) * r, cy * SS + math.sin(ang) * r)
-        d.polygon([p(a, 60 * SS), p(a - w, R), p(a + w, R)], fill=random.randint(40, 110))
-    m = m.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(6))
-    rad = Image.radial_gradient('L').resize((W * 3, H * 3)).crop((int(1.5 * W - cx), int(1.5 * H - cy), int(2.5 * W - cx), int(2.5 * H - cy)))
-    m = ImageChops.multiply(m, rad.point(lambda v: max(0, 255 - int(v * 1.6))))
-    ray = Image.new('RGBA', (W, H), (255, 200, 110, 0)); ray.putalpha(m)
-    return Image.alpha_composite(im, ray)
-im = sun_rays(im, E('SUN_X', 955), E('SUN_Y', 330))
+        d.polygon([p(a, r0), p(a - w, R), p(a + w, R)], fill=255)
+    m = m.resize((W, H), Image.LANCZOS)
+    sl = Image.new('RGBA', (W, H), (255, 255, 255, 0)); sl.putalpha(m.point(lambda v: int(v * 0.92)))
+    edge = Image.new('RGBA', (W, H), (40, 20, 10, 0)); edge.putalpha(m.filter(ImageFilter.GaussianBlur(3)).point(lambda v: int(v * 0.35)))
+    return Image.alpha_composite(Image.alpha_composite(im, edge), sl)
+im = speed_lines(im, E('SPEED_CX', 1150), E('SPEED_CY', 430))
 # 左上〜左を少し暗く（ロゴと短冊の下地）
 sh = Image.new('L', (W, H), 0); ImageDraw.Draw(sh).ellipse((-800, -500, 1150, 640), fill=150)
 im = Image.composite(Image.new('RGBA', (W, H), (20, 10, 30, 255)), im, sh.filter(ImageFilter.GaussianBlur(110)))
@@ -57,25 +57,32 @@ text_center(d, (SX0, y, SX1, SY1 - 14), '年', F(BRUSH, 64), (255, 255, 255))
 im = shadowed(im, lay)
 
 # 3) 立体ロゴ（短冊の右）
-TW = E('TITLE_W', 760); TX, TY = 200, 22
+TW = E('TITLE_W', 700); TX, TY = 205, 112
 TL = Image.open(title).convert('RGBA'); TL = TL.crop(TL.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
 TL = TL.resize((TW, round(TL.height * TW / TL.width)), Image.LANCZOS)
 t2 = L(); t2.paste(TL, (TX, TY), TL); im = shadowed(im, t2, (12, 16), 16, 255)
 ty1 = TY + TL.height
 
+# 3b) ロゴの上に「今年の干支」（朱の札に金ふち、白い明朝）
+tag = Image.new('RGBA', (440, 110), (0, 0, 0, 0)); td = ImageDraw.Draw(tag)
+td.rounded_rectangle((4, 4, 436, 106), 16, fill=RED + (255,), outline=GOLD + (255,), width=6)
+text_center(td, (4, 0, 436, 106), '今年の干支', F(MIN, 74), (255, 252, 240), 3, DEEP)
+tag = tag.rotate(4, resample=Image.BICUBIC, expand=True)
+lay = L(); lay.paste(tag, (232, 14), tag); im = shadowed(im, lay)
+
 # 4) 紅白リボン「初日の出エクササイズ」（ロゴの下）
 lay = L(); d = ImageDraw.Draw(lay)
-RX0, RX1, RY0, RY1 = 210, 950, ty1 + 4, ty1 + 96
+RX0, RX1, RY0, RY1 = 215, 880, ty1 + 4, ty1 + 92
 notch = 34
 for (c, inset) in [(GOLD, 0), (RED, 5)]:
     d.polygon([(RX0 - notch + inset, RY0 + inset), (RX1 + notch - inset, RY0 + inset), (RX1 + 4 - inset, (RY0 + RY1) / 2), (RX1 + notch - inset, RY1 - inset),
                (RX0 - notch + inset, RY1 - inset), (RX0 - 4 + inset, (RY0 + RY1) / 2)], fill=c + (255,))
 d.rectangle((RX0 + 8, RY0 + 12, RX1 - 8, RY0 + 16), fill=(255, 255, 255, 160)); d.rectangle((RX0 + 8, RY1 - 16, RX1 - 8, RY1 - 12), fill=(255, 255, 255, 160))
-text_center(d, (RX0, RY0, RX1, RY1), '初日の出エクササイズ', F(MIN, 62), (255, 248, 225), 3, DEEP)
+text_center(d, (RX0, RY0, RX1, RY1), '初日の出エクササイズ', F(MIN, 58), (255, 248, 225), 3, DEEP)
 im = shadowed(im, lay)
 
 # 5) 走る人影（金色のふちどり、太陽の光を受ける）
-RXc, RH = E('RX', 1010), E('RH', 600)
+RXc, RH = E('RX', 1080), E('RH', 600)
 T = Image.open(runner).convert('RGBA'); T = T.crop(T.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox())
 T = T.resize((round(T.width * RH / T.height), RH), Image.LANCZOS)
 x, y = RXc - T.width // 2, H - RH + 40
