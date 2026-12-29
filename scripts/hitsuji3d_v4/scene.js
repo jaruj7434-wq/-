@@ -119,9 +119,9 @@ const grade = new ShaderPass({
       vec2 uv = .5 + cc * (1. - 0.035 * r2 - 0.015);
       float ca = 0.0014 * uCA * (0.3 + 3. * r2); vec2 dir = normalize(cc + 1e-5);
       vec3 c = vec3(texture2D(tDiffuse, uv + dir * ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - dir * ca).b);
-      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat);
+      float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,uSat); { float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b)); c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.+0.35*(1.-clamp((mx-mn)/(mx+1e-3),0.,1.))); }
       c=max(c,0.); c=(c-.5)*uCon+.5; c*=uTint;
-      { float L2 = dot(c, vec3(.3,.55,.15)); c *= mix(vec3(.93,.95,1.1), vec3(1.05,1.0,.95), smoothstep(.15,.85,L2)); }   // v4：影は青むらさき、明るい所は金色（幻想的な色調）
+      { float L2 = dot(c, vec3(.3,.55,.15)); c *= mix(vec3(.88,.92,1.18), vec3(1.09,1.0,.92), smoothstep(.15,.85,L2)); }   // v4：影は青むらさき、明るい所は金色（幻想的な色調）
       c*=1.-uVig*smoothstep(.25,.9,length(cc*vec2(1.25,1.)));
       c=mix(c,c*vec3(1.2,.55,.55),uRed*smoothstep(.25,.8,length(cc)));
       float lum = dot(c, vec3(.33));
@@ -183,9 +183,9 @@ const offFor = (k, yawOff = 0) => { const a = Math.atan2(SUNV.z, SUNV.x) + yawOf
 // 時刻ごとの空気
 //  night：夜明け前の牧場（青い月あかり）。dusk：東の空が白む（風車〜雪原）。sunset：山頂の初日の出
 const ENVS = {
-  night: { sky: 'night', envI: 0.7, bgI: 1.6, hemi: [0x8fa4d8, 0x2a2e3a, 0.75], sun: [0xa8b8e8, 0.9], sunEl: 0.9, sunYaw: 2.4, exp: 1.45, bloom: [0.6, 0.78], fog: [0x2c3658, 40, 700], tint: [0.97, 0.99, 1.07], sat: 1.12, lamp: 1.4, vol: 0.0006 },
-  dusk: { sky: 'dusk', envI: 0.85, bgI: 1.05, hemi: [0xb8b8e0, 0x3e3a48, 0.8], sun: [0xffb898, 0.9], sunEl: 0.35, sunYaw: 0, exp: 1.2, bloom: [0.52, 0.8], fog: [0xa496bc, 60, 1400], tint: [1.03, 0.98, 1.04], sat: 1.16, lamp: 1.1, vol: 0.0003 },
-  sunset: { sky: 'sunset', envI: 0.75, bgI: 0.9, hemi: [0xc8c8e8, 0x4a4050, 0.55], sun: [0xff9a50, 4.2], sunEl: 0.16, sunYaw: 0, exp: 0.82, bloom: [0.44, 0.85], fog: [0xb89aa0, 300, 7000], tint: [1.05, 0.99, 0.96], sat: 1.22, lamp: 0.8, vol: 0 },
+  night: { sky: 'night', envI: 0.7, bgI: 1.6, hemi: [0x8fa4d8, 0x2a2e3a, 0.75], sun: [0xa8b8e8, 0.9], sunEl: 0.9, sunYaw: 2.4, exp: 1.45, bloom: [0.6, 0.78], fog: [0x2c3658, 40, 700], tint: [0.97, 0.99, 1.07], sat: 1.36, lamp: 1.4, vol: 0.0006 },
+  dusk: { sky: 'dusk', envI: 0.85, bgI: 1.05, hemi: [0xb8b8e0, 0x3e3a48, 0.8], sun: [0xffb898, 0.9], sunEl: 0.35, sunYaw: 0, exp: 1.2, bloom: [0.52, 0.8], fog: [0xa496bc, 60, 1400], tint: [1.03, 0.98, 1.04], sat: 1.42, lamp: 1.1, vol: 0.0003 },
+  sunset: { sky: 'sunset', envI: 0.75, bgI: 0.9, hemi: [0xc8c8e8, 0x4a4050, 0.55], sun: [0xff9a50, 4.2], sunEl: 0.16, sunYaw: 0, exp: 0.82, bloom: [0.44, 0.85], fog: [0xb89aa0, 300, 7000], tint: [1.05, 0.99, 0.96], sat: 1.45, lamp: 0.8, vol: 0 },
 };
 const cA = new THREE.Color(), cB = new THREE.Color();
 const mixHex = (a, b, u) => cA.setHex(a).lerp(cB.setHex(b), u).getHex();
@@ -226,7 +226,7 @@ function applyAtmo(e, cam, t) {
   // 初日の出：太陽が雲の海から昇ってくる
   const el = sunElAt(t), ca = Math.cos(el), sdir = tmpV.set(-Math.sin(SUN_YAW) * ca, Math.sin(el), -Math.cos(SUN_YAW) * ca);
   SKYSUN.el = el; SKYSUN.dir.copy(sdir); SKYSUN.k = ss((t - TM(305)) / 70); SKYSUN.rise = ss((t - (GOAL.sun - 3)) / 8);
-  skyMat.uniforms.uSun.value.copy(sdir); skyMat.uniforms.uSunI.value = SKYSUN.rise; skyMat.uniforms.uGlow.value = ss((t - TM(362)) / 55) * (0.6 + 0.4 * SKYSUN.rise); skyMat.uniforms.uDeep.value = ss((t - TM(352)) / 50); grade.uniforms.uCon.value = 1.06 + 0.08 * ss((t - TM(380)) / 40); skyMat.uniforms.uMagic.value = ss((t - TM(110)) / 70) * (1 - 0.6 * SKYSUN.rise);
+  skyMat.uniforms.uSun.value.copy(sdir); skyMat.uniforms.uSunI.value = SKYSUN.rise; skyMat.uniforms.uGlow.value = ss((t - TM(362)) / 55) * (0.6 + 0.4 * SKYSUN.rise); skyMat.uniforms.uDeep.value = ss((t - TM(352)) / 50); grade.uniforms.uCon.value = 1.06 + 0.08 * ss((t - TM(380)) / 40); skyMat.uniforms.uMagic.value = (0.35 + 0.9 * ss((t - TM(60)) / 80)) * (1 - 0.5 * SKYSUN.rise);
   const sp = sdir.clone().multiplyScalar(1000).add(camera.position).project(camera), front = camera.getWorldDirection(new THREE.Vector3()).dot(sdir) > 0.1;
   mblur.mat.uniforms.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
   const onS = front ? 1 - ss((Math.max(Math.abs(sp.x), Math.abs(sp.y)) - 1.0) / 0.6) : 0;

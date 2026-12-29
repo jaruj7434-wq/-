@@ -13,12 +13,12 @@ export const EYE = 1.62;
 export const FL2 = 99, GND = 0;   // （古い UI 用）
 
 // ================= 速さ（m/秒） =================
-// v3：全体にテンポを上げる（ふつう 3.8m/秒、全力 5.8m/秒）。もも上げは急な坂なのでゆっくり進む
-const SPEED = { run: 3.8, slow: 2.6, dash: 5.8, side: 3.2, kenken: 1.4, jump: 2.8, knee: 2.0, snowball: 0.4, duck: 2.8, squat: 0, goal: 0.35, guide: 0, intro: 0, success: 0, cooldown: 0 };
+// v4.1：ユーザー指定で全体の走る速さを約2割上げる（ふつう 4.6m/秒、全力 7.0m/秒）
+const SPEED = { run: 4.6, slow: 3.2, dash: 7.0, side: 3.9, kenken: 1.7, jump: 3.4, knee: 2.4, snowball: 0.4, duck: 3.4, squat: 0, goal: 0.35, guide: 0, intro: 0, success: 0, cooldown: 0 };
 function spd(t) {
   const s = segAt(t), i = SEGS.indexOf(s), pv = SEGS[i - 1];
   let v = SPEED[s.type] ?? 1; const vp = pv ? SPEED[pv.type] ?? 1 : v;
-  if (s.type === 'intro') v = t > STORY.run - 0.3 ? 3.8 * ss((t - STORY.run + 0.3) / 0.8) : 0;
+  if (s.type === 'intro') v = t > STORY.run - 0.3 ? 4.6 * ss((t - STORY.run + 0.3) / 0.8) : 0;
   if (s.type === 'goal') v = 0.35 * (1 - ss((t - s.t0) / 4));
   return lerp(vp, v, ss((t - s.t0) / 1.4));
 }
@@ -132,13 +132,13 @@ function routeCam(t, s, c) {
   { const [, y2] = pathAt(d + 3), sl = (y2 - y) / 3; c.pitch += 0.3 * clamp(sl, -0.6, 0.6); }
   switch (s.type) {
     case 'guide': case 'intro': introCam(t, s, c); return;
-    case 'run': gait(c, t, 3.3, 0.065); lookAll(c, t); break;
-    case 'slow': gait(c, t, 2.7, 0.05); c.act = 0.8; lookAll(c, t); break;
-    case 'dash': { const u = ss((t - s.t0) / 1.0); gait(c, t, 4.3, 0.065 + 0.03 * u); c.fov += 9 * u; c.pitch -= 0.025 * u; c.act = 1.25; c.roll += 0.01 * Math.sin(t * PI * 3.9) * u; lookAll(c, t); break; }
+    case 'run': gait(c, t, 3.8, 0.065); lookAll(c, t); break;
+    case 'slow': gait(c, t, 3.1, 0.05); c.act = 0.8; lookAll(c, t); break;
+    case 'dash': { const u = ss((t - s.t0) / 1.0); gait(c, t, 4.9, 0.065 + 0.03 * u); c.fov += 9 * u; c.pitch -= 0.025 * u; c.act = 1.25; c.roll += 0.01 * Math.sin(t * PI * 3.9) * u; lookAll(c, t); break; }
     case 'side': { // ひつじの群れ：走ってくるひつじを、左右へサイドステップでよける（右 → 左 → 右 …）
       const u = sideIn(t, s, 1.0), off = sideOff(s, t), [rx, rz] = [Math.cos(c.yaw), -Math.sin(c.yaw)];
       c.x += rx * off * u; c.z += rz * off * u; c.roll -= 0.06 * (off / SIDE_W) * u; c.pitch -= 0.03 * u;
-      gait(c, t, 3.2, 0.055); c.act = 1; break; }
+      gait(c, t, 3.6, 0.055); c.act = 1; break; }
     case 'kenken': { // 小川の飛び石：片足でケンケン（2 回ずつ左右を入れかえ）。足もとの石を見る
       const u = sideIn(t, s, 1.0), e = nearest(s.ev, t), i = s.ev.indexOf(e), side = i % 2 ? 1 : -1, hop = Math.abs(Math.sin(PI * (t - s.t0) * 1.6));
       c.pitch -= 0.38 * u; c.y += (0.13 * hop - 0.04) * u; c.roll += side * 0.05 * u + 0.012 * Math.sin(t * 7) * u; c.x += 0; gait(c, t, 1.0, 0.01);
@@ -146,7 +146,7 @@ function routeCam(t, s, c) {
     case 'jump': { // 風車の丘：転がってくる丸太を、ジャンプでとびこえる（ひざを曲げて → 跳ぶ → 着地）
       const u = sideIn(t, s, 1.0), j = jumpAt(s, t);
       c.y += (0.42 * j.air - 0.14 * j.crouch - 0.1 * j.land) * u; c.pitch -= (0.12 + 0.1 * j.crouch - 0.04 * j.air) * u; c.shake += 0.25 * j.land * u;
-      gait(c, t, 2.6, 0.04 * (1 - j.air)); c.act = 1; break; }
+      gait(c, t, 3.0, 0.04 * (1 - j.air)); c.act = 1; break; }
     case 'snowball': { // v4：ふり返って、追ってくる親分ひつじに雪玉を投げる。雪をすくう（かがむ）→ にぎる → 体を右へひねって引く → 左足をふみこんで投げる
       const u = ss((t - s.t0 - 0.1) / 1.2) * (1 - ss((t - s.t1 + 1.0) / 1.0)), { dd } = throwPhase(s, t);
       const scoop = bell((dd + 2.15) / 0.95), cock = ss((dd + 0.7) / 0.55) * (1 - ss((dd + 0.12) / 0.12)), thr = bell((dd + 0.12) / 0.55), fol = bell((dd - 0.05) / 0.6);
@@ -161,11 +161,11 @@ function routeCam(t, s, c) {
     case 'duck': { // 雪の林：雪の重みで垂れた枝を、しゃがんでくぐる
       const u = sideIn(t, s, 1.0), k = duckAt(s, t);
       c.y -= 0.62 * k * u; c.pitch += (0.05 * k - 0.02) * u; c.shake += 0.1 * k * u;
-      gait(c, t, 3.1, 0.05 * (1 - 0.6 * k)); c.act = 1; break; }
+      gait(c, t, 3.5, 0.05 * (1 - 0.6 * k)); c.act = 1; break; }
     case 'knee': { // 急な坂：もも上げでかけ上がる（ひざを高く、小きざみに速く）。坂の上を見上げる
       const u = sideIn(t, s, 1.0), ph = PI * 3.7 * t;
       c.y += u * (0.11 * (Math.abs(Math.sin(ph)) - 0.5)); c.roll += u * 0.018 * Math.sin(ph); c.pitch += u * (0.05 + 0.025 * Math.sin(2 * ph + 1)); c.yaw += u * 0.006 * Math.sin(ph + 0.5);
-      gait(c, t, 3.7, 0.02 * (1 - u)); c.act = 1.15; break; }
+      gait(c, t, 4.1, 0.02 * (1 - u)); c.act = 1.15; break; }
     case 'squat': { // 山頂の鐘：両手で綱をにぎり、スクワットでしゃがむと綱が引かれて鐘が鳴る（鐘を見上げる）
       const u = sideIn(t, s, 1.0), k = squatAt(s, t), ring = bell((t - nearest(s.ev, t)) / 0.6);
       turnTo(c, BELL_YAW, u * 0.95); c.pitch += (0.36 - 0.12 * k) * u; c.y -= 0.58 * k * u; c.z += 0; c.shake += 0.22 * ring * u; gait(c, t, 1.0, 0.008);
