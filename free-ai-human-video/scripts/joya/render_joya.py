@@ -1,5 +1,5 @@
-"""joya の描画と音(梵鐘・撞木・煩悩の玉)。絵も 鐘の音も すべて自作。
-煩悩が 0 になったら 虹の漢字演出。失敗は幽霊。"""
+"""joya の描画と音(梵鐘・撞木・玉)。絵も 鐘の音も すべて自作。
+TARGET に届いたら 虹の漢字演出。失敗は幽霊。"""
 
 import math
 import os
@@ -16,7 +16,7 @@ import joya as S  # noqa: E402
 
 sys.path.insert(0, os.path.join(HERE, "..", "blade_wheel"))
 import render_wheel  # noqa: E402,F401  (press_one と common のパスもここで通る)
-from render_wheel import POPS  # noqa: E402
+from render_wheel import CRUNCH, POPS, SQUELCH  # noqa: E402
 import press_one as P  # noqa: E402
 from jumpscare import GhostScare, scream  # noqa: E402
 from fail_bgm import fail_music  # noqa: E402
@@ -86,18 +86,11 @@ def draw_bell(ctx, game, t):
     ctx.translate(px, py)
     ctx.rotate(game.th)
     ctx.translate(-px + math.sin(ring * 190) * 4 * amp, -py)        # 鳴って ふるえる
-    if on:                                                    # 響き:この光に ふれた玉は くだける
-        a = 1.0 if ring < S.RING_T - 0.2 else (S.RING_T - ring) / 0.2
-        bell_path(ctx, S.GRAZE)
-        ctx.set_source_rgba(1.0, 0.80, 0.25, 0.13 * a)
-        ctx.fill_preserve()
-        ctx.set_source_rgba(1.0, 0.86, 0.40, 0.85 * a)
-        ctx.set_line_width(4)
-        ctx.stroke()
-        for j in range(3):                                    # 内から外へ 広がる 波
+    if on:                                                    # 鳴っている:内から外へ 広がる 波
+        for j in range(3):
             u = (ring * 1.8 + j / 3) % 1.0
-            bell_path(ctx, S.GRAZE * u)
-            ctx.set_source_rgba(1.0, 0.88, 0.50, 0.5 * a * (1 - u))
+            bell_path(ctx, 60 * u)
+            ctx.set_source_rgba(1.0, 0.88, 0.50, 0.6 * amp * (1 - u))
             ctx.set_line_width(3)
             ctx.stroke()
     for i in range(9):                                        # くさり
@@ -164,83 +157,87 @@ def draw_bell(ctx, game, t):
 
 
 def draw_log(ctx, t):
-    off = S.log_off(t)
-    x0 = CX + S.TIP0 + off
-    lift = (off ** 2) / 900.0                                 # 吊り縄の 弧の分だけ 持ち上がる(見た目)
-    lift = min(lift, 6.0)
-    y = CY + S.HIT_Y - lift
-    for dx, sx in ((52, 60), (S.LOG_L - 52, 195)):            # 縄
-        ctx.move_to(CX + S.TIP0 + sx, CY - R)
-        ctx.line_to(x0 + dx, y - S.LOG_R + 4)
+    """木の撞木(大きな 槌)。当たり判定と 同じ 角の丸い形。"""
+    x0 = CX + S.TIP0 + S.log_off(t)
+    y, r, x1, cr = CY + S.HIT_Y, S.LOG_R, x0 + S.LOG_L, 28.0
+    for dx in (38, S.LOG_L - 38):                             # 縄
+        ctx.move_to(CX + S.TIP0 + 140 + dx, CY - R)
+        ctx.line_to(x0 + dx, y - r + 4)
         ctx.set_source_rgb(0.72, 0.60, 0.40)
-        ctx.set_line_width(7)
+        ctx.set_line_width(8)
         ctx.stroke()
-    g = cairo.LinearGradient(0, y - S.LOG_R, 0, y + S.LOG_R)
-    g.add_color_stop_rgb(0, 0.80, 0.56, 0.30)
-    g.add_color_stop_rgb(0.5, 0.56, 0.35, 0.16)
-    g.add_color_stop_rgb(1, 0.24, 0.13, 0.05)
-    r, x1 = S.LOG_R, x0 + S.LOG_L
+    g = cairo.LinearGradient(0, y - r, 0, y + r)
+    for st, col in ((0, (0.55, 0.36, 0.17)), (0.22, (0.86, 0.62, 0.34)), (0.6, (0.58, 0.36, 0.17)), (1, (0.25, 0.13, 0.05))):
+        g.add_color_stop_rgb(st, *col)
     ctx.new_path()
-    ctx.arc(x0 + r * 0.5, y - r * 0.5, r * 0.5, math.pi, 1.5 * math.pi)
-    ctx.arc(x1 - r * 0.5, y - r * 0.5, r * 0.5, 1.5 * math.pi, 0)
-    ctx.arc(x1 - r * 0.5, y + r * 0.5, r * 0.5, 0, 0.5 * math.pi)
-    ctx.arc(x0 + r * 0.5, y + r * 0.5, r * 0.5, 0.5 * math.pi, math.pi)
+    ctx.arc(x0 + cr, y - r + cr, cr, math.pi, 1.5 * math.pi)
+    ctx.arc(x1 - cr, y - r + cr, cr, 1.5 * math.pi, 0)
+    ctx.arc(x1 - cr, y + r - cr, cr, 0, 0.5 * math.pi)
+    ctx.arc(x0 + cr, y + r - cr, cr, 0.5 * math.pi, math.pi)
     ctx.close_path()
     ctx.set_source(g)
     ctx.fill_preserve()
     ctx.set_source_rgb(0.14, 0.07, 0.02)
-    ctx.set_line_width(4)
+    ctx.set_line_width(5)
     ctx.stroke()
-    for dx in (52, S.LOG_L - 52):
-        ctx.rectangle(x0 + dx - 9, y - r, 18, 2 * r)
-        ctx.set_source_rgb(0.20, 0.20, 0.22)
+    for i in range(-3, 4):                                    # 木目
+        yy = y + i * r / 4.2
+        ctx.move_to(x0 + 8, yy)
+        ctx.curve_to(x0 + 50, yy - 9, x0 + 90, yy + 9, x1 - 8, yy - 3)
+        ctx.set_source_rgba(0.28, 0.15, 0.05, 0.55)
+        ctx.set_line_width(3)
+        ctx.stroke()
+    for dx in (38, S.LOG_L - 38):                             # 鉄の帯
+        ctx.rectangle(x0 + dx - 10, y - r + 2, 20, 2 * r - 4)
+        ctx.set_source_rgb(0.20, 0.20, 0.23)
         ctx.fill()
+        for k in (-0.8, -0.4, 0, 0.4, 0.8):
+            ctx.arc(x0 + dx, y + k * r, 4, 0, 2 * math.pi)
+            ctx.set_source_rgb(0.75, 0.75, 0.80)
+            ctx.fill()
 
 
-def draw_balls(ctx, game):
-    for (x, y), c in zip(game.p, game.c):
-        x, y = CX + x, CY + y
+def draw_balls(ctx, game, t):
+    r = S.radius(len(game.p))
+    for c in range(len(COLS)):                                 # 色ごとに まとめて 塗る
+        sel = np.flatnonzero(game.c % len(COLS) == c)
+        if not len(sel):
+            continue
         col = COLS[c]
-        ctx.arc(x, y, S.BALL_R * 1.75, 0, 2 * math.pi)
-        ctx.set_source_rgba(*col, 0.14)
-        ctx.fill()
-        g = cairo.RadialGradient(x - 6, y - 7, 1, x, y, S.BALL_R)
-        g.add_color_stop_rgb(0, 1, 1, 1)
-        g.add_color_stop_rgb(0.3, *col)
-        g.add_color_stop_rgb(1, col[0] * 0.45, col[1] * 0.45, col[2] * 0.45)
-        ctx.arc(x, y, S.BALL_R, 0, 2 * math.pi)
+        pts = game.p[sel] + (CX, CY)
+        for scale, off, rgb in ((1.0, 0.0, (col[0] * 0.55, col[1] * 0.55, col[2] * 0.55)),
+                                (0.80, -0.10, col), (0.27, -0.36, (1, 1, 1))):
+            for x, y in pts:
+                ctx.new_sub_path()
+                ctx.arc(x + off * r, y + off * r, r * scale, 0, 2 * math.pi)
+            ctx.set_source_rgb(*rgb)
+            ctx.fill()
+
+
+def draw_hits(ctx, t, hits):
+    """はさんで 増えた瞬間:白い光と 火花。"""
+    for tt, n in hits:
+        u = t - tt
+        if not (n and 0 <= u < 0.45):
+            continue
+        v = u / 0.45
+        size = min(1.0, 0.45 + n ** 0.5 / 20)
+        x, y = CX + S.TIP0, CY + S.HIT_Y
+        g = cairo.RadialGradient(x, y, 0, x, y, 230 * size)
+        g.add_color_stop_rgba(0, 1, 1, 0.95, max(0.0, 1 - u / 0.2))
+        g.add_color_stop_rgba(1, 1, 0.8, 0.3, 0)
+        ctx.arc(x, y, 230 * size, 0, 2 * math.pi)
         ctx.set_source(g)
         ctx.fill()
-
-
-def draw_breaks(ctx, t, breaks):
-    """くだけた玉:光と かけら。"""
-    for tt, x, y, c in breaks:
-        u = t - tt
-        if not (0 <= u < 0.55):
-            continue
-        v = u / 0.55
-        x, y = CX + x, CY + y
-        col = COLS[c]
-        if u < 0.18:
-            g = cairo.RadialGradient(x, y, 0, x, y, 52)
-            g.add_color_stop_rgba(0, 1, 1, 0.9, 1 - u / 0.18)
-            g.add_color_stop_rgba(1, 1, 0.8, 0.3, 0)
-            ctx.arc(x, y, 52, 0, 2 * math.pi)
-            ctx.set_source(g)
-            ctx.fill()
-        r = np.random.default_rng(int(tt * 1000) + int(x))
-        for _ in range(9):
-            a, sp = r.uniform(0, 2 * math.pi), r.uniform(60, 250)
-            qx = x + math.cos(a) * sp * u
-            qy = y + math.sin(a) * sp * u + 300 * u * u
-            s = r.uniform(5, 10) * (1 - v)
-            ctx.move_to(qx + s * math.cos(a), qy + s * math.sin(a))
-            ctx.line_to(qx + s * math.cos(a + 2.4), qy + s * math.sin(a + 2.4))
-            ctx.line_to(qx + s * math.cos(a - 2.4), qy + s * math.sin(a - 2.4))
-            ctx.close_path()
-            ctx.set_source_rgba(*col, 1 - v)
-            ctx.fill()
+        r = np.random.default_rng(int(tt * 1000))
+        for _ in range(int(14 + 20 * size)):
+            a, sp = r.uniform(0, 2 * math.pi), r.uniform(180, 620) * size
+            e = 1 - (1 - v) ** 2
+            ctx.move_to(x + math.cos(a) * sp * e * 0.45, y + math.sin(a) * sp * e * 0.45)
+            ctx.line_to(x + math.cos(a) * sp * e * 0.6, y + math.sin(a) * sp * e * 0.6)
+            ctx.set_source_rgba(1.0, 0.90, 0.45, 1 - v)
+            ctx.set_line_width(5 * (1 - v) + 1)
+            ctx.stroke()
 
 
 def draw_snow(ctx, t):
@@ -292,7 +289,7 @@ def render(seed):
         over = end_t is not None and t >= end_t
         win = over and not fail and t >= end_t + S.HOLD
         if win and cut is None:
-            cut = RK.RainbowKanji(W, H, seed, main="大成功!", sub=f"煩悩{S.N_BALLS}個 退散!", cy=CY)
+            cut = RK.RainbowKanji(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
         if over and fail and ghost is None:
             ghost = GhostScare(W, H, seed)
         fi += 1
@@ -315,9 +312,7 @@ def render(seed):
             ctx.arc(CX, CY, R, 0, 2 * math.pi)
             ctx.clip()
             draw_bell(ctx, game, tt)
-            draw_log(ctx, tt)
-            draw_balls(ctx, game)
-            draw_breaks(ctx, tt, game.breaks[-120:])
+            draw_balls(ctx, game, tt)
             if 0 <= ring < 0.8:                                 # 打った瞬間の 波紋
                 v = ring / 0.8
                 ctx.arc(CX + S.TIP0, CY + S.HIT_Y, 40 + 700 * (1 - (1 - v) ** 2), 0, 2 * math.pi)
@@ -325,20 +320,23 @@ def render(seed):
                 ctx.set_line_width(12 * (1 - v) + 1)
                 ctx.stroke()
             ctx.restore()
+            draw_log(ctx, tt)
+            draw_hits(ctx, tt, game.hits[-2:])
             draw_snow(ctx, t)
             ctx.arc(CX, CY, R + 2, 0, 2 * math.pi)
             ctx.set_source_rgba(1.0, 0.86, 0.50, 0.9)
             ctx.set_line_width(5)
             ctx.stroke()
             ctx.restore()
-            left = len(game.p)
-            last = game.breaks[-1][0] if game.breaks else -9
-            bump = 0.18 * max(0.0, 1 - (tt - last) / 0.22)
-            chic(ctx, "煩悩", W / 2, 165, 62, rgb=(1, 0.86, 0.50), weight="Bold")
-            chic(ctx, f"{left}", W / 2, 325, 180 * (1 + bump), rgb=(1, 0.45, 0.45) if left <= 3 else (1, 1, 1), weight="Bold")
+            count = len(game.p)
+            heat = min(1.0, max(0.0, (count / S.TARGET - 0.3) / 0.7))
+            caught = [h for h in game.hits[-3:] if h[1]]
+            last = caught[-1][0] if caught else -9
+            bump = 0.22 * max(0.0, 1 - (tt - last) / 0.22)
+            chic(ctx, f"{count:,}", W / 2, 290, 180 * (1 + bump), rgb=(1, 1 - 0.45 * heat, 1 - 0.75 * heat), weight="Bold")
             lft = math.ceil(max(0.0, S.TIME_LIMIT - (end_t if over else tt)) * 10 - 1e-6) / 10
-            chic(ctx, "0個で成功", W / 2 - 180, 440, 50, rgb=(1, 1, 1), weight="Medium")
-            chic(ctx, f"{lft:4.1f}秒", W / 2 + 220, 440, 50, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
+            chic(ctx, f"目標 {S.TARGET:,}個", W / 2 - 180, 420, 50, rgb=(1, 1, 1), weight="Medium")
+            chic(ctx, f"{lft:4.1f}秒", W / 2 + 220, 420, 50, rgb=(1, 0.45, 0.45) if lft <= 5 else (1, 1, 1), weight="Medium")
             if not over:
                 horror(ctx, "失敗したら…", W / 2, 1700, 74, t)
             if over and fail:
@@ -368,7 +366,7 @@ def render(seed):
          "-shortest", "-movflags", "+faststart", final], check=True)
     os.remove(silent)
     os.remove(wav)
-    print(f"完成: {os.path.abspath(final)}  ({game.result} 残り{len(game.p)}個 / {game.result_t:.2f}秒 / 長さ {duration:.1f}秒)")
+    print(f"完成: {os.path.abspath(final)}  ({game.result} {len(game.p)}個 / {game.result_t:.2f}秒 / 長さ {duration:.1f}秒)")
 
 
 def bell_tone():
@@ -382,19 +380,6 @@ def bell_tone():
     nz = np.convolve(nz, np.ones(24) / 24, mode="same")        # 撞木の「ドン」
     y += 4.0 * nz * np.exp(-d / 0.035)
     y *= np.minimum(1, d / 0.004) * np.minimum(1, (d[-1] - d) / 0.3)
-    return y / np.max(np.abs(y))
-
-
-def _shatter(seed):
-    """煩悩が くだける「パリン」。"""
-    r = np.random.default_rng(seed)
-    d = np.arange(int(0.22 * SR)) / SR
-    nz = r.normal(0, 1, len(d))
-    y = 0.6 * (nz - np.convolve(nz, np.ones(5) / 5, mode="same")) * np.exp(-d * 60)
-    for _ in range(5):
-        f, t0 = r.uniform(2200, 6000), r.uniform(0, 0.05)
-        u = np.maximum(0, d - t0)
-        y += 0.4 * np.sin(2 * np.pi * f * u) * np.exp(-u * r.uniform(30, 70)) * (d >= t0)
     return y / np.max(np.abs(y))
 
 
@@ -414,16 +399,13 @@ def synth(game, duration, path):
     bell = bell_tone()
     for t in game.strikes:
         if t < stop:
-            add(front, bell, t, 0.55)
-    shatters = [_shatter(s) for s in (3, 4, 5, 6)]
-    used = {}
-    for k, (t, _x, _y, _c) in enumerate(game.breaks):
-        frame = int(t * 20)
-        used[frame] = used.get(frame, 0) + 1
-        if used[frame] > 5:                                    # 同時に たくさん くだけても うるさくしない
-            continue
-        add(front, shatters[k % 4], t + rng.uniform(0, 0.05), 0.30)
-        add(front, POPS[rng.integers(len(POPS))], t + rng.uniform(0, 0.06), 0.25)
+            add(front, bell, t, 0.42)
+    for k, (t, num) in enumerate([h for h in game.hits if h[1]]):
+        size = min(1.0, 0.5 + num ** 0.5 / 20)
+        add(front, CRUNCH[k % 4], t, 0.45 * size)
+        add(front, SQUELCH[k % 4], t + 0.02, 0.35 * size)
+        for _ in range(int(min(45, 2 + num // 2))):
+            add(front, POPS[rng.integers(len(POPS))], t + rng.gamma(1.6, 0.06), 0.24 * rng.uniform(0.4, 1.0))
     front[i_end:] *= np.exp(-np.arange(n - i_end) / SR / (0.1 if fail else 1.2))
     wet = np.tanh(front / 0.8) * 0.8
     extra = np.zeros(n)

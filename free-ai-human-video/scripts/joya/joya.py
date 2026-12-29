@@ -1,12 +1,11 @@
-"""「除夜の鐘で煩悩108個を消せる?」(87本目・年越し)
-丸いわくの中に 梵鐘が くさりで 吊られている。撞木が 一定のリズムで 打つと 鐘は 振り子のように 揺れて 鳴る。
-鳴っている鐘に ふれた 煩悩の玉は くだけて消える(ねらい・補正なし)。TIME_LIMIT 秒以内に 0個で 成功。
+"""「除夜の鐘と撞木に はさまれた玉が2倍!」(87本目・年越し)
+丸いわくの中に 梵鐘と 木の撞木。撞木は 一定のリズムで 大きく引いて 打つ(ねらい・補正なし)。
+鐘と撞木の間に はさまれた玉は 数が 2倍になる。TIME_LIMIT 秒以内に TARGET 個で 成功。
 
 使い方:
     python joya.py search [-n 30]
     python joya.py render --seed N
 """
-
 import argparse
 import math
 import os
@@ -26,14 +25,13 @@ SUB = 4
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
-N_BALLS = 108
-BALL_R = 17.0
-TIME_LIMIT = env("TIME_LIMIT", 33.0)
-PERIOD = env("PERIOD", 1.6)                  # 撞木が 打つ間かく
-RING_T = env("RING_T", 1.3)                  # 打ってから この間は 鳴っている
-GRAZE = env("GRAZE", 70.0)                 # 鳴っている間の「響き」の はば(ここに ふれた玉は くだける)
+TARGET = int(env("TARGET", 1000))
+TIME_LIMIT = env("TIME_LIMIT", 67.0)
+PERIOD = env("PERIOD", 1.1)                  # 撞木が 打つ間かく
+RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
+MULT = 2                                     # はさまれた玉の数が 2倍になる(ユーザー指定)
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
-HOLD = 0.6
+HOLD = 0.5
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
 BX = -75.0
 PIVOT = np.array([BX, -R + 6])
@@ -43,7 +41,8 @@ WS = np.array([42.0, 82.0, 108.0, 120.0, 130.0, 142.0, 160.0])      # その高�
 G_L = 2600.0 / 470.0                         # 振り子の g/L
 # 撞木
 HIT_Y = 95.0                                 # 打つ高さ(撞座)
-LOG_L, LOG_R, PULL = 235.0, 34.0, 150.0
+LOG_L, LOG_R, PULL = 150.0, env("LOG_R", 145.0), env("PULL", 300.0)
+C_START = 0.76                               # ここから 打ちこむ
 TIP0 = BX + float(np.interp(HIT_Y, YS, WS))
 
 
@@ -57,34 +56,36 @@ def smooth(u):
 
 
 def log_off(t):
-    """撞木の 引きの量(0=鐘に当たる位置)。引いて、振り子のように 加速して打ち、少し はね返る。"""
+    """撞木の 引きの量(0=鐘に当たる位置)。打ったら すぐ大きく引いて 待ち、振り子のように 加速して打つ。"""
     u = t % PERIOD / PERIOD
-    if u < 0.22:
-        return 46.0 * math.sin(math.pi * u / 0.22) if t >= PERIOD else 0.0
-    if u < 0.72:
-        return PULL * smooth((u - 0.22) / 0.50)
-    return PULL * math.cos(math.pi / 2 * (u - 0.72) / 0.28)
+    if u < 0.20:
+        return PULL * smooth(u / 0.20) if t >= PERIOD else PULL
+    if u < C_START:
+        return PULL
+    return PULL * math.cos(math.pi / 2 * (u - C_START) / (1 - C_START))
+
+
+def radius(n):
+    return float(np.clip(23.0 * (max(n, 1) / 20) ** -0.22, 8.5, 23.0))
 
 
 class Game:
     def __init__(self, seed):
         self.rng = rng = np.random.default_rng(seed)
-        pts = []
-        while len(pts) < N_BALLS:
-            q = rng.uniform(-R + BALL_R, R - BALL_R, 2)
-            if math.hypot(*q) > R - BALL_R - 4 or (BX - 180 < q[0] < BX + 180 and -220 < q[1] < 215):
-                continue
-            if all((q[0] - a) ** 2 + (q[1] - b) ** 2 > (2.1 * BALL_R) ** 2 for a, b in pts):
-                pts.append(tuple(q))
-        self.p = np.array(pts)
-        h = rng.uniform(0, 2 * math.pi, N_BALLS)
-        self.cruise = rng.uniform(130, 330, N_BALLS)
-        self.v = np.c_[np.cos(h), np.sin(h)] * self.cruise[:, None]
-        self.c = rng.integers(0, 6, N_BALLS)
+        a, d = rng.uniform(math.pi * 0.6, math.pi * 1.4), rng.uniform(0.55, 0.85) * R     # 左側から 始まる
+        self.p = np.array([[d * math.cos(a), d * math.sin(a)]])
+        h = rng.uniform(0, 2 * math.pi)
+        self.cruise = rng.uniform(300, 520, 1)
+        self.v = np.array([[math.cos(h), math.sin(h)]]) * self.cruise[0]
+        self.c = np.zeros(1, np.int16)
+        self.born = np.full(1, -9.0)
+        self.free = np.zeros(1)               # はじけ出た直後は 撞木と鐘に はさまれない
+        self.held = np.zeros(1, bool)         # はさまれた玉
         self.t, self.k = 0.0, 0
-        self.th, self.om = 0.0, 0.0           # 鐘の 角度と 角速度
+        self.th, self.om = 0.0, 0.0
         self.strike_t = -9.0
-        self.strikes, self.breaks = [], []    # 打った時刻 / (t, x, y, 色)
+        self.strikes, self.hits = [], []      # 打った時刻 / (t, はさんだ数)
+        self.first = None
         self.result, self.result_t = None, None
 
     def step(self, dt):
@@ -95,67 +96,117 @@ class Game:
             self.k = k
             self.strike_t = t1
             self.strikes.append(t1)
-            self.om += 0.30 * (1 if self.om <= 0.05 else 0.6)      # 右から打つので 左へ ふれる
+            self.om += 0.11
             d = self.p - (BX, 0)
             dist = np.hypot(d[:, 0], d[:, 1]) + 1e-6
-            self.v += d / dist[:, None] * (330 * np.exp(-dist / 380))[:, None]     # 音の波が 玉を 押す
-        self.om += (-G_L * math.sin(self.th) - 0.55 * self.om) * dt
+            self.v += d / dist[:, None] * (220 * np.exp(-dist / 380))[:, None]     # 音の波が 玉を 押す
+            if self.result is None:
+                self._double(t1)
+        self.om += (-G_L * math.sin(self.th) - 2.6 * self.om) * dt
         self.th += self.om * dt
-        p, v, r = self.p, self.v, BALL_R
+        p, v = self.p, self.v
         n = len(p)
-        if n:
-            sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
-            v *= (1 + (self.cruise / sp - 1) * min(1.0, dt * 1.2))[:, None]
-            p += v * dt
-            if n > 1:
-                pairs = cKDTree(p).query_pairs(2 * r, output_type="ndarray")
-                if len(pairs):
-                    i, j = pairs[:, 0], pairs[:, 1]
-                    d = p[j] - p[i]
-                    dist = np.sqrt((d * d).sum(1)) + 1e-6
-                    nv = d / dist[:, None]
-                    vn = ((v[j] - v[i]) * nv).sum(1)
-                    imp = np.where(vn < 0, -0.975 * vn, 0.0)
-                    push = nv * ((2 * r - dist) * 0.5)[:, None]
-                    for ax in (0, 1):
-                        q = imp * nv[:, ax]
-                        v[:, ax] += np.bincount(j, q, n) - np.bincount(i, q, n)
-                        p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
-            touched = self._bell(p, v, r)
-            self._log(p, v, r, t1, dt)
-            rho = np.hypot(p[:, 0], p[:, 1])
-            out = rho > R - r
-            if out.any():                     # わくで 跳ね返る
-                nv = p[out] / rho[out][:, None]
-                vn = (v[out] * nv).sum(1)
-                v[out] -= np.where(vn > 0, 1.95 * vn, 0.0)[:, None] * nv
-                a = rng.normal(0, 0.18, int(out.sum()))
-                vv = v[out]
-                v[out] = np.c_[vv[:, 0] * np.cos(a) - vv[:, 1] * np.sin(a), vv[:, 0] * np.sin(a) + vv[:, 1] * np.cos(a)]
-                p[out] = nv * (R - r)
-            if t1 - self.strike_t < RING_T and touched.any():      # 鳴っている鐘に ふれた
-                for i in np.flatnonzero(touched):
-                    self.breaks.append((t1, p[i, 0], p[i, 1], int(self.c[i])))
-                keep = ~touched
-                self.p, self.v, self.c, self.cruise = p[keep], v[keep], self.c[keep], self.cruise[keep]
+        r = radius(n)
+        sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
+        v *= (1 + (self.cruise / sp - 1) * min(1.0, dt * 1.5))[:, None]
+        turn = rng.normal(0, 1.2, n) * math.sqrt(dt)
+        v[:] = np.c_[v[:, 0] * np.cos(turn) - v[:, 1] * np.sin(turn), v[:, 0] * np.sin(turn) + v[:, 1] * np.cos(turn)]
+        p += v * dt
+        if n > 1:
+            pairs = cKDTree(p).query_pairs(2 * r, output_type="ndarray")
+            if len(pairs):
+                i, j = pairs[:, 0], pairs[:, 1]
+                d = p[j] - p[i]
+                dist = np.sqrt((d * d).sum(1)) + 1e-6
+                nv = d / dist[:, None]
+                vn = ((v[j] - v[i]) * nv).sum(1)
+                cnt = np.maximum(1, np.bincount(i, minlength=n) + np.bincount(j, minlength=n))
+                imp = np.where(vn < 0, -0.95 * vn, 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
+                push = nv * ((2 * r - dist) * 0.3)[:, None]
+                for ax in (0, 1):
+                    q = imp * nv[:, ax]
+                    v[:, ax] += np.bincount(j, q, n) - np.bincount(i, q, n)
+                    p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
+        self._pinch(p, v, r, t1)
+        self._bell(p, v, r)
+        self._log(p, v, r, t1, dt)
+        rho = np.hypot(p[:, 0], p[:, 1])
+        out = rho > R - r
+        if out.any():                     # わくで 跳ね返る
+            nv = p[out] / rho[out][:, None]
+            vn = (v[out] * nv).sum(1)
+            v[out] -= np.where(vn > 0, 1.98 * vn, 0.0)[:, None] * nv
+            a = rng.normal(0, 0.22, int(out.sum()))
+            vv = v[out]
+            v[out] = np.c_[vv[:, 0] * np.cos(a) - vv[:, 1] * np.sin(a), vv[:, 0] * np.sin(a) + vv[:, 1] * np.cos(a)]
+            p[out] = nv * (R - r)
+        s = np.hypot(v[:, 0], v[:, 1])
+        fast = s > 900
+        v[fast] *= (900 / s[fast])[:, None]
         self.t = t1
         if self.result is not None:
             return
-        if not len(self.p):
+        if len(self.p) >= TARGET:
             self.result, self.result_t = "success", t1
         elif t1 >= TIME_LIMIT:
             self.result, self.result_t = "fail", t1
 
+    def _pinch(self, p, v, r, t):
+        """打ちこむ間に 鐘と撞木の間に いた玉は はさまれる。"""
+        if t % PERIOD / PERIOD < C_START:
+            return
+        c, s = math.cos(self.th), math.sin(self.th)
+        q = (p - PIVOT) @ np.array([[c, -s], [s, c]]) + PIVOT
+        y = p[:, 1]
+        face = p[:, 0] - (q[:, 0] - BX - half_w(np.clip(q[:, 1], TOP, BOT)))     # その高さの 鐘の 右の面
+        tip = TIP0 + log_off(t)
+        new = (np.abs(y - HIT_Y) < LOG_R) & (p[:, 0] > face - r * 0.5) & (p[:, 0] < tip + r * 0.5) & (self.free <= t)
+        self.held |= new
+        k = np.flatnonzero(self.held)
+        if len(k):
+            lo, hi = face[k] + r, tip - r
+            p[k, 0] = np.where(lo < hi, np.clip(p[k, 0], lo, np.maximum(lo, hi)), (lo + hi) / 2)
+            p[k, 1] = np.clip(p[k, 1], HIT_Y - LOG_R + 4, HIT_Y + LOG_R - 4)
+            v[k] *= 0.9
+
+    def _double(self, t):
+        """打った瞬間:はさまれた玉の数が 2倍になって 撞木の 上と下から はじけ出る。"""
+        idx = np.flatnonzero(self.held)
+        self.held[:] = False
+        n = len(idx)
+        if not n:
+            self.hits.append((t, 0))
+            return
+        rng = self.rng
+        m = n * MULT
+        r = radius(len(self.p) + n * (MULT - 1))
+        side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
+        start = np.c_[TIP0 + rng.uniform(0, 150, m), HIT_Y + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
+        ang = rng.uniform(0.05, 1.5, m)
+        vel = np.c_[np.cos(ang), side * np.sin(ang)] * rng.uniform(350, 800, m)[:, None]
+        add = m - n
+        self.p[idx], self.v[idx] = start[:n], vel[:n]
+        self.born[idx], self.free[idx] = t, t + 0.3
+        self.c[idx] = self.k % 6
+        self.p = np.vstack([self.p, start[n:]])
+        self.v = np.vstack([self.v, vel[n:]])
+        self.cruise = np.concatenate([self.cruise, rng.uniform(300, 520, add)])
+        self.c = np.concatenate([self.c, np.full(add, self.k % 6, np.int16)])
+        self.born = np.concatenate([self.born, np.full(add, t)])
+        self.free = np.concatenate([self.free, np.full(add, t + 0.3)])
+        self.held = np.zeros(len(self.p), bool)
+        self.hits.append((t, n))
+        if self.first is None:
+            self.first = t
+
     def _bell(self, p, v, r):
-        """鐘は かたくて 重い:玉は 表面で 跳ね返る(揺れる速さも もらう)。ふれた玉を返す。"""
+        """鐘は かたくて 重い:玉は 表面で 跳ね返る(揺れる速さも もらう)。はさまれた玉は のぞく。"""
         c, s = math.cos(self.th), math.sin(self.th)
         rot = np.array([[c, -s], [s, c]])
-        q = (p - PIVOT) @ rot + PIVOT          # 鐘の 座標へ(回転を もどす)
+        q = (p - PIVOT) @ rot + PIVOT
         x, y = q[:, 0] - BX, q[:, 1]
-        yc = np.clip(y, TOP, BOT)
-        hw = half_w(yc)
-        near = (np.abs(x) < hw + r + GRAZE) & (y > TOP - r - GRAZE) & (y < BOT + r + GRAZE)
-        k = np.flatnonzero((np.abs(x) < hw + r) & (y > TOP - r) & (y < BOT + r))
+        hw = half_w(np.clip(y, TOP, BOT))
+        k = np.flatnonzero((np.abs(x) < hw + r) & (y > TOP - r) & (y < BOT + r) & ~self.held)
         if len(k):
             sg = np.where(x[k] >= 0, 1.0, -1.0)
             pen = np.c_[hw[k] + r - np.abs(x[k]), y[k] - (TOP - r), BOT + r - y[k]]
@@ -171,32 +222,39 @@ class Game:
             vs = self.om * np.c_[-arm[:, 1], arm[:, 0]]
             vn = ((v[k] - vs) * nw).sum(1)
             v[k] -= np.where(vn < 0, 1.95 * vn, 0.0)[:, None] * nw
-        return near
 
     def _log(self, p, v, r, t, dt):
-        """撞木(丸太)にも 跳ね返る。"""
+        """撞木(角の丸い 太い丸太)にも 跳ね返る。"""
         off = log_off(t)
         vx = (off - log_off(t - dt)) / dt
         x0 = TIP0 + off
-        px = np.clip(p[:, 0], x0 + LOG_R, x0 + LOG_L - LOG_R)
-        d = p - np.c_[px, np.full(len(p), HIT_Y)]
-        dist = np.hypot(d[:, 0], d[:, 1]) + 1e-6
-        k = np.flatnonzero(dist < LOG_R + r)
-        if len(k):
-            nv = d[k] / dist[k][:, None]
-            p[k] += nv * (LOG_R + r - dist[k])[:, None]
-            vn = (v[k, 0] - vx) * nv[:, 0] + v[k, 1] * nv[:, 1]
-            v[k] -= np.where(vn < 0, 1.9 * vn, 0.0)[:, None] * nv
+        cr = 28.0                                                      # 角の丸み
+        px = np.clip(p[:, 0], x0 + cr, x0 + LOG_L - cr)
+        py = np.clip(p[:, 1], HIT_Y - LOG_R + cr, HIT_Y + LOG_R - cr)
+        d = p - np.c_[px, py]
+        dist = np.hypot(d[:, 0], d[:, 1])
+        k = np.flatnonzero((dist < cr + r) & ~self.held & (self.free <= t))
+        if not len(k):
+            return
+        deep = dist[k] < 1e-6                                          # 中に 入りこんだ玉は 上か下へ
+        nv = d[k] / np.maximum(dist[k], 1e-6)[:, None]
+        nv[deep] = np.c_[np.zeros(deep.sum()), np.where(p[k[deep], 1] >= HIT_Y, 1.0, -1.0)]
+        depth = cr + r - dist[k]
+        if deep.any():
+            depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - HIT_Y) + cr + r
+        p[k] += nv * depth[:, None]
+        vn = (v[k, 0] - vx) * nv[:, 0] + v[k, 1] * nv[:, 1]
+        v[k] -= np.where(vn < 0, 1.9 * vn, 0.0)[:, None] * nv
 
 
 def score(seed):
     g = Game(seed)
-    left = []
+    marks = []
     while g.result is None:
         g.step(1 / FPS / SUB)
-        if g.t >= (len(left) + 1) * 5:
-            left.append(len(g.p))
-    return seed, g.result, round(g.result_t, 2), len(g.p), left
+        if g.t >= (len(marks) + 1) * 10:
+            marks.append(len(g.p))
+    return seed, g.result, round(g.result_t, 2), round(g.first or 999, 1), len(g.p), marks
 
 
 def search(n):
