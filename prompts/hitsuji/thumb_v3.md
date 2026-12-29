@@ -67,10 +67,11 @@ cp $D/thumb_ny3.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 ユーザーの指摘「文字がごちゃごちゃしすぎている。逃げろの文字に今年の干支・ひつじからを付け足して一から作り直して」を受けて。
 - ロゴを作り直し（gpt_image_2_6・2K・透過、約2クレジット）：ジョブ `94fce7aa-caf0-4bf4-b854-e4b4ac2f6dcc` → `title_2.png`。
   上の行「今年の干支」（赤と金・青海波と梅の模様）、下の行「ひつじから」（氷と雪）＋「逃げろ！」（金→オレンジ赤・つらら・爪あと）。文字は目で確認済み。
-- 短冊・札・紅白リボン・「正月太り解消！」を外した。残したのは集中線・走る人・絵馬（自宅でできる／エクササイズ＋種目）・朱印「8分間」・額縁。
+- 短冊・札・紅白リボンを外した。残したのは集中線・走る人・絵馬（正月太り解消！／自宅でできる／エクササイズ＋種目）・朱印「8分間」・額縁。
 - 合成は `scripts/thumbs/hitsuji_v3_clean.py`（ロゴ幅 980、左上）。
 ```bash
 D=assets/output/thumbs_hitsuji_v3
-python3 -I scripts/thumbs/hitsuji_v3_clean.py $D/bg_1.png $D/runner_v3.png $D/title_2.png $D/thumb_c2.jpg
-cp $D/thumb_c2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
+python3 -I scripts/thumbs/hitsuji_v3_clean.py $D/bg_1.png $D/runner_v3.png $D/title_2.png $D/thumb_c3.jpg
+cp $D/thumb_c3.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 ```
+- ユーザー指定で「正月太り解消！」を絵馬の中（いちばん上の行）に戻した。

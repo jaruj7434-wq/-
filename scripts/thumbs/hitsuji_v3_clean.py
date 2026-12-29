@@ -1,5 +1,5 @@
 # 巨大ひつじ v3 サムネ（すっきり版）：ロゴ「今年の干支／ひつじから逃げろ！」＋くっきりした集中線＋走る人＋絵馬＋朱印＋朱と金の額縁。
-#   年末年始版（hitsuji_v3_newyear.py）から短冊・札・リボン・「正月太り解消！」を外して文字を減らした。
+#   年末年始版（hitsuji_v3_newyear.py）から短冊・札・リボンを外して文字を減らした。
 # usage: hitsuji_v3_clean.py bg.png runner.png title.png out.jpg
 #   環境変数 RX/RH（走る人）、TITLE_W（ロゴ幅）、SPEED_CX/SPEED_CY（集中線の中心）
 import sys, os, math, random
@@ -54,7 +54,7 @@ x, y = RXc - T.width // 2, H - RH + 40
 g = L(); g.paste((255, 190, 60, 255), (x, y), T.getchannel('A')); im = Image.alpha_composite(im, g.filter(ImageFilter.GaussianBlur(36)))
 r = L(); r.paste(T, (x, y), T); im = shadowed(im, r, (10, 16), 18, 170)
 
-# 4) 左下の絵馬（木の板＋赤いひも）：「自宅でできる／エクササイズ」＋種目
+# 4) 左下の絵馬（木の板＋赤いひも）：「正月太り解消！」「自宅でできる／エクササイズ」＋種目
 EX0, EY0, EX1, EY1 = 60, 650, 760, 1036; peak = 70
 wood = Image.new('RGBA', (W, H)); wd = ImageDraw.Draw(wood)
 random.seed(11)
@@ -69,8 +69,9 @@ d.line([(EX0 + 30, EY0 + peak + 12), ((EX0 + EX1) / 2, EY0 + 26), (EX1 - 30, EY0
 cx = (EX0 + EX1) // 2
 d.ellipse((cx - 13, EY0 + 44, cx + 13, EY0 + 70), fill=(90, 50, 20, 255))
 d.line([(cx, EY0 + 57), (cx - 40, EY0 - 30)], fill=RED + (255,), width=8); d.line([(cx, EY0 + 57), (cx + 40, EY0 - 30)], fill=RED + (255,), width=8)  # 赤いひも
-text_center(d, (EX0, EY0 + 86, EX1, EY0 + 180), '自宅でできる', F(MIN, 84), (30, 20, 15))
-text_center(d, (EX0, EY0 + 180, EX1, EY0 + 300), 'エクササイズ', F(GOTH, 104), RED, 6, (255, 255, 255))
+text_center(d, (EX0, EY0 + 76, EX1, EY0 + 146), '正月太り解消！', F(GOTH, 60), RED, 4, (255, 255, 255))
+text_center(d, (EX0, EY0 + 144, EX1, EY0 + 224), '自宅でできる', F(MIN, 74), (30, 20, 15))
+text_center(d, (EX0, EY0 + 218, EX1, EY0 + 318), 'エクササイズ', F(GOTH, 96), RED, 6, (255, 255, 255))
 # 種目：紅白の細い帯
 d.rectangle((EX0 + 10, EY1 - 64, EX1 - 10, EY1 - 12), fill=RED + (255,)); d.rectangle((EX0 + 10, EY1 - 64, EX1 - 10, EY1 - 58), fill=(255, 255, 255, 255))
 text_center(d, (EX0 + 10, EY1 - 60, EX1 - 10, EY1 - 12), 'サイドステップ・ジャンプ・もも上げ・スクワット', F(GOTH, 30), (255, 255, 255))
