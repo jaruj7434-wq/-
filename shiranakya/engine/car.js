@@ -1,5 +1,6 @@
 // 実車らしい5ドアハッチバック(運転席=右, 前=-z)。SDFで外板・骨格・内装を作る
 import * as THREE from 'three';
+import { makeFab } from './human.js';
 import { mesh, smin, smax, rbox, poly2, cap } from './sdf.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), FW = -1.24, RW = 1.24, abs = Math.abs, max = Math.max, min = Math.min, lerp = (a, b, k) => a + (b - a) * k;
 export const SILL = .965;
@@ -101,7 +102,7 @@ export function buildCar(T, envs) {
   for (const s of [1, -1]) for (const z of [FW, RW]) { const w = new THREE.Group(); w.position.set(s * .715, .314, z); car.add(w); const i = new THREE.Group(); if (s < 0) i.rotation.y = Math.PI; w.add(i); add(tG, rub, 0, 0, 0, i); add(rimG, alloy, 0, 0, 0, i); cyl(.14, .015, disc, i, -.02, 0, 0); cyl(.19, .1, std('#050505', 1), i, -.08, 0, 0); out.wheels.push(w); }
   add(new THREE.BoxGeometry(1.36, .03, 3.4), std('#050505', 1), 0, .255, 0);
   // ---- 内装 ----
-  const fab = std('#fff', .92); fab.onBeforeCompile = s => { s.uniforms.tGr = { value: T.grunge }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;varying vec4 vC;varying vec3 vL,vN2;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC=aC;vL=position;vN2=normal;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vC;varying vec3 vL,vN2;uniform sampler2D tGr;').replace('#include <color_fragment>', 'vec3 q=abs(vN2);vec2 tu=q.y>.6?vL.xz:q.x>q.z?vL.zy:vL.xy;float wv=.5+.5*sin(tu.x*1100.)*sin(tu.y*1100.);diffuseColor.rgb=vC.rgb*(.75+.5*texture2D(tGr,tu*2.).r)*(1.-.18*wv*step(.5,vC.a));').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.48,.95,vC.a)+(texture2D(tGr,tu*6.).g-.5)*.2;'); }; out.fab = fab;
+  const fab = makeFab(T.grunge); out.fab = fab;
   const seat = (x, y, z) => { const ax = abs(x); const c = -.18 * (y - .5); let d = rbox(x, y - .42, z - .06, .245, .085, .27, .06); d = smin(d, rbox(ax - .225, y - .46, z - .06, .04, .075, .25, .035), .05); const zb = z - .37 - (y - .5) * .27; d = smin(d, rbox(x, y - .78, zb, .235, .33, .06, .05), .05); d = smin(d, rbox(ax - .215, y - .74, zb + .045, .04, .25, .06, .035), .05); d = min(d, cap(ax, y, z, V(.05, 1.06, .53), V(.05, 1.18, .55), .007, .007)); d = min(d, rbox(x, y - 1.19, z - .555, .125, .085, .05, .04)); return d + .0025 * max(0, Math.cos(y * 60)) * (ax < .16 && y > .52 && y < 1.02 ? 1 : 0); };
   const sg = mesh(seat, [-.3, .3, -.26], [.3, 1.3, .66], .0145, (x, y, z) => abs(x) > .185 && y < 1.08 ? [.035, .036, .04, 0] : [.075, .08, .09, 1]);
   add(sg, fab, .37, 0, 0); add(sg, fab, -.37, 0, 0);

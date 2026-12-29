@@ -33,6 +33,11 @@ def gulp(d):  # 水中の泡
     for s in np.sort(rnd.uniform(0, d, int(d*26))):
         t = T(rnd.uniform(.05, .14)); f = rnd.uniform(180, 620); b = np.sin(2*np.pi*(f*t+f*3.2*t*t))*np.exp(-t*30)*np.minimum(1, t*300)*rnd.uniform(.15, .5); i = int(s*SR); a[i:i+len(b)] += b[:len(a)-i]
     return a
+def cough():  # せき: 破裂する息 + 低い胸の響き
+    t = T(.34); return bp(noise(len(t)), 350, 2800)*np.minimum(1, t*220)*(np.exp(-t*16)+.35*np.exp(-((t-.17)/.05)**2))*1.1 + np.sign(np.sin(2*np.pi*(170*t-120*t*t)))*np.exp(-t*20)*.14
+def dial(): t = T(.42); return (np.sin(2*np.pi*400*t)+np.sin(2*np.pi*416*t))*.3*np.minimum(1, t*90)*np.clip((.42-t)*60, 0, 1)
+def slap(): t = T(.25); return bp(noise(len(t)), 700, 3800)*np.exp(-t*55)*.8 + np.sin(2*np.pi*(78*t+3*(1-np.exp(-t*40))))*np.exp(-t*17)*1.1
+def squish(): t = T(.3); return bp(noise(len(t)), 250, 1500)*np.sin(np.pi*t/.3)**2*.5 + np.sin(2*np.pi*(150*t+420*t*t))*np.exp(-t*12)*.35
 def click(): t = T(.06); return bp(noise(len(t)), 1500, 6000)*np.exp(-t*90)
 SFX = {k: v for k, v in globals().items() if callable(v)}
 spec = importlib.util.spec_from_file_location("cues", f"{ep}/cues.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
