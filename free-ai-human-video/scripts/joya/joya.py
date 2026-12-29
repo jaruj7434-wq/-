@@ -26,14 +26,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 58.0)
+TIME_LIMIT = env("TIME_LIMIT", 43.0)
 PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
 RAINBOW_ADD = 100                            # 虹色の玉が はさまると 一気に 100個 増える(ユーザー指定)
 RAINBOW_AGAIN = 2                            # 虹玉が はじける時、また虹玉になる数
-BIG_R = 30.0                                 # 虹色の玉の 大きさ
+BIG_R = 30.0
+WALL_KICK = env("WALL_KICK", 0.85)             # わくに当たると 速さの この割合以上で 中へ はね返る                                 # 虹色の玉の 大きさ
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
@@ -144,7 +145,8 @@ class Game:
         if out.any():                     # わくで 跳ね返る
             nv = p[out] / rho[out][:, None]
             vn = (v[out] * nv).sum(1)
-            v[out] -= np.where(vn > 0, 2.0 * vn, 0.0)[:, None] * nv      # 入った角度と 同じ角度で 跳ね返る
+            back = np.maximum(vn, WALL_KICK * np.hypot(v[out, 0], v[out, 1]))     # 弾むゴムのわく:中へ しっかり 弾き返す
+            v[out] -= np.where(vn > 0, vn + back, 0.0)[:, None] * nv
             p[out] = nv * (R - r[out])[:, None]
         s = np.hypot(v[:, 0], v[:, 1])
         fast = s > 1000
