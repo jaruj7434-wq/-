@@ -1,6 +1,6 @@
 """「除夜の鐘と撞木に はさまれた玉が2倍!」(87本目・年越し)
 丸いわくの中に 梵鐘と 木の撞木。撞木は 一定のリズムで 大きく引いて 打つ(ねらい・補正なし)。
-鐘と撞木の間に はさまれた玉は 数が 2倍になる。TIME_LIMIT 秒以内に TARGET 個で 成功。
+鐘と撞木の間に はさまれた玉は 数が 5倍になる。TIME_LIMIT 秒以内に TARGET 個で 成功。
 
 使い方:
     python joya.py search [-n 30]
@@ -26,10 +26,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 67.0)
+TIME_LIMIT = env("TIME_LIMIT", 117.0)
 PERIOD = env("PERIOD", 1.0)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
-MULT = 2                                     # はさまれた玉の数が 2倍になる(ユーザー指定)
+MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
@@ -175,7 +175,7 @@ class Game:
             v[k] *= 0.9
 
     def _double(self, t):
-        """打った瞬間:はさまれた玉の数が 2倍になって 撞木の 上と下から はじけ出る。"""
+        """打った瞬間:はさまれた玉の数が 5倍になって 撞木の 上と下から はじけ出る。"""
         idx = np.flatnonzero(self.held)
         self.held[:] = False
         n = len(idx)
