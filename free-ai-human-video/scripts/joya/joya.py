@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 90.0)
+TIME_LIMIT = env("TIME_LIMIT", 110.0)
 PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
@@ -113,26 +113,29 @@ class Game:
         self.th += self.om * dt
         p, v = self.p, self.v
         n = len(p)
-        r = radius(n) if self.first is not None else BIG_R
+        r = np.where(self.rain, BIG_R, radius(n))          # 虹玉は 分かれた後も 大きいまま(当たり判定も)
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
         want = np.clip(sp, 260.0, 520.0)
         v *= (1 + (want / sp - 1) * min(1.0, dt * 0.8))[:, None]
         p += v * dt
         if n > 1:
-            pairs = cKDTree(p).query_pairs(2 * r, output_type="ndarray")
+            pairs = cKDTree(p).query_pairs(2 * r.max(), output_type="ndarray")
             if len(pairs):
                 i, j = pairs[:, 0], pairs[:, 1]
                 d = p[j] - p[i]
                 dist = np.sqrt((d * d).sum(1)) + 1e-6
+                k = dist < r[i] + r[j]
+                i, j, d, dist = i[k], j[k], d[k], dist[k]
+                mi, mj = r[i] ** 2, r[j] ** 2                       # 重さは 大きさの 2乗
                 nv = d / dist[:, None]
                 vn = ((v[j] - v[i]) * nv).sum(1)
                 cnt = np.maximum(1, np.bincount(i, minlength=n) + np.bincount(j, minlength=n))
-                imp = np.where(vn < 0, -1.0 * vn, 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
-                push = nv * ((2 * r - dist) * 0.3)[:, None]
+                imp = np.where(vn < 0, -2.0 * vn / (1 / mi + 1 / mj), 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
+                push = nv * ((r[i] + r[j] - dist) * 0.6)[:, None]
                 for ax in (0, 1):
                     q = imp * nv[:, ax]
-                    v[:, ax] += np.bincount(j, q, n) - np.bincount(i, q, n)
-                    p[:, ax] += np.bincount(j, push[:, ax], n) - np.bincount(i, push[:, ax], n)
+                    v[:, ax] += np.bincount(j, q / mj, n) - np.bincount(i, q / mi, n)
+                    p[:, ax] += np.bincount(j, push[:, ax] * mi / (mi + mj), n) - np.bincount(i, push[:, ax] * mj / (mi + mj), n)
         self._pinch(p, v, r, t1)
         self._bell(p, v, r)
         self._log(p, v, r, t1, dt)
@@ -142,7 +145,7 @@ class Game:
             nv = p[out] / rho[out][:, None]
             vn = (v[out] * nv).sum(1)
             v[out] -= np.where(vn > 0, 2.0 * vn, 0.0)[:, None] * nv      # 入った角度と 同じ角度で 跳ね返る
-            p[out] = nv * (R - r)
+            p[out] = nv * (R - r[out])[:, None]
         s = np.hypot(v[:, 0], v[:, 1])
         fast = s > 900
         v[fast] *= (900 / s[fast])[:, None]
@@ -168,7 +171,7 @@ class Game:
         self.held |= new
         k = np.flatnonzero(self.held)
         if len(k):
-            lo, hi = face[k] + r, tip - r
+            lo, hi = face[k] + r[k], tip - r[k]
             p[k, 0] = np.where(lo < hi, np.clip(p[k, 0], lo, np.maximum(lo, hi)), (lo + hi) / 2)
             p[k, 1] = np.clip(p[k, 1], hy - LOG_R + 4, hy + LOG_R - 4)
             v[k] *= 0.9
@@ -186,7 +189,7 @@ class Game:
         m = (n - nr) * MULT + nr * MULT_FIRST
         r = radius(len(self.p) + m - n)
         side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
-        start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
+        start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + BIG_R + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
         ang = rng.uniform(0.05, 1.5, m)
         vel = np.c_[np.cos(ang), side * np.sin(ang)] * rng.uniform(350, 800, m)[:, None]
         add = m - n
@@ -219,7 +222,7 @@ class Game:
         k = np.flatnonzero((np.abs(x) < hw + r) & (y > TOP - r) & (y < BOT + r) & ~self.held)
         if len(k):
             sg = np.where(x[k] >= 0, 1.0, -1.0)
-            pen = np.c_[hw[k] + r - np.abs(x[k]), y[k] - (TOP - r), BOT + r - y[k]]
+            pen = np.c_[hw[k] + r[k] - np.abs(x[k]), y[k] - (TOP - r[k]), BOT + r[k] - y[k]]
             best = np.argmin(pen, 1)
             nl = np.zeros((len(k), 2))
             nl[best == 0, 0] = sg[best == 0]
@@ -251,9 +254,9 @@ class Game:
         deep = dist[k] < 1e-6                                          # 中に 入りこんだ玉は 上か下へ
         nv = d[k] / np.maximum(dist[k], 1e-6)[:, None]
         nv[deep] = np.c_[np.zeros(deep.sum()), np.where(p[k[deep], 1] >= hy, 1.0, -1.0)]
-        depth = cr + r - dist[k]
+        depth = cr + r[k] - dist[k]
         if deep.any():
-            depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - hy) + cr + r
+            depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - hy) + cr + r[k][deep]
         p[k] += nv * depth[:, None]
         vn = (v[k, 0] - vx) * nv[:, 0] + (v[k, 1] - vy) * nv[:, 1]
         v[k] -= np.where(vn < 0, 2.0 * vn, 0.0)[:, None] * nv

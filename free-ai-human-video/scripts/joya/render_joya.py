@@ -261,7 +261,7 @@ def draw_balls(ctx, game, t):
 def _draw_again(ctx, game, t, r):
     """分かれた後の 虹玉は、ほかの玉の 上に 光らせて描く。"""
     for k, i in enumerate(np.flatnonzero(game.rain)):
-        draw_rainbow(ctx, CX + game.p[i, 0], CY + game.p[i, 1], t + 0.37 * k, r, k + 1)
+        draw_rainbow(ctx, CX + game.p[i, 0], CY + game.p[i, 1], t + 0.37 * k, S.BIG_R, k + 1)
 
 
 def draw_hits(ctx, t, hits):
