@@ -93,15 +93,17 @@ export function drawCaptions(g, t, lines, opt = {}) {
   }
 }
 // 上部の計器: ラベル + 12目盛り + 数値
-export function drawGauge(g, { label, value, unit, frac, y = 225 }) {
+// 計器: 4目盛りごとに白→橙→赤。marks=[[目盛り位置0-1, 文字]], hot=強調する目印の番号
+export function drawGauge(g, { label, value, unit, frac, marks = [], hot = -1, pulse = 0, y = 225, tone }) {
+  const f = clamp(frac), c = tone ?? (f >= 8 / 12 - .001 ? '#ff5a4a' : f >= 4 / 12 - .001 ? '#ffae34' : '#fff');
   g.save(); g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 12; g.fillStyle = '#fff';
-  g.font = F(44, 700); g.textAlign = 'left'; g.fillText(label, 150, y);
-  g.textAlign = 'right'; g.fillText(value, 868, y); g.font = F(30, 700); g.textAlign = 'left'; g.fillText(unit, 878, y + 5);
-  const n = 12, x0 = 268, w = 34, gap = 7;
+  const n = 12, x0 = 290, w = 34, gap = 7, L = n * (w + gap) - gap; let lp = 44; g.font = F(lp, 700); lp *= Math.min(1, 185 / g.measureText(label).width); g.font = F(lp, 700); g.textAlign = 'right'; g.fillText(label, x0 - 22, y);
+  g.fillStyle = c; g.font = F(50, 900); g.textAlign = 'right'; g.fillText(value, 900, y); g.font = F(30, 700); g.textAlign = 'left'; g.fillText(unit, 910, y + 5);
   for (let i = 0; i < n; i++) {
-    const on = clamp(frac * n - i); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.roundRect(x0 + i * (w + gap), y - 8, w, 16, 4); g.fill();
-    if (on > 0) { g.fillStyle = i < 4 ? '#fff' : i < 8 ? '#ffae34' : '#ff4438'; g.beginPath(); g.roundRect(x0 + i * (w + gap), y - 8, w * on, 16, 4); g.fill(); }
+    const on = clamp(f * n - i); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.roundRect(x0 + i * (w + gap), y - 8, w, 16, 4); g.fill();
+    if (on > 0) { g.fillStyle = tone ?? (i < 4 ? '#fff' : i < 8 ? '#ffae34' : '#ff4438'); g.beginPath(); g.roundRect(x0 + i * (w + gap), y - 8, w * on, 16, 4); g.fill(); }
   }
+  marks.forEach(([at, txt], i) => { const x = x0 + L * at, h = i === hot ? pulse : 0; g.fillStyle = h > .01 ? '#ffd23a' : 'rgba(255,255,255,.9)'; g.fillRect(x - 2, y - 20 - h * 4, 4, 32 + h * 4); g.font = F(32 + h * 12, 900); g.textAlign = 'center'; g.fillText(txt, x, y - 38 - h * 6); });
   g.restore();
 }
 // フォローを促すボタン: a秒に現れ、tap秒に押されて「フォロー中」に変わる

@@ -56,11 +56,11 @@ export async function build(tl, scale) {
   const splash = lay(new THREE.Points(sG, spM), 2, 2); splash.frustumCulled = false; scene.add(splash);
 
   // ---- 時間割 ----
-  const rew1 = E.ask + .02, back = T.road - .02, rew2 = T.best - .12, park = T.dont - .02, stop = T.belt - .3, gA = T.hammer - .12, gB = T.front - .12;
+  const rew1 = E.ask + .02, back = T.road - .02, rew2 = T.best - .12, park = T.dont - .02, stop = T.belt - .3, dip = T.depth + .4, gA = T.hammer - .12, gB = T.front - .12;
   const crack = E.hammer - .95, fall = crack + .16, hitB = T.front + .42, opened = T.push + .7;
-  const carZ = t => t < rew1 ? 0 : t < back ? lerp(0, 44, ss(rew1, back, t)) : t < stop ? 44 * (1 - (k => k < .72 ? k * 1.18 : lerp(.8496, 1, 1 - (1 - (k - .72) / .28) ** 2.2))((t - back) / (stop - back))) : t < rew2 ? 0 : lerp(0, PARK, ss(rew2, park, t));
-  const depth = t => t < rew1 ? 1.12 : key(t, [[rew1, 1.12], [back, .5], [T.belt, .5], [T.door, .56], [T.window, .68], [T.hammer, .80], [T.front, .86], [T.sink, .98], [T.sink + 1.1, 1.42], [E.sink - .1, 2.0], [T.wait + .2, 2.3], [T.wait + 1.2, 2.6], [rew2, 2.6], [park, 1.6]]);
-  const inner = t => t < rew1 ? .74 + t * .02 : key(t, [[rew1, .84], [back, .1], [T.belt, .1], [T.belt + .8, .33], [T.door + .6, .36], [T.window, .44], [T.hammer, .50], [T.front, .55], [T.sink, .58], [T.wait, .66], [T.wait + .4, .70], [E.wait - .3, 1.175], [T.push, 1.205], [T.push + .5, 1.34], [opened + .1, 1.5], [rew2, 1.6], [park, .1]]);
+  const carZ = t => t < rew1 ? 0 : t < back ? lerp(0, 44, ss(rew1, back, t)) : t < dip ? lerp(44, 8, (t - back) / (dip - back)) : t < stop ? 8 * Math.pow(1 - (t - dip) / (stop - dip), 36 / (dip - back) * (stop - dip) / 8) : t < rew2 ? 0 : lerp(0, PARK, ss(rew2, park, t));
+  const depth = t => t < rew1 ? 1.12 : key(t, [[rew1, 1.12], [back, .30], [T.belt, .30], [T.door, .33], [T.window - .1, .42], [T.hammer, .60], [T.front, .80], [T.sink, .98], [T.sink + 1.1, 1.42], [E.sink - .1, 2.0], [T.wait + .2, 2.3], [T.wait + 1.2, 2.6], [rew2, 2.6], [park, 1.6]]);
+  const inner = t => t < rew1 ? .74 + t * .02 : key(t, [[rew1, .84], [back, .1], [T.belt, .1], [T.door, .24], [T.window, .34], [T.hammer, .46], [T.front, .54], [T.sink, .58], [T.wait, .66], [T.wait + .4, .70], [E.wait - .3, 1.175], [T.push, 1.205], [T.push + .5, 1.34], [opened + .1, 1.5], [rew2, 1.6], [park, .1]]);
   const IN = [-.50, 1.13, -.36, .52, .86, .02, 66];
   const cam = t => key(t, [
     [0, [-.56, 1.24, -.44, .50, 1.08, .04, 70]], [T.hook + 1.0, [-.52, 1.23, -.42, .51, 1.09, .04, 68]], [T.hook + 1.22, [-.40, 1.20, -.44, .62, 1.0, -.22, 50]], [T.ask - .06, [-.36, 1.19, -.44, .62, 1.0, -.22, 48]], [T.ask + .16, [-.58, 1.30, -.50, .44, 1.12, .10, 66]], [rew1, [-.50, 1.29, -.46, .44, 1.13, .10, 60]],
@@ -106,6 +106,13 @@ export async function build(tl, scale) {
     const yaw = -(pd * 1.15 + hs * 1.0 + win * .9 + brace * .55) + un * .5 + Math.sin(t * 1.3) * .05;
     return { J: { hip, neck, sL, sR, eL, eR, hL: h2, hR: h1, tL: hip.clone().add(V(-.095, -.02, -.02)), tR: hip.clone().add(V(.095, -.02, -.02)), kL, kR, fL, fR, toe: { z: 1 } }, head: neck.clone().add(V(-.01 * ty, .175, -.045)), yaw, pitch: un * .35 + win * .1 - brace * .22, hR: h1, hs, hw, sw: Math.max(hs, hw), un };
   }
+  // 計器: 台詞が話している水だけを出す。目盛りは 30cm=危険 / 60cm=ドアが開かない / 150cm=屋根
+  const DM = d => d < .3 ? d / .3 * 4 / 12 : d < .6 ? (4 + (d - .3) / .3 * 4) / 12 : (8 + (d - .6) / .9 * 4) / 12, NECK = 1.205, FLOOR = .30;
+  function gauge(t, here, I, headY) {
+    if (t > T.wait - .06 && t < T.push - .06) { const d = Math.min(I, NECK); drawGauge(g, { label: '車内の水', value: String(Math.round((d - FLOOR) * 100)), unit: 'cm', frac: (d - FLOOR) / (NECK - FLOOR), tone: '#7fe3ff', marks: [[1, '首']], hot: 0, pulse: ss(NECK - .12, NECK - .03, I) }); return; }
+    if (t > T.out - .06 && t < T.best - .06) { const r = Math.max(0, here - headY - .05), r0 = 1.25; drawGauge(g, { label: '水面まで', value: String(Math.round(r * 100)), unit: 'cm', frac: 1 - r / r0, tone: '#7fe3ff', marks: [[1, '水面']], hot: 0, pulse: 1 - clamp(r / .25) }); return; }
+    const cm = Math.round(here * 100); drawGauge(g, { label: '水深', value: String(cm), unit: 'cm', frac: DM(here), marks: [[4 / 12, '30'], [8 / 12, '60'], [1, '屋根']], hot: t > T.depth && t < T.belt ? 0 : t > T.sink && t < T.wait ? 2 : -1, pulse: t > T.sink ? ss(1.3, 1.5, here) : ss(.2, .3, here) });
+  }
   let lastJ = null;
   return function frame(t) {
     const { z, y, s: slope } = carMat(t), D = depth(t), L = DEEP + D, here = Math.max(0, L - y), vz = (carZ(t - .02) - carZ(t + .02)) / .04, cp = camPose(t), inRew = (t > rew1 && t < back) || (t > rew2 && t < park), I0 = Math.min(inner(t), Math.max(.1, here)), uw = t > T.sink && t < park && cp.p.y < (cp.inside && I0 < 1.36 ? y + I0 : L);
@@ -147,7 +154,7 @@ export async function build(tl, scale) {
     grade.uniforms.uT.value = t; grade.uniforms.uRew.value = clamp(rw + mini); grade.uniforms.uRed.value = t < rew1 ? .8 : span(t, T.wait, T.push) * .5;
     P.render({ level: cp.inside && here < .95 ? L : cp.inside ? y + I : L, reflect: !uw && (here > .01 || cp.p.z < 60), lookAt: cp.l, prev: pv });
     // 2D
-    g.globalAlpha = 1; g.drawImage(renderer.domElement, 0, 0, W, H); topShade(g); if (t < T.follow - .06) drawGauge(g, { label: '水深', value: String(Math.round(here * 100)), unit: 'cm', frac: here / 1.1 });
+    g.globalAlpha = 1; g.drawImage(renderer.domElement, 0, 0, W, H); topShade(g); if (t < T.keep - .06) gauge(t, here, I, p.head.y);
     drawCaptions(g, t, tl.lines, { color: { hook: '#ff5a4a', dont: '#ffd23a', follow: '#ffd23a' } });
     drawFollow(g, t, T.follow + .15, E.follow - 1.1);
     const lk = span(t, T.wait + .5, T.breath + .05); if (lk > .01) for (const [txt, q, c] of [['中の水', V(.05, I, .05), '#aef0ff']]) { const v = car.localToWorld(q).project(camera), px = clamp((v.x + 1) * W / 2, 130, W - 130), py = (1 - v.y) * H / 2; g.save(); g.globalAlpha = lk; g.strokeStyle = c; g.lineWidth = 5; g.beginPath(); g.moveTo(px - 105, py); g.lineTo(px + 105, py); g.stroke(); g.font = '900 46px "Noto Sans JP"'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(2,12,20,.85)'; g.lineWidth = 11; g.strokeText(txt, px, py - 38); g.fillStyle = c; g.fillText(txt, px, py - 38); g.restore(); }
