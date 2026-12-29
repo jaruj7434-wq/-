@@ -157,44 +157,37 @@ def draw_bell(ctx, game, t):
 
 
 def draw_log(ctx, t):
-    """木の撞木(大きな 槌)。当たり判定と 同じ 角の丸い形。"""
-    x0 = CX + S.TIP0 + S.log_off(t)
-    y, r, x1, cr = CY + S.HIT_Y, S.LOG_R, x0 + S.LOG_L, 28.0
-    for dx in (38, S.LOG_L - 38):                             # 縄
-        ctx.move_to(CX + S.TIP0 + 140 + dx, CY - R)
-        ctx.line_to(x0 + dx, y - r + 4)
+    off = S.log_off(t)
+    x0 = CX + S.TIP0 + off
+    lift = (off ** 2) / 900.0                                 # 吊り縄の 弧の分だけ 持ち上がる(見た目)
+    lift = min(lift, 6.0)
+    y = CY + S.HIT_Y - lift
+    for dx, sx in ((52, 60), (S.LOG_L - 52, 195)):            # 縄
+        ctx.move_to(CX + S.TIP0 + sx, CY - R)
+        ctx.line_to(x0 + dx, y - S.LOG_R + 4)
         ctx.set_source_rgb(0.72, 0.60, 0.40)
-        ctx.set_line_width(8)
+        ctx.set_line_width(7)
         ctx.stroke()
-    g = cairo.LinearGradient(0, y - r, 0, y + r)
-    for st, col in ((0, (0.55, 0.36, 0.17)), (0.22, (0.86, 0.62, 0.34)), (0.6, (0.58, 0.36, 0.17)), (1, (0.25, 0.13, 0.05))):
-        g.add_color_stop_rgb(st, *col)
+    g = cairo.LinearGradient(0, y - S.LOG_R, 0, y + S.LOG_R)
+    g.add_color_stop_rgb(0, 0.80, 0.56, 0.30)
+    g.add_color_stop_rgb(0.5, 0.56, 0.35, 0.16)
+    g.add_color_stop_rgb(1, 0.24, 0.13, 0.05)
+    r, x1 = S.LOG_R, x0 + S.LOG_L
     ctx.new_path()
-    ctx.arc(x0 + cr, y - r + cr, cr, math.pi, 1.5 * math.pi)
-    ctx.arc(x1 - cr, y - r + cr, cr, 1.5 * math.pi, 0)
-    ctx.arc(x1 - cr, y + r - cr, cr, 0, 0.5 * math.pi)
-    ctx.arc(x0 + cr, y + r - cr, cr, 0.5 * math.pi, math.pi)
+    ctx.arc(x0 + r * 0.5, y - r * 0.5, r * 0.5, math.pi, 1.5 * math.pi)
+    ctx.arc(x1 - r * 0.5, y - r * 0.5, r * 0.5, 1.5 * math.pi, 0)
+    ctx.arc(x1 - r * 0.5, y + r * 0.5, r * 0.5, 0, 0.5 * math.pi)
+    ctx.arc(x0 + r * 0.5, y + r * 0.5, r * 0.5, 0.5 * math.pi, math.pi)
     ctx.close_path()
     ctx.set_source(g)
     ctx.fill_preserve()
     ctx.set_source_rgb(0.14, 0.07, 0.02)
-    ctx.set_line_width(5)
+    ctx.set_line_width(4)
     ctx.stroke()
-    for i in range(-3, 4):                                    # 木目
-        yy = y + i * r / 4.2
-        ctx.move_to(x0 + 8, yy)
-        ctx.curve_to(x0 + 50, yy - 9, x0 + 90, yy + 9, x1 - 8, yy - 3)
-        ctx.set_source_rgba(0.28, 0.15, 0.05, 0.55)
-        ctx.set_line_width(3)
-        ctx.stroke()
-    for dx in (38, S.LOG_L - 38):                             # 鉄の帯
-        ctx.rectangle(x0 + dx - 10, y - r + 2, 20, 2 * r - 4)
-        ctx.set_source_rgb(0.20, 0.20, 0.23)
+    for dx in (52, S.LOG_L - 52):
+        ctx.rectangle(x0 + dx - 9, y - r, 18, 2 * r)
+        ctx.set_source_rgb(0.20, 0.20, 0.22)
         ctx.fill()
-        for k in (-0.8, -0.4, 0, 0.4, 0.8):
-            ctx.arc(x0 + dx, y + k * r, 4, 0, 2 * math.pi)
-            ctx.set_source_rgb(0.75, 0.75, 0.80)
-            ctx.fill()
 
 
 def draw_balls(ctx, game, t):

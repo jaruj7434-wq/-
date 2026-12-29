@@ -27,9 +27,10 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
 TIME_LIMIT = env("TIME_LIMIT", 67.0)
-PERIOD = env("PERIOD", 1.1)                  # 撞木が 打つ間かく
+PERIOD = env("PERIOD", 1.0)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 2                                     # はさまれた玉の数が 2倍になる(ユーザー指定)
+N_START = int(env("N_START", 1))
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
@@ -41,7 +42,7 @@ WS = np.array([42.0, 82.0, 108.0, 120.0, 130.0, 142.0, 160.0])      # その高�
 G_L = 2600.0 / 470.0                         # 振り子の g/L
 # 撞木
 HIT_Y = 95.0                                 # 打つ高さ(撞座)
-LOG_L, LOG_R, PULL = 150.0, env("LOG_R", 145.0), env("PULL", 300.0)
+LOG_L, LOG_R, PULL = 235.0, 34.0, env("PULL", 180.0)
 C_START = 0.76                               # ここから 打ちこむ
 TIP0 = BX + float(np.interp(HIT_Y, YS, WS))
 
@@ -72,15 +73,19 @@ def radius(n):
 class Game:
     def __init__(self, seed):
         self.rng = rng = np.random.default_rng(seed)
-        a, d = rng.uniform(math.pi * 0.6, math.pi * 1.4), rng.uniform(0.55, 0.85) * R     # 左側から 始まる
-        self.p = np.array([[d * math.cos(a), d * math.sin(a)]])
-        h = rng.uniform(0, 2 * math.pi)
-        self.cruise = rng.uniform(300, 520, 1)
-        self.v = np.array([[math.cos(h), math.sin(h)]]) * self.cruise[0]
-        self.c = np.zeros(1, np.int16)
-        self.born = np.full(1, -9.0)
-        self.free = np.zeros(1)               # はじけ出た直後は 撞木と鐘に はさまれない
-        self.held = np.zeros(1, bool)         # はさまれた玉
+        pts = []
+        while len(pts) < N_START:             # 左側から 始まる
+            q = rng.uniform(-R + 25, R - 25, 2)
+            if math.hypot(*q) < R - 25 and not (BX - 185 < q[0] and -215 < q[1] < 210):
+                pts.append(q)
+        self.p = np.array(pts)
+        h = rng.uniform(0, 2 * math.pi, N_START)
+        self.cruise = rng.uniform(300, 520, N_START)
+        self.v = np.c_[np.cos(h), np.sin(h)] * self.cruise[:, None]
+        self.c = rng.integers(0, 6, N_START).astype(np.int16)
+        self.born = np.full(N_START, -9.0)
+        self.free = np.zeros(N_START)         # はじけ出た直後は 撞木と鐘に はさまれない
+        self.held = np.zeros(N_START, bool)   # はさまれた玉
         self.t, self.k = 0.0, 0
         self.th, self.om = 0.0, 0.0
         self.strike_t = -9.0
@@ -228,7 +233,7 @@ class Game:
         off = log_off(t)
         vx = (off - log_off(t - dt)) / dt
         x0 = TIP0 + off
-        cr = 28.0                                                      # 角の丸み
+        cr = 17.0                                                      # 角の丸み
         px = np.clip(p[:, 0], x0 + cr, x0 + LOG_L - cr)
         py = np.clip(p[:, 1], HIT_Y - LOG_R + cr, HIT_Y + LOG_R - cr)
         d = p - np.c_[px, py]
