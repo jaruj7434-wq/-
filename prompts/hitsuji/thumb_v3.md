@@ -32,3 +32,22 @@ python3 -I $T/hazard_border.py $D/tmp3.jpg $D/thumb_2.jpg
 cp $D/thumb_2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
 ```
 - 走る人は反転しない（もともと正面向き）。タイマーは X=1700 だと右端で切れたので 1500 に。
+
+## 年末年始版（採用）：これまでのサムネとの差別化
+ユーザーの指摘「今まで作ってきたサムネと配置などが同じすぎる。年末年始ネタなんだからそれ系の文言を入れたり差別化して」を受けて、
+同じ背景・ロゴ・走る人のまま、合成を `scripts/thumbs/hitsuji_v3_newyear.py` で作り直した（追加の費用なし）。
+
+| これまで | 年末年始版 |
+|---|---|
+| 集中線 | 初日の出から放射状に広がる金色の光の筋 |
+| 黄黒のハザード縁 | 朱と金の額縁、四隅に金の飾り |
+| 左下の赤い帯＋「自宅でできるエクササイズ！」 | 左下の絵馬：「正月太り解消！」「自宅でできる」「エクササイズ」＋紅白の帯に種目 |
+| 右のストップウォッチ「8分間」 | 右下の朱印「8分間」 |
+| （なし） | 左の赤い短冊「2027 元旦 未年」、ロゴ下の紅白リボン「初日の出エクササイズ」 |
+| 走る人はオレンジの光彩・左寄り | 金色の光彩・中央寄り（太陽の光を受ける） |
+
+```bash
+D=assets/output/thumbs_hitsuji_v3
+python3 -I scripts/thumbs/hitsuji_v3_newyear.py $D/bg_1.png $D/runner_v3.png $D/title_1.png $D/thumb_ny2.jpg
+cp $D/thumb_ny2.jpg assets/output/hitsuji_escape_v3_thumb.jpg
+```
