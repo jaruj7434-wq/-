@@ -26,11 +26,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 CX, CY, R = 540.0, 1010.0, 500.0
 TARGET = int(env("TARGET", 1000))
-TIME_LIMIT = env("TIME_LIMIT", 114.0)
-PERIOD = env("PERIOD", 1.4)                  # 撞木が 打つ間かく
+TIME_LIMIT = env("TIME_LIMIT", 117.0)
+PERIOD = env("PERIOD", 1.2)                  # 撞木が 打つ間かく
 RING_T = 0.9                                 # 打ってから この間は 鳴っている(見た目と音)
 MULT = 5                                     # はさまれた玉の数が 5倍になる(ユーザー指定)
 N_START = int(env("N_START", 1))
+MULT_FIRST = 10                              # 最初の虹色の玉は はさまれると 10倍
+BIG_R = 30.0                                 # 虹色の玉の 大きさ
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
 HOLD = 0.5
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
@@ -103,20 +105,16 @@ class Game:
             self.strike_t = t1
             self.strikes.append(t1)
             self.om += 0.11
-            d = self.p - (BX, 0)
-            dist = np.hypot(d[:, 0], d[:, 1]) + 1e-6
-            self.v += d / dist[:, None] * (220 * np.exp(-dist / 380))[:, None]     # 音の波が 玉を 押す
             if self.result is None:
                 self._double(t1)
         self.om += (-G_L * math.sin(self.th) - 2.6 * self.om) * dt
         self.th += self.om * dt
         p, v = self.p, self.v
         n = len(p)
-        r = radius(n)
+        r = radius(n) if self.first is not None else BIG_R
         sp = np.hypot(v[:, 0], v[:, 1]) + 1e-9
-        v *= (1 + (self.cruise / sp - 1) * min(1.0, dt * 1.5))[:, None]
-        turn = rng.normal(0, 1.2, n) * math.sqrt(dt)
-        v[:] = np.c_[v[:, 0] * np.cos(turn) - v[:, 1] * np.sin(turn), v[:, 0] * np.sin(turn) + v[:, 1] * np.cos(turn)]
+        want = np.clip(sp, 260.0, 520.0)
+        v *= (1 + (want / sp - 1) * min(1.0, dt * 0.8))[:, None]
         p += v * dt
         if n > 1:
             pairs = cKDTree(p).query_pairs(2 * r, output_type="ndarray")
@@ -127,7 +125,7 @@ class Game:
                 nv = d / dist[:, None]
                 vn = ((v[j] - v[i]) * nv).sum(1)
                 cnt = np.maximum(1, np.bincount(i, minlength=n) + np.bincount(j, minlength=n))
-                imp = np.where(vn < 0, -0.95 * vn, 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
+                imp = np.where(vn < 0, -1.0 * vn, 0.0) / np.sqrt(np.maximum(cnt[i], cnt[j]))
                 push = nv * ((2 * r - dist) * 0.3)[:, None]
                 for ax in (0, 1):
                     q = imp * nv[:, ax]
@@ -141,10 +139,7 @@ class Game:
         if out.any():                     # わくで 跳ね返る
             nv = p[out] / rho[out][:, None]
             vn = (v[out] * nv).sum(1)
-            v[out] -= np.where(vn > 0, 1.98 * vn, 0.0)[:, None] * nv
-            a = rng.normal(0, 0.22, int(out.sum()))
-            vv = v[out]
-            v[out] = np.c_[vv[:, 0] * np.cos(a) - vv[:, 1] * np.sin(a), vv[:, 0] * np.sin(a) + vv[:, 1] * np.cos(a)]
+            v[out] -= np.where(vn > 0, 2.0 * vn, 0.0)[:, None] * nv      # 入った角度と 同じ角度で 跳ね返る
             p[out] = nv * (R - r)
         s = np.hypot(v[:, 0], v[:, 1])
         fast = s > 900
@@ -185,8 +180,9 @@ class Game:
             self.hits.append((t, 0))
             return
         rng = self.rng
-        m = n * MULT
-        r = radius(len(self.p) + n * (MULT - 1))
+        mult = MULT_FIRST if self.first is None else MULT
+        m = n * mult
+        r = radius(len(self.p) + n * (mult - 1))
         side = np.where(np.arange(m) % 2 == 0, -1.0, 1.0)
         start = np.c_[TIP0 + rng.uniform(0, 150, m), log_y(0.0) + side * (LOG_R + r + rng.uniform(2, 20 + 2 * math.sqrt(m), m))]
         ang = rng.uniform(0.05, 1.5, m)
@@ -228,7 +224,7 @@ class Game:
             arm = p[k] - PIVOT
             vs = self.om * np.c_[-arm[:, 1], arm[:, 0]]
             vn = ((v[k] - vs) * nw).sum(1)
-            v[k] -= np.where(vn < 0, 1.95 * vn, 0.0)[:, None] * nw
+            v[k] -= np.where(vn < 0, 2.0 * vn, 0.0)[:, None] * nw
 
     def _log(self, p, v, r, t, dt):
         """撞木(角の丸い 太い丸太)にも 跳ね返る。"""
@@ -253,7 +249,7 @@ class Game:
             depth[deep] = LOG_R - cr - np.abs(p[k[deep], 1] - hy) + cr + r
         p[k] += nv * depth[:, None]
         vn = (v[k, 0] - vx) * nv[:, 0] + (v[k, 1] - vy) * nv[:, 1]
-        v[k] -= np.where(vn < 0, 1.9 * vn, 0.0)[:, None] * nv
+        v[k] -= np.where(vn < 0, 2.0 * vn, 0.0)[:, None] * nv
 
 
 def score(seed):

@@ -1,6 +1,7 @@
 """joya の描画と音(梵鐘・撞木・玉)。絵も 鐘の音も すべて自作。
 TARGET に届いたら 虹の漢字演出。失敗は幽霊。"""
 
+import colorsys
 import math
 import os
 import subprocess
@@ -188,7 +189,60 @@ def draw_log(ctx, t):
         ctx.fill()
 
 
+def draw_rainbow(ctx, x, y, t):
+    """最初の玉:虹色で ギラギラ。大きさは 当たり判定と 同じ。"""
+    r = S.BIG_R
+    hue = lambda h: colorsys.hsv_to_rgb(h % 1.0, 0.95, 1.0)
+    for k, (size, a) in enumerate(((3.4, 0.12), (2.4, 0.20), (1.7, 0.32))):   # 虹色の 後光
+        g = cairo.RadialGradient(x, y, r * 0.8, x, y, r * size * (1 + 0.12 * math.sin(t * 11 + k)))
+        g.add_color_stop_rgba(0, *hue(t * 0.9 + k / 3), a * 1.6)
+        g.add_color_stop_rgba(1, *hue(t * 0.9 + k / 3 + 0.3), 0)
+        ctx.arc(x, y, r * size * 1.15, 0, 2 * math.pi)
+        ctx.set_source(g)
+        ctx.fill()
+    for i in range(12):                                       # 放射する 光のすじ
+        a = i * math.pi / 6 + t * 1.6
+        ln = r * (2.1 + 0.8 * math.sin(t * 9 + i * 2.1))
+        ctx.move_to(x + math.cos(a - 0.07) * r, y + math.sin(a - 0.07) * r)
+        ctx.line_to(x + math.cos(a) * ln, y + math.sin(a) * ln)
+        ctx.line_to(x + math.cos(a + 0.07) * r, y + math.sin(a + 0.07) * r)
+        ctx.close_path()
+        ctx.set_source_rgba(*hue(i / 12 + t), 0.85)
+        ctx.fill()
+    for i in range(24):                                       # 虹色の 玉
+        a0 = i * math.pi / 12 + t * 4.0
+        ctx.move_to(x, y)
+        ctx.arc(x, y, r, a0, a0 + math.pi / 12 + 0.02)
+        ctx.close_path()
+        ctx.set_source_rgb(*hue(i / 24))
+        ctx.fill()
+    g = cairo.RadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r)
+    g.add_color_stop_rgba(0, 1, 1, 1, 0.95)
+    g.add_color_stop_rgba(0.45, 1, 1, 1, 0.15)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0.25)
+    ctx.arc(x, y, r, 0, 2 * math.pi)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgb(1, 1, 1)
+    ctx.set_line_width(2.5)
+    ctx.stroke()
+    rr = np.random.default_rng(int(t * 14))                   # きらめき
+    for _ in range(7):
+        a, d, s = rr.uniform(0, 2 * math.pi), rr.uniform(0.4, 2.3) * r, rr.uniform(6, 16)
+        qx, qy = x + d * math.cos(a), y + d * math.sin(a)
+        for dx, dy in ((s, 0), (0, s)):
+            ctx.move_to(qx - dx, qy - dy)
+            ctx.line_to(qx + dx, qy + dy)
+        ctx.set_source_rgb(1, 1, 1)
+        ctx.set_line_width(2.5)
+        ctx.stroke()
+
+
 def draw_balls(ctx, game, t):
+    if game.first is None:
+        for x, y in game.p + (CX, CY):
+            draw_rainbow(ctx, x, y, t)
+        return
     r = S.radius(len(game.p))
     for c in range(len(COLS)):                                 # 色ごとに まとめて 塗る
         sel = np.flatnonzero(game.c % len(COLS) == c)
