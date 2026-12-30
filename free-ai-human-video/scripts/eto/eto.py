@@ -1,15 +1,15 @@
 """「十二支を合体進化させて 来年の未(ひつじ)に できる?」(88本目・年越し)
 
-丸いフラスコに 子(ねずみ)が 首から落ちる。同じ干支の玉どうしが触れると 次の干支に進化する
-(子→丑→寅→卯→辰→巳→午→未)。4秒ごとに 撞木が フラスコを打って「ゴーン」と揺れる(ねらい・補正なし)。
-制限時間内に 未が できれば成功。絵と音は すべて自作。
+丸いフラスコに 子(ねずみ)が 首から落ちる。同じ干支どうしが触れると 次の干支に進化する
+(子→丑→寅→卯→辰→巳→午→未)。写真の形そのままで ぶつかる(玉にしない)。制限時間内に 未が できれば成功。
+進化するたびに「Happy New Year!」。最初は 早口で高く、進化するほど ゆっくり低くなる。
+写真と声は Higgs Field で生成(fetch_assets.py)。
 
 使い方:
     python eto.py search [-n 40]
     python eto.py render --seed N      (PREVIEW=t1,t2 で 静止画)
 """
 import argparse
-import colorsys
 import math
 import os
 import subprocess
@@ -20,6 +20,7 @@ from multiprocessing import Pool
 import cairo
 import numpy as np
 import pymunk
+from scipy.spatial import ConvexHull
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../side_clamp", "../ball_escape"):
@@ -33,17 +34,16 @@ def env(k, d):
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 4, 48000
 GRAVITY = 1700.0
-TIME_LIMIT = env("TIME_LIMIT", 40.0)
-PERIOD = 4.0                                  # 撞木が フラスコを打つ 間かく
-HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.2, 4.2, 1.25, 1.6, 7.5
+TIME_LIMIT = env("TIME_LIMIT", 37.0)
+HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.9, 4.2, 1.25, 1.6, 7.5
 CX, CY, R = 540.0, 1100.0, 405.0              # フラスコの丸い部分
 NECK, NECK_TOP = 115.0, 540.0                 # 首の半分の幅 / 口の高さ
 KANJI = "子丑寅卯辰巳午未"
 YOMI = ["ね", "うし", "とら", "う", "たつ", "み", "うま", "ひつじ"]
 GOAL = len(KANJI) - 1
-RADII = [25.0 * 1.30 ** k for k in range(len(KANJI))]
-COL = [(0.62, 0.66, 0.78), (0.55, 0.40, 0.95), (1.00, 0.62, 0.08), (1.00, 0.45, 0.70),
-       (0.05, 0.80, 0.55), (0.55, 0.85, 0.10), (0.95, 0.25, 0.22), (1.00, 0.82, 0.20)]
+RADII = [27.0 * 1.30 ** k for k in range(len(KANJI))]     # 同じ広さの円に直した 半径(進化するほど大きい)
+VOICE_SPEED = [None, 1.75, 1.55, 1.35, 1.15, 0.95, 0.78, 0.62]    # その干支になった時の 声の速さ(高さも一緒に変わる)
+SRC_DIR = os.path.join(HERE, "..", "..", "assets", "source", "eto")
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
 
@@ -58,26 +58,74 @@ def outline():
     return pts
 
 
+def _rgba(path, scale=None):
+    """PNG を ffmpeg で RGBA の配列にする。"""
+    vf = ["-vf", f"scale={scale[0]}:{scale[1]}:flags=lanczos"] if scale else []
+    if scale:
+        w, h = scale
+    else:
+        w, h = map(int, subprocess.check_output(
+            ["ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", path]
+        ).decode().strip().split(","))
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, *vf, "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+    return np.frombuffer(raw, np.uint8).reshape(h, w, 4).copy()
+
+
+def _surface(a):
+    h, w = a.shape[:2]
+    al = a[..., 3:4].astype(np.float32) / 255
+    b = np.empty_like(a)
+    b[..., :3] = (a[..., 2::-1] * al).astype(np.uint8)
+    b[..., 3] = a[..., 3]
+    return cairo.ImageSurface.create_for_data(memoryview(b), cairo.FORMAT_ARGB32, w, h, w * 4), b
+
+
+_PICS = {}
+
+
+def pics():
+    """干支の写真:(surface, 重心, 当たりの輪郭(重心が原点), 生の配列)。広さが 円 RADII[k] と同じになる大きさ。"""
+    if _PICS:
+        return _PICS
+    for k, rad in enumerate(RADII):
+        path = os.path.join(SRC_DIR, f"z{k + 1}.png")
+        if not os.path.exists(path):
+            raise SystemExit(f"写真がありません: {path}(python fetch_assets.py)")
+        a = _rgba(path)
+        ys, xs = np.nonzero(a[..., 3] > 128)
+        hull = ConvexHull(np.c_[xs, ys])
+        f = math.sqrt(math.pi * rad * rad / hull.volume)
+        h, w = a.shape[:2]
+        small = _rgba(path, (max(2, round(w * f)), max(2, round(h * f))))
+        ys, xs = np.nonzero(small[..., 3] > 128)
+        pts = np.c_[xs, ys].astype(float) + 0.5
+        hv = pts[ConvexHull(pts).vertices]
+        if len(hv) > 24:                                        # 角を 間引く
+            hv = hv[np.linspace(0, len(hv) - 1, 24).astype(int)]
+        x, y = hv[:, 0], hv[:, 1]
+        cr = x * np.roll(y, -1) - np.roll(x, -1) * y
+        area = cr.sum() / 2
+        cen = np.array([((x + np.roll(x, -1)) * cr).sum(), ((y + np.roll(y, -1)) * cr).sum()]) / (6 * area)
+        sf, buf = _surface(small)
+        _PICS[k] = (sf, cen, [tuple(p) for p in hv - cen], buf)
+    return _PICS
+
+
 class Game:
     def __init__(self, seed):
         self.rng = np.random.default_rng(seed)
         sp = self.space = pymunk.Space()
         sp.gravity = (0, GRAVITY)
         sp.iterations = 30
-        self.flask = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
-        self.flask.position = (CX, CY)
-        sp.add(self.flask)
         pts = outline()
         for p, q in zip(pts, pts[1:]):
-            s = pymunk.Segment(self.flask, p, q, 9)
-            s.friction, s.elasticity = 0.45, 0.55
+            s = pymunk.Segment(sp.static_body, (p[0] + CX, p[1] + CY), (q[0] + CX, q[1] + CY), 9)
+            s.friction, s.elasticity = 0.5, 0.5
             sp.add(s)
-        sp.on_collision(1, 1, pre_solve=self._touch, post_solve=self._hit)
-        sp.on_collision(0, 1, post_solve=self._hit)
+        sp.on_collision(1, 1, pre_solve=self._touch)
         self.balls, self.pairs, self.nid = [], [], 0
-        self.t, self.next_drop, self.k = 0.0, 0.3, 0
-        self.strike_t = -9.0
-        self.strikes, self.taps, self.merges = [], [], []
+        self.t, self.next_drop = 0.0, 0.3
+        self.merges = []
         self.best = 0
         self.result, self.result_t = None, None
 
@@ -86,44 +134,26 @@ class Game:
         if a.lv == b.lv and a.lv < GOAL:
             self.pairs.append((a, b))
 
-    def _hit(self, arb, space, data):
-        if arb.is_first_contact:
-            a, b = arb.shapes
-            m = min(s.body.mass for s in (a, b) if s.body.body_type == pymunk.Body.DYNAMIC)
-            v = arb.total_impulse.length / m
-            if v > 90:
-                self.taps.append((self.t, min(1.0, v / 900), m))
-
-    def add(self, lv, x, y, v=(0, 0), w=0.0):
-        r = RADII[lv]
-        m = r * r / 600
-        body = pymunk.Body(m, pymunk.moment_for_circle(m, 0, r))
-        body.position, body.velocity, body.angular_velocity = (x, y), v, w
-        sh = pymunk.Circle(body, r)
-        sh.friction, sh.elasticity = 0.35, 0.55
+    def add(self, lv, x, y, v=(0, 0), w=0.0, a=0.0):
+        verts = pics()[lv][2]
+        m = RADII[lv] ** 2 / 600
+        body = pymunk.Body(m, pymunk.moment_for_poly(m, verts, (0, 0), 2.0))
+        body.position, body.velocity, body.angular_velocity, body.angle = (x, y), v, w, a
+        sh = pymunk.Poly(body, verts, radius=2.0)
+        sh.friction, sh.elasticity = 0.4, 0.45
         sh.collision_type, sh.lv, sh.nid, sh.born = 1, lv, self.nid, self.t
         self.nid += 1
         self.space.add(body, sh)
         self.balls.append(sh)
         self.best = max(self.best, lv)
 
-    def angle(self, t):
-        """打たれた フラスコの 揺れ(だんだん おさまる)。"""
-        u = t - self.strike_t
-        return 0.0 if u < 0 or u > 3 else 0.11 * math.exp(-u / 0.8) * math.sin(2 * math.pi * 1.5 * u)
-
     def step(self, dt):
         self.t += dt
         t = self.t
-        k = int(t / PERIOD)
-        if k > self.k:
-            self.k = k
-            self.strike_t = t
-            self.strikes.append(t)
-        self.flask.angular_velocity = (self.angle(t + dt) - self.flask.angle) / dt
         if self.result is None and t >= self.next_drop:
             lv = 1 if self.rng.random() < 0.3 else 0
-            self.add(lv, CX + self.rng.uniform(-75, 75), NECK_TOP - 40, (self.rng.uniform(-40, 40), 250))
+            self.add(lv, CX + self.rng.uniform(-45, 45), NECK_TOP - 40, (self.rng.uniform(-40, 40), 250),
+                     self.rng.uniform(-1.5, 1.5), self.rng.uniform(-0.3, 0.3))
             self.next_drop += max(0.15, 0.42 - 0.27 * t / 30)     # だんだん 速く落ちる
         self.pairs = []
         self.space.step(dt)
@@ -133,7 +163,7 @@ class Game:
                 continue
             used |= {a.nid, b.nid}
             p, q, v = a.body.position, b.body.position, (a.body.velocity + b.body.velocity) / 2
-            w = (a.body.angular_velocity + b.body.angular_velocity) / 2
+            w = (a.body.angular_velocity + b.body.angular_velocity) / 4
             for s in (a, b):
                 self.space.remove(s.body, s)
                 self.balls.remove(s)
@@ -164,241 +194,14 @@ def search(n):
 
 
 # ---------------------------------------------------------------- 描画
-def ell(c, x, y, rx, ry, col=None, rot=0.0, line=None, lw=2.5):
-    c.save()
-    c.translate(x, y)
-    c.rotate(rot)
-    c.scale(rx, ry)
-    c.new_path()
-    c.arc(0, 0, 1, 0, 2 * math.pi)
-    c.restore()
-    paint(c, col, line, lw)
-
-
-def paint(c, col, line=None, lw=2.5):
-    if col:
-        c.set_source_rgb(*col)
-        c.fill_preserve()
-    if line:
-        c.set_source_rgb(*line)
-        c.set_line_width(lw)
-        c.stroke()
-    c.new_path()
-
-
-def poly(c, pts, col, line=None, lw=2.5):
-    c.move_to(*pts[0])
-    for p in pts[1:]:
-        c.line_to(*p)
-    c.close_path()
-    paint(c, col, line, lw)
-
-
-def stroke(c, pts, col, lw):
-    """曲線(始点 + 3点ずつの ベジェ)。"""
-    c.move_to(*pts[0])
-    for i in range(1, len(pts) - 2, 3):
-        c.curve_to(*pts[i], *pts[i + 1], *pts[i + 2])
-    c.set_source_rgb(*col)
-    c.set_line_width(lw)
-    c.set_line_cap(cairo.LINE_CAP_ROUND)
-    c.stroke()
-
-
-INK = (0.12, 0.07, 0.09)
-WHITE = (1, 1, 1)
-
-
-def eyes(c, dx=32, y=-6, r=11, iris=None):
-    for s in (-1, 1):
-        if iris:
-            ell(c, s * dx, y, r * 1.25, r * 1.25, iris, line=INK)
-        ell(c, s * dx, y, r * (0.62 if iris else 1), r * (1.0 if iris else 1.18), INK)
-        ell(c, s * dx - 3, y - 4, 4.2, 4.2, WHITE)
-
-
-def face(c, lv):
-    """干支の顔(中心が原点・半径100の中に描く)。"""
-    if lv == 0:                                                   # 子
-        fur, ln = (0.82, 0.84, 0.90), (0.35, 0.37, 0.48)
-        for s in (-1, 1):
-            ell(c, s * 52, -46, 34, 34, fur, line=ln, lw=4)
-            ell(c, s * 52, -46, 20, 20, (1.0, 0.68, 0.76))
-        ell(c, 0, 10, 62, 56, fur, line=ln, lw=4)
-        eyes(c, 26, -2, 10)
-        ell(c, 0, 30, 9, 7, (0.95, 0.45, 0.55))
-        for s in (-1, 1):
-            for k in (-1, 1):
-                stroke(c, [(s * 18, 32 + k * 4), (s * 40, 30 + k * 8), (s * 60, 30 + k * 12), (s * 76, 30 + k * 16)], ln, 2.5)
-        poly(c, [(-7, 42), (7, 42), (5, 56), (-5, 56)], WHITE, ln, 2)
-    elif lv == 1:                                                 # 丑
-        hide, ln = (0.97, 0.95, 0.90), (0.25, 0.18, 0.16)
-        for s in (-1, 1):
-            stroke(c, [(s * 30, -48), (s * 62, -56), (s * 70, -70), (s * 58, -88)], (0.93, 0.82, 0.55), 16)
-            ell(c, s * 66, -22, 26, 14, hide, rot=s * 0.35, line=ln, lw=3)
-        ell(c, 0, 4, 54, 62, hide, line=ln, lw=4)
-        ell(c, -26, -30, 20, 24, (0.25, 0.20, 0.20), rot=0.4)
-        eyes(c, 26, -8, 9)
-        ell(c, 0, 40, 46, 30, (1.0, 0.72, 0.72), line=ln, lw=3.5)
-        for s in (-1, 1):
-            ell(c, s * 17, 40, 7, 10, (0.55, 0.25, 0.28))
-    elif lv == 2:                                                 # 寅
-        fur, ln = (1.00, 0.66, 0.16), (0.30, 0.13, 0.02)
-        for s in (-1, 1):
-            ell(c, s * 50, -48, 26, 26, fur, line=ln, lw=4)
-            ell(c, s * 50, -48, 13, 13, (1, 0.92, 0.85))
-        ell(c, 0, 4, 68, 62, fur, line=ln, lw=4)
-        for s in (-1, 1):
-            ell(c, s * 22, 34, 28, 22, (1, 0.97, 0.90))
-            for y, l in ((-14, 30), (8, 26), (28, 20)):
-                poly(c, [(s * 68, y - 7), (s * (68 - l), y), (s * 68, y + 7)], ln)
-        for x, l in ((0, 24), (-22, 16), (22, 16)):
-            poly(c, [(x - 6, -58), (x, -58 + l), (x + 6, -58)], ln)
-        eyes(c, 28, -8, 10, (0.98, 0.85, 0.15))
-        poly(c, [(-11, 18), (11, 18), (0, 30)], (0.85, 0.35, 0.35), ln, 2)
-        stroke(c, [(0, 30), (-4, 46), (-18, 46), (-24, 36)], ln, 3.5)
-        stroke(c, [(0, 30), (4, 46), (18, 46), (24, 36)], ln, 3.5)
-        for s in (-1, 1):
-            poly(c, [(s * 14, 44), (s * 9, 56), (s * 5, 45)], WHITE, ln, 1.5)
-    elif lv == 3:                                                 # 卯
-        fur, ln = (1.0, 0.97, 0.98), (0.55, 0.30, 0.40)
-        for s in (-1, 1):
-            ell(c, s * 27, -52, 17, 46, fur, rot=s * 0.18, line=ln, lw=3.5)
-            ell(c, s * 27, -52, 8, 33, (1.0, 0.65, 0.76), rot=s * 0.18)
-        ell(c, 0, 24, 58, 50, fur, line=ln, lw=4)
-        eyes(c, 25, 12, 9, (0.90, 0.20, 0.35))
-        for s in (-1, 1):
-            ell(c, s * 40, 36, 12, 8, (1.0, 0.72, 0.80))
-        ell(c, 0, 34, 7, 5, (0.95, 0.45, 0.55))
-        stroke(c, [(0, 38), (-3, 50), (-12, 50), (-16, 43)], ln, 3)
-        stroke(c, [(0, 38), (3, 50), (12, 50), (16, 43)], ln, 3)
-    elif lv == 4:                                                 # 辰
-        hide, ln = (0.16, 0.72, 0.52), (0.02, 0.24, 0.20)
-        gold = (1.0, 0.82, 0.22)
-        for s in (-1, 1):
-            stroke(c, [(s * 22, -44), (s * 34, -66), (s * 44, -70), (s * 62, -86)], gold, 11)
-            stroke(c, [(s * 40, -68), (s * 46, -80), (s * 46, -86), (s * 42, -94)], gold, 7)
-            for y, a in ((-16, -0.5), (10, 0.0), (36, 0.5)):
-                poly(c, [(s * 48, y - 12), (s * 90, y + a * 30), (s * 48, y + 12)], (0.95, 0.35, 0.15), ln, 2.5)
-        ell(c, 0, -6, 52, 52, hide, line=ln, lw=4)
-        ell(c, 0, 36, 44, 34, (0.30, 0.82, 0.62), line=ln, lw=4)
-        for y in (-44, -30, -18):
-            ell(c, 0, y, 9, 7, gold, line=ln, lw=2)
-        for s in (-1, 1):
-            eyes_y = -10
-            ell(c, s * 24, eyes_y, 15, 12, gold, rot=-s * 0.25, line=ln, lw=2.5)
-            ell(c, s * 24, eyes_y, 4, 11, INK)
-            ell(c, s * 20, eyes_y - 4, 3.5, 3.5, WHITE)
-            stroke(c, [(s * 8, -24), (s * 22, -34), (s * 34, -34), (s * 46, -26)], ln, 7)
-            ell(c, s * 17, 28, 7, 6, ln)
-            stroke(c, [(s * 36, 40), (s * 72, 44), (s * 70, 70), (s * 92, 66)], gold, 4)
-            poly(c, [(s * 20, 52), (s * 14, 66), (s * 8, 53)], WHITE, ln, 1.5)
-        stroke(c, [(-30, 50), (-12, 58), (12, 58), (30, 50)], ln, 4)
-    elif lv == 5:                                                 # 巳
-        hide, ln = (0.66, 0.88, 0.22), (0.20, 0.32, 0.03)
-        stroke(c, [(-58, 52), (-20, 82), (50, 76), (56, 50), (60, 30), (20, 28), (8, 6)], ln, 34)
-        stroke(c, [(-58, 52), (-20, 82), (50, 76), (56, 50), (60, 30), (20, 28), (8, 6)], hide, 27)
-        ell(c, 0, -22, 50, 42, hide, line=ln, lw=4)
-        for x, y in ((0, -54), (-16, -46), (16, -46)):
-            ell(c, x, y, 7, 6, (0.95, 0.90, 0.35))
-        eyes(c, 23, -28, 9, (1.0, 0.75, 0.10))
-        for s in (-1, 1):
-            ell(c, s * 7, -8, 2.5, 2.5, ln)
-        stroke(c, [(-22, 0), (-8, 8), (8, 8), (22, 0)], ln, 3.5)
-        stroke(c, [(0, 7), (2, 18), (0, 24), (0, 30)], (0.92, 0.18, 0.30), 5)
-        for s in (-1, 1):
-            stroke(c, [(0, 30), (s * 3, 34), (s * 6, 38), (s * 11, 40)], (0.92, 0.18, 0.30), 4)
-    elif lv == 6:                                                 # 午
-        coat, ln, mane = (0.72, 0.42, 0.20), (0.24, 0.10, 0.03), (0.18, 0.08, 0.05)
-        for s in (-1, 1):
-            poly(c, [(s * 16, -54), (s * 40, -92), (s * 46, -42)], coat, ln, 4)
-        ell(c, 0, -6, 44, 62, coat, line=ln, lw=4)
-        ell(c, 0, 46, 38, 30, (0.90, 0.72, 0.55), line=ln, lw=4)
-        poly(c, [(-7, -52), (7, -52), (11, 16), (0, 28), (-11, 16)], (0.98, 0.94, 0.88))
-        for x0, x1 in ((-12, -46), (0, -28), (10, 30)):
-            stroke(c, [(x0, -66), (x0 - 10, -50), (x1, -46), (x1 - 6, -18)], mane, 13)
-        eyes(c, 25, -8, 9)
-        for s in (-1, 1):
-            ell(c, s * 15, 46, 6, 9, ln, rot=s * 0.4)
-        stroke(c, [(-18, 64), (-6, 70), (6, 70), (18, 64)], ln, 3)
-    else:                                                         # 未
-        wool, ln, skin = (1.0, 0.98, 0.93), (0.45, 0.30, 0.15), (1.0, 0.83, 0.68)
-        for k in range(12):
-            a = k * math.pi / 6
-            ell(c, 56 * math.cos(a), 56 * math.sin(a), 25, 25, wool, line=ln, lw=3)
-        ell(c, 0, 0, 62, 62, wool)
-        for s in (-1, 1):
-            ell(c, s * 52, 4, 24, 12, skin, rot=s * 0.45, line=ln, lw=3)
-        ell(c, 0, 12, 42, 48, skin, line=ln, lw=3.5)
-        for x, y, r in ((-22, -34, 18), (0, -42, 21), (22, -34, 18)):
-            ell(c, x, y, r, r, wool, line=ln, lw=2.5)
-        for s in (-1, 1):                                         # くるんと 巻いた角
-            stroke(c, [(s * 36, -40), (s * 78, -60), (s * 96, -10), (s * 70, 4)], (0.90, 0.66, 0.25), 15)
-            stroke(c, [(s * 70, 4), (s * 54, 12), (s * 52, -16), (s * 68, -16)], (0.90, 0.66, 0.25), 11)
-            stroke(c, [(s * 8, 4), (s * 14, -4), (s * 24, -4), (s * 30, 4)], INK, 4.5)
-        ell(c, 0, 26, 8, 6, (0.85, 0.45, 0.42))
-        stroke(c, [(0, 30), (-3, 42), (-13, 42), (-17, 34)], ln, 3)
-        stroke(c, [(0, 30), (3, 42), (13, 42), (17, 34)], ln, 3)
-
-
-def sprite(lv, r):
-    """宝石のような つやの玉 + 干支の顔 + 漢字の札。"""
-    s = int(2 * r + 8)
-    sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, s, s)
-    c = cairo.Context(sf)
-    c.translate(s / 2, s / 2)
-    c.scale(r / 100, r / 100)
-    col = COL[lv]
-    dk = tuple(v * 0.45 for v in col)
-    lt = tuple(min(1, v * 0.4 + 0.6) for v in col)
-    g = cairo.RadialGradient(-30, -36, 0, 0, 0, 100)
-    g.add_color_stop_rgb(0, *lt)
-    g.add_color_stop_rgb(0.55, *col)
-    g.add_color_stop_rgb(1, *dk)
-    c.arc(0, 0, 100, 0, 2 * math.pi)
-    c.set_source(g)
-    c.fill()
-    rg = cairo.LinearGradient(-90, -90, 90, 90)                  # 金の ふち
-    for q, v in ((0, (1.0, 0.98, 0.75)), (0.3, (0.95, 0.72, 0.18)), (0.52, (0.55, 0.36, 0.05)),
-                 (0.72, (1.0, 0.90, 0.45)), (1, (0.60, 0.40, 0.08))):
-        rg.add_color_stop_rgb(q, *v)
-    c.arc(0, 0, 94, 0, 2 * math.pi)
-    c.set_source(rg)
-    c.set_line_width(11)
-    c.stroke()
-    c.save()
-    c.translate(0, -8)
-    c.scale(0.80, 0.80)
-    face(c, lv)
-    c.restore()
-    c.arc(0, 66, 25, 0, 2 * math.pi)                              # 漢字の札
-    paint(c, (0.75, 0.06, 0.08), (1.0, 0.85, 0.35), 4)
-    c.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    c.set_font_size(32)
-    e = c.text_extents(KANJI[lv])
-    c.move_to(-e.width / 2 - e.x_bearing, 66 - e.height / 2 - e.y_bearing)
-    c.set_source_rgb(1, 1, 1)
-    c.show_text(KANJI[lv])
-    hl = cairo.LinearGradient(0, -90, 0, -20)                     # ガラスの 映りこみ
-    hl.add_color_stop_rgba(0, 1, 1, 1, 0.75)
-    hl.add_color_stop_rgba(1, 1, 1, 1, 0.0)
-    ell(c, 0, -60, 58, 30, None)
-    c.save()
-    c.translate(0, -60)
-    c.scale(58, 30)
-    c.arc(0, 0, 1, 0, 2 * math.pi)
-    c.restore()
-    c.set_source(hl)
-    c.fill()
-    return sf
-
-
-def put(ctx, sf, x, y, ang=0.0, k=1.0, alpha=1.0):
+def put(ctx, lv, x, y, ang=0.0, k=1.0, alpha=1.0):
+    sf, cen = pics()[lv][:2]
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(ang)
     ctx.scale(k, k)
-    ctx.set_source_surface(sf, -sf.get_width() / 2, -sf.get_height() / 2)
+    ctx.set_source_surface(sf, -cen[0], -cen[1])
+    ctx.get_source().set_filter(cairo.FILTER_BILINEAR)
     ctx.paint_with_alpha(alpha)
     ctx.restore()
 
@@ -420,10 +223,9 @@ def background():
     return sf
 
 
-def flask_path(ctx, ang):
+def flask_path(ctx):
     ctx.save()
     ctx.translate(CX, CY)
-    ctx.rotate(ang)
     pts = outline()
     ctx.move_to(*pts[0])
     for p in pts[1:]:
@@ -431,28 +233,8 @@ def flask_path(ctx, ang):
     ctx.restore()
 
 
-def draw_log(ctx, g, t):
-    """左の 撞木。打つ時刻の 少し前に 引いて、フラスコの わきを 打つ。"""
-    u = (t % PERIOD) / PERIOD
-    pull = 55 * (math.sin(math.pi * min(1.0, max(0.0, (u - 0.6) / 0.4)) ** 2)) if u > 0.6 else 0
-    x1, y = CX - R - 12 - pull, CY
-    for dx in (-30, -85):
-        ctx.move_to(x1 + dx, y - 26)
-        ctx.line_to(x1 + dx + 10, 470)
-        ctx.set_source_rgb(0.72, 0.60, 0.38)
-        ctx.set_line_width(5)
-        ctx.stroke()
-    gg = cairo.LinearGradient(0, y - 30, 0, y + 30)
-    gg.add_color_stop_rgb(0, 0.82, 0.55, 0.26)
-    gg.add_color_stop_rgb(1, 0.30, 0.16, 0.05)
-    ctx.rectangle(x1 - 120, y - 30, 120, 60)
-    ctx.set_source(gg)
-    ctx.fill()
-
-
 def render(seed):
-    from render_bits import (GhostScare, JoyaRainbow, RG, bell_tone, chic, failed_text, fail_music, horror,
-                             marbles, scream)
+    from render_bits import GhostScare, JoyaRainbow, RG, chic, failed_text, fail_music, horror, scream
     game = Game(seed)
     os.makedirs(OUT_DIR, exist_ok=True)
     silent = os.path.join(OUT_DIR, f"eto_{seed}_video.mp4")
@@ -462,8 +244,6 @@ def render(seed):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
     bg = background()
-    spr = [sprite(k, r) for k, r in enumerate(RADII)]
-    icons = [sprite(k, 52) for k in range(len(KANJI))]
     ff = None
     if not preview:
         ff = subprocess.Popen(
@@ -498,18 +278,15 @@ def render(seed):
             ghost.draw(surf, t - end_t)
         else:
             gt = game.t
-            ring = gt - game.strike_t
-            ang = game.flask.angle
             ctx.set_source_surface(bg, 0, 0)
             ctx.paint()
-            draw_log(ctx, game, gt)
-            flask_path(ctx, ang)                                  # ガラスの 内側
+            flask_path(ctx)                                  # ガラスの 内側
             ctx.set_source_rgba(0.55, 0.75, 1.0, 0.09)
             ctx.fill()
             for s in game.balls:
                 pop = gt - s.born
                 k = 1 + 0.28 * math.sin(math.pi * pop / 0.2) if s.lv > 1 and pop < 0.2 else 1.0
-                put(ctx, spr[s.lv], s.body.position.x, s.body.position.y, s.body.angle, k)
+                put(ctx, s.lv, s.body.position.x, s.body.position.y, s.body.angle, k)
             for mt, lv, x, y in game.merges[-8:]:                 # 進化の 光の輪
                 u = (gt - mt) / 0.35
                 if 0 <= u < 1:
@@ -518,14 +295,13 @@ def render(seed):
                     ctx.set_line_width(9 * (1 - u) + 1)
                     ctx.stroke()
             for w_, a in ((20, 0.22), (7, 0.95)):                 # ガラスの ふち
-                flask_path(ctx, ang)
+                flask_path(ctx)
                 ctx.set_source_rgba(0.82, 0.93, 1.0, a)
                 ctx.set_line_width(w_)
                 ctx.set_line_join(cairo.LINE_JOIN_ROUND)
                 ctx.stroke()
             ctx.save()
             ctx.translate(CX, CY)
-            ctx.rotate(ang)
             for a0, a1, rr, al in ((2.5, 3.6, R - 34, 0.38), (5.6, 6.1, R - 36, 0.22)):
                 ctx.new_path()
                 ctx.arc(0, 0, rr, a0, a1)
@@ -534,12 +310,6 @@ def render(seed):
                 ctx.set_line_cap(cairo.LINE_CAP_ROUND)
                 ctx.stroke()
             ctx.restore()
-            if 0 <= ring < 0.8:                                   # ゴーン の 波紋
-                u = ring / 0.8
-                ctx.arc(CX - R, CY, 30 + 650 * (1 - (1 - u) ** 2), 0, 2 * math.pi)
-                ctx.set_source_rgba(1.0, 0.90, 0.55, 0.6 * (1 - u))
-                ctx.set_line_width(12 * (1 - u) + 1)
-                ctx.stroke()
             for k in range(len(KANJI)):                           # 上の 進化表
                 x = 78 + k * 132
                 lit = k <= game.best
@@ -548,10 +318,14 @@ def render(seed):
                     ctx.set_source_rgb(1.0, 0.85, 0.25)
                     ctx.set_line_width(7)
                     ctx.stroke()
-                put(ctx, icons[k], x, 240, alpha=1.0 if lit else 0.28)
+                sf = pics()[k][0]
+                put(ctx, k, x + (pics()[k][1][0] - sf.get_width() / 2) * 112 / max(sf.get_width(), sf.get_height()),
+                    240 + (pics()[k][1][1] - sf.get_height() / 2) * 112 / max(sf.get_width(), sf.get_height()),
+                    k=112 / max(sf.get_width(), sf.get_height()), alpha=1.0 if lit else 0.28)
+                chic(ctx, KANJI[k], x, 335, 46, rgb=(1, 0.9, 0.45) if lit else (0.45, 0.45, 0.55), weight="Bold")
             left = math.ceil(max(0.0, TIME_LIMIT - (end_t if over else gt)) * 10 - 1e-6) / 10
-            chic(ctx, "目標 未(ひつじ)", W / 2 - 190, 390, 56, rgb=(1, 0.90, 0.45), weight="Bold")
-            chic(ctx, f"{left:4.1f}秒", W / 2 + 270, 390, 60, rgb=(1, 0.45, 0.45) if left <= 5 else (1, 1, 1),
+            chic(ctx, "目標 未(ひつじ)", W / 2 - 190, 420, 56, rgb=(1, 0.90, 0.45), weight="Bold")
+            chic(ctx, f"{left:4.1f}秒", W / 2 + 270, 420, 60, rgb=(1, 0.45, 0.45) if left <= 5 else (1, 1, 1),
                  weight="Medium")
             if not over:
                 horror(ctx, "失敗したら…", W / 2, 1710, 74, t)
@@ -581,7 +355,6 @@ def render(seed):
     end_t, fail = game.result_t, game.result == "fail"
     stop = end_t if fail else end_t + HOLD
     n = int(duration * SR)
-    rng = np.random.default_rng(88)
     front, extra = np.zeros(n), np.zeros(n)
 
     def add(buf, sig, t0, gain):
@@ -589,31 +362,23 @@ def render(seed):
         m = min(len(sig), n - i)
         if i >= 0 and m > 0:
             buf[i:i + m] += gain * sig[:m]
-    bell = bell_tone()
-    for s in game.strikes:
-        if s < stop:
-            add(front, bell, s, 0.40)
-    glass = marbles()
-    last = -1.0
-    for s, v, m in game.taps:                                     # 玉が当たる「カチッ・コツン」
-        if s >= stop or s - last < 0.006:
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", os.path.join(SRC_DIR, "voice.mp3"),
+                                   "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"])
+    voice = np.frombuffer(raw, np.float32).astype(float)
+    nz = np.nonzero(np.abs(voice) > 0.02)[0]                      # 前後の 無音を切る
+    voice = voice[nz[0]:nz[-1] + 1]
+    voice /= np.abs(voice).max()
+    var = {lv: np.interp(np.arange(0, len(voice) - 1, VOICE_SPEED[lv]), np.arange(len(voice)), voice)
+           for lv in range(1, len(KANJI))}
+    last = [-9.0] * len(KANJI)
+    any_last = -9.0
+    for s, lv, *_ in game.merges:                                 # 進化の たびに「Happy New Year!」
+        if s > stop or (lv < 4 and (s - any_last < 0.16 or s - last[lv] < 0.3)):
             continue
-        last = s
-        big = m > 6
-        add(front, glass[int(rng.integers(3)) if big else 3 + int(rng.integers(len(glass) - 3))], s,
-            (0.45 if big else 0.30) * v)
-    for s, lv, *_ in game.merges:                                 # 進化:「シュッ」+ 上がっていく「カシーン」
-        if s >= stop:
-            continue
-        d = np.arange(int(0.5 * SR)) / SR
-        f = 520 * 2 ** (lv * 0.22)
-        ching = sum(a * np.sin(2 * np.pi * f * h * d) * np.exp(-d / tau)
-                    for h, a, tau in ((1, 1.0, 0.16), (2.76, 0.6, 0.09), (5.4, 0.3, 0.05)))
-        nz = rng.normal(0, 1, int(0.12 * SR))
-        shu = np.diff(nz, prepend=0) * np.sin(np.pi * np.linspace(0, 1, len(nz))) ** 2
-        add(front, shu, s, 0.06 + 0.012 * lv)
-        add(front, ching, s + 0.03, 0.10 + 0.025 * lv)
+        last[lv] = any_last = s
+        add(front, var[lv], s, 0.22 + 0.06 * lv)
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / (0.1 if fail else 1.2))
+    front = np.clip(front, -2, 2)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
