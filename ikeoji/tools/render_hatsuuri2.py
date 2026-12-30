@@ -1,4 +1,4 @@
-# 「初売り」v2(25秒)。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
+# 「初売り」v3(25.7秒)。冒頭は半額→斬る→後悔する服→2人の比較。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
 import sys,os,functools
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
@@ -7,7 +7,7 @@ import render_back as R
 import render_hatsuuri as S
 from render_hatsuuri import vid,mark,AG,BAD,GOOD
 from render_back import lines,note,ease,W,H,new,F,GB,SB,SIL,GOL,fade
-D='../ny/';FPS=24;T0,TR=2.4,3.5;T1=T0+4*TR
+D='../ny/';FPS=24;T0,TR=3.1,3.5;T1=T0+4*TR
 INK,SUB,PAPER,GLD=(24,24,28),(84,80,74),(248,245,239),(150,108,36)
 # 商品: 写真, 切り出し(比率), 短い名前, 値段
 P={'tee':('p_tee.img',(.03,.13,.97,.66),'クラシックボーダーT','8,500円'),
@@ -71,19 +71,100 @@ def hook_t():
 @functools.lru_cache(None)
 def hook_m(i):
     L=new();x=270+540*i;mark(L,x,1400,62,i);R.text(L,('半額のロゴ物','春まで着る服')[i],1545,78,style=(SIL,GOL)[i],cx=x);return L
-def hook(t):
+def split(t):
     o=Image.new('RGB',(W,H))
     for i,(n,x) in enumerate((('kbf',561),('kwf',564))):
-        z=670-26*t/T0;o.paste(fill_top(vid(n,t+.4),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
+        z=670-40*min(max(t-TC,0)/1.4,1);o.paste(fill_top(vid(n,t+.4),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
     ImageDraw.Draw(o).rectangle((537,0,542,H),fill=(236,203,128));o=o.convert('RGBA');o.alpha_composite(hook_t())
     for i in(0,1):  # ×と○は判子のように押す
-        u=(t-.25-.4*i)/.16
+        u=(t-TC-.22-.3*i)/.14
         if u<=0:continue
         L=hook_m(i)
         if u<1:
             z=1+.5*(1-ease(u));cx,cy=270+540*i,1450;L=L.transform((W,H),Image.AFFINE,(1/z,0,cx-cx/z,0,1/z,cy-cy/z),Image.BICUBIC);L=fade(L,u)
         o.alpha_composite(L)
     return o.convert('RGB')
+# ---- 冒頭の動き: A 0〜0.7 巨大な「半額」 / 斬る / B 0.7〜1.65 「後悔する服」を1文字ずつ / C 1.65〜 2人の比較
+TB,TC=.7,1.65
+def glyph(q,cx,y,z,st,box=True):
+    L=new()
+    if box:
+        m=new();w=F(SB,z).getlength(q)/2+z*.12;ImageDraw.Draw(m).rounded_rectangle((cx-w,y-z*.56,cx+w,y+z*.6),z*.16,fill=(10,11,16,165));L.alpha_composite(m.filter(ImageFilter.GaussianBlur(18)))
+    R.text(L,q,y,z,style=st,cx=cx);return L
+@functools.lru_cache(None)
+def gl(k):
+    if k=='h':return glyph('半額',540,1190,430,GOL)
+    if k=='h0':return glyph('初売りの',540,905,104,SIL)
+    if k=='b0':return glyph('買うと、',540,960,120,SIL)
+    i=int(k);return glyph('後悔する服'[i],540+(i-2)*200,1175,204,GOL)
+def scl(L,z,cx,cy,a=1,dx=0,dy=0):  # 大きさと位置を変えて重ねる用
+    if abs(z-1)>.002 or dx or dy:L=L.transform((W,H),Image.AFFINE,(1/z,0,cx-(cx+dx)/z,0,1/z,cy-(cy+dy)/z),Image.BICUBIC)
+    return L if a>=1 else fade(L,a)
+def zblur(im,k,cx,cy):  # 中心へ吸い込まれるようなブレ
+    if k<.004:return im
+    a=np.zeros((H,W,3),np.float32)
+    for i in range(7):
+        z=1+k*i/6;w,h=W/z,H/z;x=cx-cx/z;y=cy-cy/z;a+=np.asarray(im.resize((W,H),Image.BILINEAR,box=(x,y,x+w,y+h)),np.float32)
+    return Image.fromarray((a/7).astype(np.uint8))
+def shake(im,p,t):  # 画面の揺れと色ずれ
+    if p<.03:return im
+    dx,dy=int(26*p*np.sin(t*95)),int(22*p*np.cos(t*120));m=round(30*p)+1
+    im=im.resize((W+2*m,H+2*m),Image.BILINEAR).crop((m+dx//2,m+dy//2,m+dx//2+W,m+dy//2+H));a=np.asarray(im).copy();c=int(14*p)
+    if c:a[...,0]=np.roll(a[...,0],c,1);a[...,2]=np.roll(a[...,2],-c,1)
+    return Image.fromarray(a)
+def flash(im,p):return im if p<=0 else Image.blend(im,Image.new('RGB',(W,H),(255,248,230)),min(p,1))
+def sparks(L,u,cx,cy,n=70,seed=1,spread=1.0):  # 金の火花と、広がる輪。顔より下だけに出す
+    if u<0 or u>.7:return
+    d=ImageDraw.Draw(L);r=np.random.RandomState(seed);f=1-u/.7
+    for _ in range(n):
+        g=r.uniform(0,2*np.pi);v=r.uniform(700,2300)*spread;q=(1-np.exp(-4*u))/4;s=r.uniform(3,9)*f
+        x,y=cx+np.cos(g)*v*q*1.5,cy+np.sin(g)*v*q*.7+700*u*u;x2,y2=x-np.cos(g)*v*.02*f,y-np.sin(g)*v*.012*f
+        if y>620:d.line((x,y,x2,y2),fill=(255,int(r.uniform(205,240)),int(r.uniform(120,190)),int(255*f)),width=max(int(s),1))
+    if u<.3:
+        e=u/.3;rx=200+800*e;ry=rx*.42;d.ellipse((cx-rx,cy-ry,cx+rx,cy+ry),outline=(255,232,170,int(230*(1-e))),width=max(int(20*(1-e)),1))
+def shine(L,x):  # 文字の上を走る光
+    a=np.asarray(L).copy().astype(np.float32);Y,X=np.mgrid[:H,:W];g=np.exp(-(((X+Y*.35)-x)/55.)**2)[...,None]*.85
+    lum=a[...,:3].max(-1,keepdims=True)>110;a[...,:3]=np.where(lum,a[...,:3]*(1-g)+255*g,a[...,:3]);return Image.fromarray(a.astype(np.uint8),'RGBA')
+def solo(t):  # ダメな例だけを大きく
+    z=1.2+.09*t+.45*(1-ease(t/.2));f=vid('kbf',t+.4);w,h=W/z,H/z;return f.resize((W,H),Image.LANCZOS,box=(561-w/2,75,561+w/2,75+h))
+CUT=lambda x:1190-(x-540)*.30  # 斬る線
+def hook(t):
+    if t<TC:
+        im=zblur(solo(t),.09*(1-ease(t/.2)) if t<.2 else (.10*(1-(t-TB)/.15) if TB<=t<TB+.15 else 0),540,330).convert('RGBA');L=new()
+        if t<.62:
+            L.alpha_composite(scl(gl('h0'),1,540,905));L.alpha_composite(scl(gl('h'),1+.16*(1-ease(t/.1))+.05*t,540,1190))
+            if .2<t<.5:L=shine(L,-100+(t-.2)/.3*1700)
+            sparks(L,t-.04,540,1190)
+            im.alpha_composite(L);im=im.convert('RGB')
+            if t>.54:  # 斜めの一閃
+                e=min((t-.54)/.08,1);G=new();d=ImageDraw.Draw(G);x1=-60+1200*e
+                for q,c in((34,(255,226,150,110)),(16,(255,240,200,200)),(6,(255,255,255,255))):d.line((-60,CUT(-60),x1,CUT(x1)),fill=c,width=q)
+                im=im.convert('RGBA');im.alpha_composite(G.filter(ImageFilter.GaussianBlur(2)));im=im.convert('RGB')
+            return put(put(shake(im,max(1-abs(t-.08)/.3,0)*(t>.04),t),'n',1),'a',1)
+        u=t-.62  # 「半額」が二つに割れて飛ぶ
+        if u<.3:
+            a=np.asarray(gl('h'));Y,X=np.mgrid[:H,:W];up=(Y<CUT(X))[...,None];e=u/.3
+            for m,sx,sy in((up,-1,-.35),(~up,1,1)):
+                P_=Image.fromarray(np.where(m,a,0).astype(np.uint8),'RGBA');L.alpha_composite(scl(P_,1.03,540,1190,1-e,int(sx*(30+300*e)),int(sy*(16+260*e*e+60*e))))
+        k=-1
+        for i in range(5):  # 1文字ずつ叩きつける
+            v=t-TB-.1*i
+            if v>=0:k=i;L.alpha_composite(scl(gl(str(i)),1+.9*(1-ease(v/.1)),540+(i-2)*200,1175,min(v/.05+.3,1)))
+        if t>=TB:L.alpha_composite(scl(gl('b0'),1,540,960,(t-TB)/.08))
+        for i in range(5):sparks(L,t-TB-.1*i-.08,540+(i-2)*200,1220,20,10+i,.7)
+        if t>TB+.6:L=shine(L,-100+(t-TB-.6)/.32*1700)
+        im.alpha_composite(L);im=im.convert('RGB')
+        if k>=0:im=shake(im,.8*max(1-abs(t-TB-.1*k-.08)/.1,0),t)
+        return put(put(flash(im,.75*(1-u/.1) if u<.1 else 0),'n',1),'a',1)
+    u=t-TC;im=split(t)
+    if u<.2:  # 右から正解が斜めに切り込む
+        w=u/.2;x=1400-1800*w;m=Image.new('L',(W,H));A=solo(t)
+        ImageDraw.Draw(m).polygon([(x+260,0),(W+900,0),(W+900,H),(x-260,H)],fill=255);A.paste(im,(0,0),m);im=A
+        ImageDraw.Draw(im).line((x+260,0,x-260,H),fill=(255,238,190),width=26)
+    L=new()
+    for i in(0,1):sparks(L,u-.34-.3*i,270+540*i,1470,34,30+i,.6)
+    im=im.convert('RGBA');im.alpha_composite(L);im=im.convert('RGB')
+    p=max([0]+[1-abs(u-.36-.3*i)/.13 for i in(0,1)]);return flash(shake(im,.7*p,t),.55*(1-u/.12) if u<.12 else 0)
 def round_(i,u):
     _,_,(bx,by,bw),(gx,gy,gw),k=RD[i];w=ease((u-1.3)/.35);yp=by;yf=min(by,H-H*bw/W);hh=round(H-(H-SPL)*w)
     o=Image.new('RGB',(W,H));bwz=bw*(1-.05*min(u/1.3,1));o.paste(crop(BAD,bx,yf+(yp-yf)*w,bwz,hh),(0,0))
