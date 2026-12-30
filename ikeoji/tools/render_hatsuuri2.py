@@ -1,4 +1,4 @@
-# 「初売り」v3(25.7秒)。冒頭は半額→斬る→後悔する服→2人の比較。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
+# 「初売り」v4(26.8秒)。冒頭は半額→斬る→後悔する服→2人の比較。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
 import sys,os,functools
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
@@ -7,7 +7,7 @@ import render_back as R
 import render_hatsuuri as S
 from render_hatsuuri import vid,mark,AG,BAD,GOOD
 from render_back import lines,note,ease,W,H,new,F,GB,SB,SIL,GOL,fade
-D='../ny/';FPS=24;T0,TR=3.1,3.5;T1=T0+4*TR
+D='../ny/';FPS=24;T0,TR=4.2,3.5;T1=T0+4*TR
 INK,SUB,PAPER,GLD=(24,24,28),(84,80,74),(248,245,239),(150,108,36)
 # 商品: 写真, 切り出し(比率), 短い名前, 値段
 P={'tee':('p_tee.img',(.03,.13,.97,.66),'クラシックボーダーT','8,500円'),
@@ -74,7 +74,7 @@ def hook_m(i):
 def split(t):
     o=Image.new('RGB',(W,H))
     for i,(n,x) in enumerate((('kbf',561),('kwf',564))):
-        z=670-40*min(max(t-TC,0)/1.4,1);o.paste(fill_top(vid(n,t+.4),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
+        z=670-40*min(max(t-TC,0)/1.4,1);o.paste(fill_top(vid(n,max(t-TC,0)+.9),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
     ImageDraw.Draw(o).rectangle((537,0,542,H),fill=(236,203,128));o=o.convert('RGBA');o.alpha_composite(hook_t())
     for i in(0,1):  # ×と○は判子のように押す
         u=(t-TC-.22-.3*i)/.14
@@ -84,8 +84,8 @@ def split(t):
             z=1+.5*(1-ease(u));cx,cy=270+540*i,1450;L=L.transform((W,H),Image.AFFINE,(1/z,0,cx-cx/z,0,1/z,cy-cy/z),Image.BICUBIC);L=fade(L,u)
         o.alpha_composite(L)
     return o.convert('RGB')
-# ---- 冒頭の動き: A 0〜0.7 巨大な「半額」 / 斬る / B 0.7〜1.65 「後悔する服」を1文字ずつ / C 1.65〜 2人の比較
-TB,TC=.7,1.65
+# ---- 冒頭の動き: A 0〜0.7 巨大な「半額」 / 斬る / B 0.7〜2.75 「後悔する服」を1文字ずつ / C 2.75〜 2人の比較
+TB,TC=.7,2.75
 def glyph(q,cx,y,z,st,box=True):
     L=new()
     if box:
@@ -126,7 +126,7 @@ def shine(L,x):  # 文字の上を走る光
     a=np.asarray(L).copy().astype(np.float32);Y,X=np.mgrid[:H,:W];g=np.exp(-(((X+Y*.35)-x)/55.)**2)[...,None]*.85
     lum=a[...,:3].max(-1,keepdims=True)>110;a[...,:3]=np.where(lum,a[...,:3]*(1-g)+255*g,a[...,:3]);return Image.fromarray(a.astype(np.uint8),'RGBA')
 def solo(t):  # ダメな例だけを大きく
-    z=1.2+.09*t+.45*(1-ease(t/.2));f=vid('kbf',t+.4);w,h=W/z,H/z;return f.resize((W,H),Image.LANCZOS,box=(561-w/2,75,561+w/2,75+h))
+    z=1.2+.06*t+.45*(1-ease(t/.2));f=vid('kbf',t+.4);w,h=W/z,H/z;return f.resize((W,H),Image.LANCZOS,box=(561-w/2,75,561+w/2,75+h))
 CUT=lambda x:1190-(x-540)*.30  # 斬る線
 def hook(t):
     if t<TC:
@@ -152,7 +152,8 @@ def hook(t):
             if v>=0:k=i;L.alpha_composite(scl(gl(str(i)),1+.9*(1-ease(v/.1)),540+(i-2)*200,1175,min(v/.05+.3,1)))
         if t>=TB:L.alpha_composite(scl(gl('b0'),1,540,960,(t-TB)/.08))
         for i in range(5):sparks(L,t-TB-.1*i-.08,540+(i-2)*200,1220,20,10+i,.7)
-        if t>TB+.6:L=shine(L,-100+(t-TB-.6)/.32*1700)
+        for q in(.6,1.4):
+            if q<t-TB<q+.35:L=shine(L,-100+(t-TB-q)/.35*1700)
         im.alpha_composite(L);im=im.convert('RGB')
         if k>=0:im=shake(im,.8*max(1-abs(t-TB-.1*k-.08)/.1,0),t)
         return put(put(flash(im,.75*(1-u/.1) if u<.1 else 0),'n',1),'a',1)
