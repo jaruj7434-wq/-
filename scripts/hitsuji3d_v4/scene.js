@@ -385,7 +385,7 @@ function renderAt(t, withHud = true) {
   if (withHud && !DBG.includes('nohud')) drawUI(ctx, t, cam, W, H);
 }
 
-window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', 0.9); };
+window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', +(Q.get('jq') || 0.9)); };
 window.lum3d = () => [window.LUM3D, window.FADE];
 // すり抜け検査：カメラの通り道が壁・扉を横切っていないか、壁に近づきすぎていないか（t0〜t1 を dt ごと）
 window.clipTest = (t0 = 27, t1 = 440, dt = 0.1) => {

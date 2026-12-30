@@ -63,7 +63,7 @@ if (mode === 'eval') {   // デバッグ: node render.mjs eval "<式>"
     // ページの読み込み（3D モデル・テクスチャ）は一つずつ：同時に読むとメモリが跳ねて落ちる
     const page = await (opening = opening.then(() => openPage(browser, port, +w, +h)));
     const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', path.join(tmp, `p${k}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
+      '-c:v', 'libx264', '-preset', process.env.X264P || 'veryfast', '-crf', process.env.CRF || '20', '-pix_fmt', 'yuv420p', path.join(tmp, `p${k}.mp4`)], { stdio: ['pipe', 'inherit', 'inherit'] });
     let prev = 0, page2 = page;
     for (let i = a0; i < a1; i++) {
       // swiftshader が時々 3D だけまっ黒なコマを返す（文字だけ残る）→ 3D の明るさを見て、描き直す。続くときはページを開き直す
