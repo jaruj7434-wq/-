@@ -35,7 +35,7 @@ BIG_R = 30.0                                 # 最初の玉の 大きさ
 SMALL_R = 3.6                                # 増えた玉の 大きさ
 SUB_CROWD = 8                                # 玉が多い時の 1コマあたりの 計算回数
 OUTRO, SCARE_DUR, PRE, WIN_DUR = 4.2, 1.25, 1.6, 7.5
-HOLD = 4.5                                   # 増えた玉が 落ちて積もるのを 見せる時間
+HOLD = 6.0                                   # 増えた玉が 落ちて積もるのを 見せる時間
 # 鐘(中心からの座標)。吊り点 PIVOT から くさりで下がる
 BX = -180.0
 PIVOT = np.array([BX, -R + 6])
@@ -85,6 +85,7 @@ class Game:
         self.strike_t = -9.0
         self.strikes, self.hits = [], []       # 打った時刻 / (t, 増えた数, x, y)
         self.taps = []                         # 音:(時刻, 強さ) 玉が 当たった
+        self.flow = []                         # 音:(時刻, 動いている玉の数, 当たった数)
         self.first = None
         self.held = False
         self.result, self.result_t = None, None
@@ -251,8 +252,7 @@ class Game:
         fast = sp > 1400
         v[fast] *= (1400 / sp[fast])[:, None]
         v *= 1 - 0.25 * dt                                     # 空気の抵抗
-        if knock:
-            self.taps.append((t, -float(knock)))              # 負の値=まとめて 当たった数
+        self.flow.append((t, int((sp > 45).sum()), knock))     # 音を 作るための 記録
 
 
 def score(seed):

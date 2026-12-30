@@ -210,17 +210,37 @@ def _jewel(ctx, x, y, r, col, shine):
 
 
 _SPR = {}
+NH, NG = 48, 5                                             # 色の 段階 / 光り方の 段階
 
 
 def _sprites():
-    """小さい玉の 絵を 先に作る(12色 × ギラッの強さ 6段階)。"""
+    """小さい玉の 絵を 先に作る。1個の中で 虹色が 移り変わる ギラギラの 玉。"""
     if not _SPR:
-        r = S.SMALL_R + 0.5
-        for c, col in enumerate(COLS):
-            for k in range(6):
-                sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 10, 10)
-                _jewel(cairo.Context(sf), 5, 5, r, col, k / 5)
-                _SPR[c, k] = sf
+        r = S.SMALL_R + 0.7
+        hsv = lambda h, sa, v: colorsys.hsv_to_rgb(h % 1.0, sa, v)
+        for h in range(NH):
+            for k in range(NG):
+                sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 12, 12)
+                c = cairo.Context(sf)
+                u, sh = h / NH, k / (NG - 1)
+                g = cairo.LinearGradient(6 - r, 6 - r, 6 + r, 6 + r)        # 玉の中の 虹
+                for q, off in ((0.0, -0.10), (0.35, 0.0), (0.68, 0.14), (1.0, 0.30)):
+                    g.add_color_stop_rgb(q, *hsv(u + off, 0.95 - 0.55 * sh, 1.0))
+                c.arc(6, 6, r, 0, 2 * math.pi)
+                c.set_source(g)
+                c.fill()
+                g = cairo.RadialGradient(6 - r * 0.3, 6 - r * 0.35, 0, 6, 6, r)     # つやと ふちの影
+                g.add_color_stop_rgba(0.0, 1, 1, 1, 0.55 + 0.45 * sh)
+                g.add_color_stop_rgba(0.45, 1, 1, 1, 0.30 * sh)
+                g.add_color_stop_rgba(0.80, 0, 0, 0.1, 0.10 * (1 - sh))
+                g.add_color_stop_rgba(1.0, 0, 0, 0.15, 0.55 * (1 - sh))
+                c.arc(6, 6, r, 0, 2 * math.pi)
+                c.set_source(g)
+                c.fill()
+                c.arc(6 - r * 0.36, 6 - r * 0.38, r * (0.24 + 0.16 * sh), 0, 2 * math.pi)
+                c.set_source_rgb(1, 1, 1)
+                c.fill()
+                _SPR[h, k] = sf
     return _SPR
 
 
@@ -267,13 +287,18 @@ def draw_balls(ctx, game, t):
     org = np.array(game.hits[-1][2:4])
     pts = org + (game.p - org) * e + (CX - 5, CY - 5)
     n = len(pts)
+    if not hasattr(game, "hue0"):                              # はじけた場所で 色を決める:流れると 虹の模様になる
+        d = game.p - org
+        game.hue0 = np.arctan2(d[:, 1], d[:, 0]) / (2 * math.pi) * 2 + np.hypot(d[:, 0], d[:, 1]) / 330
     idx = np.arange(n)
-    hue = (idx * 5) % len(COLS)
-    glint = np.clip(np.sin(t * 6.0 + idx * 2.399) * 6 - 5, 0, 1)     # ときどき ギラッと光る
-    lv = np.round(glint * 5).astype(int)
-    for c, k, (x, y) in zip(hue.tolist(), lv.tolist(), np.round(pts).tolist()):
-        ctx.set_source_surface(spr[c, k], x, y)
-        ctx.rectangle(x, y, 10, 10)
+    hue = (np.floor(((game.hue0 + t * 0.22) % 1.0) * NH).astype(int)) % NH
+    wave_ = ((pts[:, 0] * 0.6 + pts[:, 1]) / 260 - t * 1.25) % 1.0     # 斜めに 流れる 光の帯
+    band = np.clip(1 - np.abs(wave_ - 0.5) / 0.14, 0, 1)
+    twinkle = np.clip(np.sin(t * 9.0 + idx * 2.399) * 5 - 4, 0, 1)      # 玉ごとの ギラッ
+    lv = np.round(np.maximum(band, twinkle) * (NG - 1)).astype(int)
+    for h, k, (x, y) in zip(hue.tolist(), lv.tolist(), np.round(pts - 1).tolist()):
+        ctx.set_source_surface(spr[h, k], x, y)
+        ctx.rectangle(x, y, 12, 12)
         ctx.fill()
 
 
@@ -442,12 +467,12 @@ def marbles():
     """ガラス玉の 音(自作)。0〜2 は 大きい玉の「コツン」、あとは 小さい玉の「カチ」。"""
     rng = np.random.default_rng(5)
     out = []
-    for k in range(15):
+    for k in range(27):
         big = k < 3
         d = np.arange(int((0.25 if big else 0.06) * SR)) / SR
-        f = rng.uniform(1500, 2100) if big else rng.uniform(3200, 7200)
+        f = rng.uniform(1500, 2100) if big else rng.uniform(1900, 7800)
         y = np.sin(2 * np.pi * f * d) + 0.55 * np.sin(2 * np.pi * f * 2.32 * d) + 0.25 * np.sin(2 * np.pi * f * 3.9 * d)
-        y *= np.exp(-d / (0.045 if big else 0.008))
+        y *= np.exp(-d / (0.045 if big else rng.uniform(0.006, 0.016)))
         if big:
             y += 0.8 * np.sin(2 * np.pi * 420 * d) * np.exp(-d / 0.02)        # 低い「コッ」
         y *= np.minimum(1, d / 0.0008)
@@ -473,28 +498,41 @@ def synth(game, duration, path):
         if t < stop:
             add(front, bell, t, 0.42)
     glass = marbles()
-    last = -1.0
-    for t, v in game.taps:
+    for t, v in game.taps:                                  # 大きい玉 1個:コツン
         if t >= stop:
             break
-        if v > 0:                                           # 大きい玉 1個:コツン
-            add(front, glass[int(rng.integers(3))], t, 0.25 + 0.45 * v)
-        elif t - last >= 0.008:                             # たくさんの玉:カラカラ・シャラシャラ
-            last = t
-            for _ in range(int(min(14, 1 + (-v) ** 0.5 / 3))):
-                add(front, glass[3 + int(rng.integers(len(glass) - 3))], t + rng.uniform(0, 0.02),
-                    rng.uniform(0.02, 0.09) * min(1.0, 0.3 + (-v) / 150))
+        add(front, glass[int(rng.integers(3))], t, 0.25 + 0.45 * v)
+    pour = np.zeros(n)                                      # たくさんの玉:ジャラジャラ・シャラシャラ
+    if game.flow:
+        ft = np.array([f[0] for f in game.flow])
+        mv = np.array([f[1] for f in game.flow], float)
+        kn = np.array([f[2] for f in game.flow], float)
+        step = 0.01
+        t, t_end = ft[0], min(duration, stop + 3.5)
+        while t < t_end:
+            k = (ft >= t - 0.05) & (ft < t + 0.05) if t < stop else (ft >= stop - 0.3)
+            m = mv[k].mean() if k.any() else 0.0
+            h = kn[k].mean() if k.any() else 0.0
+            fade = 1.0 if t < stop else math.exp(-(t - stop) / 1.3)
+            lvl = min(1.0, m / 6000 + h / 500)
+            for _ in range(int(rng.poisson((4 + 30 * lvl) * fade))):      # 細かい粒(毎秒 最大 3400粒)
+                add(pour, glass[3 + int(rng.integers(len(glass) - 3))], t + rng.uniform(0, step),
+                    fade * rng.uniform(0.015, 0.05) * (0.5 + lvl))
+            if rng.random() < (0.25 + 0.6 * lvl) * fade:                    # ときどき はっきりした「カチン」
+                add(pour, glass[3 + int(rng.integers(len(glass) - 3))], t + rng.uniform(0, step),
+                    fade * rng.uniform(0.12, 0.28))
+            t += step
     for t, *_ in game.hits:
         add(front, CRUNCH[0], t, 0.5)
     front[i_end:] *= np.exp(-np.arange(n - i_end) / SR / (0.1 if fail else 1.2))
-    wet = np.tanh(front / 0.8) * 0.8
+    wet = np.tanh((front + pour) / 0.8) * 0.8
     extra = np.zeros(n)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, S.OUTRO), end_t + S.SCARE_DUR, 0.6)
     else:
-        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], stop, 1.1)
-    wet = 1.5 * (wet + 0.95 * extra)
+        add(extra, RG.music(SR, S.PRE, S.WIN_DUR, 0)[int(S.PRE * SR):], stop + 0.0, 0.85)
+    wet = 1.3 * (wet + 0.95 * extra)
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
     with wave.open(path, "wb") as wv:
