@@ -191,80 +191,90 @@ def draw_log(ctx, t):
         ctx.fill()
 
 
-def draw_rainbow(ctx, x, y, t, r, key=0):
-    """虹色で ギラギラの玉。大きさは 当たり判定と 同じ。"""
-    hue = lambda h: colorsys.hsv_to_rgb(h % 1.0, 0.95, 1.0)
-    for k, (size, a) in enumerate(((3.4, 0.12), (2.4, 0.20), (1.7, 0.32))):   # 虹色の 後光
-        g = cairo.RadialGradient(x, y, r * 0.8, x, y, r * size * (1 + 0.12 * math.sin(t * 11 + k)))
-        g.add_color_stop_rgba(0, *hue(t * 0.9 + k / 3), a * 1.6)
-        g.add_color_stop_rgba(1, *hue(t * 0.9 + k / 3 + 0.3), 0)
-        ctx.arc(x, y, r * size * 1.15, 0, 2 * math.pi)
-        ctx.set_source(g)
-        ctx.fill()
-    for i in range(12):                                       # 放射する 光のすじ
-        a = i * math.pi / 6 + t * 1.6
-        ln = r * (2.1 + 0.8 * math.sin(t * 9 + i * 2.1))
-        ctx.move_to(x + math.cos(a - 0.07) * r, y + math.sin(a - 0.07) * r)
-        ctx.line_to(x + math.cos(a) * ln, y + math.sin(a) * ln)
-        ctx.line_to(x + math.cos(a + 0.07) * r, y + math.sin(a + 0.07) * r)
-        ctx.close_path()
-        ctx.set_source_rgba(*hue(i / 12 + t), 0.85)
-        ctx.fill()
-    for i in range(24):                                       # 虹色の 玉
-        a0 = i * math.pi / 12 + t * 4.0
-        ctx.move_to(x, y)
-        ctx.arc(x, y, r, a0, a0 + math.pi / 12 + 0.02)
-        ctx.close_path()
-        ctx.set_source_rgb(*hue(i / 24))
-        ctx.fill()
-    g = cairo.RadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r)
-    g.add_color_stop_rgba(0, 1, 1, 1, 0.95)
-    g.add_color_stop_rgba(0.45, 1, 1, 1, 0.15)
-    g.add_color_stop_rgba(1, 0, 0, 0, 0.25)
+def _jewel(ctx, x, y, r, col, shine):
+    """玉 1個:金属のような ふち・色の深み・鋭い光。光るのは 玉の 中だけ。"""
+    dk = tuple(c * 0.18 for c in col)
+    lt = tuple(min(1.0, c * 0.55 + 0.45) for c in col)
+    g = cairo.RadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r)
+    g.add_color_stop_rgb(0.0, *lt)
+    g.add_color_stop_rgb(0.38, *col)
+    g.add_color_stop_rgb(0.72, *dk)
+    g.add_color_stop_rgb(0.86, *col)                       # ふちの 照り返し
+    g.add_color_stop_rgb(1.0, *dk)
     ctx.arc(x, y, r, 0, 2 * math.pi)
     ctx.set_source(g)
-    ctx.fill_preserve()
+    ctx.fill()
+    ctx.arc(x - r * 0.34, y - r * 0.38, r * (0.20 + 0.10 * shine), 0, 2 * math.pi)
+    ctx.set_source_rgba(1, 1, 1, 0.75 + 0.25 * shine)
+    ctx.fill()
+
+
+_SPR = {}
+
+
+def _sprites():
+    """小さい玉の 絵を 先に作る(12色 × ギラッの強さ 6段階)。"""
+    if not _SPR:
+        r = S.SMALL_R + 0.5
+        for c, col in enumerate(COLS):
+            for k in range(6):
+                sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 10, 10)
+                _jewel(cairo.Context(sf), 5, 5, r, col, k / 5)
+                _SPR[c, k] = sf
+    return _SPR
+
+
+def draw_first(ctx, x, y, t):
+    """最初の 1個:虹色の 宝石の玉。まわりには 何も出さず、玉の中だけ ギラギラ。"""
+    r = S.BIG_R
+    ctx.save()
+    ctx.arc(x, y, r, 0, 2 * math.pi)
+    ctx.clip()
+    spin = x / r * 0.6                                          # 転がるように 色が 回る
+    for i in range(48):
+        a0 = i * math.pi / 24 + spin
+        rr, gg, bb = colorsys.hsv_to_rgb((i / 24) % 1.0, 0.95, 1.0)
+        m = 0.62 + 0.38 * math.sin(i * math.pi / 4 + t * 7) ** 2        # 金属の しま
+        ctx.move_to(x, y)
+        ctx.arc(x, y, r + 1, a0, a0 + math.pi / 24 + 0.03)
+        ctx.close_path()
+        ctx.set_source_rgb(rr * m, gg * m, bb * m)
+        ctx.fill()
+    g = cairo.RadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r)
+    g.add_color_stop_rgba(0.0, 1, 1, 1, 0.95)
+    g.add_color_stop_rgba(0.28, 1, 1, 1, 0.10)
+    g.add_color_stop_rgba(0.70, 0, 0, 0, 0.35)
+    g.add_color_stop_rgba(0.88, 1, 1, 1, 0.35)
+    g.add_color_stop_rgba(1.0, 0, 0, 0, 0.65)
+    ctx.arc(x, y, r, 0, 2 * math.pi)
+    ctx.set_source(g)
+    ctx.fill()
+    k = 0.5 + 0.5 * math.sin(t * 9)
+    ctx.arc(x - r * 0.36, y - r * 0.40, r * (0.15 + 0.07 * k), 0, 2 * math.pi)
+    ctx.arc(x + r * 0.34, y + r * 0.42, r * 0.07, 0, 2 * math.pi)
     ctx.set_source_rgb(1, 1, 1)
-    ctx.set_line_width(2.5)
-    ctx.stroke()
-    rr = np.random.default_rng(int(t * 14) + 977 * key)                   # きらめき
-    for _ in range(7):
-        a, d, s = rr.uniform(0, 2 * math.pi), rr.uniform(0.4, 2.3) * r, rr.uniform(6, 16)
-        qx, qy = x + d * math.cos(a), y + d * math.sin(a)
-        for dx, dy in ((s, 0), (0, s)):
-            ctx.move_to(qx - dx, qy - dy)
-            ctx.line_to(qx + dx, qy + dy)
-        ctx.set_source_rgb(1, 1, 1)
-        ctx.set_line_width(2.5)
-        ctx.stroke()
+    ctx.fill()
+    ctx.restore()
 
 
 def draw_balls(ctx, game, t):
     if game.first is None:
-        for x, y in game.p + (CX, CY):
-            draw_rainbow(ctx, x, y, t, S.BIG_R)
+        draw_first(ctx, CX + game.p[0, 0], CY + game.p[0, 1], t)
         return
-    r = S.radius(len(game.p))
-    hue = (np.arange(len(game.p)) * 5) % len(COLS)             # となりあう番号でも 違う色(描くだけ・動きは同じ)
-    for c in range(len(COLS)):                                 # 色ごとに まとめて 塗る
-        sel = np.flatnonzero((hue == c) & ~game.rain)
-        if not len(sel):
-            continue
-        col = COLS[c]
-        pts = game.p[sel] + (CX, CY)
-        for scale, off, rgb in ((1.0, 0.0, (col[0] * 0.72, col[1] * 0.72, col[2] * 0.72)),
-                                (0.84, -0.08, col), (0.25, -0.36, (1, 1, 1))):
-            for x, y in pts:
-                ctx.new_sub_path()
-                ctx.arc(x + off * r, y + off * r, r * scale, 0, 2 * math.pi)
-            ctx.set_source_rgb(*rgb)
-            ctx.fill()
-
-
-def _draw_again(ctx, game, t, r):
-    """分かれた後の 虹玉は、ほかの玉の 上に 光らせて描く。"""
-    for k, i in enumerate(np.flatnonzero(game.rain)):
-        draw_rainbow(ctx, CX + game.p[i, 0], CY + game.p[i, 1], t + 0.37 * k, S.BIG_R, k + 1)
+    spr = _sprites()
+    u = min(1.0, (t - game.first) / 0.22)                      # はじける瞬間は 打った場所から 広がる
+    e = 1 - (1 - u) ** 3
+    org = np.array(game.hits[-1][2:4])
+    pts = org + (game.p - org) * e + (CX - 5, CY - 5)
+    n = len(pts)
+    idx = np.arange(n)
+    hue = (idx * 5) % len(COLS)
+    glint = np.clip(np.sin(t * 6.0 + idx * 2.399) * 6 - 5, 0, 1)     # ときどき ギラッと光る
+    lv = np.round(glint * 5).astype(int)
+    for c, k, (x, y) in zip(hue.tolist(), lv.tolist(), np.round(pts).tolist()):
+        ctx.set_source_surface(spr[c, k], x, y)
+        ctx.rectangle(x, y, 10, 10)
+        ctx.fill()
 
 
 def draw_hits(ctx, t, hits):
@@ -282,15 +292,6 @@ def draw_hits(ctx, t, hits):
         ctx.arc(x, y, 230 * size, 0, 2 * math.pi)
         ctx.set_source(g)
         ctx.fill()
-        r = np.random.default_rng(int(tt * 1000))
-        for _ in range(int(14 + 20 * size)):
-            a, sp = r.uniform(0, 2 * math.pi), r.uniform(180, 620) * size
-            e = 1 - (1 - v) ** 2
-            ctx.move_to(x + math.cos(a) * sp * e * 0.45, y + math.sin(a) * sp * e * 0.45)
-            ctx.line_to(x + math.cos(a) * sp * e * 0.6, y + math.sin(a) * sp * e * 0.6)
-            ctx.set_source_rgba(1.0, 0.90, 0.45, 1 - v)
-            ctx.set_line_width(5 * (1 - v) + 1)
-            ctx.stroke()
 
 
 def draw_snow(ctx, t):
@@ -335,8 +336,9 @@ def render(seed):
         if preview and t > max(preview) + 0.05:
             break
         if result is None or (result == "success" and t <= end_t + S.HOLD):
-            for _ in range(S.SUB):
-                game.step(1 / FPS / S.SUB)
+            sub = S.SUB if game.first is None else S.SUB_CROWD
+            for _ in range(sub):
+                game.step(1 / FPS / sub)
         end_t, result = game.result_t, game.result
         fail = result == "fail"
         over = end_t is not None and t >= end_t
@@ -366,8 +368,6 @@ def render(seed):
             ctx.clip()
             draw_bell(ctx, game, tt)
             draw_balls(ctx, game, tt)
-            if game.first is not None:
-                _draw_again(ctx, game, tt, S.radius(len(game.p)))
             if 0 <= ring < 0.8:                                 # 打った瞬間の 波紋
                 v = ring / 0.8
                 ctx.arc(CX + S.TIP0, CY + S.log_y(0.0), 40 + 700 * (1 - (1 - v) ** 2), 0, 2 * math.pi)
@@ -438,6 +438,23 @@ def bell_tone():
     return y / np.max(np.abs(y))
 
 
+def marbles():
+    """ガラス玉の 音(自作)。0〜2 は 大きい玉の「コツン」、あとは 小さい玉の「カチ」。"""
+    rng = np.random.default_rng(5)
+    out = []
+    for k in range(15):
+        big = k < 3
+        d = np.arange(int((0.25 if big else 0.06) * SR)) / SR
+        f = rng.uniform(1500, 2100) if big else rng.uniform(3200, 7200)
+        y = np.sin(2 * np.pi * f * d) + 0.55 * np.sin(2 * np.pi * f * 2.32 * d) + 0.25 * np.sin(2 * np.pi * f * 3.9 * d)
+        y *= np.exp(-d / (0.045 if big else 0.008))
+        if big:
+            y += 0.8 * np.sin(2 * np.pi * 420 * d) * np.exp(-d / 0.02)        # 低い「コッ」
+        y *= np.minimum(1, d / 0.0008)
+        out.append(y / np.max(np.abs(y)))
+    return out
+
+
 def synth(game, duration, path):
     end_t, fail = game.result_t, game.result == "fail"
     rng = np.random.default_rng(87)
@@ -455,12 +472,20 @@ def synth(game, duration, path):
     for t in game.strikes:
         if t < stop:
             add(front, bell, t, 0.42)
-    for k, (t, num) in enumerate([h[:2] for h in game.hits if h[1]]):
-        size = min(1.0, 0.5 + num ** 0.5 / 20)
-        add(front, CRUNCH[k % 4], t, 0.45 * size)
-        add(front, SQUELCH[k % 4], t + 0.02, 0.35 * size)
-        for _ in range(int(min(45, 2 + num // 2))):
-            add(front, POPS[rng.integers(len(POPS))], t + rng.gamma(1.6, 0.06), 0.24 * rng.uniform(0.4, 1.0))
+    glass = marbles()
+    last = -1.0
+    for t, v in game.taps:
+        if t >= stop:
+            break
+        if v > 0:                                           # 大きい玉 1個:コツン
+            add(front, glass[int(rng.integers(3))], t, 0.25 + 0.45 * v)
+        elif t - last >= 0.008:                             # たくさんの玉:カラカラ・シャラシャラ
+            last = t
+            for _ in range(int(min(14, 1 + (-v) ** 0.5 / 3))):
+                add(front, glass[3 + int(rng.integers(len(glass) - 3))], t + rng.uniform(0, 0.02),
+                    rng.uniform(0.02, 0.09) * min(1.0, 0.3 + (-v) / 150))
+    for t, *_ in game.hits:
+        add(front, CRUNCH[0], t, 0.5)
     front[i_end:] *= np.exp(-np.arange(n - i_end) / SR / (0.1 if fail else 1.2))
     wet = np.tanh(front / 0.8) * 0.8
     extra = np.zeros(n)
