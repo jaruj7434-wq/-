@@ -24,6 +24,7 @@ from fail_bgm import fail_music  # noqa: E402
 from flashy import chic, horror  # noqa: E402
 import rainbow_giragira as RG  # noqa: E402
 import rainbow_kanji as RK  # noqa: E402
+from rainbow_joya import JoyaRainbow  # noqa: E402
 
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R = S.CX, S.CY, S.R
@@ -369,7 +370,7 @@ def render(seed):
         over = end_t is not None and t >= end_t
         win = over and not fail and t >= end_t + S.HOLD
         if win and cut is None:
-            cut = RK.RainbowKanji(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
+            cut = JoyaRainbow(W, H, seed, main="大成功!", sub=f"{S.TARGET}個 達成!", cy=CY)
         if over and fail and ghost is None:
             ghost = GhostScare(W, H, seed)
         fi += 1
@@ -508,12 +509,12 @@ def synth(game, duration, path):
         mv = np.array([f[1] for f in game.flow], float)
         kn = np.array([f[2] for f in game.flow], float)
         step = 0.01
-        t, t_end = ft[0], min(duration, stop + 3.5)
+        t, t_end = ft[0], min(duration, stop + 5.0)
         while t < t_end:
             k = (ft >= t - 0.05) & (ft < t + 0.05) if t < stop else (ft >= stop - 0.3)
             m = mv[k].mean() if k.any() else 0.0
             h = kn[k].mean() if k.any() else 0.0
-            fade = 1.0 if t < stop else math.exp(-(t - stop) / 1.3)
+            fade = 1.0 if t < stop else math.exp(-(t - stop) / 2.2)
             lvl = min(1.0, m / 6000 + h / 500)
             for _ in range(int(rng.poisson((4 + 30 * lvl) * fade))):      # 細かい粒(毎秒 最大 3400粒)
                 add(pour, glass[3 + int(rng.integers(len(glass) - 3))], t + rng.uniform(0, step),
