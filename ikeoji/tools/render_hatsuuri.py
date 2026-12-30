@@ -15,7 +15,7 @@ def pants(p,q):  # パンツの赤みを店の写真に近づける(上着の裾
     m=((r>g+3)&(r-b>7)&(r-b<70)&(r<135)).astype(np.uint8)*255;Y,X=np.mgrid[:h,:w]
     m[(Y<h*.4)|(X<w*.18)|(X>w*.9)]=0
     m=np.asarray(Image.fromarray(m).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(w/700))).astype(np.float32)[...,None]/255
-    c=np.stack([r*1.07+3,g*.98+1,b*1.1+2],-1);Image.fromarray(np.clip(a*(1-m)+c*m,0,255).round().astype(np.uint8)).save(q)
+    c=np.stack([r*1.03+1,g*.99,b*1.03+1],-1);Image.fromarray(np.clip(a*(1-m)+c*m,0,255).round().astype(np.uint8)).save(q)
 def prep():
     pants(D+'k3.png',GOOD)
     for n,f in(('kbf','kb.mp4'),('kwf','kw.mp4')):
