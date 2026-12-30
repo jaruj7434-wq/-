@@ -6,23 +6,14 @@ from PIL import Image,ImageDraw,ImageFilter
 from multiprocessing import Pool
 import render_back as R
 from render_back import raw,lines,note,tag,ease,W,H,new,F,GB,SIL,GOL,fade,zoom,num
-D='../ny/';FPS=24;BAD,GOOD=D+'k2.png',D+'k3f.png'
+D='../ny/';FPS=24;BAD,GOOD=D+'k2.png',D+'k3.png'
 def ld(p):
     im=Image.open(p).convert('RGB');h=round(im.height*W/im.width);y=(h-H)//2
     return im.resize((W,h),Image.LANCZOS).crop((0,y,W,y+H))
-def pants(p,q):  # パンツの赤みを店の写真に近づける(上着の裾から下の、暗い茶色だけ)
-    a=np.asarray(Image.open(p).convert('RGB')).astype(np.float32);h,w=a.shape[:2];r,g,b=a[...,0],a[...,1],a[...,2]
-    m=((r>g+3)&(r-b>7)&(r-b<70)&(r<135)).astype(np.uint8)*255;Y,X=np.mgrid[:h,:w]
-    m[(Y<h*.4)|(X<w*.18)|(X>w*.9)]=0
-    m=np.asarray(Image.fromarray(m).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(w/700))).astype(np.float32)[...,None]/255
-    c=np.stack([r*1.03+1,g*.99,b*1.03+1],-1);Image.fromarray(np.clip(a*(1-m)+c*m,0,255).round().astype(np.uint8)).save(q)
 def prep():
-    pants(D+'k3.png',GOOD)
     for n,f in(('kbf','kb.mp4'),('kwf','kw.mp4')):
         os.makedirs(D+n,exist_ok=True)
         subprocess.run(['ffmpeg','-v','error','-y','-i',D+f,'-vf','scale=1080:1920:flags=lanczos,unsharp=5:5:0.4',D+n+'/%04d.png'],check=True)
-    fs=[D+'kwf/'+f for f in os.listdir(D+'kwf')]
-    with Pool(os.cpu_count()) as p:p.starmap(pants,[(f,f) for f in fs])
 def vid(n,u):
     k=len(os.listdir(D+n));return Image.open(D+f'{n}/{min(int(u*FPS+1e-6)+1,k):04d}.png').convert('RGB')
 @functools.lru_cache(None)
@@ -50,7 +41,7 @@ def ov(k):
     elif k=='kn':note(L,'※靴は商品外',1808,24,'lm')
     elif k=='ai':note(L,'AI生成の着用イメージ',1846,24,'lm')
     elif k=='t':
-        lines(L,('初売り、半額に',170,84),('飛びついてませんか',300,106,GOL))
+        lines(L,('初売り、半額に',215,88),('飛びついてませんか',350,108,GOL))
         for i,(q,st) in enumerate((('ロゴだらけ',SIL),('春まで着られる',GOL))):
             x=270+540*i;mark(L,x,1420,42,i);R.text(L,q,1530,68,style=st,cx=x)
         note(L,'※左の服とロゴは架空・商品外　右の靴は商品外',1808,24,'lm');note(L,'AI生成の着用イメージ',1846,24,'lm')
@@ -67,7 +58,7 @@ def put(im,k,t,d=.2):
 def opening(t):  # 2人が並んで前へ歩く。各画面を3/4に縮め、上に同じ天井をつなぐ
     o=Image.new('RGB',(W,H));top=H-1440
     for i,(n,x0) in enumerate((('kbf',200),('kwf',225))):
-        f=vid(n,t);q=np.asarray(f.crop((x0,0,x0+720,H)).resize((540,1440),Image.LANCZOS)).astype(float)
+        f=vid(n,t+.4);q=np.asarray(f.crop((x0,0,x0+720,H)).resize((540,1440),Image.LANCZOS)).astype(float)
         s=f.crop((x0,0,x0+720,150)).resize((540,top+60),Image.BICUBIC).filter(ImageFilter.GaussianBlur(22));s=np.asarray(s).astype(float)
         a=np.zeros((H,540,3));a[top:]=q;k=np.clip((top+60-np.arange(top+60))/60,0,1)[:,None,None];a[:top+60]=s*k+a[:top+60]*(1-k)
         o.paste(Image.fromarray(a.astype(np.uint8)),(540*i,0))
