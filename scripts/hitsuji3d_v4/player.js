@@ -14,12 +14,16 @@ export const FL2 = 99, GND = 0;   // （古い UI 用）
 
 // ================= 速さ（m/秒） =================
 // v4.1：ユーザー指定で全体の走る速さを約2割上げる（ふつう 4.6m/秒、全力 7.0m/秒）
-const SPEED = { run: 4.6, slow: 3.2, dash: 7.0, side: 3.9, kenken: 1.7, jump: 3.4, knee: 2.4, snowball: 0.4, duck: 3.4, squat: 0, goal: 0.35, guide: 0, intro: 0, success: 0, cooldown: 0 };
+const SPEED = { run: 4.6, slow: 3.2, dash: 7.0, side: 3.9, kenken: 4.6, jump: 3.4, knee: 2.4, snowball: 0.4, duck: 3.4, squat: 0, goal: 0.35, guide: 0, intro: 0, success: 0, cooldown: 0 };
+// v4.1：ケンケンは「飛び石の所まで走る → 石ごとに 1 回ケンケン → 石がなくなったら走る」
+const KSEG = SEGS.find((x) => x.type === 'kenken');
+export const KEN = { h0: KSEG.ev[0] - 1.0, h1: KSEG.ev[KSEG.ev.length - 1] + 0.4, v: 1.1, P: 0.625 };
 function spd(t) {
   const s = segAt(t), i = SEGS.indexOf(s), pv = SEGS[i - 1];
   let v = SPEED[s.type] ?? 1; const vp = pv ? SPEED[pv.type] ?? 1 : v;
   if (s.type === 'intro') v = t > STORY.run - 0.3 ? 4.6 * ss((t - STORY.run + 0.3) / 0.8) : 0;
   if (s.type === 'goal') v = 0.35 * (1 - ss((t - s.t0) / 4));
+  if (s.type === 'kenken') { const a = ss((t - KEN.h0 + 0.45) / 0.45), b = ss((t - KEN.h1) / 0.5); v = lerp(lerp(SPEED.run, KEN.v, a), SPEED.run, b); return v; }
   return lerp(vp, v, ss((t - s.t0) / 1.4));
 }
 const DT = 1 / 60, NB = Math.ceil(DUR / DT) + 2, DIST = new Float32Array(NB);
@@ -140,8 +144,8 @@ function routeCam(t, s, c) {
       c.x += rx * off * u; c.z += rz * off * u; c.roll -= 0.06 * (off / SIDE_W) * u; c.pitch -= 0.03 * u;
       gait(c, t, 3.6, 0.055); c.act = 1; break; }
     case 'kenken': { // 小川の飛び石：片足でケンケン（2 回ずつ左右を入れかえ）。足もとの石を見る
-      const u = sideIn(t, s, 1.0), e = nearest(s.ev, t), i = s.ev.indexOf(e), side = i % 2 ? 1 : -1, hop = Math.abs(Math.sin(PI * (t - s.t0) * 1.6));
-      c.pitch -= 0.38 * u; c.y += (0.13 * hop - 0.04) * u; c.roll += side * 0.05 * u + 0.012 * Math.sin(t * 7) * u; c.x += 0; gait(c, t, 1.0, 0.01);
+      const u = ss((t - KEN.h0 + 0.35) / 0.35) * (1 - ss((t - KEN.h1) / 0.45)), e = nearest(s.ev, t), i = s.ev.indexOf(e), side = i % 2 ? 1 : -1, hop = Math.abs(Math.sin(PI * Math.max(0, t - KEN.h0) / KEN.P));
+      c.pitch -= 0.38 * u; c.y += (0.13 * hop - 0.04) * u; c.roll += side * 0.05 * u + 0.012 * Math.sin(t * 7) * u; gait(c, t, lerp(3.8, 1.0, u), lerp(0.065, 0.01, u));
       c.act = 0.7; c.tool = 'kenken'; c.toolP = u; break; }
     case 'jump': { // 風車の丘：転がってくる丸太を、ジャンプでとびこえる（ひざを曲げて → 跳ぶ → 着地）
       const u = sideIn(t, s, 1.0), j = jumpAt(s, t);

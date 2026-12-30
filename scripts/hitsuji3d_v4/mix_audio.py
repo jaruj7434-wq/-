@@ -160,9 +160,10 @@ for s in segs('side')[1:]:                                                      
         pan = 0.4 if i % 2 == 0 else -0.4
         place(fade(S['snowroll'][:int(3.2 * SR)], 1.2, 0.8), e - 2.6, -9, pan)
         place(onset('whoosh', length=0.45), e - 0.1, -13, pan)
-for s in segs('kenken'):                                                          # 飛び石：着地のたびにパシャ
-    for i, e in enumerate(s['ev']):
-        for j in range(3): place(onset('splash', length=0.8), e - 0.6 + j * 0.55, -12 - j * 1.5, 0.2 if (i + j) % 2 else -0.2)
+for s in segs('kenken'):                                                          # 飛び石：石に着地するたびにパシャ（v4.1：player.js の KEN と同じ間隔）
+    h0, h1, P = s['ev'][0] - 1.0, s['ev'][-1] + 0.4, 0.625
+    for k in range(int(round((h1 - h0) / P)) + 1):
+        place(onset('splash', length=0.6, nth=k % 3), h0 + k * P, -14 - 2 * (k % 2), 0.15 if k % 2 else -0.15)
 for s in segs('jump'):                                                            # ジャンプ：丸太がゴロゴロ転がってきて、足の下を通る
     for i, e in enumerate(s['ev']):
         place(fade(S['logroll'][:int(4.0 * SR)], 1.5, 0.6), e - 3.2, -9, 0.1 if i % 2 else -0.1)

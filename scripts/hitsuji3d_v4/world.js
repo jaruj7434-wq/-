@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { PI, clamp, ss, lerp, frac, rng, fbm, vnoise, voronoi, canvas, tex, pbrTextures, mix3, mergeGeometries, xform, displace, STD } from './lib.js';
 import { cliffRock, mossRock, grassBlades, puff, waterNormal, glowDot, bark } from './textures.js';
-import { PATH, pathAt, pathY, yawAtS, nearS, sidePt, dCam, S_END, setGround, BARN, robotState, SUN_YAW, BELL_YAW, SNOW_FLY, EYE, cameraState, RAM_H, sideDirOf, jumpAt, duckAt } from './player.js';
+import { PATH, pathAt, pathY, yawAtS, nearS, sidePt, dCam, S_END, setGround, BARN, robotState, SUN_YAW, BELL_YAW, SNOW_FLY, EYE, cameraState, RAM_H, sideDirOf, jumpAt, duckAt, KEN } from './player.js';
 import { SEGS, seg1, GOAL, STORY, TM, DUR } from './timeline.js';
 import { SNOWTEX, SNOWU, SNOW_COMMON, SNOW_LIGHT, coverSnow, loadSnow } from './snow.js';
 import { plantSpruces, branchMat, spruceGeo } from './trees.js';
@@ -16,7 +16,7 @@ export const Z = {};   // 場所の距離
 function zones() {
   const J = SEGS.filter((x) => x.type === 'jump'), SD = SEGS.filter((x) => x.type === 'side'), KN = SEGS.filter((x) => x.type === 'knee');
   Z.flock0 = dCam(TM(34)); Z.flock1 = dCam(TM(70)); Z.side0 = dCam(SD[0].t0); Z.side1 = dCam(SD[0].t1); Z.roll0 = dCam(SD[1].t0); Z.roll1 = dCam(SD[1].t1);
-  Z.ken0 = dCam(T0('kenken')); Z.ken1 = dCam(T1('kenken')); Z.creek = (Z.ken0 + Z.ken1) / 2;
+  Z.ken0 = dCam(T0('kenken')); Z.ken1 = dCam(T1('kenken')); Z.creek = (dCam(KEN.h0) + dCam(KEN.h1)) / 2;   // v4.1：川の中心＝ケンケンする区間の中心
   Z.wind0 = dCam(J[0].t0); Z.wind1 = dCam(J[0].t1); Z.pile0 = dCam(J[1].t0); Z.pile1 = dCam(J[1].t1);
   Z.knee = KN.map((k) => [dCam(k.t0), dCam(k.t1)]);
   Z.snow0 = dCam(TM(160)); Z.snowball = dCam(T0('snowball')); Z.duck0 = dCam(T0('duck')); Z.duck1 = dCam(T1('duck'));
@@ -63,7 +63,7 @@ export function heightAt(x, z) {
 // 川：飛び石の真ん中で道を横切る（道に垂直、少し蛇行）。b = 川の中心からの距離（川を横切る向き）
 let CR = null;
 export function creekB(x, z) { const { cx, cz, nx, nz, fx, fz } = CR, a = (x - cx) * nx + (z - cz) * nz, b = (x - cx) * fx + (z - cz) * fz; return [b - (5 * Math.sin(a / 31) + 2.5 * Math.sin(a / 11 + 1)) * ss(Math.abs(a) / 40), a]; }
-export const CREEK_W = 9;
+export const CREEK_W = 13;   // v4.1：ケンケンの区間（約24m）がすべて川の上になる幅
 export let WL = 0;   // 川の水面の高さ
 
 function buildHeights() {
@@ -509,8 +509,11 @@ function buildCreek(scene) {
   // 飛び石（道の上、1.1m ごと。左右にすこしずらす）
   const RT = mossRock(), stG = displace(new THREE.CylinderGeometry(0.42, 0.5, 0.5, 12, 2), 0.18, 2.2, 491), stM = STD({ ...RT, color: 0xb0aaa0, roughness: 0.8 });
   const R = rng(492);
-  for (let s = Z.ken0 - 4; s <= Z.ken1 + 4; s += 1.1) { const [x, , z] = sidePt(s, R.r(-0.25, 0.25)); if (Math.abs(creekB(x, z)[0]) > CREEK_W + 1) continue;
-    const m = new THREE.Mesh(stG, stM); m.position.set(x, pathY(s) - 0.15, z); m.rotation.y = R.r(0, 3); m.scale.set(R.r(0.9, 1.25), 1, R.r(0.85, 1.15)); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  // v4.1：ケンケンで着地する瞬間のカメラの位置に、1 つずつ石を置く（最初の 1 回目から最後の 1 回まで）
+  const nHop = Math.round((KEN.h1 - KEN.h0) / KEN.P);
+  for (let k = 0; k <= nHop; k++) { const s = dCam(KEN.h0 + k * KEN.P);
+    const [x, , z] = sidePt(s, (k % 2 ? 0.12 : -0.12) + R.r(-0.06, 0.06));
+    const m = new THREE.Mesh(stG, stM); m.position.set(x, pathY(s) - 0.15, z); m.rotation.y = R.r(0, 3); const sc = R.r(0.68, 0.8); m.scale.set(sc, 1, sc * R.r(0.9, 1.1)); m.castShadow = m.receiveShadow = true; scene.add(m); }
   return (t) => { NN.offset.set(t * 0.02, -t * 0.06); };
 }
 
