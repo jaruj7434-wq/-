@@ -28,7 +28,9 @@ import rainbow_kanji as RK  # noqa: E402
 W, H, FPS, SR = S.W, S.H, S.FPS, P.SR
 CX, CY, R = S.CX, S.CY, S.R
 # 煩悩の玉の色(暗い空で よく見える色)
-COLS = [(1.00, 0.24, 0.28), (1.00, 0.55, 0.10), (0.75, 0.35, 1.00), (0.25, 0.80, 1.00), (0.55, 0.95, 0.30), (1.00, 0.35, 0.75)]
+# 虹の 12色(ビビッド)。分かれた玉は 1個ずつ 違う色にする
+COLS = [(1.00, 0.08, 0.12), (1.00, 0.45, 0.00), (1.00, 0.72, 0.00), (1.00, 0.95, 0.00), (0.55, 1.00, 0.00), (0.00, 0.92, 0.25),
+        (0.00, 0.95, 0.80), (0.00, 0.75, 1.00), (0.10, 0.40, 1.00), (0.50, 0.20, 1.00), (0.85, 0.10, 1.00), (1.00, 0.05, 0.60)]
 
 
 def background():
@@ -243,14 +245,15 @@ def draw_balls(ctx, game, t):
             draw_rainbow(ctx, x, y, t, S.BIG_R)
         return
     r = S.radius(len(game.p))
+    hue = (np.arange(len(game.p)) * 5) % len(COLS)             # となりあう番号でも 違う色(描くだけ・動きは同じ)
     for c in range(len(COLS)):                                 # 色ごとに まとめて 塗る
-        sel = np.flatnonzero((game.c % len(COLS) == c) & ~game.rain)
+        sel = np.flatnonzero((hue == c) & ~game.rain)
         if not len(sel):
             continue
         col = COLS[c]
         pts = game.p[sel] + (CX, CY)
-        for scale, off, rgb in ((1.0, 0.0, (col[0] * 0.55, col[1] * 0.55, col[2] * 0.55)),
-                                (0.80, -0.10, col), (0.27, -0.36, (1, 1, 1))):
+        for scale, off, rgb in ((1.0, 0.0, (col[0] * 0.72, col[1] * 0.72, col[2] * 0.72)),
+                                (0.84, -0.08, col), (0.25, -0.36, (1, 1, 1))):
             for x, y in pts:
                 ctx.new_sub_path()
                 ctx.arc(x + off * r, y + off * r, r * scale, 0, 2 * math.pi)
