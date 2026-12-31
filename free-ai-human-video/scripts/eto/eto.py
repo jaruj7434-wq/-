@@ -2,7 +2,8 @@
 
 丸いフラスコに 子(ねずみ)が 首から落ちる。同じ干支どうしが触れると 次の干支に進化する
 (子→丑→寅→卯→辰→巳→午→未)。写真の形そのままで ぶつかる(玉にしない)。制限時間内に 未が できれば成功。
-進化するたびに「Happy New Year!」。最初は 早口で高く、進化するほど ゆっくり低くなる。
+重力は ほんの少しで ふわふわ浮き、ゴムのように よくはずみ、ぶつかると ぷにっと つぶれる(乗り物の回と同じ)。
+進化するたびに「Happy New Year!」。最初は 早口で高く小さい声、進化するほど ゆっくり低く大きくなる。
 写真と声は Higgs Field で生成(fetch_assets.py)。
 
 使い方:
@@ -33,16 +34,19 @@ def env(k, d):
 
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 4, 48000
-GRAVITY = 1700.0
-TIME_LIMIT = env("TIME_LIMIT", 37.0)
+GRAVITY = 1500.0
+FLOAT_Y = 800.0                               # ここより下まで来たら、ふわふわ浮く
+FLOAT_G, FLOAT_DAMP = 0.12, 0.6               # 浮いている時の 重力の割合 / 1秒で残る速さの割合
+TIME_LIMIT = env("TIME_LIMIT", 39.0)
 HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.9, 4.2, 1.25, 1.6, 7.5
-CX, CY, R = 540.0, 1100.0, 405.0              # フラスコの丸い部分
-NECK, NECK_TOP = 115.0, 540.0                 # 首の半分の幅 / 口の高さ
+CX, CY, R = 540.0, 1130.0, 450.0              # フラスコの丸い部分
+NECK, NECK_TOP = 130.0, 520.0                 # 首の半分の幅 / 口の高さ
 KANJI = "子丑寅卯辰巳午未"
 YOMI = ["ね", "うし", "とら", "う", "たつ", "み", "うま", "ひつじ"]
 GOAL = len(KANJI) - 1
-RADII = [27.0 * 1.30 ** k for k in range(len(KANJI))]     # 同じ広さの円に直した 半径(進化するほど大きい)
+RADII = [30.0 * 1.37 ** k for k in range(len(KANJI))]     # 同じ広さの円に直した 半径(進化するほど大きい)
 VOICE_SPEED = [None, 1.75, 1.55, 1.35, 1.15, 0.95, 0.78, 0.62]    # その干支になった時の 声の速さ(高さも一緒に変わる)
+VOICE_GAIN = [None, 0.07, 0.11, 0.17, 0.25, 0.38, 0.60, 0.95]     # 声の大きさ(進化するほど大きい)
 SRC_DIR = os.path.join(HERE, "..", "..", "assets", "source", "eto")
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 
@@ -111,6 +115,10 @@ def pics():
     return _PICS
 
 
+def _floaty(body, gravity, damping, dt):
+    pymunk.Body.update_velocity(body, (gravity[0] * FLOAT_G, gravity[1] * FLOAT_G), FLOAT_DAMP ** dt, dt)
+
+
 class Game:
     def __init__(self, seed):
         self.rng = np.random.default_rng(seed)
@@ -120,7 +128,7 @@ class Game:
         pts = outline()
         for p, q in zip(pts, pts[1:]):
             s = pymunk.Segment(sp.static_body, (p[0] + CX, p[1] + CY), (q[0] + CX, q[1] + CY), 9)
-            s.friction, s.elasticity = 0.5, 0.5
+            s.friction, s.elasticity = 0.3, 0.9
             sp.add(s)
         sp.on_collision(1, 1, pre_solve=self._touch)
         self.balls, self.pairs, self.nid = [], [], 0
@@ -140,7 +148,7 @@ class Game:
         body = pymunk.Body(m, pymunk.moment_for_poly(m, verts, (0, 0), 2.0))
         body.position, body.velocity, body.angular_velocity, body.angle = (x, y), v, w, a
         sh = pymunk.Poly(body, verts, radius=2.0)
-        sh.friction, sh.elasticity = 0.4, 0.45
+        sh.friction, sh.elasticity = 0.35, 0.93          # ゴムのように よくはずむ
         sh.collision_type, sh.lv, sh.nid, sh.born = 1, lv, self.nid, self.t
         self.nid += 1
         self.space.add(body, sh)
@@ -155,6 +163,9 @@ class Game:
             self.add(lv, CX + self.rng.uniform(-45, 45), NECK_TOP - 40, (self.rng.uniform(-40, 40), 250),
                      self.rng.uniform(-1.5, 1.5), self.rng.uniform(-0.3, 0.3))
             self.next_drop += max(0.15, 0.42 - 0.27 * t / 30)     # だんだん 速く落ちる
+        for s in self.balls:                                     # 下まで落ちたら 重力が ほとんど なくなる
+            if s.body.position.y > FLOAT_Y:
+                s.body.velocity_func = _floaty
         self.pairs = []
         self.space.step(dt)
         used = set()
@@ -194,10 +205,14 @@ def search(n):
 
 
 # ---------------------------------------------------------------- 描画
-def put(ctx, lv, x, y, ang=0.0, k=1.0, alpha=1.0):
+def put(ctx, lv, x, y, ang=0.0, k=1.0, alpha=1.0, sq=0.0, axis=0.0):
     sf, cen = pics()[lv][:2]
     ctx.save()
     ctx.translate(x, y)
+    if sq:                                                       # ぶつかった向きに ぷにっと つぶれる
+        ctx.rotate(axis)
+        ctx.scale(1 - sq, 1 + sq)
+        ctx.rotate(-axis)
     ctx.rotate(ang)
     ctx.scale(k, k)
     ctx.set_source_surface(sf, -cen[0], -cen[1])
@@ -252,6 +267,7 @@ def render(seed):
              "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     ghost = cut = None
     fi = 0
+    pvel, jig = {}, {}                                            # 前のコマの速さ / つぶれ(時刻, 深さ, 向き)
     while True:
         t = (fi + 1) / FPS
         end_t, fail = game.result_t, game.result == "fail"
@@ -284,9 +300,22 @@ def render(seed):
             ctx.set_source_rgba(0.55, 0.75, 1.0, 0.09)
             ctx.fill()
             for s in game.balls:
+                v, old = s.body.velocity, pvel.get(s.nid)
+                pvel[s.nid] = v
+                if old is not None and not over:                 # 速さが 急に変わった = ぶつかった
+                    dv = v - old
+                    amp = min(0.34, dv.length / 1500)
+                    j = jig.get(s.nid)
+                    if dv.length > 60 and (j is None or amp > j[1] * math.exp(-5 * (t - j[0]))):
+                        jig[s.nid] = (t, amp, math.atan2(dv.y, dv.x))
+                sq, axis = 0.0, 0.0
+                j = jig.get(s.nid)
+                if j is not None:                                # グミのように ぷるぷる ゆれて もどる
+                    age = t - j[0]
+                    sq, axis = j[1] * math.exp(-5 * age) * math.cos(18 * age), j[2]
                 pop = gt - s.born
                 k = 1 + 0.28 * math.sin(math.pi * pop / 0.2) if s.lv > 1 and pop < 0.2 else 1.0
-                put(ctx, s.lv, s.body.position.x, s.body.position.y, s.body.angle, k)
+                put(ctx, s.lv, s.body.position.x, s.body.position.y, s.body.angle, k, sq=sq, axis=axis)
             for mt, lv, x, y in game.merges[-8:]:                 # 進化の 光の輪
                 u = (gt - mt) / 0.35
                 if 0 <= u < 1:
@@ -376,22 +405,21 @@ def render(seed):
         if s > stop or (lv < 4 and (s - any_last < 0.16 or s - last[lv] < 0.3)):
             continue
         last[lv] = any_last = s
-        add(front, var[lv], s, 0.22 + 0.06 * lv)
+        add(front, var[lv], s, VOICE_GAIN[lv])
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / (0.1 if fail else 1.2))
-    front = np.clip(front, -2, 2)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
     else:
         add(extra, RG.music(SR, PRE, WIN_DUR, 0)[int(PRE * SR):], stop, 0.85)
-    wet = 1.3 * (np.tanh(front / 0.8) * 0.8 + 0.95 * extra)
+    wet = front + 1.2 * extra                                     # 声は 大きさの差を つぶさない
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
     with wave.open(wav, "wb") as wv:
         wv.setnchannels(1)
         wv.setsampwidth(2)
         wv.setframerate(SR)
-        wv.writeframes((wet * 32767).astype(np.int16).tobytes())
+        wv.writeframes((np.clip(wet, -0.97, 0.97) * 32767).astype(np.int16).tobytes())
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", wav, "-c:v", "copy", "-c:a", "aac",
                     "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", final], check=True)
     os.remove(silent)
