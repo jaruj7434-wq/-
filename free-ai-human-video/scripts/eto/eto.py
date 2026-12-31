@@ -248,6 +248,48 @@ def flask_path(ctx):
     ctx.restore()
 
 
+def rainbow_woman(surf, ghost, age):
+    """成功版だけの演出(この回だけ・ユーザー指定):失敗の時の 女を 虹色にして 出す。"""
+    from rainbow_cutin import hsv
+    ghost.draw(surf, age)
+    c = cairo.Context(surf)
+
+    def bands(alpha):
+        g = cairo.LinearGradient(0, 0, W * 0.6, H * 0.6)
+        g.set_extend(cairo.EXTEND_REPEAT)
+        for j in range(13):
+            g.add_color_stop_rgba(j / 12, *hsv(j / 12 - age * 1.3, 0.95, 1.0), alpha)
+        return g
+    c.set_operator(cairo.OPERATOR_MULTIPLY)                      # 明るい所(女)が 虹色になる
+    c.set_source(bands(1.0))
+    c.paint()
+    c.set_operator(cairo.OPERATOR_SCREEN)                        # まわりの 暗やみも うっすら 虹色
+    c.set_source(bands(0.28))
+    c.paint()
+
+
+def akeome(ctx, cut, age):
+    """虹の背景に「あけまして おめでとう ございます」。"""
+    cut.draw(ctx, age)
+    fade = max(0.0, min(1.0, (WIN_DUR - age) / 0.4))
+    for row, (text, size) in enumerate((("あけまして", 200), ("おめでとう", 200), ("ございます", 200))):
+        ctx.save()
+        ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(size)
+        for i, ch in enumerate(text):
+            a = age - 0.15 - 0.07 * (row * 5 + i)
+            if a < 0:
+                continue
+            k = 1.0 + 1.6 * max(0.0, 1 - a / 0.15)               # 1文字ずつ ドン
+            ctx.save()
+            ctx.translate(W / 2 + (i - 2) * size * 0.98, 700 + row * 270 + 8 * math.sin(age * 5 + i + row))
+            ctx.scale(k, k)
+            cut._rainbow_char(ctx, ch, ctx.text_extents(ch), size, age, min(1.0, a / 0.1) * fade,
+                              hue0=(row * 5 + i) * 0.13, split=5)
+            ctx.restore()
+        ctx.restore()
+
+
 def render(seed):
     from render_bits import GhostScare, JoyaRainbow, RG, chic, failed_text, fail_music, horror, scream
     game = Game(seed)
@@ -271,7 +313,7 @@ def render(seed):
     while True:
         t = (fi + 1) / FPS
         end_t, fail = game.result_t, game.result == "fail"
-        if end_t is not None and t > end_t + (SCARE_DUR + OUTRO if fail else HOLD + WIN_DUR):
+        if end_t is not None and t > end_t + (SCARE_DUR + OUTRO if fail else HOLD + SCARE_DUR + WIN_DUR):
             break
         if preview and t > max(preview) + 0.05:
             break
@@ -280,17 +322,20 @@ def render(seed):
                 game.step(1 / FPS / SUB)
         end_t, fail = game.result_t, game.result == "fail"
         over = end_t is not None and t >= end_t
-        win = over and not fail and t >= end_t + HOLD
+        win = over and not fail and t >= end_t + HOLD + SCARE_DUR          # 虹の女の あと
         if win and cut is None:
-            cut = JoyaRainbow(W, H, seed, main="大成功!", sub="2027年 未年!", cy=1010)
-        if over and fail and ghost is None:
+            cut = JoyaRainbow(W, H, seed, main="", sub="", cy=1010)
+        woman = over and not fail and t >= end_t + HOLD and not win
+        if (woman or (over and fail)) and ghost is None:
             ghost = GhostScare(W, H, seed)
         fi += 1
         if preview and not any(abs(t - p) < 0.5 / FPS for p in preview):
             continue
         if win:
-            cut.draw(ctx, t - end_t - HOLD)
-        elif ghost is not None and t - end_t < SCARE_DUR:
+            akeome(ctx, cut, t - end_t - HOLD - SCARE_DUR)
+        elif woman:
+            rainbow_woman(surf, ghost, t - end_t - HOLD)
+        elif fail and ghost is not None and t - end_t < SCARE_DUR:
             ghost.draw(surf, t - end_t)
         else:
             gt = game.t
@@ -393,12 +438,13 @@ def render(seed):
             continue
         last[lv] = any_last = s
         add(front, var[lv], s, VOICE_GAIN[lv])
-    front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / (0.1 if fail else 1.2))
+    front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / 0.1)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
         add(extra, fail_music(SR, OUTRO), end_t + SCARE_DUR, 0.6)
     else:
-        add(extra, RG.music(SR, PRE, WIN_DUR, 0)[int(PRE * SR):], stop, 0.85)
+        add(extra, scream(SR), stop, 1.0)
+        add(extra, RG.music(SR, PRE, WIN_DUR, 0)[int(PRE * SR):], stop + SCARE_DUR, 0.85)
     wet = front + 1.2 * extra                                     # 声は 大きさの差を つぶさない
     mag = np.abs(wet)
     wet = np.where(mag < 0.7, wet, np.sign(wet) * (0.7 + 0.2 * np.tanh((mag - 0.7) / 0.2)))
