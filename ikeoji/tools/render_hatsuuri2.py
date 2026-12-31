@@ -1,4 +1,4 @@
-# 「初売り」v4(26.8秒)。冒頭は半額→斬る→後悔する服→2人の比較。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
+# 「初売り」v5(30秒)。冒頭は半額→斬る→後悔する服→2人の比較。1点ずつ「ダメ→正解」を見せ、最後に実物写真つきの商品一覧。使い方は render_hatsuuri.py と同じ(prep済みで)
 import sys,os,functools
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
@@ -7,7 +7,7 @@ import render_back as R
 import render_hatsuuri as S
 from render_hatsuuri import vid,mark,AG,BAD,GOOD
 from render_back import lines,note,ease,W,H,new,F,GB,SB,SIL,GOL,fade
-D='../ny/';FPS=24;T0,TR=4.2,3.5;T1=T0+4*TR
+D='../ny/';FPS=24;T0,TR=5.35,4.0;T1=T0+4*TR
 INK,SUB,PAPER,GLD=(24,24,28),(84,80,74),(248,245,239),(150,108,36)
 # 商品: 写真, 切り出し(比率), 短い名前, 値段
 P={'tee':('p_tee.img',(.03,.13,.97,.66),'クラシックボーダーT','8,500円'),
@@ -74,7 +74,7 @@ def hook_m(i):
 def split(t):
     o=Image.new('RGB',(W,H))
     for i,(n,x) in enumerate((('kbf',561),('kwf',564))):
-        z=670-40*min(max(t-TC,0)/1.4,1);o.paste(fill_top(vid(n,max(t-TC,0)+.9),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
+        z=670-40*min(max(t-TC,0)/2.6,1);o.paste(fill_top(vid(n,max(t-TC,0)+.9),(round(x-z/2),0,round(x+z/2),H),540,H),(540*i,0))
     ImageDraw.Draw(o).rectangle((537,0,542,H),fill=(236,203,128));o=o.convert('RGBA');o.alpha_composite(hook_t())
     for i in(0,1):  # ×と○は判子のように押す
         u=(t-TC-.22-.3*i)/.14
@@ -167,12 +167,12 @@ def hook(t):
     im=im.convert('RGBA');im.alpha_composite(L);im=im.convert('RGB')
     p=max([0]+[1-abs(u-.36-.3*i)/.13 for i in(0,1)]);return flash(shake(im,.7*p,t),.55*(1-u/.12) if u<.12 else 0)
 def round_(i,u):
-    _,_,(bx,by,bw),(gx,gy,gw),k=RD[i];w=ease((u-1.3)/.35);yp=by;yf=min(by,H-H*bw/W);hh=round(H-(H-SPL)*w)
-    o=Image.new('RGB',(W,H));bwz=bw*(1-.05*min(u/1.3,1));o.paste(crop(BAD,bx,yf+(yp-yf)*w,bwz,hh),(0,0))
+    _,_,(bx,by,bw),(gx,gy,gw),k=RD[i];w=ease((u-1.8)/.35);yp=by;yf=min(by,H-H*bw/W);hh=round(H-(H-SPL)*w)
+    o=Image.new('RGB',(W,H));bwz=bw*(1-.05*min(u/1.8,1));o.paste(crop(BAD,bx,yf+(yp-yf)*w,bwz,hh),(0,0))
     if w>0:
-        y=hh;o.paste(crop(GOOD,gx,gy,gw*(1-.04*(u-1.3)/2.2),H-SPL),(0,y));ImageDraw.Draw(o).rectangle((0,y-3,W,y+3),fill=(236,203,128))
+        y=hh;o.paste(crop(GOOD,gx,gy,gw*(1-.04*(u-1.8)/2.2),H-SPL),(0,y));ImageDraw.Draw(o).rectangle((0,y-3,W,y+3),fill=(236,203,128))
     o=put(o,f'x{i}',u+.02,.1)
-    if w>=1:o=put(o,f'o{i}',u-1.62);v=ease((u-1.8)/.25)
+    if w>=1:o=put(o,f'o{i}',u-2.12);v=ease((u-2.3)/.25)
     else:v=0
     if v>0:
         L=new();L.paste(card(k),(0,round(70*(1-v))));o=put(o,fade(L,v),1)
