@@ -339,19 +339,6 @@ def render(seed):
                 ctx.set_line_cap(cairo.LINE_CAP_ROUND)
                 ctx.stroke()
             ctx.restore()
-            for k in range(len(KANJI)):                           # 上の 進化表
-                x = 78 + k * 132
-                lit = k <= game.best
-                if k == GOAL:
-                    ctx.arc(x, 240, 62 + 4 * math.sin(gt * 6), 0, 2 * math.pi)
-                    ctx.set_source_rgb(1.0, 0.85, 0.25)
-                    ctx.set_line_width(7)
-                    ctx.stroke()
-                sf = pics()[k][0]
-                put(ctx, k, x + (pics()[k][1][0] - sf.get_width() / 2) * 112 / max(sf.get_width(), sf.get_height()),
-                    240 + (pics()[k][1][1] - sf.get_height() / 2) * 112 / max(sf.get_width(), sf.get_height()),
-                    k=112 / max(sf.get_width(), sf.get_height()), alpha=1.0 if lit else 0.28)
-                chic(ctx, KANJI[k], x, 335, 46, rgb=(1, 0.9, 0.45) if lit else (0.45, 0.45, 0.55), weight="Bold")
             left = math.ceil(max(0.0, TIME_LIMIT - (end_t if over else gt)) * 10 - 1e-6) / 10
             chic(ctx, "目標 未(ひつじ)", W / 2 - 190, 420, 56, rgb=(1, 0.90, 0.45), weight="Bold")
             chic(ctx, f"{left:4.1f}秒", W / 2 + 270, 420, 60, rgb=(1, 0.45, 0.45) if left <= 5 else (1, 1, 1),
