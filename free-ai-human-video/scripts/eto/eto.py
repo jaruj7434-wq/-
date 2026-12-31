@@ -268,10 +268,102 @@ def rainbow_woman(surf, ghost, age):
     c.paint()
 
 
+def laughing_woman(ctx, age, alpha):
+    """文字の後ろで 笑っている あの女(長い黒髪・青白い顔。目は 文字の上、口は 文字の下)。"""
+    from rainbow_cutin import hsv
+    ha = abs(math.sin(age * 2 * math.pi * 3.2))                 # ハハハと 笑う ゆれ
+    cx = W / 2
+
+    def ellipse(x, y, rx, ry):
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(rx, ry)
+        ctx.new_sub_path()
+        ctx.arc(0, 0, 1, 0, 2 * math.pi)
+        ctx.restore()
+    ctx.push_group()
+    ctx.translate(0, -18 * ha)
+    hair = (0.03, 0.02, 0.03)
+    ctx.move_to(-60, H + 40)                                     # 後ろ髪
+    ctx.curve_to(-20, 500, 90, 40, cx, 40)
+    ctx.curve_to(W - 90, 40, W + 20, 500, W + 60, H + 40)
+    ctx.close_path()
+    ctx.set_source_rgb(*hair)
+    ctx.fill()
+    g = cairo.RadialGradient(cx, 850, 80, cx, 1000, 900)         # 顔
+    g.add_color_stop_rgb(0, 0.95, 0.97, 0.95)
+    g.add_color_stop_rgb(0.7, 0.78, 0.82, 0.80)
+    g.add_color_stop_rgb(1, 0.38, 0.42, 0.40)
+    ellipse(cx, 1010, 430, 830)
+    ctx.set_source(g)
+    ctx.fill()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for sx in (-1, 1):                                           # にっこり 閉じた目(∩ の形)
+        ex = cx + sx * 190
+        ctx.move_to(ex - 120, 500)
+        ctx.curve_to(ex - 60, 370, ex + 60, 370, ex + 120, 500)
+        ctx.set_source_rgb(0, 0, 0)
+        ctx.set_line_width(44)
+        ctx.stroke()
+    top, deep = 1400, 250 + 90 * ha                              # 大きく開いて 笑う口
+
+    def mouth():
+        ctx.move_to(cx - 310, top)
+        ctx.curve_to(cx - 120, top + 70, cx + 120, top + 70, cx + 310, top)
+        ctx.curve_to(cx + 210, top + deep * 1.25, cx - 210, top + deep * 1.25, cx - 310, top)
+        ctx.close_path()
+    mouth()
+    ctx.set_source_rgb(0.22, 0.0, 0.03)
+    ctx.fill()
+    ctx.save()
+    mouth()
+    ctx.clip()
+    ctx.set_source_rgb(0.96, 0.96, 0.90)                         # 上の歯
+    ctx.rectangle(cx - 320, top - 10, 640, 118)
+    ctx.fill()
+    ctx.set_source_rgb(0.12, 0.05, 0.05)
+    ctx.set_line_width(7)
+    for k in range(-5, 6):
+        ctx.move_to(cx + k * 58, top - 10)
+        ctx.line_to(cx + k * 58, top + 108)
+        ctx.stroke()
+    ctx.restore()
+    mouth()
+    ctx.set_source_rgb(0.05, 0.0, 0.02)
+    ctx.set_line_width(18)
+    ctx.stroke()
+    ctx.move_to(cx - 470, 370)                                   # 前髪
+    ctx.curve_to(cx - 440, 90, cx - 220, 40, cx, 40)
+    ctx.curve_to(cx + 220, 40, cx + 440, 90, cx + 470, 370)
+    for k in range(25):
+        ctx.line_to(cx + 470 - 940 * k / 24, 340 if k % 2 else 300)
+    ctx.close_path()
+    ctx.set_source_rgb(*hair)
+    ctx.fill()
+    for sx in (-1, 1):                                           # 左右の 垂れ髪
+        ctx.move_to(cx + sx * 470, 250)
+        ctx.curve_to(cx + sx * 340, 600, cx + sx * 350, 1300, cx + sx * 400, H + 40)
+        ctx.line_to(cx + sx * 600, H + 40)
+        ctx.close_path()
+        ctx.set_source_rgb(*hair)
+        ctx.fill()
+    g = cairo.LinearGradient(0, 0, W * 0.7, H * 0.7)             # 虹色
+    g.set_extend(cairo.EXTEND_REPEAT)
+    for j in range(13):
+        g.add_color_stop_rgba(j / 12, *hsv(j / 12 - age * 0.8, 0.95, 1.0), 0.42)
+    ctx.set_operator(cairo.OPERATOR_ATOP)
+    ctx.set_source(g)
+    ctx.paint()
+    ctx.set_operator(cairo.OPERATOR_OVER)
+    ctx.pop_group_to_source()
+    ctx.paint_with_alpha(alpha)
+
+
 def akeome(ctx, cut, age):
     """虹の背景に「あけまして おめでとう ございます」。"""
     cut.draw(ctx, age)
     fade = max(0.0, min(1.0, (WIN_DUR - age) / 0.4))
+    laughing_woman(ctx, age, 0.88 * min(1.0, age / 0.4) * fade)
     for row, (text, size) in enumerate((("あけまして", 200), ("おめでとう", 200), ("ございます", 200))):
         ctx.save()
         ctx.select_font_face("Zen Kaku Gothic New", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
