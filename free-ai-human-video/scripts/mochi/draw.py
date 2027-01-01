@@ -226,7 +226,9 @@ def render(seed):
              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
              "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     ghost = cut = None
-    fi, npin, puffs = 0, 0, []
+    fi, npin, sparks = 0, 0, []
+    born, known = {}, 1
+    rs = np.random.default_rng(5)
     while True:
         t = (fi + 1) / FPS
         end_t, fail = game.result_t, game.result == "fail"
@@ -246,10 +248,17 @@ def render(seed):
             ghost = GhostScare(W, H, seed)
         fi += 1
         gt = game.t
-        for _, px, py in game.pinches[npin:]:                      # けむりの けむり
-            puffs.append((gt, px, py))
-        npin = len(game.pinches)
-        puffs = [p for p in puffs if gt - p[0] < 0.3][-60:]
+        for lt, side, num in game.launches[npin:]:                  # はじける しぶき
+            for _k in range(min(140, 24 + num * 3)):
+                a_, v_ = rs.uniform(-math.pi, 0.1), rs.uniform(300, 1500)
+                col = BALL_COLS[int(rs.integers(len(BALL_COLS)))]
+                sparks.append((gt, CX + side * (205 + rs.uniform(-40, 40)), CY + 110, v_ * math.cos(a_),
+                               v_ * math.sin(a_), col, rs.uniform(3, 7)))
+        npin = len(game.launches)
+        sparks = [p for p in sparks if gt - p[0] < 0.35][-500:]
+        for i in range(known, len(game.balls)):
+            born[i] = gt
+        known = len(game.balls)
         if preview and not any(abs(t - p) < 0.5 / FPS for p in preview):
             continue
         if win:
@@ -265,20 +274,31 @@ def render(seed):
             ctx.save()
             if hit and hit[0] < 0.22 and not over:                  # ドン! の ゆれ
                 q = 1 - hit[0] / 0.22
-                ctx.translate(math.sin(hit[0] * 90) * 7 * q, math.cos(hit[0] * 70) * 12 * q)
+                ctx.translate(math.sin(hit[0] * 90) * 10 * q, math.cos(hit[0] * 70) * 18 * q)
             if not burst:
                 draw_floor(ctx)
             x, y, a, _u = head_pose(gt)
             draw_spring(ctx, gt)
             for i, s in enumerate(game.balls):
                 px, py = s.body.position
-                ctx.set_source_surface(spr[i % len(spr)], px - SS, py - SS)
-                ctx.paint()
+                age = gt - born.get(i, -9.0)
+                if age < 0.18:                                       # 分かれた 直後は ぷくっと 大きい
+                    k = 1 + 0.6 * (1 - age / 0.18)
+                    ctx.save()
+                    ctx.translate(px, py)
+                    ctx.scale(k, k)
+                    ctx.set_source_surface(spr[i % len(spr)], -SS, -SS)
+                    ctx.paint()
+                    ctx.restore()
+                else:
+                    ctx.set_source_surface(spr[i % len(spr)], px - SS, py - SS)
+                    ctx.paint()
             draw_kine(ctx, x, y, a)
-            for pt, px, py in puffs:
-                u = (gt - pt) / 0.3
-                ctx.arc(px, py, 10 + 34 * u, 0, 2 * math.pi)
-                ctx.set_source_rgba(1, 1, 0.97, 0.22 * (1 - u))
+            for st, px, py, vx, vy, c_, r_ in sparks:
+                u = (gt - st) / 0.35
+                d = 0.35 * (1 - (1 - u) ** 2)
+                ctx.arc(px + vx * d, py + vy * d, r_ * (1 - u) + 1, 0, 2 * math.pi)
+                ctx.set_source_rgba(*c_, 1 - u)
                 ctx.fill()
             col = ring_col(n)
             if not burst:
@@ -298,16 +318,21 @@ def render(seed):
                     ctx.stroke()
                 ctx.set_source_rgba(1, 0.96, 0.85, max(0.0, 0.7 - u * 2.4))
                 ctx.paint()
-            if hit and hit[0] < 0.4 and not over:                   # くぼみから 吹き出す けむり
-                u = hit[0] / 0.4
-                px0, py0 = CX + hit[1] * 272, CY + 282
-                rng = np.random.default_rng(int(abs(hit[1] * 7 + len(game.slams))))
-                for _ in range(46):
-                    ang, sp_, rr = rng.uniform(-math.pi, 0), rng.uniform(60, 230), rng.uniform(2, 6)
-                    d = sp_ * (1 - (1 - u) ** 2)
-                    ctx.arc(px0 + math.cos(ang) * d * 1.2, py0 + math.sin(ang) * d, rr, 0, 2 * math.pi)
-                    ctx.set_source_rgba(1, 0.98, 0.93, 0.75 * (1 - u))
-                    ctx.fill()
+            fl = game.launches[-1] if game.launches else None
+            if fl and gt - fl[0] < 0.3 and not over:                  # はじけた 瞬間の 光
+                u = (gt - fl[0]) / 0.3
+                mx, my = CX + fl[1] * 205, CY + 100
+                g = cairo.RadialGradient(mx, my, 0, mx, my, 90 + 230 * u)
+                g.add_color_stop_rgba(0, 1, 1, 0.95, 0.9 * (1 - u))
+                g.add_color_stop_rgba(0.4, 1, 0.82, 0.45, 0.45 * (1 - u))
+                g.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
+                ctx.set_source(g)
+                ctx.arc(mx, my, 90 + 230 * u, 0, 2 * math.pi)
+                ctx.fill()
+                ctx.arc(mx, my, 40 + 260 * u, 0, 2 * math.pi)
+                ctx.set_source_rgba(1, 0.97, 0.85, 1 - u)
+                ctx.set_line_width(12 * (1 - u) + 1)
+                ctx.stroke()
             ctx.restore()
             num_col = (1, 1, 1) if n < GOAL / 2 else ring_col(n)
             chic(ctx, f"{n}", W / 2, 330, 150, rgb=num_col, weight="Bold")
@@ -386,6 +411,12 @@ def sound(game, duration, wav):
         if t < end_t:
             add(front, slam, t, 0.75)
     bank = [puni(rng) for _ in range(40)]
+    t_ = np.arange(int(0.25 * SR)) / SR
+    pop = np.tanh(2.2 * _lp(rng.standard_normal(len(t_)), 4) * np.exp(-t_ * 24)
+                  + np.sin(2 * math.pi * (180 * t_ + 900 * (1 - np.exp(-t_ * 22)) / 22)) * np.exp(-t_ * 18))
+    for st, _side, _num in game.launches:                          # はじけ飛ぶ 時の「パァン」
+        if st < end_t:
+            add(front, pop, st, 0.7)
     last = -1.0
     for t, *_ in game.pinches:                                     # 分かれるたびに(重なりすぎないように 間引く)
         if t - last < 0.012 or t > end_t:
