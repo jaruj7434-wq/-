@@ -1,4 +1,4 @@
-# ブロックの世界、ゾンビの夜から逃げろ！ v1 用の効果音。全曲を新規ダウンロード（assets/source/sfx_block）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
+# ブロックの世界、ゾンビの夜から逃げろ！ v2 用の効果音。全曲を新規ダウンロード（assets/source/sfx_block_v2）。Epidemic Sound（Higgsfield 経由）。音源ファイルはリポジトリに入れない。
 night       3926f2c4-4b9b-45cc-bd27-db3593f11ea2  夜の虫とフクロウ
 groan       47cabf3a-5030-4dd1-a18b-3a1e2819847e  ゾンビのうめき 12
 groan2      a4a71fd8-b671-4ade-84b4-ba1ca4fda1a1  ゾンビのうめき 05
@@ -10,10 +10,7 @@ pickup      0f901399-fd9d-4d5e-85d3-37b5c3ae5508  アイテムを拾う
 craft       0d010d4c-3986-409d-8841-85380aa6ce81  金床をハンマーでたたく
 pick        02c552df-e546-4e4b-bc01-d34a7f779949  岩をたたく
 stonebreak  5cd66b28-7d9f-4879-98db-6611072d8c73  石が割れる
-row         2e476205-1b25-467e-89c5-66a27f01302e  ボートをこぐ
-cart        12a2af26-e48e-4457-868f-374ea8b4bf2b  トロッコとレール
 lava        a9bd8e3e-a9c1-48b0-855c-c5fc462d0703  溶岩の泡
-portal      b85c5daf-90f3-4c4a-9970-412737f239b4  魔法のゲート
 sand        8bef996e-8d7c-4568-b60a-b98800fe40ac  砂と石がくずれる
 place       3aa6f1e7-4fec-4b6a-9f0d-5114ee65d28e  ブロックを置く
 fuse        8370f7a5-9ccb-4952-9a61-07a36d190e9a  導火線
@@ -21,12 +18,9 @@ boom        4e3da17e-0ca6-471f-a05f-a0fcef395e66  爆発
 steps       9b8ed196-bf30-429a-a63c-66e10c9adddc  土の上を走る足音
 snowsteps   28f5953a-f5c8-47cb-a7d6-8ed7a63035b7  雪の上を走る足音
 skate       51cf59b6-5679-40d6-84e7-82509021663c  氷の上をすべる
-ladder      45e62f21-d5c3-4739-815e-9f20733440c0  木のはしご
 swing       7245caca-e7bd-45c7-8e98-e2f5857eff98  剣を振る
 hit         d1794fb2-4a7f-4b30-80f7-be6eeda29b83  剣が当たる
 poof        a5a3d70f-6d32-47b5-9de2-1283c35d29c0  煙になって消える
-doorbang    324cae98-8552-419e-9a4f-4734f92ee181  扉をドンドンたたく
-doorslam    eb3ebe88-29bf-4102-8a20-f360c03c23d0  扉を閉める
 rooster     8b66c4dd-4432-420c-9174-3d7910b2cfd4  朝のニワトリ
 sizzle      c32442c3-5ab6-46af-a3db-352f8a758ad3  燃える音
 heart       39b81e29-d741-44c3-966a-202ec7feb4bc  心臓の音
