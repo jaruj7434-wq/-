@@ -28,7 +28,7 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 29.5))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 37.0))
 PERIOD = float(os.environ.get("PERIOD", 3.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 500
 BR = 16.0                                            # お餅の 半径(分かれても 小さくしない)
@@ -40,37 +40,84 @@ OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 HUE = [(0.97, 0.96, 0.92), (1.0, 0.68, 0.76), (0.66, 0.86, 0.50)]   # 白・桃・よもぎ
 
 
+END_X, END_Y = 232.0, PIVOT[1] - 180                   # はまった時の 杵の 中心(左右対称)
+END_A = math.radians(79)                              # はまった時の かたむき
+SLIDE, U0 = 105.0, 0.74                               # 最後は くぼみの 向きに 真っすぐ この長さ 差し込む
+COIL = 41.0                                           # ばねの 外側の 半径(絵と 同じ)
+
+
+PX, PY, PA = 2.4, 1.8, 0.7                           # 弧の 形(壁に 当たらない 値)
+
+
+def pose(u):
+    """u = -1(左の くぼみ)〜 0(真上)〜 +1(右の くぼみ)。杵の 中心と かたむき。"""
+    side = 1 if u >= 0 else -1
+    v = abs(u)
+    up = (math.cos(END_A), -math.sin(END_A))          # くぼみの 口の 向き(x は 内側へ)
+    ex, ey = END_X - up[0] * SLIDE, END_Y + up[1] * SLIDE     # 入口(中心からの 横の 距離, 高さ)
+    if v <= U0:                                       # 弧を 描いて 入口へ
+        w = v / U0
+        dx = ex * math.sin(w ** PX * math.pi / 2)
+        y = (PIVOT[1] - 368) + (ey - (PIVOT[1] - 368)) * w ** PY
+        a = END_A * w ** PA
+    else:                                             # くぼみに 沿って 真っすぐ
+        w = (v - U0) / (1 - U0)
+        dx = ex + (END_X - ex) * w
+        y = ey + (END_Y - ey) * w
+        a = END_A
+    return CX + side * dx, y, side * a
+
+
 def head_pose(t):
-    """杵の 頭の 中心と かたむき。左右の 端へ 勢いよく 落ちて、はね返って もどる。"""
+    """時刻 t の 杵。端へ 勢いよく 落ちて、一瞬 はまって、もどる。"""
     s = math.sin(2 * math.pi * t / PERIOD - 0.9)
-    u = math.copysign(min(1.0, abs(s) * 1.14) ** 0.6, s)      # 端で 一瞬 はまったまま 止まる
-    x = CX + 250 * math.sin(u * math.pi / 2)
-    y = PIVOT[1] - (368 - 182 * abs(u) ** 2.2)
-    return x, y, u * math.radians(79), u
+    u = math.copysign(min(1.0, abs(s) * 1.14) ** 0.6, s)
+    return (*pose(u), u)
 
 
-def _pocket():
-    """下の 台の 左半分(器の中心から)。杵が 端まで 振れた時の 形に ぴったりの くぼみ。"""
-    x, y, a, _ = head_pose((math.asin(-1) + 0.9) * PERIOD / (2 * math.pi) + PERIOD)
-    c, sn = math.cos(a), math.sin(a)
-    hl, ht = (HW + 12) / 2 + 2, (HH + 12) / 2 + 2               # 杵の 大きさ ぴったり(すきま ほぼ無し)
-
-    def pt(lx, ly):
-        return (x + lx * c - ly * sn - CX, y + lx * sn + ly * c - CY)
-    d, cc, bb, lip = pt(hl, -ht), pt(-hl, -ht), pt(-hl, ht), pt(-hl * 0.5, ht)
-    return [(-427, 50), d, cc, bb, lip, (-118, 196), (-56, 238), (-24, 300)]
-
-
-FLOOR = _pocket()
+def spring_curve(x, y, a, n=60):
+    """ばねの 中心線:根元から まっすぐ 立ち上がり、口金へ まっすぐ 入る 曲線。"""
+    nx, ny = -math.sin(a), math.cos(a)                # 杵の 口金の 向き
+    end = np.array((x + nx * (HH / 2 + 30), y + ny * (HH / 2 + 30)))
+    p0 = np.array(PIVOT, float)
+    k = 0.45 * np.linalg.norm(end - p0)
+    p1, p2 = p0 + (0, -k), end + np.array((nx, ny)) * k * 0.75
+    u = np.linspace(0, 1, n)[:, None]
+    return (1 - u) ** 3 * p0 + 3 * u * (1 - u) ** 2 * p1 + 3 * u ** 2 * (1 - u) * p2 + u ** 3 * end
 
 
 def spring_points(t, n=60):
-    """ばねの 中心線(根元 → 杵の 頭の 下)。しなった 曲線。"""
     x, y, a, _ = head_pose(t)
-    end = (x - math.sin(a) * HH / 2 * -1, y + math.cos(a) * HH / 2)
-    c = (PIVOT[0], PIVOT[1] - 0.62 * math.hypot(end[0] - PIVOT[0], end[1] - PIVOT[1]))
-    u = np.linspace(0, 1, n)[:, None]
-    return (1 - u) ** 2 * PIVOT + 2 * u * (1 - u) * np.array(c) + u ** 2 * np.array(end)
+    return spring_curve(x, y, a, n)
+
+
+def _pocket():
+    """下の 台の 左半分(器の中心から)。外から:杵と 同じ形の くぼみ → 曲がった ばねの 下側に 沿う 丸い山 → 根元。"""
+    x, y, a = pose(-1.0)
+    c, sn = math.cos(a), math.sin(a)
+    hl, ht = (HW + 12) / 2 + 1.0, (HH + 12) / 2 + 1.0
+
+    def pt(lx, ly):
+        return (x + lx * c - ly * sn - CX, y + lx * sn + ly * c - CY)
+    top = pt(hl + 12, -ht)                            # くぼみの 外の 壁の 上のはし
+    ang = math.atan2(top[1], top[0])
+    rim = (R * math.cos(ang - 0.05), max(20.0, top[1] - 30))
+    rim = (-math.sqrt(R * R - rim[1] ** 2), rim[1])
+    line = [rim, top, pt(-hl, -ht), pt(-hl, ht), pt(-COIL - 4, ht)]
+    pts = spring_curve(x, y, a, 60)
+    d = np.gradient(pts, axis=0)
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    low = pts + np.c_[d[:, 1], -d[:, 0]] * (COIL - 6)          # 進む向きの 左 = ばねの 下側(ぴったり 触れる)
+    for p in low[::-1]:                               # 杵の側 → 根元
+        q = (p[0] - CX, p[1] - CY)
+        lx = (p[0] - x) * c + (p[1] - y) * sn
+        ly = -(p[0] - x) * sn + (p[1] - y) * c
+        if ly > ht + 1:
+            line.append(q)
+    return line
+
+
+FLOOR = _pocket()
 
 
 def floor_lines():
@@ -127,7 +174,7 @@ class Game:
         for p in spring_points(0, 9)[3:-1]:
             b = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
             b.position = tuple(p)
-            c = pymunk.Circle(b, 27)
+            c = pymunk.Circle(b, 36)
             c.elasticity, c.friction = 1.0, 0.0
             sp.add(b, c)
             self.coils.append(b)

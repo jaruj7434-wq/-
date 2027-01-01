@@ -15,7 +15,7 @@ SS = 48                                                          # お餅の絵�
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "mochi")
 
 
-def load(name, size, crop=True):
+def load(name, size, crop=True, square=False):
     """写真を 読んで(透明な 余白は 切る)、size の 大きさの cairo の絵にする。"""
     path = os.path.join(SRC, name)
     if not os.path.exists(path):
@@ -32,6 +32,22 @@ def load(name, size, crop=True):
     raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-vf", ",".join(vf), "-f", "rawvideo",
                                    "-pix_fmt", "rgba", "-"])
     a = np.frombuffer(raw, np.uint8).reshape(th, tw, 4)
+    if square:                                                    # 傾きと 丸みを 直して、四角い 当たりに ぴったり 合わせる
+        b = a.copy()
+        for x in range(tw):
+            ys = np.nonzero(a[:, x, 3] > 128)[0]
+            if len(ys) > th // 3:
+                src = np.linspace(ys[0] + 0.5, ys[-1] - 0.5, th)
+                for k in range(4):
+                    b[:, x, k] = np.interp(src, np.arange(th), a[:, x, k])
+        a = b.copy()
+        for y in range(th):
+            xs = np.nonzero(b[y, :, 3] > 128)[0]
+            if len(xs) > tw // 2:
+                src = np.linspace(xs[0] + 0.5, xs[-1] - 0.5, tw)
+                for k in range(4):
+                    a[y, :, k] = np.interp(src, np.arange(tw), b[y, :, k])
+        a[..., 3] = 255                                           # 形は あとで 角丸の 四角に 切る
     al = a[..., 3:4].astype(np.float32) / 255
     out = np.empty_like(a)
     out[..., :3] = (a[..., 2::-1] * al).astype(np.uint8)
@@ -46,7 +62,7 @@ _KEEP, PIC = [], {}
 
 def pics():
     if not PIC:
-        PIC["kine"] = load("kine.png", (int(HW + 12), int(HH + 12)))
+        PIC["kine"] = load("kine.png", (int(HW + 12), int(HH + 12)), square=True)
         PIC["wood"] = load("wood.png", (900, 900), crop=False)
         PIC["mochi"] = load("mochi.png", (int(BR * 2.30), int(BR * 2.04)))     # 少し ひらたい
     return PIC
@@ -172,9 +188,17 @@ def draw_kine(ctx, x, y, a):
         g.add_color_stop_rgb(u, *col)
     ctx.set_source(g)
     ctx.fill()
+    rrect(ctx, -w / 2, -h / 2, w, h, 12)
+    ctx.save()
+    ctx.clip()
     ctx.set_source_surface(pics()["kine"], -w / 2, -h / 2)
     ctx.get_source().set_filter(cairo.FILTER_BILINEAR)
     ctx.paint()
+    ctx.restore()
+    rrect(ctx, -w / 2, -h / 2, w, h, 12)
+    ctx.set_source_rgb(0.22, 0.10, 0.04)
+    ctx.set_line_width(2)
+    ctx.stroke()
     ctx.restore()
 
 
