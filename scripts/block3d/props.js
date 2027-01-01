@@ -72,7 +72,7 @@ export function makeProps(scene, atlas, U, camera) {
   const iceMat = entityMaterial(atlas, U), iceMesh = new THREE.InstancedMesh(cube('ice'), iceMat, Math.max(1, iceN)); iceMesh.frustumCulled = false; scene.add(iceMesh);
   // 投げる TNT
   const tntT = M(cube('tnt_top', 'tnt_side')); scene.add(tntT); tntT.visible = false;
-  const fi = FINAL, c0 = cameraState(fi.throwT), [tfx, tfz] = fwd(c0.yaw); const landP = [c0.x + tfx * 6.0, Math.round(c0.y - EYE) + 0.5, c0.z + tfz * 6.0];
+  const fi = FINAL, c0 = cameraState(fi.throwT), [tfx, tfz] = fwd(c0.yaw); const landP = [c0.x + tfx * 8.0, Math.round(c0.y - EYE) + 0.5, c0.z + tfz * 8.0];
   const crackMat = entityMaterial(atlas, U, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   const crackGeo = [1, 2, 3].map((k) => crackGeoF(k));
   const crackMesh = [0, 1, 2].map((k) => { const m = new THREE.InstancedMesh(crackGeo[k], crackMat, Math.max(1, DG.length)); m.frustumCulled = false; scene.add(m); return m; });
@@ -89,7 +89,7 @@ export function makeProps(scene, atlas, U, camera) {
   for (const d of DG) { EM.push([d.tr, d.x + 0.5, d.y + 0.5, d.z + 0.5, 46, 1.7, 2.6, d.ore ? [0x8a8a8a, 0xd8b090, 0x6a6a6a] : [0x8a8a8a, 0x6a6a6a, 0x9a9a9a], 0.9, 0.11, 14]); EM.push([d.h1, d.x + 0.5, d.y + 0.5, d.z + 0.5, 12, 1.2, 1.5, [0x8a8a8a, 0x6a6a6a], 0.45, 0.07, 12]); }
   for (const f of FALLS) EM.push([f.t + Math.sqrt(2 * (f.top - f.y) / 20), f.x + 0.5, f.y + 0.1, f.z + 0.5, 26, 1.8, 1.2, [0x8a8070, 0x6a6258, 0xa09888], 0.9, 0.09, 6]);
   for (const q of LF) { const land = q.t + (q.top - q.floor) / 32; EM.push([land, q.x + 0.5, q.floor + 0.3, q.z + 0.5, 40, 2.0, 3.5, [0xffa030, 0xff6a10, 0xffe070], 1.2, 0.12, 9]); }
-  for (const o of ICE) for (const [x, z] of o.cells) EM.push([o.t, x + 0.5, 25.6, z + 0.5, 22, 1.6, 2.4, [0xd8f0ff, 0xa8d8ff, 0xffffff], 0.9, 0.1, 12]);
+  for (const o of ICE) for (const [x, z] of o.cells) EM.push([o.t, x + 0.5, LV.snow + 0.6, z + 0.5, 22, 1.6, 2.4, [0xd8f0ff, 0xa8d8ff, 0xffffff], 0.9, 0.1, 12]);
   EM.push([fi.boom, landP[0], landP[1] + 0.5, landP[2], 500, 14, 8, [0xffffff, 0xffe0a0, 0xffa040, 0x555555, 0x333333], 2.2, 0.45, 5]);
   for (const L of LOGS) EM.push([L.tr, PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5, 40, 1.5, 2.5, [0x6a4a2a, 0x8a6a3a, 0x4a3420], 0.8, 0.08, 12]);
   for (const L of LOGS) for (const h of L.hits) EM.push([h, PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5, 8, 1.2, 1.5, [0x6a4a2a, 0x8a6a3a], 0.4, 0.06, 12]);
@@ -114,8 +114,10 @@ export function makeProps(scene, atlas, U, camera) {
     if (ty === 'throw') { const d = t - FINAL.throwT, back = ss((d + 0.9) / 0.6) * (1 - ss(d / 0.15)), fw = ss(d / 0.2) * (1 - ss((d - 0.5) / 0.6));
       setArm(armR, 0.35, -0.35 - low + 0.35 * back, -0.3 + 0.25 * back - 0.25 * fw, 0.2 + 1.5 * back - 0.6 * fw, -0.1, 0); blockFP.visible = d < 0.05; }
     if (ty === 'wallsit') { setArm(armR, 0.28, -0.4 - low, -0.3, 0.05, -0.1, 0); setArm(armL, -0.28, -0.4 - low, -0.3, 0.05, 0.1, 0); }
-    if (ty === 'sword') { const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.18) a = i; const u = a < 0 ? 1 : clamp((t - ev[a] + 0.18) / 0.32), side = a < 0 ? 1 : a % 2 ? 1 : -1;
-      const sw = ss(u); setArm(armR, 0.35, -0.35 - low, -0.3, 0.35, -side * lerp(-0.9, 0.9, sw), side * 0.3 * bell(u)); sword.visible = true; }
+    if (ty === 'sword') { const P_ = sg.ev[1] - sg.ev[0], e = sg.ev.find((x) => x > t - 0.45 * P_); const u = e == null ? 0.9 : Math.max(0, (t - e) / P_ + 0.56);   // 剣を両手で持って、頭の上からふり下ろす
+      const up = u < 0.1 ? 0 : u < 0.38 ? ss((u - 0.1) / 0.28) : 1 - ss((u - 0.38) / 0.17), rx = lerp(-0.1, 1.5, up), yy = -0.46 - low + 0.75 * up, zz = -0.15 + 0.5 * Math.min(1, up * 2.2);
+      setArm(armR, 0.2, yy, zz, rx, 0.32, 0); setArm(armL, -0.16, yy - 0.03, zz + 0.12, rx, -0.42, 0); sword.visible = true; sword.rotation.set(-1.1, -0.35, 0.1); }
+    else sword.rotation.set(0, -0.4, 0.15);
     // ---- 走るときは、作った道具を持つ ----
     if (runArm && (hasItem('sword', t) || hasItem('pick_wood', t))) { if (hasItem('sword', t)) sword.visible = true; else pickR.visible = true; }
     // ---- パンチする木 ----
@@ -138,10 +140,10 @@ export function makeProps(scene, atlas, U, camera) {
     { let n = 0; for (const q of LF) { const d = t - q.t; if (d < 0 || d > 14) continue; const head = Math.max(q.floor, q.top - 32 * d), tail = d > 10 ? Math.max(q.floor, q.top - 32 * (d - 10)) : q.top; if (tail <= head) continue;
         const w = q.big ? 1.6 : 0.9; m4.makeScale(w, tail - head, w); m4.setPosition(q.x + 0.5, (head + tail) / 2, q.z + 0.5); lavaMesh.setMatrixAt(n++, m4); } lavaMesh.count = n; lavaMesh.instanceMatrix.needsUpdate = true; lavaMat.uniforms.uLight.value.set(1, 1); }
     // ---- 割れる氷 ----
-    { let n = 0; setL(iceMat, c.x, c.y, c.z); for (const o of ICE) { if (t >= o.t) continue; for (const [x, z] of o.cells) { m4.makeTranslation(x + 0.5, 25.5, z + 0.5); iceMesh.setMatrixAt(n++, m4); if (t > o.t - 0.5) { const st = t > o.t - 0.2 ? 2 : 1; crackMesh[st].setMatrixAt(crackMesh[st].count++, m4); } } }
+    { let n = 0; setL(iceMat, c.x, c.y, c.z); for (const o of ICE) { if (t >= o.t) continue; for (const [x, z] of o.cells) { m4.makeTranslation(x + 0.5, LV.snow + 0.5, z + 0.5); iceMesh.setMatrixAt(n++, m4); if (t > o.t - 0.5) { const st = t > o.t - 0.2 ? 2 : 1; crackMesh[st].setMatrixAt(crackMesh[st].count++, m4); } } }
       iceMesh.count = n; iceMesh.instanceMatrix.needsUpdate = true; crackMesh.forEach((m) => (m.instanceMatrix.needsUpdate = true)); }
     // ---- 投げた TNT ----
-    { const d = t - FINAL.throwT; tntT.visible = d > 0 && t < FINAL.boom; if (tntT.visible) { const u = clamp(d / 0.9), [hx, hy, hz] = [c0.x + tfx * 0.6, c0.y - 0.3, c0.z + tfz * 0.6];
+    { const d = t - FINAL.throwT; tntT.visible = d > 0 && t < FINAL.boom; if (tntT.visible) { const u = clamp(d / 1.0), [hx, hy, hz] = [c0.x + tfx * 0.6, c0.y - 0.3, c0.z + tfz * 0.6];
         tntT.position.set(lerp(hx, landP[0], u), lerp(hy, landP[1], u) + 2.2 * bell(u), lerp(hz, landP[2], u)); tntT.rotation.set(u < 1 ? d * 7 : 0, 0, u < 1 ? d * 5 : 0);
         const lit = u >= 1 ? (Math.floor(t * (t > FINAL.boom - 1 ? 12 : 5)) % 2) : 0; tntT.material.uniforms.uTint.value.setScalar(1 + 2.2 * lit); tntT.scale.setScalar(1 + 0.15 * ss((t - FINAL.boom + 0.4) / 0.4)); setL(tntT.material, landP[0], landP[1] + 1, landP[2]); } }
     // ---- 爆弾ブロック ----

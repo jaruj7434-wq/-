@@ -1,3 +1,4 @@
+import { setGuideRenderer } from './guide3d.js';
 // ブロックの世界、ゾンビの夜から逃げろ！：描画
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -21,6 +22,7 @@ const WD = window.RW, HT = window.RH;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(WD, HT); renderer.setPixelRatio(1); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 const glCanvas = renderer.domElement;
+setGuideRenderer(renderer);
 const out = document.createElement('canvas'); out.width = WD; out.height = HT; document.body.appendChild(out); const ctx = out.getContext('2d');
 const lumC = document.createElement('canvas'); lumC.width = 32; lumC.height = 18; const lumCtx = lumC.getContext('2d', { willReadFrequently: true });
 const scene = new THREE.Scene();

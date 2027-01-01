@@ -19,8 +19,8 @@ const SEG0 = [
   [20, 'side', 'S', { ev: [2.0, 18.5, 1.5] }], [12, 'run', 'S', { pace: 'ふつう', id: 'rS2' }],
   [18, 'stairs', 'S', { ev: [2.0, 16.4, 1.2] }], [12, 'run', 'V', { pace: 'ふつう', id: 'rV' }],
   [10, 'dash', 'V', { pace: '全力', id: 'dV', why: 'horde' }], [22, 'sword', 'V', { ev: [2.0, 20.0, 0.75] }], [18, 'run', 'V', { pace: 'ふつう', id: 'rV2' }],
-  [10, 'run', 'H', { pace: 'ふつう', id: 'rH' }], [24, 'sword', 'H', { ev: [2.0, 22.4, 0.6], final: true }],
-  [5, 'throw', 'H', { ev: [1.8] }], [16, 'wallsit', 'H'], [40, 'run', 'H', { pace: 'ふつう', id: 'rEnd' }],
+  [10, 'run', 'H', { pace: 'ふつう', id: 'rH' }], [20, 'sword', 'H', { ev: [2.0, 18.2, 0.6], id: 'swH' }], [8, 'run', 'H', { pace: 'ふつう', id: 'rH2' }],
+  [6, 'throw', 'H', { ev: [3.6] }], [16, 'wallsit', 'H'], [35, 'run', 'H', { pace: 'ふつう', id: 'rEnd' }],
   [20, 'goal', 'H'], [8, 'success', 'H'], [56, 'cooldown', 'H', { reps: 11, period: 4.6, r0: 2.0 }],
 ];
 const ev = (a, b, step) => { const r = []; for (let t = a; t <= b + 1e-6; t += step) r.push(+t.toFixed(2)); return r; };
@@ -46,7 +46,8 @@ export const PORTAL = { in: T('side').t0 - 1.2, out: ID('rD0').t0 + 2.0 };
 // 砂漠：爆弾ブロックに火がつく → 通りすぎた瞬間に爆発
 export const PIT = { boom: [ID('dD').t0 + 2.6, ID('dD').t0 + 5.0, ID('dD').t0 + 7.4] };
 // 最後の戦い：TNT を投げる → 空気椅子 → 爆発
-export const FINAL = { fight: T('sword', 1), throwT: T('throw').ev[0], land: T('throw').ev[0] + 0.9, sit: T('wallsit').t0, boom: T('wallsit').t0 + 3.0 };
+// 剣で倒したあと少し走る → ふり向くと、遠くから大群が走ってくる → TNT を投げる → 空気椅子 → 大群のところで爆発
+export const FINAL = { turn: T('throw').t0, back: ID('rEnd').t0, throwT: T('throw').ev[0], land: T('throw').ev[0] + 0.9, sit: T('wallsit').t0, boom: T('wallsit').t0 + 3.0 };
 // 作る：森の終わりに作業台 → 木のつるはし、洞窟の終わりに作業台 → 鉄の剣
 export const CRAFT = [{ t: T('punch').t1 - 4.2, item: 'pick_wood' }, { t: T('mine').t1 - 4.0, item: 'sword' }];
 // 朝：最後の戦いのあと走りつづけるうちに空が明るくなる → ゾンビが日に焼ける → くずれる
@@ -58,7 +59,9 @@ export function dayAt(t) {
   return 1 + ss((t - GOAL.sun) / 28);
 }
 // ふり返り：すぐ後ろにゾンビが見えるときだけ（道がまっすぐで、距離が近いところ）[時刻, 長さ]
-export const LOOKS = [[ID('rP').t0 + 7, 2.2], [ID('rF').t0 + 0.8, 2.0], [ID('rV2').t0 + 6, 2.2]];
+// 場所が変わったところ（森・洞窟・砂漠・雪山・丘）、その間の走る所、最後の全力ダッシュ（村）。ジャンプ・しゃがみ・横ステップ・作業中はふり返らない
+export const LOOKS = [[ID('rP').t0 + 7, 2.2], [ID('rF0').t0 + 2, 2.2], [ID('rF').t0 + 1, 2.0], [ID('rC').t0 + 4, 2.2], [ID('rM').t0 + 4, 2.2], [ID('rD0').t0 + 3, 2.2],
+  [ID('rS').t0 + 7, 2.2], [ID('rS2').t0 + 4, 2.2], [ID('dV').t0 + 5, 2.0], [ID('rV2').t0 + 6, 2.2], [ID('rH').t0 + 7, 2.0]];
 // ゾンビとの距離（m）：区間の種類ごとの目安。全力で走ると開き、止まって作業すると詰まる。ふり返る所はすぐ後ろ
 const GAP = { run: 8, dash: 13, punch: 4.5, mine: 4.5, jump: 8, duck: 8, side: 9, stairs: 7, sword: 7, throw: 7, wallsit: 7, goal: 7, success: 7, cooldown: 7, guide: 9, intro: 9 };
 const METER = []; { METER.push([STORY.run, 7]); for (const s of SEGS) if (s.t1 > STORY.run) METER.push([s.t1, GAP[s.type] ?? 8]); }

@@ -54,11 +54,12 @@ export const yawAtS = (s) => keyAt(YAWK, s);
 const skt = T('side', 1), cl = T('stairs'), sw2 = T('sword', 1), dD = ID('dD');
 // 雪の崖の段：ジャンプのたびに 1 段（1m）上がる。段の角はカメラの少し前
 export const STEPS = cl.ev.map((e) => K(e) + 0.3);
-export const LV = { plains: 20, river: 20, cave: 23, nether: 23, desert: 23, snow: 25, snowTop: 25 + STEPS.length };
-LV.hill = LV.snowTop + 4;
+// 走る道はどこも平ら（高さが変わるのは雪の崖の石段だけ。そこは 1 段ずつジャンプ）
+export const LV = { plains: 20, river: 20, cave: 20, nether: 20, desert: 20, snow: 20, snowTop: 20 + STEPS.length };
+LV.hill = LV.snowTop;
 export const GROUND = [
-  [-80, 20], [K(rR.t0 + 5), 20], [K(rR.t1 - 3), 23], [K(dD.t1), LV.desert], [K(ID('rS').t0) + 4, LV.snow],
-  ...STEPS.flatMap((sk, i) => [[sk - 0.01, LV.snow + i], [sk, LV.snow + i + 1]]), [K(rH.t0 + 2), LV.snowTop], [K(sw2.t0 - 3), LV.hill], [S_END, LV.hill],
+  [-80, 20], [K(dD.t1), LV.snow],
+  ...STEPS.flatMap((sk, i) => [[sk - 0.01, LV.snow + i], [sk, LV.snow + i + 1]]), [S_END, LV.snowTop],
 ];
 const linKey = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (s <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, clamp((s - a) / (b - a))); } return keys[keys.length - 1][1]; };
 export const groundAtS = (s) => linKey(GROUND, s);

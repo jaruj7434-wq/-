@@ -36,9 +36,11 @@ export function cameraState(t) {
   if (ty === 'side') { const h = hopOff(sg, t); x += rx * h.off; z += rz * h.off; y += h.up - 0.1 * h.land; roll = -0.08 * h.off / 1.3; pitch = -0.08; }
   if (ty === 'sword') { // 左右から来るゾンビに向いて、はらう
     const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.35) a = i; const side = a < 0 ? 0 : a % 2 ? 1 : -1; const u = a < 0 ? 0 : clamp((t - ev[a] + 0.35) / 0.3);
-    yaw += -0.45 * side * ss(u) * inS * (sg.final ? 1 : outS); pitch = -0.08; }
+    yaw += -0.45 * side * ss(u) * inS * outS; pitch = -0.08; }
   // TNT を投げる → 空気椅子（ひざを曲げて低く）で爆発にそなえる
-  if (ty === 'throw') { const d = t - FINAL.throwT; pitch = -0.05 + 0.12 * bell((d + 0.6) / 1.2); }
+  if (ty === 'throw') { const d = t - FINAL.throwT; pitch = -0.02 + 0.1 * bell((d + 0.6) / 1.2); }
+  // ふり向いて大群を見る（投げる → 空気椅子のあいだ）→ 前を向いて走る
+  if (t > FINAL.turn - 0.2 && t < FINAL.back + 1.4) yaw += PI * ss((t - FINAL.turn) / 1.2) * (1 - ss((t - FINAL.back) / 1.1));
   if (ty === 'wallsit') { const k = ss((t - sg.t0) / 0.9) * (1 - ss((t - sg.t1 + 0.9) / 0.9)); y -= 0.62 * k; pitch = -0.04 - 0.03 * k; }
   // 朝：立ち止まって、ふり返る → 日に焼けてくずれるゾンビを見る → 朝日の草原
   if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const G = T('goal').t0, u = ss((t - G) / 1.6), back = ss((t - G - 0.3) / 1.6) * (1 - ss((t - G - 11) / 2.5));

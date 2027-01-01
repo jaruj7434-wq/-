@@ -135,7 +135,9 @@ for f in segs('sword'):
         if j % 2 == 0: place(fade(S['groan_hi'][:int(0.8 * SR)], 0.01, 0.3), e + 0.05, -11, pan)
         place(short('poof', 0.5), e + 0.35, -9, pan)
     if f.get('final'): place(S['horde'], f['t1'] - 6, -3); place(S['horde'], f['t1'] - 2.5, -3)
-# ---- 最後：TNT を投げる → 空気椅子 → 大爆発 ----
+# ---- 最後：ふり向くと大群が走ってくる → TNT を投げる → 空気椅子 → 大爆発 ----
+place(S['boom_far'], FIN['turn'] - 3.5, -10); place(S['horde'], FIN['turn'] + 0.3, -2); place(S['growl'], FIN['turn'] + 1.5, -4, 0.3); place(S['horde'], FIN['turn'] + 4.5, -2)
+bed('steps', FIN['turn'] + 0.3, FIN['boom'], -10, 1.0, 0.1, start=7); place(S['groan_low'], FIN['sit'] + 0.5, -4, -0.4); place(S['groan_hi'], FIN['sit'] + 1.5, -4, 0.4)
 place(short('swing', 0.5), FIN['throwT'] - 0.1, -4); place(short('place', 0.4), FIN['land'], -5); place(S['fuse'], FIN['land'] + 0.05, -4)
 place(S['boom'], FIN['boom'], 2); place(S['boom_far'], FIN['boom'] + 0.08, 0)
 for i in range(14): place(short('poof', 0.7), FIN['boom'] + 1.1 + i * 0.05, -8, float(rng.uniform(-0.8, 0.8)))

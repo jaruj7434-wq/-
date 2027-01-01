@@ -33,7 +33,19 @@ export function makeHorde(scene, atlas, U) {
       return s;
     };
     // ---- 戦い：囲まれて、1 体ずつ倒す ----
-    const fi = FIGHTS.findIndex((f) => t >= f.t0 - 1.5 && t < (f.final ? FINAL.boom + 1.6 : f.t1 + 0.5));
+    // ---- 最後：遠くから大群が走ってくる → TNT で吹き飛ぶ ----
+    if (t >= FINAL.turn - 0.3 && t < FINAL.boom + 1.9) {
+      const yw0 = yawAtS(cam.s), [fx0, fz0] = fwd(yw0), [rx0, rz0] = right(yw0), [cx, cy0, cz] = pathAt(cam.s), gy0 = Math.round(cy0) + 1;
+      Z.forEach((z, i) => { const row = Math.floor(i / 12), col = (i % 12) - 5.5, bd = t - FINAL.boom, R2 = rng(i * 7 + 1);
+        let dist = 7.5 + 2.0 * Math.max(0, FINAL.boom - t) + row * 1.5 + R2() * 1.2, lat = col * 0.85 + (R2() - 0.5) * 0.5, yUp = 0, fl = 0, flash = 0, walk = 2.3;
+        if (bd > 0) { if (bd > 1.1) { z.g.visible = false; if (bd < 1.8) { const k = (bd - 1.1) / 0.7, px = cx - fx0 * (dist + 9) + rx0 * lat * 1.6, pz = cz - fz0 * (dist + 9) + rz0 * lat * 1.6; for (let p = 0; p < 10; p++) { const a = R2() * 6.28, rr = 0.2 + k * 0.6; put(px + Math.cos(a) * rr, gy0 + 0.3 + R2() * 1.2 + k, pz + Math.sin(a) * rr, 0.24 * (1 - k * 0.7), R2() < 0.5 ? 0xe8e8e8 : 0xbdbdbd, R2() * 6); } } return; }
+          dist += 9 * ss(bd / 0.9); lat *= 1 + 0.6 * ss(bd / 0.9); yUp = 3.5 * bell(bd / 1.1) * (1 - row * 0.15); fl = 1; walk = 0; flash = Math.max(0, 1 - bd / 0.3); }
+        const px = cx - fx0 * dist + rx0 * lat, pz = cz - fz0 * dist + rz0 * lat, py = groundY(px, gy0, pz);
+        z.g.visible = true; z.g.position.set(px, py + yUp, pz); faceTo(z, cam.x, cam.z); z.g.scale.setScalar(z.sc0);
+        poseZombie(z, t, { walk, ph: z.ph, reach: 1, flail: fl, lean: 0.28 }); lightOf(z, px, py, pz); z.mat.uniforms.uFlash.value = flash * 0.8; z.mat.uniforms.uTint.value.setScalar(1); });
+      return done();
+    }
+    const fi = FIGHTS.findIndex((f) => t >= f.t0 - 1.5 && t < f.t1 + 0.5);
     if (fi >= 0) {
       const f = FIGHTS[fi], foes = FOES[fi], yw0 = yawAtS(cam.s), [fx0, fz0] = fwd(yw0), [rx0, rz0] = right(yw0), [cx, cy0, cz] = pathAt(cam.s);
       const gy0 = Math.round(cy0) + 1;
@@ -41,19 +53,12 @@ export function makeHorde(scene, atlas, U) {
       Z.forEach((z, i) => {
         const foe = foes[i];
         let ang, dist, fall = 0, flash = 0, walk = 1.6, fl = 0, yUp = 0;
-        // 最後：倒しきれない大群が前に集まる → TNT で吹き飛ぶ
-        if (f.final && t > f.t1 - 0.5) { const row = Math.floor(i / 12), col = (i % 12) - 5.5, bd = t - FINAL.boom;
-          ang = col * 0.13 + 0.04 * Math.sin(i * 7.1); dist = 5.2 + row * 1.5 + 0.3 * Math.sin(i * 3.3) - 0.8 * ss((t - f.t1) / 6);
-          if (bd > 0) { if (bd > 1.1) { z.g.visible = false; if (bd < 1.8) { const k = (bd - 1.1) / 0.7, [px, pz] = at(ang, dist + 9); const r2 = rng(i * 17 + 3); for (let p = 0; p < 10; p++) { const a = r2() * 6.28, rr = 0.2 + k * 0.6; put(px + Math.cos(a) * rr, gy0 + 0.3 + r2() * 1.2 + k, pz + Math.sin(a) * rr, 0.24 * (1 - k * 0.7), r2() < 0.5 ? 0xe8e8e8 : 0xbdbdbd, r2() * 6); } } return; }
-            dist += 9 * ss(bd / 0.9); yUp = 3.5 * bell(bd / 1.1) * (1 - row * 0.15); fl = 1; walk = 0; flash = Math.max(0, 1 - bd / 0.3); }
-          const [px, pz] = at(ang, dist), py = groundY(px, gy0, pz); z.g.visible = true; z.g.position.set(px, py + yUp, pz); faceTo(z, cam.x, cam.z); z.g.scale.setScalar(z.sc0);
-          poseZombie(z, t, { walk, ph: z.ph, reach: 1, flail: fl, lean: 0.12 }); lightOf(z, px, py, pz); z.mat.uniforms.uFlash.value = flash * 0.8; z.mat.uniforms.uTint.value.setScalar(1); return; }
         if (foe) { const d = t - foe.t; ang = foe.side * (0.75 + foe.jit) + foe.side * (i % 3) * 0.55 * clamp(-d / 4 - 0.15);
           dist = d < 0 ? lerp(1.9, 7 + (i % 5) * 1.1, clamp(-d / (1.6 + (i % 8) * 0.35))) : 1.9 + 3.0 * ss(d / 0.4);
           if (d > 0) { flash = Math.max(0, 1 - d / 0.35); fall = ss(d / 0.45); walk = 0; fl = 0.6 * (1 - fall); }
           if (d > 0.75) { z.g.visible = false; if (d < 1.4) { const k = (d - 0.75) / 0.65, [px, pz] = at(ang, dist);
             const r2 = rng(i * 13 + fi * 101 + 5); for (let p = 0; p < 16; p++) { const a = r2() * 6.28, rr = 0.2 + k * (0.4 + r2() * 0.5); put(px + Math.cos(a) * rr, gy0 + 0.1 + r2() * 0.8 + k * 0.9, pz + Math.sin(a) * rr, 0.24 * (1 - k * 0.7), r2() < 0.5 ? 0xe8e8e8 : 0xbdbdbd, r2() * 6); } } return; } }
-        else { ang = (0.5 + 0.9 * ((i * 0.37) % 1)) * (i % 2 ? 1 : -1); dist = 7.5 + (i % 4) * 1.4; if (!f.final && t > f.t1 - 3) { z.g.visible = false; return; } }
+        else { ang = (0.5 + 0.9 * ((i * 0.37) % 1)) * (i % 2 ? 1 : -1); dist = 7.5 + (i % 4) * 1.4; if (t > f.t1 - 3) { z.g.visible = false; return; } }
         const [px, pz] = at(ang, dist), py = groundY(px, gy0, pz);
         z.g.visible = true; z.g.position.set(px, py, pz); faceTo(z, cam.x, cam.z); z.g.scale.setScalar(z.sc0);
         poseZombie(z, t, { walk, ph: z.ph, reach: 1 - fall * 0.5, flail: fl, lean: 0.12 - fall * 1.45 });
