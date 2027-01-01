@@ -349,21 +349,31 @@ def _lp(x, n):
 
 
 def don(rng):
-    """杵の「ペッタン」:低い打音 + 木の コッ + 湿った 打ちつけ。"""
-    t = np.arange(int(0.42 * SR)) / SR
-    low = np.sin(2 * math.pi * (78 * t + 60 * (1 - np.exp(-t * 30)) / 30)) * np.exp(-t * 11)
-    wood = (np.sin(2 * math.pi * 410 * t) + 0.6 * np.sin(2 * math.pi * 930 * t)) * np.exp(-t * 42)
-    slap = _lp(rng.standard_normal(len(t)), 14) * 3.2 * np.exp(-t * 26)
-    return np.tanh(1.1 * low + 0.35 * wood + 0.8 * slap)
+    """杵が おさまる「コッ」:乾いた 木の 音 + やわらかい 低音。"""
+    t = np.arange(int(0.32 * SR)) / SR
+    wood = (np.sin(2 * math.pi * 392 * t) * np.exp(-t * 34) + 0.5 * np.sin(2 * math.pi * 392 * 2.57 * t) * np.exp(-t * 60))
+    low = np.sin(2 * math.pi * 98 * t) * np.exp(-t * 16)
+    click = _lp(rng.standard_normal(len(t)), 4) * np.exp(-t * 500)
+    return (0.7 * wood + 0.6 * low + 0.6 * click) * np.minimum(1, t * 1500)
 
 
 def puni(rng, f):
-    """潰れた 1個分の「ポコッ♪」:まるく 弾ける 音 + ガラス玉の 余韻。"""
-    t = np.arange(int(0.16 * SR)) / SR
-    drop = np.sin(2 * math.pi * f * (t + 0.55 * (1 - np.exp(-t * 60)) / 60)) * np.exp(-t * 42)
-    ring = np.sin(2 * math.pi * f * 2.76 * t) * np.exp(-t * 70)
-    click = _lp(rng.standard_normal(len(t)), 3) * np.exp(-t * 900)
-    return (drop + 0.28 * ring + 0.5 * click) * np.minimum(1, t * 2000)
+    """潰れた 1個分の「ポロン」:木琴・カリンバの ような まるい 音 + あわが はじける 頭。"""
+    t = np.arange(int(0.42 * SR)) / SR
+    tone = (np.sin(2 * math.pi * f * t) * np.exp(-t * 13)
+            + 0.30 * np.sin(2 * math.pi * f * 2.0 * t) * np.exp(-t * 22)
+            + 0.16 * np.sin(2 * math.pi * f * 3.93 * t) * np.exp(-t * 40))
+    bubble = np.sin(2 * math.pi * f * 0.5 * (t + 1.4 * (1 - np.exp(-t * 55)) / 55)) * np.exp(-t * 55)
+    return (tone + 0.6 * bubble) * np.minimum(1, t * 900) * np.minimum(1, (0.42 - t) * 30)
+
+
+def reverb(x):
+    """やわらかい ひびき。"""
+    out = x.copy()
+    for sec, g in ((0.043, 0.24), (0.071, 0.19), (0.113, 0.14), (0.173, 0.09), (0.263, 0.05)):
+        d = int(sec * SR)
+        out[d:] += g * _lp(x, 6)[:-d]
+    return out
 
 
 def sound(game, duration, wav):
@@ -381,15 +391,10 @@ def sound(game, duration, wav):
     slam = don(rng)
     for t, _side in game.slams:
         if t < end_t:
-            add(front, slam, t, 0.6)
+            add(front, slam, t, 0.7)
     scale = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0]      # 明るい 五音音階
     bank = [puni(rng, f) for f in scale]
-    t_ = np.arange(int(0.25 * SR)) / SR
-    pop = np.tanh(2.2 * _lp(rng.standard_normal(len(t_)), 4) * np.exp(-t_ * 24)
-                  + np.sin(2 * math.pi * (180 * t_ + 900 * (1 - np.exp(-t_ * 22)) / 22)) * np.exp(-t_ * 18))
-    for st, _side, _num in game.launches:                          # はじけ飛ぶ 時の「パァン」
-        if st < end_t:
-            add(front, pop, st, 0.4)
+    done = 0
     groups = []                                                    # 潰れた 1個につき 1回。同じ瞬間の分は 少しずつ ずらす
     for p in game.pinches:
         if groups and p[0] - groups[-1][0] < 0.08:
@@ -400,7 +405,10 @@ def sound(game, duration, wav):
         step = min(0.028, 0.55 / len(g))
         gain = 0.42 / max(1.0, len(g) / 6) ** 0.4
         for k, t in enumerate(g):
-            add(front, bank[(k + int(rng.integers(3))) % len(bank)], g[0] + k * step + rng.uniform(0, 0.006), gain)
+            lv = min(5, int(5 * done / GOAL))                          # 増えるほど 高い 音域へ
+            add(front, bank[lv + (k % 5)], g[0] + k * step + rng.uniform(0, 0.005), gain * 0.8)
+            done += 1
+    front[:] = reverb(front)
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / 0.1)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
