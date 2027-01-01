@@ -40,7 +40,7 @@ export function cameraState(t) {
     yaw += -0.5 * side * ss(u) * inS * outS; pitch = -0.08; }
   if (ty === 'push') { const u = ss((t - sg.t0 - 1.4) / 1.0) * (1 - ss((t - sg.t1 + 1.2) / 1.2)); yaw += PI * u; const p = rp.k >= 0 ? Math.max(0, Math.sin(rp.u * PI)) : 0; x += -fx * (0.45 * u + 0.12 * p * u); z += -fz * (0.45 * u + 0.12 * p * u); pitch = -0.06; }
   if (ty === 'crank') { pitch = -0.2; y += 0.02 * Math.sin(rp.u * 2 * PI); }
-  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const u = ss((t - T('goal').t0) / 3); pitch = lerp(-0.2, -0.1, u);
+  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const u = ss((t - T('goal').t0) / 3); pitch = lerp(-0.2, -0.2, u);
     // 灯台のてっぺんを回りこんで、海（北）の見える端へ
     const w = ss((t - T('goal').t0 - 0.3) / 4.0), th = lerp(PI, 0, w), r = lerp(3.5, 3.3, w);
     x = TOWER.x + fx * Math.cos(th) * r + rx * Math.sin(th) * r; z = TOWER.z + fz * Math.cos(th) * r + rz * Math.sin(th) * r; yaw += -0.9 * bell(w); }

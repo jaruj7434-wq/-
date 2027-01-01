@@ -27,7 +27,7 @@ for (let i = 1; i < NB; i++) DIST[i] = DIST[i - 1] + spd(i * DT) * DT;
 export const dCam = (t) => { const f = clamp(t, 0, DUR) / DT, i = Math.floor(f), u = f - i; return lerp(DIST[i], DIST[Math.min(i + 1, NB - 1)], u); };
 export const speedAt = (t) => (dCam(t + 0.25) - dCam(t - 0.25)) / 0.5;
 export const K = (t) => dCam(t);
-export const S_END = dCam(DUR) + 60;
+export const S_END = dCam(DUR) + 260;
 
 // 上へのぼる区間 [s0, s1]
 export const CLIMBS = SEGS.filter((s) => VERT.includes(s.type)).map((s) => [K(s.t0), K(s.t1), s.type]);

@@ -47,12 +47,23 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), skyMat); sky.
 // 四角い太陽・月
 const spriteMat = (tile, add = true) => { const [u0, v0, u1, v1] = tileUV(TILE[tile]); const g = new THREE.PlaneGeometry(1, 1); const uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: atlas, transparent: true, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, color: new THREE.Color(2.2, 2.0, 1.6) })); };
-const sun = spriteMat('sun'), moon = spriteMat('moon'); moon.material.color.setRGB(0.85, 0.9, 1.0); sun.renderOrder = moon.renderOrder = -1; scene.add(sun, moon);
+const sun = spriteMat('sun'), moon = spriteMat('moon');
+window.SUNMOON = [sun, moon]; moon.material.color.setRGB(0.55, 0.6, 0.7); sun.renderOrder = moon.renderOrder = -1; scene.add(sun, moon);
 // 四角い雲（平らな箱の層）
 const cloudG = new THREE.Group(); scene.add(cloudG);
 { const geo = new THREE.BoxGeometry(10, 3, 10), mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, fog: false });
   const list = []; for (let i = -40; i <= 40; i++) for (let j = -90; j <= 30; j++) { if (fbm(i * 0.21, j * 0.21, 3, 0, 77) > 0.6) list.push([i * 10, j * 10]); }
   const im = new THREE.InstancedMesh(geo, mat, list.length); const m4 = new THREE.Matrix4(); list.forEach(([x, z], k) => { m4.makeTranslation(x, 140, z); im.setMatrixAt(k, m4); }); im.frustumCulled = false; cloudG.add(im); cloudG.userData.mat = mat; }
+
+// ---------- 灯台の先の広い海（平らな面）----------
+const seaMat = new THREE.ShaderMaterial({ uniforms: { ...U, uSunDir: skyMat.uniforms.uSunDir, uGlow: skyMat.uniforms.uGlow },
+  vertexShader: 'varying vec3 vW; varying float vD; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }',
+  fragmentShader: `uniform vec3 uSky; uniform vec3 uFog; uniform vec3 uFogHi; uniform float uFogNear; uniform float uFogFar; uniform float uTime; uniform vec3 uSunDir; uniform vec3 uGlow; varying vec3 vW; varying float vD;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+    void main(){ vec2 q=floor(vW.xz); float n=h(q+floor(uTime*1.5)*0.37); vec3 c=mix(vec3(0.06,0.16,0.42),vec3(0.12,0.26,0.55),n)*(uSky*0.9+0.05);
+      float f=smoothstep(uFogNear,uFogFar*2.5,vD); c=mix(c,uFog,f*0.85);
+      vec3 vd=normalize(vW-cameraPosition); vec3 r=reflect(vd,vec3(0.,1.,0.)); float g=pow(max(0.,dot(r,normalize(uSunDir))),24.); c+=vec3(1.,0.75,0.45)*g*(0.4+1.4*step(0.6,h(q*1.7+floor(uTime*3.)))) * step(0.,uSunDir.y+0.05); gl_FragColor=vec4(c,1.); }` });
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), seaMat); sea.position.y = 20.9; sea.frustumCulled = false; scene.add(sea);
 
 // ---------- ゾンビの群れ・動く物 ----------
 const zombiesFrame = makeHorde(scene, atlas, U);
@@ -91,6 +102,9 @@ function atmosphere(t, cam) {
 // ---------- 仕上げ（光のにじみ・色調・ふちを暗く） ----------
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(WD, HT, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
+// 光りすぎ・計算のくずれた点を抑える（光のにじみが四角く広がるのを防ぐ）
+composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c=texture2D(tDiffuse,vUv); if(!(c.r==c.r) || !(c.g==c.g) || !(c.b==c.b)) c=vec4(0.,0.,0.,1.); gl_FragColor=vec4(clamp(c.rgb,0.,6.),1.); }' }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(WD, HT), 0.55, 0.5, 0.82); composer.addPass(bloom);
 const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uBlack: { value: 0 }, uRed: { value: 0 }, uSat: { value: 1.18 }, uVig: { value: 0.32 }, uTeal: { value: 0 }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -107,8 +121,10 @@ function renderAt(t, withHud = true) {
   c.p = camera.position.clone();
   U.uTime.value = t;
   atmosphere(t, c);
+  if (DBG.includes('nocloud')) cloudG.visible = false; if (DBG.includes('nomoon')) { moon.visible = false; sun.visible = false; }
   zombiesFrame(t, c);
   propsFrame(t, c);
+  sea.visible = c.s > ZS.hill0 - 30; sea.position.x = c.x; sea.position.z = c.z;
   grade.uniforms.uTime.value = t; grade.uniforms.uTeal.value = Math.max(...[PORTAL.in, PORTAL.out].map((tp) => 0.92 * bell2((t - tp + 0.9) / 1.8)));
   grade.uniforms.uBlack.value = Math.max(1 - ss(t / 1.0), ss((t - DUR + 1.4) / 1.4));
   composer.render();
