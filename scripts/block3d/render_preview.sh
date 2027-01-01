@@ -3,7 +3,7 @@
 #   使い方: ./render_preview.sh [ワーカー数=2]
 set -e
 cd "$(dirname "$0")"
-DUR=544
+DUR=591
 OUT=/home/user/-/assets/output/block_zombie_night_v4_preview.mp4
 DIR="$OUT.chunks"; mkdir -p "$DIR"
 CH=(); for ((a=0; a<DUR; a+=20)); do CH+=($a); done
