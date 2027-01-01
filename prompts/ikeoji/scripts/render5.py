@@ -76,7 +76,7 @@ panels=[panel(k,460,560,56) for k in range(N)]; small=[panel(k,360,300,44) for k
 labels=[card([(f"{it[0]}  {it[1]}",fit(f"{it[0]}  {it[1]}","Black",42,900),AC,16),(it[2],fit(it[2],"Black",70,900),BLK,0)]) for it in ITEMS]
 pts=card([("POINT",font("Black",42),AC,22)]+[(f"{'①②③'[j]} {p}",fit(f"{'①②③'[j]} {p}","Bold",54,880),BLK,(16 if j<2 else 0)) for j,p in enumerate(cfg["points"])])
 end=card([("保存して着こなしの参考に",fit("保存して着こなしの参考に","Black",62,880),BLK,0)])
-note=card([("※価格は元投稿の記載時点のものです",font("Medium",30),(90,90,90),0)],width=700,pad=14,radius=18,alpha=200)
+note=card([(cfg.get("notetext","※価格は元投稿の記載時点のものです"),font("Medium",30),(90,90,90),0)],width=700,pad=14,radius=18,alpha=200)
 def progress(fr,k,u):
     d=ImageDraw.Draw(fr); x0,x1,y=200,1020,92
     d.rounded_rectangle((x0,y-7,x1,y+7),7,fill=(255,255,255)); f=(k+clamp(u))/N

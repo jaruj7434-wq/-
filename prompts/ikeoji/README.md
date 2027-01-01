@@ -36,6 +36,17 @@
 - 商品画像 media: jk `b6d46a8c-b10e-434e-b7e8-053d5f46469e` / pt `90254361-2dbc-4eeb-ab44-56c06f892fa8` / bt `d9a52462-27a8-4e65-903f-094c85c381f9`
 - 完成動画 media: `f5b04eb9-e4f8-49af-8475-2ddd64677f5f`(13.1秒、音声は無音)
 
+## 芸能人シリーズ 浜田雅功さん × BEAMS(2027-01)
+- 設定: `2027-01_hamada_beams_cfg.json`(`prep3.py` のしきい値は200)。薄いグレーの服なので `flat.py` の代わりに `scripts/flat2.py`(人物の輪郭の外だけ背景を整える)を使い、その後に `shadow.py`
+- 服: BEAMS × Champion「THE CLASSIC LOGO」アワードジャケット 黒 ¥41,800 / スウェットパンツ グレー ¥15,950。靴はブランド不明なので商品パネルなし
+- 出典: https://uptodate.tokyo/champion-x-beams-50th-anniversary-the-classic-logo-collection/ (価格は報道の検索結果で確認)
+- 広告の衣装なので「私服をチェック」ではなく「着こなしをチェック」とした。本人の顔写真はAIにも動画にも使っていない
+- 価格の注記は cfg の `notetext` で変えられる
+- 静止画 job: `7e299c34-170a-4890-9d7a-7e1090a9617b`(2クレジット、手直しなし)
+- 歩き動画 job: `3a7461fb-05ed-4ef1-85d3-1ce46db424fc`(120クレジット)
+- 服の見本 media: `1903ad54-ff78-44e8-9994-5455550a306a`
+- 完成動画 media: `8bc18b4a-9f36-4ec3-ae8e-9b00a2cecc25`(13.1秒、音声は無音)
+
 ## 残りの2本(案は提示済み・未制作)
 - LUMARQ https://lumarq.base.shop (バッグ専門): items/166366719
 - UNION & FORGE https://ktclothing.base.ec : items/156000016, 131957554, 154681525
