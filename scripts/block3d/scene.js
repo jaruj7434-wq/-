@@ -137,6 +137,11 @@ function renderAt(t, withHud = true) {
 function bell2(x) { return x > 0 && x < 1 ? Math.sin(Math.PI * x) ** 1.5 : 0; }
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', +(Q.get('jq') || 0.9)); };
 window.lum3d = () => [window.LUM3D, window.FADE];
+// すり抜け検査：カメラ（目・胸・腰）がブロックの中に入っている時刻を返す
+window.camAt = (t) => { const c = cameraState(t); const cells = []; for (let dy = -3; dy <= 1; dy++) cells.push(dy + ":" + W.get(Math.floor(c.x), Math.floor(c.y) + dy, Math.floor(c.z))); return [t, c.seg.id || c.seg.type, +c.s.toFixed(1), +c.y.toFixed(2), cells.join(" ")]; };
+window.clipTest = (t0, t1, dt) => { const bad = []; for (let t = t0; t <= t1; t += dt) { const c = cameraState(t); let hit = '';
+  for (const dy of [0.15, -0.5, -1.2]) for (const [ox, oz] of [[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]]) { if (W.opaque(Math.floor(c.x + ox), Math.floor(c.y + dy), Math.floor(c.z + oz))) hit = hit || `dy${dy}`; }
+  if (hit) bad.push([+t.toFixed(2), c.seg.type, hit, +c.s.toFixed(1)]); } return bad; };
 await loadUI();
 renderAt(0.5);
 window.READY = true;

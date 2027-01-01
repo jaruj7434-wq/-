@@ -1,8 +1,8 @@
 // 動く物：自分の腕と手に持つ物（弓・つるはし・剣・ブロック）、矢、ボート、トロッコ、掘る壁、砂の落とし穴、積むブロック、爆弾ブロック、扉、灯台の光、雪・火の粉
 import * as THREE from 'three';
-import { T, segAt, GOAL, repTimes, CRAFT } from './timeline.js';
-import { dCam, pathAt, yawAtS, fwd, right, LV, EYE, K } from './path.js';
-import { W, ZS, DIG, TNTS, PUNCH_TREE, ptOf } from './world.js';
+import { T, ID, segAt, GOAL, FINAL, repTimes, CRAFT } from './timeline.js';
+import { dCam, pathAt, yawAtS, fwd, right, LV, EYE, K, MINE } from './path.js';
+import { W, ZS, DIG, TNTS, PUNCH_TREE, ptOf, SIDES, FALLS, LAVAFALLS } from './world.js';
 import { TILE, TS, COLS, ROWS } from './textures.js';
 import { entityMaterial, box } from './zombie.js';
 import { repPhase, bell, cameraState } from './camera.js';
@@ -35,7 +35,7 @@ export function makeProps(scene, atlas, U, camera) {
   const armR = mkArm(), armL = mkArm();
   const item = (name, size) => { const m = M(extrude(canvas, name, size), fpMat); m.renderOrder = 11; return m; };
   const pick = item('pick_wood', 0.9), sword = item('sword', 1.0), pickR = item('pick_wood', 0.9);
-  const blockFP = M(cube('sstone_top', 'sstone_side', 'sstone_top', 0.35), fpMat);
+  const blockFP = M(cube('tnt_top', 'tnt_side', 'tnt_top', 0.34), fpMat);
   pick.rotation.set(0, -0.4, 0.2); pick.position.set(0.05, 0.25, -0.05); armR.hand.add(pick);
   sword.rotation.set(0, -0.4, 0.15); sword.position.set(0.05, 0.3, -0.05); armR.hand.add(sword);
   blockFP.position.set(0, 0.05, -0.1); armR.hand.add(blockFP);
@@ -55,11 +55,24 @@ export function makeProps(scene, atlas, U, camera) {
     const it = M(extrude(canvas, cf.item, 0.7)); scene.add(it); return { ...cf, table, it, p: [tx + 0.5, gy + 1.2, tz + 0.5] }; });
   const hasItem = (name, t) => CRAFT.some((cf) => cf.item === name && t > cf.t + 2.4);
   // ===== 掘る壁（石のブロック・ひび）=====
-  const mn = T('mine'), digHits = repTimes(mn).map((r) => r + mn.period * 0.3);
-  const DG = DIG.map(([x, y, z, s]) => { let tr = Infinity, prev = []; for (const h of digHits) { if (dCam(h) + 1.5 > s) { tr = h; break; } prev.push(h); } return { x, y, z, s, tr, prev: prev.slice(-2) }; });
-  DG.forEach((d) => { d.ore = ((d.x * 73856093) ^ (d.y * 19349663) ^ (d.z * 83492791)) % 7 === 0; });
+  const mn = T('mine');
+  // 1 つの石に 2 回：1 回目でひび、2 回目でこわれる
+  const DG = DIG.map((q) => ({ ...q, h1: MINE.hitT(q.i * 2), tr: MINE.hitT(q.i * 2 + 1) }));
+  DG.forEach((d) => { d.ore = d.j >= 1 && d.top && Math.abs(d.d) < 0.5 || (d.j === 2 && !d.top && d.d > 0.5); });
   const digMesh = new THREE.InstancedMesh(cube('stone'), mDig, Math.max(1, DG.length)); digMesh.frustumCulled = false; scene.add(digMesh);
   const oreMesh = new THREE.InstancedMesh(cube('ore_fe'), mDig, Math.max(1, DG.length)); oreMesh.frustumCulled = false; scene.add(oreMesh);
+  // 落ちてくる砂利（洞窟の落盤）
+  const fallMesh = new THREE.InstancedMesh(cube('gravel'), mDig, FALLS.length); fallMesh.frustumCulled = false; scene.add(fallMesh);
+  // 溶岩の滝（天井からたれてくる）
+  const lavaMat = entityMaterial(atlas, U); lavaMat.uniforms.uTint.value.setScalar(2.2);
+  const lavaMesh = new THREE.InstancedMesh(cube('lava'), lavaMat, LAVAFALLS.length); lavaMesh.frustumCulled = false; scene.add(lavaMesh);
+  const LF = LAVAFALLS.map((q) => { const [x, y, z] = ptOf(q.s, q.off, 1); return { ...q, x, z, floor: q.big ? LV.nether - 12 : y, top: LV.nether + 29 }; });
+  // 割れる氷
+  const ICE = SIDES.filter((q) => q.kind === 'ice'), iceN = ICE.reduce((n, q) => n + q.cells.length, 0);
+  const iceMat = entityMaterial(atlas, U), iceMesh = new THREE.InstancedMesh(cube('ice'), iceMat, Math.max(1, iceN)); iceMesh.frustumCulled = false; scene.add(iceMesh);
+  // 投げる TNT
+  const tntT = M(cube('tnt_top', 'tnt_side')); scene.add(tntT); tntT.visible = false;
+  const fi = FINAL, c0 = cameraState(fi.throwT), [tfx, tfz] = fwd(c0.yaw); const landP = [c0.x + tfx * 6.0, Math.round(c0.y - EYE) + 0.5, c0.z + tfz * 6.0];
   const crackMat = entityMaterial(atlas, U, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
   const crackGeo = [1, 2, 3].map((k) => crackGeoF(k));
   const crackMesh = [0, 1, 2].map((k) => { const m = new THREE.InstancedMesh(crackGeo[k], crackMat, Math.max(1, DG.length)); m.frustumCulled = false; scene.add(m); return m; });
@@ -73,6 +86,11 @@ export function makeProps(scene, atlas, U, camera) {
   for (const cf of crafts) EM.push([cf.t + 0.8, cf.p[0], cf.p[1], cf.p[2], 30, 1.2, 2, [0xfff0a0, 0xffffff, 0xffd040], 1.0, 0.06, 1]);
   for (const s of new Set(DG.filter((d) => isFinite(d.tr)).map((d) => d.tr))) { const d = DG.find((q) => q.tr === s); const [x, , z] = pathAt(dCam(s) + 1.2); EM.push([s, x, d.y, z, 50, 1.6, 2.5, [0x8a8a8a, 0x6a6a6a, 0x9a9a9a], 0.9, 0.09, 14]); }
   for (const b of TNTS) { EM.push([b.t, b.x + 0.5, b.y + 0.5, b.z + 0.5, 260, 9, 6, [0xffffff, 0xdddddd, 0xffa040, 0x555555, 0x333333], 1.8, 0.35, 5]); }
+  for (const d of DG) { EM.push([d.tr, d.x + 0.5, d.y + 0.5, d.z + 0.5, 46, 1.7, 2.6, d.ore ? [0x8a8a8a, 0xd8b090, 0x6a6a6a] : [0x8a8a8a, 0x6a6a6a, 0x9a9a9a], 0.9, 0.11, 14]); EM.push([d.h1, d.x + 0.5, d.y + 0.5, d.z + 0.5, 12, 1.2, 1.5, [0x8a8a8a, 0x6a6a6a], 0.45, 0.07, 12]); }
+  for (const f of FALLS) EM.push([f.t + Math.sqrt(2 * (f.top - f.y) / 20), f.x + 0.5, f.y + 0.1, f.z + 0.5, 26, 1.8, 1.2, [0x8a8070, 0x6a6258, 0xa09888], 0.9, 0.09, 6]);
+  for (const q of LF) { const land = q.t + (q.top - q.floor) / 32; EM.push([land, q.x + 0.5, q.floor + 0.3, q.z + 0.5, 40, 2.0, 3.5, [0xffa030, 0xff6a10, 0xffe070], 1.2, 0.12, 9]); }
+  for (const o of ICE) for (const [x, z] of o.cells) EM.push([o.t, x + 0.5, 25.6, z + 0.5, 22, 1.6, 2.4, [0xd8f0ff, 0xa8d8ff, 0xffffff], 0.9, 0.1, 12]);
+  EM.push([fi.boom, landP[0], landP[1] + 0.5, landP[2], 500, 14, 8, [0xffffff, 0xffe0a0, 0xffa040, 0x555555, 0x333333], 2.2, 0.45, 5]);
   for (const L of LOGS) EM.push([L.tr, PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5, 40, 1.5, 2.5, [0x6a4a2a, 0x8a6a3a, 0x4a3420], 0.8, 0.08, 12]);
   for (const L of LOGS) for (const h of L.hits) EM.push([h, PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5, 8, 1.2, 1.5, [0x6a4a2a, 0x8a6a3a], 0.4, 0.06, 12]);
   const R = rng(5), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
@@ -89,10 +107,14 @@ export function makeProps(scene, atlas, U, camera) {
     if (ty === 'punch') { const u = rp.k >= 0 ? rp.u : 0, R_ = rp.k % 2 === 0, jab = rp.k >= 0 ? bell(u / 0.5) : 0;
       setArm(armR, 0.3 - 0.12 * (R_ ? jab : 0), -0.42 - low + (R_ ? 0.18 * jab : 0), -0.2 - (R_ ? 0.32 * jab : 0), 0.15 + (R_ ? 0.25 * jab : 0), -0.15, 0);
       setArm(armL, -0.3 + 0.12 * (!R_ ? jab : 0), -0.42 - low + (!R_ ? 0.18 * jab : 0), -0.2 - (!R_ ? 0.32 * jab : 0), 0.15 + (!R_ ? 0.25 * jab : 0), 0.15, 0); }
-    if (ty === 'mine') { const u = rp.k >= 0 ? rp.u : 0, R_ = rp.k % 2 === 0, jab = rp.k >= 0 ? bell(u / 0.5) : 0;   // つるはしを持ったまま、高速パンチで掘る
-      setArm(armR, 0.3 - 0.12 * (R_ ? jab : 0), -0.42 - low + (R_ ? 0.18 * jab : 0), -0.2 - (R_ ? 0.32 * jab : 0), 0.15 + (R_ ? 0.25 * jab : 0), -0.15, 0);
-      setArm(armL, -0.3 + 0.12 * (!R_ ? jab : 0), -0.42 - low + (!R_ ? 0.18 * jab : 0), -0.2 - (!R_ ? 0.32 * jab : 0), 0.15 + (!R_ ? 0.25 * jab : 0), 0.15, 0); pickR.visible = true; }
-    if (ty === 'sword') { const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.25) a = i; const u = a < 0 ? 1 : clamp((t - ev[a] + 0.25) / 0.5), side = a < 0 ? 1 : a % 2 ? 1 : -1;
+    if (ty === 'mine') { const u = rp.k >= 0 ? rp.u : 0.9, up = u < 0.1 ? 0 : u < 0.38 ? ss((u - 0.1) / 0.28) : 1 - ss((u - 0.38) / 0.17);   // つるはしを両手で持って、頭の上からふり下ろす
+      const rx = lerp(-0.1, 1.5, up), yy = -0.46 - low + 0.75 * up, zz = -0.15 + 0.5 * Math.min(1, up * 2.2);
+      setArm(armR, 0.2, yy, zz, rx, 0.32, 0); setArm(armL, -0.16, yy - 0.03, zz + 0.12, rx, -0.42, 0); pick.visible = true; pick.rotation.set(-1.1, -0.35, 0.1); }
+    else pick.rotation.set(0, -0.4, 0.2);
+    if (ty === 'throw') { const d = t - FINAL.throwT, back = ss((d + 0.9) / 0.6) * (1 - ss(d / 0.15)), fw = ss(d / 0.2) * (1 - ss((d - 0.5) / 0.6));
+      setArm(armR, 0.35, -0.35 - low + 0.35 * back, -0.3 + 0.25 * back - 0.25 * fw, 0.2 + 1.5 * back - 0.6 * fw, -0.1, 0); blockFP.visible = d < 0.05; }
+    if (ty === 'wallsit') { setArm(armR, 0.28, -0.4 - low, -0.3, 0.05, -0.1, 0); setArm(armL, -0.28, -0.4 - low, -0.3, 0.05, 0.1, 0); }
+    if (ty === 'sword') { const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.18) a = i; const u = a < 0 ? 1 : clamp((t - ev[a] + 0.18) / 0.32), side = a < 0 ? 1 : a % 2 ? 1 : -1;
       const sw = ss(u); setArm(armR, 0.35, -0.35 - low, -0.3, 0.35, -side * lerp(-0.9, 0.9, sw), side * 0.3 * bell(u)); sword.visible = true; }
     // ---- 走るときは、作った道具を持つ ----
     if (runArm && (hasItem('sword', t) || hasItem('pick_wood', t))) { if (hasItem('sword', t)) sword.visible = true; else pickR.visible = true; }
@@ -105,14 +127,28 @@ export function makeProps(scene, atlas, U, camera) {
     // ---- 作業台と道具 ----
     for (const cf of crafts) { const d = t - cf.t; cf.table.visible = d > 0 && d < 40; cf.table.scale.setScalar(ss(d / 0.25)); setL(cf.table.material, cf.p[0], cf.p[1], cf.p[2]);
       cf.it.visible = d > 0.8 && d < 2.6; if (cf.it.visible) { const up = ss((d - 0.8) / 0.6), fly = ss((d - 2.0) / 0.5); cf.it.position.set(lerp(cf.p[0], c.x, fly), lerp(cf.p[1] + 0.4 * up + 0.08 * Math.sin(d * 5), c.y - 0.35, fly), lerp(cf.p[2], c.z, fly)); cf.it.rotation.set(0, d * 2.5, 0); cf.it.scale.setScalar(0.4 + 0.6 * up - 0.5 * fly); setL(cf.it.material, cf.p[0], cf.p[1] + 1, cf.p[2]); cf.it.material.uniforms.uTint.value.setScalar(1.4 + 0.4 * Math.sin(d * 9)); } }
-    // ---- 掘る壁 ----
-    { setL(mDig, c.x, c.y, c.z); setL(crackMat, c.x, c.y, c.z); let nextTrAll = Infinity; for (const d of DG) if (d.tr > t && d.tr < nextTrAll) nextTrAll = d.tr; let n = 0, no = 0, nc = [0, 0, 0]; for (const d of DG) { if (t >= d.tr || Math.abs(d.s - c.s) > 40) continue; m4.makeTranslation(d.x + 0.5, d.y + 0.5, d.z + 0.5); if (d.ore) oreMesh.setMatrixAt(no++, m4); else digMesh.setMatrixAt(n++, m4);
-        const nextTr = d.tr; const hits = d.prev.filter((h) => h <= t && h > d.tr - 3 * mn.period).length + (isFinite(d.tr) && d.tr - t < mn.period * 0.6 ? 1 : 0); if (hits > 0 && d.tr === nextTrAll) { const st = Math.min(2, hits - 1 + (d.tr - t < mn.period * 0.3 ? 1 : 0)); crackMesh[st].setMatrixAt(nc[st]++, m4); } }
+    // ---- 掘る石（ひび → こわれる）----
+    { setL(mDig, ZS.wall0 - 0.7 < c.s ? c.x : c.x, c.y, c.z); setL(crackMat, c.x, c.y, c.z); let n = 0, no = 0, nc = [0, 0, 0];
+      for (const d of DG) { if (t >= d.tr || Math.abs(d.s - c.s) > 40) continue; m4.makeTranslation(d.x + 0.5, d.y + 0.5, d.z + 0.5); if (d.ore) oreMesh.setMatrixAt(no++, m4); else digMesh.setMatrixAt(n++, m4);
+        if (t > d.h1 - 0.02) { const st = t > d.tr - 0.15 ? 2 : 0; crackMesh[st].setMatrixAt(nc[st]++, m4); } }
       digMesh.count = n; digMesh.instanceMatrix.needsUpdate = true; oreMesh.count = no; oreMesh.instanceMatrix.needsUpdate = true; crackMesh.forEach((m, i) => { m.count = nc[i]; m.instanceMatrix.needsUpdate = true; }); }
+    // ---- 落盤：天井から砂利が落ちる ----
+    { let n = 0; for (const f of FALLS) { const d = t - f.t; if (d < 0 || Math.abs(c.s - dCam(f.t)) > 60) continue; const y = Math.max(f.y, f.top - 10 * d * d); m4.makeTranslation(f.x + 0.5, y + 0.5, f.z + 0.5); fallMesh.setMatrixAt(n++, m4); } fallMesh.count = n; fallMesh.instanceMatrix.needsUpdate = true; }
+    // ---- 溶岩の滝 ----
+    { let n = 0; for (const q of LF) { const d = t - q.t; if (d < 0 || d > 14) continue; const head = Math.max(q.floor, q.top - 32 * d), tail = d > 10 ? Math.max(q.floor, q.top - 32 * (d - 10)) : q.top; if (tail <= head) continue;
+        const w = q.big ? 1.6 : 0.9; m4.makeScale(w, tail - head, w); m4.setPosition(q.x + 0.5, (head + tail) / 2, q.z + 0.5); lavaMesh.setMatrixAt(n++, m4); } lavaMesh.count = n; lavaMesh.instanceMatrix.needsUpdate = true; lavaMat.uniforms.uLight.value.set(1, 1); }
+    // ---- 割れる氷 ----
+    { let n = 0; setL(iceMat, c.x, c.y, c.z); for (const o of ICE) { if (t >= o.t) continue; for (const [x, z] of o.cells) { m4.makeTranslation(x + 0.5, 25.5, z + 0.5); iceMesh.setMatrixAt(n++, m4); if (t > o.t - 0.5) { const st = t > o.t - 0.2 ? 2 : 1; crackMesh[st].setMatrixAt(crackMesh[st].count++, m4); } } }
+      iceMesh.count = n; iceMesh.instanceMatrix.needsUpdate = true; crackMesh.forEach((m) => (m.instanceMatrix.needsUpdate = true)); }
+    // ---- 投げた TNT ----
+    { const d = t - FINAL.throwT; tntT.visible = d > 0 && t < FINAL.boom; if (tntT.visible) { const u = clamp(d / 0.9), [hx, hy, hz] = [c0.x + tfx * 0.6, c0.y - 0.3, c0.z + tfz * 0.6];
+        tntT.position.set(lerp(hx, landP[0], u), lerp(hy, landP[1], u) + 2.2 * bell(u), lerp(hz, landP[2], u)); tntT.rotation.set(u < 1 ? d * 7 : 0, 0, u < 1 ? d * 5 : 0);
+        const lit = u >= 1 ? (Math.floor(t * (t > FINAL.boom - 1 ? 12 : 5)) % 2) : 0; tntT.material.uniforms.uTint.value.setScalar(1 + 2.2 * lit); tntT.scale.setScalar(1 + 0.15 * ss((t - FINAL.boom + 0.4) / 0.4)); setL(tntT.material, landP[0], landP[1] + 1, landP[2]); } }
     // ---- 爆弾ブロック ----
     flash.visible = false;
-    for (const b of tnts) { const d = t - b.t; b.m.visible = d < 0 && d > -30; const blink = d > -1.8 && d < 0 ? (Math.floor(d * 8) % 2 ? 1 : 0) : 0; b.m.material.uniforms.uTint.value.setScalar(1 + 2.5 * blink); b.m.scale.setScalar(1 + 0.12 * ss((d + 0.5) / 0.5)); setL(b.m.material, b.x, b.y + 1, b.z);
+    for (const b of tnts) { const d = t - b.t; b.m.visible = d < 0 && d > -30; const blink = t > ID('dD').t0 - 0.5 && d < 0 ? (Math.floor(d * (d > -1.2 ? 12 : 5)) % 2 ? 1 : 0) : 0; b.m.material.uniforms.uTint.value.setScalar(1 + 2.5 * blink); b.m.scale.setScalar(1 + 0.12 * ss((d + 0.5) / 0.5)); setL(b.m.material, b.x, b.y + 1, b.z);
       if (d > 0 && d < 0.6) { flash.visible = true; flash.position.set(b.x + 0.5, b.y + 0.5, b.z + 0.5); flash.scale.setScalar(1 + 7 * ss(d / 0.35)); flash.material.opacity = 1 - ss(d / 0.6); } }
+    { const d = t - FINAL.boom; if (d > 0 && d < 0.8) { flash.visible = true; flash.position.set(landP[0], landP[1] + 0.5, landP[2]); flash.scale.setScalar(2 + 11 * ss(d / 0.4)); flash.material.opacity = 1 - ss(d / 0.8); } }
     // ---- 粒 ----
     let n = 0;
     const put = (x, y, z, s, hex, rot) => { if (n >= NP) return; v3.set(x, y, z); e.set(rot, rot * 1.3, rot * 0.7); q.setFromEuler(e); sc.setScalar(s); m4.compose(v3, q, sc); parts.setMatrixAt(n, m4); col.setHex(hex); parts.setColorAt(n, col); n++; };

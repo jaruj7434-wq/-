@@ -1,20 +1,24 @@
 // カメラ（＝視聴者の体）の通り道。距離 s ごとの「向き」と「高さ」で道を決める。
 // 道はひと続き（場所が急に変わることはない）。段はジャンプで 1 段ずつのぼる（stairs）。
-import { DUR, SEGS, segAt, STORY, T, PORTAL, PIT } from './timeline.js';
+import { DUR, SEGS, segAt, STORY, T, ID, repTimes } from './timeline.js';
 import { clamp, ss, lerp } from './lib.js';
 
 export const PI = Math.PI, HP = PI / 2;
 export const EYE = 1.62;
 export const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 // 速さ（m/秒）：はしご・ブロック積みは上へ、トロッコ・ボートは乗り物の速さ、その場の種目は 0
-export const SPEED = { run: 4.6, dash: 7.0, jump: 3.8, duck: 3.6, side: 3.6, stairs: 2.4, mine: 0.5, punch: 0, sword: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
-const VERT = [], STILL = ['punch', 'sword', 'goal', 'success', 'cooldown', 'guide'];
+export const SPEED = { run: 5.4, dash: 8.2, jump: 4.6, duck: 4.4, side: 4.4, stairs: 2.9, mine: 0, punch: 0, sword: 0, throw: 0, wallsit: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
+const VERT = [], STILL = ['punch', 'sword', 'throw', 'wallsit', 'goal', 'success', 'cooldown', 'guide'];
+// 掘る：3 列 × 2 段の石を、1 つにつき 2 回ふり下ろしてこわす。1 列（1m）ぶんこわすたびに 1m 前へ
+const mnS = T('mine');
+export const MINE = { slices: 3, per: 6, hits: 2, P: mnS.period, hitT: (k) => mnS.t0r + k * mnS.period + 0.55 * mnS.period };
+MINE.clear = [...Array(MINE.slices).keys()].map((j) => MINE.hitT((j + 1) * MINE.per * MINE.hits - 1));
 function spd(t) {
   const s = segAt(t), i = SEGS.indexOf(s), pv = SEGS[i - 1];
   let v = SPEED[s.type] ?? 1; const vp = pv ? SPEED[pv.type] ?? 1 : v;
-  if (s.type === 'intro') return t > STORY.run - 0.3 ? 4.6 * ss((t - STORY.run + 0.3) / 0.8) : 0;
+  if (s.type === 'intro') return t > STORY.run - 0.3 ? 5.4 * ss((t - STORY.run + 0.3) / 0.8) : 0;
   if (VERT.includes(s.type)) return v * ss((t - s.t0) / 0.5) * (1 - ss((t - s.t1 + 0.5) / 0.5));
-  if (s.type === 'mine') return v * ss((t - s.t0 - 1.5) / 1.0) * (1 - ss((t - s.t1 + 1.0) / 1.0));
+  if (s.type === 'mine') { let w = vp * (1 - ss((t - s.t0) / 0.8)); for (const c of MINE.clear) { const x = (t - c) / 0.7; if (x > 0 && x < 1) w += 6 * x * (1 - x) / 0.7; } return w; }
   if (pv && (VERT.includes(pv.type) || STILL.includes(pv.type) || pv.type === 'mine')) return v * ss((t - s.t0) / 1.0);
   if (STILL.includes(s.type)) return vp * (1 - ss((t - s.t0) / 0.8));
   return lerp(vp, v, ss((t - s.t0) / 1.2));
@@ -25,6 +29,7 @@ export const dCam = (t) => { const f = clamp(t, 0, DUR) / DT, i = Math.floor(f),
 export const speedAt = (t) => (dCam(t + 0.25) - dCam(t - 0.25)) / 0.5;
 export const K = (t) => dCam(t);
 export const S_END = dCam(DUR) + 260;
+MINE.s0 = K(mnS.t0 + 0.9) + 1.2;   // 掘る石の面（カメラの 1.2m 先）
 
 // 上へのぼる区間 [s0, s1]
 export const CLIMBS = SEGS.filter((s) => VERT.includes(s.type)).map((s) => [K(s.t0), K(s.t1), s.type]);
@@ -32,27 +37,27 @@ const inVert = (s) => CLIMBS.find(([a, b]) => s > a && s < b);
 export const JUMPS = [];
 
 // ================= 向き（北 -z が 0、東 +x が -π/2）=================
-const rF = T('run', 1), rC = T('run', 2), rM = T('run', 3), pm = T('duck'), rS = T('run', 6), rV = T('run', 8), rH = T('run', 10);
+const rF = ID('rF'), rR = ID('rR'), pm = T('duck'), rS = ID('rS'), rV = ID('rV'), rH = ID('rH');
 const YAWK = [
-  [-80, 0], [K(rF.t0 + 3), 0], [K(rF.t0 + 7), -HP],          // 森のあと右（東）へ → 川
-  [K(rC.t0 + 3), -HP], [K(rC.t0 + 7), 0],                     // 川をわたったら左（北）へ → 山・洞窟
+  [-80, 0], [K(rF.t0 + 4), 0], [K(rF.t0 + 8), -HP],          // 森のあと右（東）へ → 川
+  [K(rR.t0 + 2), -HP], [K(rR.t0 + 6), 0],                     // 川をわたったら左（北）へ → 山の洞窟の入口
   [K(pm.t0 + 11), 0], [K(pm.t0 + 14), -HP],                   // 坑道で右へ
   [K(rS.t0 + 2), -HP], [K(rS.t0 + 6), 0],                     // 砂漠のあと左（北）へ → 雪山
   [K(rV.t0 + 3), 0], [K(rV.t0 + 7), -HP],                     // 雪の崖の上から右（東）へ → 村
-  [K(rH.t0 + 3), -HP], [K(rH.t0 + 7), 0],                     // 村から左（北）へ → 灯台の丘
+  [K(rH.t0 + 2), -HP], [K(rH.t0 + 6), 0],                     // 村から左（北）へ → 丘
   [S_END, 0],
 ];
 const keyAt = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (s <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, ss((s - a) / (b - a))); } return keys[keys.length - 1][1]; };
 export const yawAtS = (s) => keyAt(YAWK, s);
 
 // ================= 高さ（道の床のブロックの y。立つ面はその +1）=================
-const skt = T('side', 1), cl = T('stairs'), sw2 = T('sword', 1);
+const skt = T('side', 1), cl = T('stairs'), sw2 = T('sword', 1), dD = ID('dD');
 // 雪の崖の段：ジャンプのたびに 1 段（1m）上がる。段の角はカメラの少し前
 export const STEPS = cl.ev.map((e) => K(e) + 0.3);
 export const LV = { plains: 20, river: 20, cave: 23, nether: 23, desert: 23, snow: 25, snowTop: 25 + STEPS.length };
 LV.hill = LV.snowTop + 4;
 export const GROUND = [
-  [-80, 20], [K(rC.t0 + 2), 20], [K(rC.t1 - 1), 23], [K(T('dash', 2).t1), LV.desert], [K(skt.t0 - 1), LV.snow],
+  [-80, 20], [K(rR.t0 + 5), 20], [K(rR.t1 - 3), 23], [K(dD.t1), LV.desert], [K(ID('rS').t0) + 4, LV.snow],
   ...STEPS.flatMap((sk, i) => [[sk - 0.01, LV.snow + i], [sk, LV.snow + i + 1]]), [K(rH.t0 + 2), LV.snowTop], [K(sw2.t0 - 3), LV.hill], [S_END, LV.hill],
 ];
 const linKey = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (s <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, clamp((s - a) / (b - a))); } return keys[keys.length - 1][1]; };

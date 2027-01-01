@@ -8,7 +8,8 @@ TL, SFX, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 d = json.load(open(TL))
 SR, DUR = 48000, float(d['DUR'])
 N = int(SR * DUR)
-SEGS, ST, PORTAL, PIT, CRAFT, GOAL = d['SEGS'], d['STORY'], d['PORTAL'], d['PIT'], d['CRAFT'], d['GOAL']
+SEGS, ST, PORTAL, PIT, CRAFT, GOAL, FIN = d['SEGS'], d['STORY'], d['PORTAL'], d['PIT'], d['CRAFT'], d['GOAL'], d['FINAL']
+sid = lambda i: next(s for s in SEGS if s.get('id') == i)
 rng = np.random.default_rng(7)
 segs = lambda tp: [s for s in SEGS if s['type'] == tp]
 reps = lambda s: [s['t0r'] + k * s['period'] for k in range(s['reps'])]
@@ -80,7 +81,7 @@ place(S['groan_low'], ST['rise'], -4, 0.3); place(S['groan'], ST['look'], -3); p
 t = ST['run'] + 4
 while t < GOAL['crumble']:
     s = next(q for q in SEGS if q['t0'] <= t < q['t1'])
-    if s['set'] != 'N' and s['type'] not in ('sword',):
+    if s['set'] != 'N' and s['type'] not in ('sword', 'throw', 'wallsit'):
         nm = ['groan', 'groan2', 'groan_low', 'groan_hi', 'growl'][int(rng.integers(5))]
         place(fade(S[nm][:int(3.5 * SR)], 0.02, 0.6), t, -10 + 3 * float(np.interp(t, dg[:, 0], dg[:, 1])), float(rng.uniform(-0.6, 0.6)))
     t += float(rng.uniform(6, 11))
@@ -104,19 +105,41 @@ for sg in SEGS:
         else: place(fade(S['skate'][int(rng.uniform(0, 30) * SR):][:int(0.9 * SR)], 0.05, 0.3), e - 0.3, -9, pan) if sg['set'] == 'S' else place(short('swing', 0.4), e - 0.3, -10, pan)
 # ---- 洞窟：つるはしで掘る ----
 mn = segs('mine')[0]
-for k, tk in enumerate(reps(mn)):
-    hit = tk + 0.3 * mn['period']; place(short('pick', 0.3), hit, -7, 0.15 * (-1) ** k)
-    if k % 4 == 3: place(short('stonebreak', 1.0), hit + 0.03, -7)
+for k, tk in enumerate(reps(mn)):   # 2 回で 1 つこわれる
+    hit = tk + 0.55 * mn['period']; place(short('swing', 0.3), hit - 0.2, -14); place(short('pick', 0.3), hit, -4, 0.1 * (-1) ** k)
+    if k % 2 == 1: place(short('stonebreak', 1.0), hit + 0.02, -5)
+    if k % 12 == 11: place(short('pickup', 0.6), hit + 0.4, -9)
+# ---- 全力ダッシュのわけ ----
+dC = sid('dC')   # 落盤
+place(S['boom_far'], dC['t0'] - 0.4, -4); place(S['sand'], dC['t0'], -5)
+for k in range(16): place(short('stonebreak', 0.8), dC['t0'] + 0.3 + k * 0.55 + 0.7, -9 - (k % 3), 0.4 * (-1) ** k)
+sn = segs('side')[0]   # 天井からたれる溶岩
+for i, e in enumerate(sn['ev']): place(short('sizzle', 1.2), e - 1.5, -8, 0.4 * (1 if i % 2 else -1)); place(short('lava', 1.0), e - 0.6, -9)
+dN = sid('dN')   # 溶岩があふれる
+place(S['boom_far'], dN['t0'] - 0.5, -3); bed('lava', dN['t0'] - 0.5, dN['t1'] + 1, -4, 0.5, 1.5, start=5)
+for k in range(13): place(short('sizzle', 1.0), dN['t0'] - 0.4 + k * 0.75 + 0.5, -10, 0.5 * (-1) ** k)
+skt = segs('side')[1]   # 割れる氷
+for i, e in enumerate(skt['ev']): place(short('stonebreak', 0.7), e - 0.9, -7, 0.4 * (-1 if i % 2 else 1))
+dV = sid('dV')   # 村の大群
+place(S['horde'], dV['t0'] - 0.3, -3); place(S['groan_low'], dV['t0'] + 2, -6, -0.5); place(S['groan_hi'], dV['t0'] + 4, -6, 0.5); place(S['horde'], dV['t0'] + 5, -5)
 # ---- 砂漠：爆弾ブロック ----
 for i, tb in enumerate(PIT['boom']):
-    place(short('fuse', 1.5), tb - 1.6, -8, 0.3 * (-1) ** i); place(S['boom'], tb, -2 + i * -1.5, 0.3 * (-1) ** i)
+    place(short('fuse', 1.5), tb - 2.2, -7, 0.4 * (-1) ** i); place(S['boom'], tb, -2 - i, -0.4 * (-1) ** i)
+place(short('fuse', 2.0), sid('dD')['t0'] - 0.5, -5)
 # ---- 囲まれて剣で戦う ----
 for f in segs('sword'):
     place(S['horde'], f['t0'] - 0.8, -6); place(S['growl'], f['t0'] + 0.5, -8, 0.4)
     for j, e in enumerate(f['ev']):
         pan = 0.5 * (1 if j % 2 else -1)
-        place(short('swing', 0.5), e - 0.18, -6, pan); place(short('hit', 0.6), e, -4, pan)
-        place(fade(S['groan_hi'][:int(1.2 * SR)], 0.01, 0.4), e + 0.05, -10, pan); place(short('poof', 0.8), e + 0.5, -7, pan)
+        place(short('swing', 0.35), e - 0.12, -6, pan); place(short('hit', 0.45), e, -4, pan)
+        if j % 2 == 0: place(fade(S['groan_hi'][:int(0.8 * SR)], 0.01, 0.3), e + 0.05, -11, pan)
+        place(short('poof', 0.5), e + 0.35, -9, pan)
+    if f.get('final'): place(S['horde'], f['t1'] - 6, -3); place(S['horde'], f['t1'] - 2.5, -3)
+# ---- 最後：TNT を投げる → 空気椅子 → 大爆発 ----
+place(short('swing', 0.5), FIN['throwT'] - 0.1, -4); place(short('place', 0.4), FIN['land'], -5); place(S['fuse'], FIN['land'] + 0.05, -4)
+place(S['boom'], FIN['boom'], 2); place(S['boom_far'], FIN['boom'] + 0.08, 0)
+for i in range(14): place(short('poof', 0.7), FIN['boom'] + 1.1 + i * 0.05, -8, float(rng.uniform(-0.8, 0.8)))
+bed('heart', FIN['sit'], segs('wallsit')[0]['t1'], -8, 0.5, 1.0)
 # ---- 朝：ゾンビが燃えてくずれる ----
 place(S['rooster'], GOAL['burn'] - 1.0, -8); bed('sizzle', GOAL['burn'], GOAL['crumble'] + 3, -9, 0.5, 2)
 for i in range(6): place(short('poof', 0.8), GOAL['crumble'] + i * 0.45, -8, float(rng.uniform(-0.6, 0.6)))

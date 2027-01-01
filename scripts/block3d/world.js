@@ -2,17 +2,18 @@
 // 草原 → 森（弓）→ 川（ボート）→ 山の洞窟（掘る）→ 坑道（トロッコ）→ ゲート → 溶岩の世界（細い橋）→ ゲート → 砂漠の遺跡（砂の穴・爆弾ブロック）
 // → 雪山の凍った湖 → 雪の崖 → 雪の村（広場・家）→ 雪の丘（最後の戦い・朝）
 import { World, B } from './voxel.js';
-import { PATH, pathAt, yawAtS, K, CLIMBS, fwd, right, groundAtS, dCam, LV, STEPS } from './path.js';
-import { T, PORTAL, PIT } from './timeline.js';
+import { PATH, pathAt, yawAtS, K, CLIMBS, fwd, right, groundAtS, dCam, LV, STEPS, MINE } from './path.js';
+import { T, ID, PORTAL, PIT } from './timeline.js';
 import { fbm, vnoise, clamp } from './lib.js';
 
 export const W = new World();
 const rw = T('jump', 0), mn = T('mine'), pm = T('duck'), sn = T('side', 0), jd = T('jump', 1), skt = T('side', 1), st = T('stairs'), sw = T('sword'), pu = T('punch');
+const dC = ID('dC'), dN = ID('dN');
 export const ZS = {
-  forest0: 38, punch: K(pu.t0), river0: 112, dock: K(rw.t0), lake0: K(rw.t0) - 4, lake1: K(rw.t1) + 3, river1: K(rw.t1) + 10,
-  mount0: K(rw.t1) + 12, cave0: K(T('dash', 0).t0) - 3, wall0: K(mn.t0) + 0.6, wall1: K(mn.t1) - 0.2, rail0: K(pm.t0) - 2, rail1: K(pm.t1) + 2, portalIn: K(PORTAL.in),
-  bridge0: K(sn.t0) - 1, bridge1: K(sn.t1) + 1, portalOut: K(PORTAL.out), snow0: K(T('run', 6).t0) + 6,
-  ice0: K(skt.t0) - 3, ice1: K(skt.t1) + 3, cliff: STEPS[0] - 6, cliffTop: STEPS[STEPS.length - 1], village0: STEPS[STEPS.length - 1] + 8, plaza: K(sw.t0), hill0: K(T('run', 10).t0) + 14, fight2: K(T('sword', 1).t0),
+  forest0: K(ID('rF0').t0) - 12, punch: K(pu.t0), river0: K(rw.t0) - 16, dock: K(rw.t0), lake0: K(rw.t0) - 4, lake1: K(rw.t1) + 3, river1: K(rw.t1) + 10,
+  cave0: K(ID('rR').t1), wall0: MINE.s0, wall1: MINE.s0 + MINE.slices, rail0: K(pm.t0) - 2, rail1: K(pm.t1) + 2, portalIn: K(PORTAL.in),
+  bridge0: K(sn.t0) - 1, bridge1: K(sn.t1) + 1, portalOut: K(PORTAL.out), snow0: K(ID('rS').t0) + 6,
+  ice0: K(skt.t0) - 3, ice1: K(skt.t1) + 3, cliff: STEPS[0] - 6, cliffTop: STEPS[STEPS.length - 1], village0: STEPS[STEPS.length - 1] + 8, plaza: K(sw.t0), hill0: K(ID('rH').t0) + 14, fight2: K(T('sword', 1).t0),
 };
 // 道の点列から「列（x,z）→ いちばん近い道の s と、道からの横のずれ d（右が +）」
 const COL = new Map(); const ck = (x, z) => (x + 4096) * 8192 + (z + 4096);
@@ -34,15 +35,16 @@ for (const c of COL.values()) {
   else if (s < ZS.river0) {   // 森（弓を引く所は少しひらけた草地）
     const h = g + rise(5, 6); column(x, z, h, ad <= 1.3 ? B.path : B.grass, B.dirt, 4);
     const clear = Math.abs(s - ZS.punch) < 7 && ad < 7; if (ad > 2.6 && !clear) decorate(x, h + 1, z, det, 'forest'); else if (clear && det > 0.66) W.set(x, h + 1, z, det > 0.75 ? B.flower : B.tallgrass);
-  } else if (s < ZS.mount0) {   // 川（広い）：両岸は砂、こちら側に桟橋
+  } else if (s < ZS.cave0 + (ad > 3.5 ? Math.round((n2(x, z, 0.12, 2, 8) - 0.5) * 8) : 0)) {   // 川（広い）→ 山のふもとの草地（洞窟の入口まで）
     const bank0 = ZS.lake0 + Math.round((det - 0.5) * 4), bank1 = ZS.lake1 + Math.round((det - 0.5) * 4);
     if (s > bank0 && s < bank1) { column(x, z, 16, B.sand, B.dirt, 2); W.fill(x, 17, z, x, 20, z, B.water); }
-    else { const h = 20 + rise(6, 6); column(x, z, h, ad <= 1.3 ? B.path : (Math.abs(s - bank0) < 4 || Math.abs(s - bank1) < 4 ? B.sand : B.grass), B.dirt, 4); if (ad > 3 && Math.abs(s - bank0) > 5 && Math.abs(s - bank1) > 5) decorate(x, h + 1, z, det, 'plains'); }
+    else { const h = (s > bank1 ? g : 20) + rise(6, 6); column(x, z, h, ad <= 1.3 ? B.path : (Math.abs(s - bank0) < 4 || Math.abs(s - bank1) < 4 ? B.sand : B.grass), B.dirt, 4); if (ad > 3 && Math.abs(s - bank0) > 5 && Math.abs(s - bank1) > 5) decorate(x, h + 1, z, det, 'plains'); }
   } else if (s < ZS.portalIn) {   // 山（洞窟・掘る壁・坑道・ゲートの部屋）
-    const up = clamp((s - ZS.mount0) / 30), h = Math.round(lerp(g + 1, 50 + hill * 12, ss2(up))) + (ad > 3 ? Math.round(ad * 0.4 * up) : 0);
-    const inside = s > ZS.cave0 + 1, core = inside && ad <= 12;
+    // ふもとから切り立った岩の崖（入口の上は 9 段以上）→ 奥へ行くほど高い山
+    const up = clamp((s - ZS.cave0) / 26), h = Math.round(lerp(g + 9 + hill * 4, 50 + hill * 12, ss2(up))) + (ad > 3 ? Math.round(ad * 0.3) : 0);
+    const core = ad <= 12;
     if (core) { W.set(x, h, z, B.grass); W.set(x, h - 1, z, B.dirt); for (let y = h - 2; y >= 14; y--) W.set(x, y, z, y < 17 ? B.deep : B.stone); carveMountain(c, g, s, d, ad); }
-    else { column(x, z, Math.max(h, g), B.grass, B.dirt, 2, B.stone, 4); if (ad > 3 && h < g + 4) decorate(x, h + 1, z, det, 'plains'); if (!inside && ad <= 2.4 && s > ZS.cave0 - 8) for (let y = g + 1; y <= g + 4; y++) W.set(x, y, z, 0); }
+    else { column(x, z, Math.max(h, g), B.grass, B.dirt, 2, B.stone, 30); }
   } else if (s < ZS.portalOut) {   // 溶岩の洞窟：坑道のトンネルの先の大空洞。下は溶岩の海、天井も岩。入口と出口はトンネル
     const N = LV.nether, onBridge = between(s, ZS.bridge0, ZS.bridge1), land = s >= ZS.bridge1 || s < ZS.bridge0 - 1;
     const wall = s < ZS.portalIn + 5 || s > ZS.portalOut - 5, top = N + 30 + Math.round(hill * 6);
@@ -57,7 +59,7 @@ for (const c of COL.values()) {
       if (ad > 34) for (let y = N - 11; y <= top; y++) W.set(x, y, z, B.nrack);
     }
   } else if (s < ZS.snow0) {   // 砂漠：砂丘・サボテン・枯れ木・砂岩の遺跡
-    const h = 23 + (ad > 3 ? Math.round((hill - 0.4) * 8 + Math.max(0, ad - 10) * 0.08) : 0);
+    const h = Math.max(23, g) + (ad > 3 ? Math.round((hill - 0.4) * 8 + Math.max(0, ad - 10) * 0.08) : 0);
     column(x, z, h, B.sand, B.sand, 3, B.sstone, 3);
     if (ad > 3 && s > ZS.portalOut + 6) { const r = vnoise(x * 0.9, z * 0.9, 0, 13); if (r > 0.94) { const hh = 1 + (r * 100 | 0) % 3; for (let k = 1; k <= hh; k++) W.set(x, h + k, z, B.cactus); } else if (r > 0.88) W.set(x, h + 1, z, B.deadbush); }
   } else if (s < ZS.village0) {   // 雪山：凍った湖・トウヒの森・雪の崖
@@ -100,6 +102,7 @@ function spruce(x, y, z) {
 function carveMountain(c, g, s, d, ad) {
   const { x, z } = c;
   const inRail = between(s, ZS.rail0, ZS.rail1), room = s > ZS.portalIn - 9;
+  if (between(s, ZS.wall0, ZS.wall1)) { if (ad <= 1.0) { W.set(x, g + 1, z, 0); W.set(x, g + 2, z, 0); } return; }   // 掘る所：岩の中に 3×2 の通り道（動く石でふさぐ）
   const halfW = room ? 4.5 : inRail ? 1.6 : 2.2, hgt = room ? 6 : 4;
   if (ad > halfW + 0.01) { if (ad < halfW + 1.6 && vnoise(x * 0.5, z * 0.5, 0, 33) > 0.84) W.set(x, g + 2, z, vnoise(x, z, 0, 3) > 0.5 ? B.orecy : B.oreau); return; }
   const roof = hgt + Math.round(vnoise(x * 0.3, z * 0.3, 0, 4) * (inRail ? 0 : 1.5));
@@ -119,17 +122,19 @@ along(ZS.forest0 + 4, ZS.river0 - 4, 9, (s) => { const [x, y, z] = ptOf(s, 2.2 *
 { for (let s = ZS.lake0 - 2; s < ZS.dock + 1.5; s += 0.5) for (const o of [-1, 0, 1]) { const [x, , z] = ptOf(s, o); W.set(x, 20, z, B.planks); } const [x, , z] = ptOf(ZS.dock + 1.2, 1.4); W.set(x, 21, z, B.planks); W.set(x, 22, z, B.torch); }
 // 向こう岸にも桟橋
 { for (let s = ZS.lake1 - 6; s < ZS.lake1 + 1; s += 0.5) for (const o of [-1, 0, 1]) { const [x, , z] = ptOf(s, o); W.set(x, 20, z, B.planks); } }
-// 洞窟の入口と中のたいまつ
-along(ZS.cave0 + 2, ZS.wall0 - 1, 7, (s) => { const [x, y, z] = ptOf(s, 1.8 * (Math.floor(s / 7) % 2 ? 1 : -1), 2); W.set(x, y, z, B.torch); });
-// 掘る壁の向こうのトンネル：たいまつ
-along(ZS.wall1 + 3, ZS.rail0, 8, (s) => { const [x, y, z] = ptOf(s, -1.8, 2); W.set(x, y, z, B.torch); });
+// 洞窟の入口（崖の岩肌の両わき）と中のたいまつ
+for (const o of [-2.9, 2.9]) { const [x, y, z] = ptOf(ZS.cave0 - 0.6, o, 3); W.set(x, y, z, B.torch); }
+along(ZS.cave0 + 3, ZS.wall0 - 2, 5, (s) => { const [x, y, z] = ptOf(s, 1.9 * (Math.round(s / 5) % 2 ? 1 : -1), 2); W.set(x, y, z, B.torch); });
+for (const o of [-1.9, 1.9]) { const [x, y, z] = ptOf(ZS.wall0 - 0.7, o, 2); W.set(x, y, z, B.torch); }   // 掘る石の面を照らす
+// 掘ったあとのトンネル：たいまつ
+along(ZS.wall1 + 2, ZS.rail0, 6, (s) => { const [x, y, z] = ptOf(s, 1.9 * (Math.round(s / 6) % 2 ? 1 : -1), 2); W.set(x, y, z, B.torch); });
 // 坑道：4m ごとに丸太の柱とはり、たいまつ
 along(ZS.rail0 + 2, ZS.rail1, 4, (s) => { for (const o of [-1.6, 1.6]) { const [x, y, z] = ptOf(s, o, 1); for (let k = 0; k < 4; k++) W.set(x, y + k, z, B.logd); }
   for (let o = -1.5; o <= 1.5; o += 0.5) { const [x, y, z] = ptOf(s, o, 4); W.set(x, y, z, B.planksd); }
   if (Math.floor(s / 4) % 3 === 0) { const [x, y, z] = ptOf(s + 0.5, -1.3, 3); W.set(x, y, z, B.torch); } });
 along(ZS.portalOut + 12, ZS.snow0 - 10, 11, (s) => { for (const side of [-1, 1]) { const [x, y, z] = ptOf(s, side * (4 + (s * 7 % 3))); const hh = 2 + Math.floor(vnoise(s, side, 0, 5) * 4); for (let k = 1; k <= hh; k++) W.set(x, y + k, z, k === hh ? B.sstonec : B.sstone); } });
 // 爆弾ブロック（動く物で爆発させる位置）
-export const TNTS = PIT.boom.map((tb, i) => { const s = dCam(tb) + 7 + i * 2, side = i % 2 ? 1 : -1; const [x, y, z] = ptOf(s, side * 3.2, 1); return { t: tb, s, x, y, z }; });
+export const TNTS = PIT.boom.map((tb, i) => { const s = dCam(tb) - 1.2, side = i % 2 ? 1 : -1; const [x, y, z] = ptOf(s, side * 2.6, 1); return { t: tb, s, x, y, z }; });
 // 雪の村：道の両側にトウヒの家、広場の井戸、ランタン
 { let k = 0; along(ZS.village0 + 8, ZS.hill0 - 4, 13, (s) => { k++; if (Math.abs(s - ZS.plaza) < 12) return;
   for (const side of [-1, 1]) { const [x, y, z] = ptOf(s, side * 8.5, 0); house(x - 3, y + 1, z - 3, 6 + (k % 2), 5 + ((k + side) & 1), 4, k % 3 ? B.planksd : B.cobble, B.sprucelog, B.cobble, side > 0 ? 3 : 1, true); }
@@ -167,11 +172,21 @@ for (const b of OBST.beams) for (let s = b - 0.3; s <= b + 0.3; s += 0.25) for (
 for (const h of OBST.hurdles) for (let o = -1.5; o <= 1.5; o += 0.5) { const [x, y, z] = ptOf(h, o); W.set(x, y + 1, z, B.sstonec); }
 // 雪の崖の段：両わきにたいまつ（段が見えるように）
 STEPS.forEach((sk, i) => { if (i % 2) return; for (const o of [-2.2, 2.2]) { const [x, y, z] = ptOf(sk + 1.8, o, 1); if (!W.get(x, y, z)) W.set(x, y, z, B.torch); } });
-// 横ステップ：よける柱（溶岩の洞窟＝火のついた赤い岩、凍った湖＝氷の柱）。i 回目は、カメラがいた側（いま離れる側）の少し先
+// 横ステップ：溶岩の洞窟＝天井から溶岩がたれてくる（いまいる側に落ちる）、凍った湖＝足もとの氷が割れて穴があく
+// i 回目は、カメラがいた側（いま離れる側）の少し先。t = 出てくる時刻
 export const SIDES = [];
-for (const [sg, kind] of [[sn, 'nether'], [skt, 'ice']]) sg.ev.forEach((e, i) => { const side = i % 2 ? 1 : -1, s = K(e) + 1.6, [x, y, z] = ptOf(s, -side * 1.15);
-  for (let k = 1; k <= 2; k++) W.set(x, y + k, z, kind === 'ice' ? B.ice : B.nrack); if (kind === 'nether') W.set(x, y + 3, z, B.fire); else W.set(x, y + 3, z, B.snow); SIDES.push({ s, side: -side, kind }); });
+for (const [sg, kind] of [[sn, 'lava'], [skt, 'ice']]) sg.ev.forEach((e, i) => { const side = i % 2 ? 1 : -1, s = K(e) + 1.6; SIDES.push({ s, off: -side * 1.2, side: -side, kind, t: e - (kind === 'lava' ? 1.5 : 0.9), e }); });
+// 氷の穴：2×2 のブロックを水にして、その上に割れる氷（動く物）をのせる
+for (const o of SIDES.filter((q) => q.kind === 'ice')) { o.cells = []; for (const ds of [-0.5, 0.5]) for (const dd of [-0.45, 0.45]) { const [x, , z] = ptOf(o.s + ds, o.off + dd); if (!o.cells.some(([a, b]) => a === x && b === z)) { o.cells.push([x, z]); W.set(x, 25, z, B.water); W.set(x, 24, z, B.water); } } }
+// 全力ダッシュのわけ：洞窟の落盤（砂利が天井から落ちてくる）・溶岩の洞窟があふれる（溶岩の滝が次々に）
+export const FALLS = [];
+for (let k = 0; k < 16; k++) { const t = dC.t0 + 0.3 + k * 0.55, ahead = k % 3 !== 2; const s = dCam(t) + (ahead ? 4 + (k % 4) * 1.2 : -2.5), o = ahead ? (k % 2 ? 1.6 : -1.6) : (k % 2 ? 0.5 : -0.5); const [x, y, z] = ptOf(s, o, 1); FALLS.push({ t, x, y, z, top: y + 3 }); }
+export const LAVAFALLS = SIDES.filter((q) => q.kind === 'lava').map((q) => ({ s: q.s, off: q.off, t: q.t }));
+for (let k = 0; k < 13; k++) { const t = dN.t0 - 0.4 + k * 0.75, far = k % 3 === 2; LAVAFALLS.push({ s: dCam(t) + (far ? 9 : 6 + (k % 3) * 1.5), off: far ? (k % 2 ? 7 : -7) : (k % 2 ? 2.3 : -2.3), t, big: far }); }
 // 掘る壁：トンネルの中を、石と鉄鉱石のブロック（動く物）でふさぐ
 export const DIG = [];
-for (const c of COL.values()) { if (c.s < ZS.wall0 || c.s > ZS.wall1) continue; const g = Math.round(groundAtS(c.s)); for (let y = g + 1; y <= g + 7; y++) if (!W.get(c.x, y, c.z)) DIG.push([c.x, y, c.z, c.s]); }
+for (const c of COL.values()) { if (c.s < ZS.wall0 || c.s >= ZS.wall1 || Math.abs(c.d) > 1.0) continue; const g = Math.round(groundAtS(c.s)); for (const y of [g + 2, g + 1]) if (!W.get(c.x, y, c.z)) DIG.push({ x: c.x, y, z: c.z, s: c.s, d: c.d, j: Math.floor(c.s - ZS.wall0), top: y === g + 2 }); }
+// こわす順：手前の列から、まん中 → 左 → 右、上 → 下
+{ const col = (q) => (Math.abs(q.d) < 0.5 ? 0 : q.d < 0 ? 1 : 2); const seen = new Map(); for (const q of DIG) { const k = q.x + ',' + q.y + ',' + q.z; if (!seen.has(k)) seen.set(k, q); }
+  DIG.length = 0; DIG.push(...seen.values()); DIG.sort((a, b) => a.j - b.j || col(a) - col(b) || (b.top - a.top)); DIG.forEach((q, i) => (q.i = i)); }
 W.computeLight();
