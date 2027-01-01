@@ -358,13 +358,15 @@ def don(rng):
 
 
 def puni(rng, f):
-    """潰れた 1個分の「ポロン」:木琴・カリンバの ような まるい 音 + あわが はじける 頭。"""
-    t = np.arange(int(0.42 * SR)) / SR
-    tone = (np.sin(2 * math.pi * f * t) * np.exp(-t * 13)
-            + 0.30 * np.sin(2 * math.pi * f * 2.0 * t) * np.exp(-t * 22)
-            + 0.16 * np.sin(2 * math.pi * f * 3.93 * t) * np.exp(-t * 40))
-    bubble = np.sin(2 * math.pi * f * 0.5 * (t + 1.4 * (1 - np.exp(-t * 55)) / 55)) * np.exp(-t * 55)
-    return (tone + 0.6 * bubble) * np.minimum(1, t * 900) * np.minimum(1, (0.42 - t) * 30)
+    """潰れた 1個分の「プチッ」:気泡緩衝材を つぶした ような 短く 乾いた 破裂音。"""
+    t = np.arange(int(0.07 * SR)) / SR
+    noise = rng.standard_normal(len(t))
+    crack = (_lp(noise, 2) - _lp(noise, 14)) * np.exp(-t * 520)                 # 皮が 破れる「チッ」
+    pop = np.sin(2 * math.pi * f * (t - 0.35 * (1 - np.exp(-t * 130)) / 130)) * np.exp(-t * 120)  # 空気が 抜ける「プッ」
+    x = 1.5 * crack + 0.9 * pop
+    d = int(rng.uniform(0.006, 0.012) * SR)                                     # 二重に 弾ける
+    x[d:] += 0.45 * crack[:-d]
+    return x * np.minimum(1, t * 4000)
 
 
 def reverb(x):
@@ -392,7 +394,7 @@ def sound(game, duration, wav):
     for t, _side in game.slams:
         if t < end_t:
             add(front, slam, t, 0.7)
-    scale = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0]      # 明るい 五音音階
+    scale = [620, 700, 780, 860, 950, 1040, 1150, 1270, 1400, 1550]               # プッの 高さを 少しずつ 変える
     bank = [puni(rng, f) for f in scale]
     done = 0
     groups = []                                                    # 潰れた 1個につき 1回。同じ瞬間の分は 少しずつ ずらす
@@ -403,12 +405,12 @@ def sound(game, duration, wav):
             groups.append([p[0]])
     for g in groups:
         step = min(0.028, 0.55 / len(g))
-        gain = 0.42 / max(1.0, len(g) / 6) ** 0.4
+        gain = 0.75 / max(1.0, len(g) / 6) ** 0.4
         for k, t in enumerate(g):
-            lv = min(5, int(5 * done / GOAL))                          # 増えるほど 高い 音域へ
+            lv = int(rng.integers(6))                                   # 1個ずつ ばらつかせる
             add(front, bank[lv + (k % 5)], g[0] + k * step + rng.uniform(0, 0.005), gain * 0.8)
             done += 1
-    front[:] = reverb(front)
+    front[:] = 0.7 * front + 0.3 * reverb(front)
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / 0.1)
     if fail:
         add(extra, scream(SR), end_t, 1.0)

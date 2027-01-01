@@ -28,7 +28,7 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 35.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 27.5))
 ACC = float(os.environ.get("ACC", 15))              # 何秒で ハンマーの 速さが 2倍に なるか
 VMAX = 850                                          # ボールの 最高速度
 PERIOD = float(os.environ.get("PERIOD", 2.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
@@ -198,7 +198,7 @@ class Game:
                            ([floor_lines()[0][-1], floor_lines()[1][-1]], 3)):
             for p, q in zip(line, line[1:]):
                 s = pymunk.Segment(sp.static_body, p, q, 7)
-                s.elasticity, s.friction, s.collision_type = 0.98, 0.0, kind
+                s.elasticity, s.friction, s.collision_type = 1.0, 0.0, kind
                 self.static.append(s)
         sp.add(*self.static)
         self.head = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
@@ -216,14 +216,15 @@ class Game:
         self.slams, self.pinches, self.poofs = [], [], []
         self.result, self.result_t = None, None
         self.slam_id, self.last_u = 0, 0.0
-        self.add(CX + self.rng.uniform(-200, 200), CY - self.rng.uniform(120, 300),
-                 (self.rng.uniform(-220, 220), self.rng.uniform(-80, 80)), 0)
+        x0, y0 = CX + self.rng.uniform(-200, 200), CY - self.rng.uniform(120, 300)
+        d0 = self.rng.uniform(0.15, 0.85) * math.pi * (1 if self.rng.random() < 0.5 else -1)
+        self.add(x0, y0, (850 * math.cos(d0), 850 * math.sin(d0)), 0)   # 最初の 1個は 勢いよく 打ち出す
 
     def add(self, x, y, v, col):
         body = pymunk.Body(1.0, pymunk.moment_for_circle(1.0, 0, BR))
         body.position, body.velocity = (x, y), v
         s = pymunk.Circle(body, BR)
-        s.elasticity, s.friction, s.collision_type = 0.98, 0.0, 1
+        s.elasticity, s.friction, s.collision_type = 1.0, 0.0, 1
         s.col, s.used, s.th, s.tw = col, -1, -1, -1
         self.space.add(body, s)
         self.balls.append(s)
