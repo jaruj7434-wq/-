@@ -6,7 +6,6 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "asse
 BASE = "https://d8j0ntlcm91z4.cloudfront.net/user_3IAIfINAmehvTGXEdm9EGpVegmO/hf_20270101_"
 FILES = {
     "kine.png": "080754_732c20d5-5d41-4fa6-808c-c32d75987dbb.png",    # 杵の頭(背景透明)
-    "mochi.png": "080755_c24a955b-9442-44fa-99c7-c9b712018bf2.png",   # お餅(背景透明)
     "wood.png": "080757_30e1b47c-1c29-4d9b-a78f-3c56da75be52.png",    # 臼の木目
 }
 

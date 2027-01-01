@@ -1,9 +1,9 @@
-"""「ばねの杵で お餅は 何個まで ふえる?」(89本目)
+"""「ばねの杵で ボールは 何個まで ふえる?」(89本目)
 
 参考動画の 仕組みだけを 使う:丸い器の 中で、ばねに ついた 杵が 左右に 振れる。
-下の くぼみ(杵と 同じ形)に 杵が かっちり はまり、挟まれた お餅は 2つに 分かれる。
-重力は ほぼ無しで、お餅は はね返りながら 飛び回る。制限時間内に 500個で 器が はじけて 成功。
-杵・お餅・臼の木目は Higgs Field で 生成した 写真(fetch_assets.py)。音は 自作。
+下の くぼみ(杵と 同じ形)に 杵が かっちり はまり、挟まれた ボールは 2つに 分かれる。
+重力は ほぼ無しで、ボールは はね返りながら 飛び回る。制限時間内に 500個で 器が はじけて 成功。
+杵・ボール・臼の木目は Higgs Field で 生成した 写真(fetch_assets.py)。音は 自作。
 
 使い方:
     python mochi.py search [-n 24]
@@ -31,7 +31,7 @@ GRAVITY = 40.0                                       # ほぼ無重力
 TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 37.0))
 PERIOD = float(os.environ.get("PERIOD", 3.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 500
-BR = 16.0                                            # お餅の 半径(分かれても 小さくしない)
+BR = 16.0                                            # ボールの 半径(分かれても 小さくしない)
 CX, CY, R = 540.0, 1040.0, 430.0
 PIVOT = (CX, CY + 335)                               # ばねの 根元
 HW, HH = 232.0, 108.0                                # 杵の 頭(長さ, 太さ)
@@ -127,7 +127,7 @@ def floor_lines():
 
 
 def push_out(pos):
-    """台の 中へ めりこんだ お餅を、いちばん近い 表面の 外へ 出す。戻り値: {番号: (新しい位置, 外向きの向き)}"""
+    """台の 中へ めりこんだ ボールを、いちばん近い 表面の 外へ 出す。戻り値: {番号: (新しい位置, 外向きの向き)}"""
     left, right = floor_lines()
     top = np.array(left + right[::-1])                             # 台の 上の 線
     poly = np.vstack([top, [(CX + R + 30, CY + 50), (CX + R + 30, CY + R + 30), (CX - R - 30, CY + R + 30),
@@ -265,7 +265,7 @@ class Game:
             self.result, self.result_t = "fail", t
 
     def burst(self):
-        """器が はじけて お餅が 飛び散る。"""
+        """器が はじけて ボールが 飛び散る。"""
         self.space.remove(*self.static)
         for s in self.balls:
             d = s.body.position - (CX, CY + 80)

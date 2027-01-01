@@ -11,7 +11,7 @@ from mochi import (BR, CX, CY, FPS, GOAL, H, HH, HOLD, HW, OUT_DIR, OUTRO, PIVOT
                    TIME_LIMIT, W, WIN_DUR, Game, floor_lines, head_pose, spring_points)
 from render_bits import GhostScare, JoyaRainbow, RG, chic, failed_text, fail_music, horror, scream
 
-SS = 48                                                          # お餅の絵の 1辺の半分
+SS = 24                                                          # ボールの絵の 1辺の半分
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "mochi")
 
 
@@ -64,28 +64,34 @@ def pics():
     if not PIC:
         PIC["kine"] = load("kine.png", (int(HW + 12), int(HH + 12)), square=True)
         PIC["wood"] = load("wood.png", (900, 900), crop=False)
-        PIC["mochi"] = load("mochi.png", (int(BR * 2.30), int(BR * 2.04)))     # 少し ひらたい
     return PIC
 
 
-def mochi_sprite():
-    """お餅:写真 + 下の やわらかい影(重なっても 1個ずつ 見える)。"""
+BALL_COLS = [(0.06, 0.78, 0.95), (0.98, 0.24, 0.62), (0.62, 0.38, 0.98), (0.10, 0.82, 0.52), (1.0, 0.46, 0.20),
+             (0.94, 0.94, 0.98)]
+
+
+def ball_sprite(col):
+    """つやつやの 硬い ボール。"""
     sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, SS * 2, SS * 2)
     c = cairo.Context(sf)
-    p = pics()["mochi"]
-    w, h = p.get_width(), p.get_height()
-    c.save()
-    c.translate(SS, SS + 3)
-    c.scale(w / 2 + 3, h / 2 + 2)
-    g = cairo.RadialGradient(0, 0, 0.6, 0, 0, 1)
-    g.add_color_stop_rgba(0, 0, 0, 0, 0.55)
-    g.add_color_stop_rgba(1, 0, 0, 0, 0)
-    c.arc(0, 0, 1, 0, 2 * math.pi)
+    r = BR * 1.06
+    g = cairo.RadialGradient(SS - r * 0.35, SS - r * 0.42, r * 0.05, SS, SS, r)
+    g.add_color_stop_rgb(0, *(min(1, v + 0.55) for v in col))
+    g.add_color_stop_rgb(0.35, *col)
+    g.add_color_stop_rgb(0.85, *(v * 0.55 for v in col))
+    g.add_color_stop_rgb(1, *(v * 0.30 for v in col))
+    c.arc(SS, SS, r, 0, 2 * math.pi)
     c.set_source(g)
     c.fill()
-    c.restore()
-    c.set_source_surface(p, SS - w / 2, SS - h / 2)
-    c.paint()
+    c.arc(SS, SS, r * 0.84, math.pi * 0.18, math.pi * 0.82)           # 下の てりかえし
+    c.set_source_rgba(1, 1, 1, 0.28)
+    c.set_line_width(r * 0.12)
+    c.set_line_cap(cairo.LINE_CAP_ROUND)
+    c.stroke()
+    c.arc(SS - r * 0.34, SS - r * 0.40, r * 0.2, 0, 2 * math.pi)       # つや
+    c.set_source_rgba(1, 1, 1, 0.95)
+    c.fill()
     return sf
 
 
@@ -212,7 +218,7 @@ def render(seed):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
     bg = background()
-    spr = mochi_sprite()
+    spr = [ball_sprite(c) for c in BALL_COLS]
     ff = None
     if not preview:
         ff = subprocess.Popen(
@@ -220,7 +226,7 @@ def render(seed):
              "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "20",
              "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     ghost = cut = None
-    fi, pvel, jig, npin, puffs = 0, {}, {}, 0, []
+    fi, npin, puffs = 0, 0, []
     while True:
         t = (fi + 1) / FPS
         end_t, fail = game.result_t, game.result == "fail"
@@ -235,25 +241,15 @@ def render(seed):
         over = end_t is not None and t >= end_t
         win = over and not fail and t >= end_t + HOLD
         if win and cut is None:
-            cut = JoyaRainbow(W, H, seed, main="大成功!", sub=f"お餅 {GOAL}個!", cy=1010)
+            cut = JoyaRainbow(W, H, seed, main="大成功!", sub=f"ボール {GOAL}個!", cy=1010)
         if over and fail and ghost is None:
             ghost = GhostScare(W, H, seed)
         fi += 1
         gt = game.t
-        for _, px, py in game.pinches[npin:]:                      # 打ち粉の けむり
+        for _, px, py in game.pinches[npin:]:                      # けむりの けむり
             puffs.append((gt, px, py))
         npin = len(game.pinches)
         puffs = [p for p in puffs if gt - p[0] < 0.3][-60:]
-        for i, s in enumerate(game.balls):                         # ぶつかると ぷにっと つぶれる
-            v = s.body.velocity
-            if i in pvel and not over:
-                dv = v - pvel[i]
-                if dv.length > 220:
-                    amp = min(0.18, dv.length / 3200)
-                    j = jig.get(i)
-                    if j is None or amp > j[1] * math.exp(-6 * (t - j[0])):
-                        jig[i] = (t, amp, math.atan2(dv.y, dv.x))
-            pvel[i] = v
         if preview and not any(abs(t - p) < 0.5 / FPS for p in preview):
             continue
         if win:
@@ -276,18 +272,8 @@ def render(seed):
             draw_spring(ctx, gt)
             for i, s in enumerate(game.balls):
                 px, py = s.body.position
-                j = jig.get(i)
-                ctx.save()
-                ctx.translate(px, py)
-                if j is not None and t - j[0] < 0.6:
-                    age = t - j[0]
-                    sq = j[1] * math.exp(-6 * age) * math.cos(17 * age)
-                    ctx.rotate(j[2])
-                    ctx.scale(1 - sq, 1 + sq)
-                    ctx.rotate(-j[2])
-                ctx.set_source_surface(spr, -SS, -SS)
+                ctx.set_source_surface(spr[i % len(spr)], px - SS, py - SS)
                 ctx.paint()
-                ctx.restore()
             draw_kine(ctx, x, y, a)
             for pt, px, py in puffs:
                 u = (gt - pt) / 0.3
@@ -312,7 +298,7 @@ def render(seed):
                     ctx.stroke()
                 ctx.set_source_rgba(1, 0.96, 0.85, max(0.0, 0.7 - u * 2.4))
                 ctx.paint()
-            if hit and hit[0] < 0.4 and not over:                   # くぼみから 吹き出す 打ち粉
+            if hit and hit[0] < 0.4 and not over:                   # くぼみから 吹き出す けむり
                 u = hit[0] / 0.4
                 px0, py0 = CX + hit[1] * 272, CY + 282
                 rng = np.random.default_rng(int(abs(hit[1] * 7 + len(game.slams))))
@@ -326,7 +312,7 @@ def render(seed):
             num_col = (1, 1, 1) if n < GOAL / 2 else ring_col(n)
             chic(ctx, f"{n}", W / 2, 330, 150, rgb=num_col, weight="Bold")
             left = math.ceil(max(0.0, TIME_LIMIT - (end_t if over else gt)) * 10 - 1e-6) / 10
-            chic(ctx, f"目標 お餅{GOAL}個", W / 2 - 160, 510, 52, rgb=(1, 0.90, 0.45), weight="Bold")
+            chic(ctx, f"目標 ボール{GOAL}個", W / 2 - 160, 510, 52, rgb=(1, 0.90, 0.45), weight="Bold")
             chic(ctx, f"{left:4.1f}秒", W / 2 + 260, 510, 56, rgb=(1, 0.45, 0.45) if left <= 5 else (1, 1, 1),
                  weight="Medium")
             if not over:
@@ -375,13 +361,12 @@ def don(rng):
 
 
 def puni(rng):
-    """お餅が ちぎれる「むにっ」:短く こもった 湿った音。"""
-    t = np.arange(int(rng.uniform(0.05, 0.11) * SR)) / SR
-    f = rng.uniform(150, 420)
-    body = np.sin(2 * math.pi * (f * t + 0.5 * f * 6 * t * t)) * 0.55
-    wet = _lp(rng.standard_normal(len(t)), int(rng.integers(10, 26))) * 2.4
-    env = np.sin(math.pi * np.minimum(1, t / t[-1])) ** 2
-    return (body + wet) * env
+    """分かれた ボールの「カチッ」:ガラス玉の ような 短く 澄んだ 音。"""
+    t = np.arange(int(0.09 * SR)) / SR
+    f = rng.uniform(2300, 4600)
+    body = np.sin(2 * math.pi * f * t) + 0.5 * np.sin(2 * math.pi * f * 2.31 * t)
+    click = _lp(rng.standard_normal(len(t)), 3) * np.exp(-t * 700)
+    return 0.6 * body * np.exp(-t * 75) + 0.8 * click
 
 
 def sound(game, duration, wav):
