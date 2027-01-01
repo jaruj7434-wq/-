@@ -1,7 +1,8 @@
 """「ばねの杵で お餅は 何個まで ふえる?」(89本目)
 
 参考動画の 仕組みだけを 使う:丸い器の 中で、ばねに ついた 杵が 左右に 振れる。
-下の くぼみで 杵と 床に 挟まれた お餅は 2つに 分かれる。制限時間内に 1000個で 器が はじけて 成功。
+下の くぼみ(杵と 同じ形)に 杵が かっちり はまり、挟まれた お餅は 2つに 分かれる。
+重力は ほぼ無しで、お餅は はね返りながら 飛び回る。制限時間内に 1000個で 器が はじけて 成功。
 絵と音は すべて 自作(生成AIは 使わない)。
 
 使い方:
@@ -26,8 +27,8 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
-GRAVITY = 900.0
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 27.95))
+GRAVITY = 40.0                                       # ほぼ無重力
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 33.0))
 PERIOD = float(os.environ.get("PERIOD", 3.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 1000
 BR = 11.5                                            # お餅の 半径(分かれても 小さくしない)
@@ -36,18 +37,31 @@ PIVOT = (CX, CY + 335)                               # ばねの 根元
 HW, HH = 232.0, 122.0                                # 杵の 頭(長さ, 太さ)
 HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.6, 4.2, 1.25, 1.6, 7.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
-# 下の 台(器の中心から)。左半分の 線で、右は 左右対称
-FLOOR = [(-427, 50), (-338, 100), (-290, 290), (-182, 268), (-176, 212), (-120, 180), (-48, 232), (-24, 290)]
 HUE = [(0.97, 0.96, 0.92), (1.0, 0.68, 0.76), (0.66, 0.86, 0.50)]   # 白・桃・よもぎ
 
 
 def head_pose(t):
     """杵の 頭の 中心と かたむき。左右の 端へ 勢いよく 落ちて、はね返って もどる。"""
     s = math.sin(2 * math.pi * t / PERIOD - 0.9)
-    u = math.copysign(abs(s) ** 0.6, s)
+    u = math.copysign(min(1.0, abs(s) * 1.08) ** 0.6, s)      # 端で 一瞬 はまったまま 止まる
     x = CX + 250 * math.sin(u * math.pi / 2)
     y = PIVOT[1] - (368 - 182 * abs(u) ** 2.2)
     return x, y, u * math.radians(79), u
+
+
+def _pocket():
+    """下の 台の 左半分(器の中心から)。杵が 端まで 振れた時の 形に ぴったりの くぼみ。"""
+    x, y, a, _ = head_pose((math.asin(-1) + 0.9) * PERIOD / (2 * math.pi) + PERIOD)
+    c, sn = math.cos(a), math.sin(a)
+    hl, ht = (HW + 12) / 2 + 8, (HH + 12) / 2 + 8               # 杵の 大きさ + すきま
+
+    def pt(lx, ly):
+        return (x + lx * c - ly * sn - CX, y + lx * sn + ly * c - CY)
+    d, cc, bb, lip = pt(hl, -ht), pt(-hl, -ht), pt(-hl, ht), pt(-hl * 0.5, ht)
+    return [(-427, 50), d, cc, bb, lip, (-118, 196), (-56, 238), (-24, 300)]
+
+
+FLOOR = _pocket()
 
 
 def spring_points(t, n=60):
@@ -59,13 +73,33 @@ def spring_points(t, n=60):
     return (1 - u) ** 2 * PIVOT + 2 * u * (1 - u) * np.array(c) + u ** 2 * np.array(end)
 
 
-_FX, _FY = [p[0] for p in FLOOR] + [0], [p[1] for p in FLOOR] + [FLOOR[-1][1]]
-
-
 def floor_lines():
     left = [(CX + x, CY + y) for x, y in FLOOR]
     right = [(2 * CX - x, y) for x, y in left]
     return left, right
+
+
+def push_out(pos):
+    """台の 中へ めりこんだ お餅を、いちばん近い 表面の 外へ 出す。戻り値: {番号: (新しい位置, 外向きの向き)}"""
+    left, right = floor_lines()
+    top = np.array(left + right[::-1])                             # 台の 上の 線
+    poly = np.vstack([top, [(CX + R + 30, CY + 50), (CX + R + 30, CY + R + 30), (CX - R - 30, CY + R + 30),
+                            (CX - R - 30, CY + 50)]])
+    p, q = poly, np.roll(poly, -1, axis=0)
+    px, py = pos[:, 0:1], pos[:, 1:2]
+    cross = (p[:, 1] > py) != (q[:, 1] > py)
+    xi = p[:, 0] + (py - p[:, 1]) * (q[:, 0] - p[:, 0]) / np.where(q[:, 1] == p[:, 1], 1e-9, q[:, 1] - p[:, 1])
+    inside = np.nonzero((cross & (px < xi)).sum(1) % 2)[0]
+    out = {}
+    a, d = top[:-1], np.diff(top, axis=0)
+    for i in inside:
+        u = np.clip(((pos[i] - a) * d).sum(1) / (d * d).sum(1), 0, 1)
+        near = a + d * u[:, None]
+        k = int(np.argmin(((near - pos[i]) ** 2).sum(1)))
+        v = near[k] - pos[i]
+        v = v / (np.linalg.norm(v) + 1e-9)
+        out[int(i)] = (near[k] + v * (BR + 8), v)
+    return out
 
 
 class Game:
@@ -76,24 +110,25 @@ class Game:
         sp.iterations = 12
         self.static = []
         ring = [(CX + R * math.cos(a), CY + R * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 121)]
-        for line in (ring, *floor_lines(), [floor_lines()[0][-1], floor_lines()[1][-1]]):
+        for line, kind in ((ring, 4), (floor_lines()[0], 3), (floor_lines()[1], 3),
+                           ([floor_lines()[0][-1], floor_lines()[1][-1]], 3)):
             for p, q in zip(line, line[1:]):
                 s = pymunk.Segment(sp.static_body, p, q, 7)
-                s.elasticity, s.friction, s.collision_type = 0.75, 0.2, 3
+                s.elasticity, s.friction, s.collision_type = 0.98, 0.0, kind
                 self.static.append(s)
         sp.add(*self.static)
         self.head = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         x, y, a, _ = head_pose(0)
         self.head.position, self.head.angle = (x, y), a
-        self.hs = pymunk.Poly.create_box(self.head, (HW, HH), 10)
-        self.hs.elasticity, self.hs.friction, self.hs.collision_type = 0.6, 0.3, 2
+        self.hs = pymunk.Poly.create_box(self.head, (HW - 8, HH - 8), 10)     # 絵と 同じ大きさ
+        self.hs.elasticity, self.hs.friction, self.hs.collision_type = 1.0, 0.0, 2
         sp.add(self.head, self.hs)
         self.coils = []                                          # ばねにも 当たる
         for p in spring_points(0, 9)[3:-1]:
             b = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
             b.position = tuple(p)
             c = pymunk.Circle(b, 27)
-            c.elasticity, c.friction = 0.7, 0.2
+            c.elasticity, c.friction = 1.0, 0.0
             sp.add(b, c)
             self.coils.append(b)
         sp.on_collision(1, 2, pre_solve=self._on_head)
@@ -111,7 +146,7 @@ class Game:
         body = pymunk.Body(1.0, pymunk.moment_for_circle(1.0, 0, BR))
         body.position, body.velocity = (x, y), v
         s = pymunk.Circle(body, BR)
-        s.elasticity, s.friction, s.collision_type = 0.75, 0.15, 1
+        s.elasticity, s.friction, s.collision_type = 0.98, 0.0, 1
         s.col, s.used, s.th, s.tw = col, -1, -1, -1
         self.space.add(body, s)
         self.balls.append(s)
@@ -121,8 +156,7 @@ class Game:
 
     def _on_wall(self, arb, space, data):
         s, w = arb.shapes
-        if w.a.y > CY + 40:                          # 下の 台と 下の ふちだけ
-            s.tw = self.tick
+        s.tw = self.tick                             # 下の 台(くぼみ)
 
     tick = 0
 
@@ -159,16 +193,19 @@ class Game:
                 if len(self.balls) + len(new) < GOAL:
                     new.append((px + self.rng.uniform(-6, 6), py - 8, v2, int(self.rng.integers(3)), s.used))
                 self.pinches.append((t, px, py))
-            if self.result != "success":                             # 台の 下へ すり抜けたら 上へ 戻す
-                fy = CY + float(np.interp(-abs(px - CX), _FX, _FY))
-                if py > fy - 2:
-                    py = fy - BR - 7
-                    vx, vy = b.velocity
-                    b.position, b.velocity = (px, py), (vx * 0.6, -abs(vy) * 0.3 - 40)
             if self.result != "success" and (math.hypot(px - CX, py - CY) > R - 4):   # はみ出たら 内側へ もどす
                 k = (R - BR - 8) / math.hypot(px - CX, py - CY)
                 b.position = (CX + (px - CX) * k, CY + (py - CY) * k)
                 b.velocity = (vx * 0.3, vy * 0.3)
+        if self.result != "success":
+            pos = np.array([tuple(s.body.position) for s in self.balls])
+            for i, (p, n) in push_out(pos).items():
+                b = self.balls[i].body
+                v = b.velocity
+                vn = v.x * n[0] + v.y * n[1]
+                b.position = (float(p[0]), float(p[1]))
+                if vn < 0:
+                    b.velocity = (v.x - 1.9 * vn * n[0], v.y - 1.9 * vn * n[1])
         for x_, y_, v, col, used in new:
             self.add(x_, y_, v, col)
             self.balls[-1].used = used

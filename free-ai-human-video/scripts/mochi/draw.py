@@ -191,8 +191,8 @@ def render(seed):
             v = s.body.velocity
             if i in pvel and not over:
                 dv = v - pvel[i]
-                if dv.length > 140:
-                    amp = min(0.34, dv.length / 1800)
+                if dv.length > 220:
+                    amp = min(0.22, dv.length / 2800)
                     j = jig.get(i)
                     if j is None or amp > j[1] * math.exp(-7 * (t - j[0])):
                         jig[i] = (t, amp, math.atan2(dv.y, dv.x))
