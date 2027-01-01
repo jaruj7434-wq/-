@@ -38,14 +38,15 @@
 
 ## 芸能人シリーズ 浜田雅功さん × BEAMS(2027-01)
 - 設定: `2027-01_hamada_beams_cfg.json`(`prep3.py` のしきい値は200)。薄いグレーの服なので `flat.py` の代わりに `scripts/flat2.py`(人物の輪郭の外だけ背景を整える)を使い、その後に `shadow.py`
-- 服: BEAMS × Champion「THE CLASSIC LOGO」アワードジャケット 黒 ¥41,800 / スウェットパンツ グレー ¥15,950。靴はブランド不明なので商品パネルなし
-- 出典: https://uptodate.tokyo/champion-x-beams-50th-anniversary-the-classic-logo-collection/ (価格は報道の検索結果で確認)
+- 服: Champion for BEAMS「THE CLASSIC LOGO」アワードジャケット 黒 ¥41,800 / ロゴ スウェットパンツ グレー ¥15,950。靴はブランド不明なので商品パネルなし
+- 出典: https://uptodate.tokyo/champion-x-beams-50th-anniversary-the-classic-logo-collection/ 。商品名と価格は https://www.fullress.com/beams-50th-logo-collection-champion/ の本文で確認(BEAMS公式は未確認)
 - 広告の衣装なので「私服をチェック」ではなく「着こなしをチェック」とした。本人の写真は冒頭にそのまま載せただけで、AIの参照には顔を使っていない
 - 価格の注記は cfg の `notetext` で変えられる
 - 静止画 job: `7e299c34-170a-4890-9d7a-7e1090a9617b`(2クレジット、手直しなし)
 - 歩き動画 job: `3a7461fb-05ed-4ef1-85d3-1ce46db424fc`(120クレジット)
 - 服の見本 media: `1903ad54-ff78-44e8-9994-5455550a306a`
-- 完成動画 media: `e8d6a5a0-8eab-47c0-98ed-981667fb697c`(冒頭が本人の全身写真。13.1秒、音声は無音)
+- 完成動画 media: `dee93b8e-449c-42ab-ae17-060c45a34fc7`(冒頭が本人の全身写真で、後ろの店員2人を `scripts/blur_staff.py` でぼかした版。13.1秒、音声は無音)
+- 旧版 media: `e8d6a5a0-8eab-47c0-98ed-981667fb697c`(ぼかしなし)
 - 旧版 media: `e3c6d741-04a4-4d54-946b-3cbbf95d67ef`(冒頭が本人の上半身写真)
 - 旧版 media: `8bc18b4a-9f36-4ec3-ae8e-9b00a2cecc25`(冒頭が@イケおじ)
 - 芸能人シリーズの冒頭は本人の、全身が見える写真を使う(ユーザー指定)。cfg は `"hookfull": false`、写真を `post.png` に置く
