@@ -357,13 +357,13 @@ def don(rng):
     return np.tanh(1.1 * low + 0.35 * wood + 0.8 * slap)
 
 
-def puni(rng):
-    """分かれた ボールの「カチッ」:ガラス玉の ような 短く 澄んだ 音。"""
-    t = np.arange(int(0.09 * SR)) / SR
-    f = rng.uniform(2300, 4600)
-    body = np.sin(2 * math.pi * f * t) + 0.5 * np.sin(2 * math.pi * f * 2.31 * t)
-    click = _lp(rng.standard_normal(len(t)), 3) * np.exp(-t * 700)
-    return 0.6 * body * np.exp(-t * 75) + 0.8 * click
+def puni(rng, f):
+    """潰れた 1個分の「ポコッ♪」:まるく 弾ける 音 + ガラス玉の 余韻。"""
+    t = np.arange(int(0.16 * SR)) / SR
+    drop = np.sin(2 * math.pi * f * (t + 0.55 * (1 - np.exp(-t * 60)) / 60)) * np.exp(-t * 42)
+    ring = np.sin(2 * math.pi * f * 2.76 * t) * np.exp(-t * 70)
+    click = _lp(rng.standard_normal(len(t)), 3) * np.exp(-t * 900)
+    return (drop + 0.28 * ring + 0.5 * click) * np.minimum(1, t * 2000)
 
 
 def sound(game, duration, wav):
@@ -381,25 +381,26 @@ def sound(game, duration, wav):
     slam = don(rng)
     for t, _side in game.slams:
         if t < end_t:
-            add(front, slam, t, 0.75)
-    bank = [puni(rng) for _ in range(40)]
+            add(front, slam, t, 0.6)
+    scale = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5, 1174.7, 1318.5, 1568.0, 1760.0]      # 明るい 五音音階
+    bank = [puni(rng, f) for f in scale]
     t_ = np.arange(int(0.25 * SR)) / SR
     pop = np.tanh(2.2 * _lp(rng.standard_normal(len(t_)), 4) * np.exp(-t_ * 24)
                   + np.sin(2 * math.pi * (180 * t_ + 900 * (1 - np.exp(-t_ * 22)) / 22)) * np.exp(-t_ * 18))
     for st, _side, _num in game.launches:                          # はじけ飛ぶ 時の「パァン」
         if st < end_t:
-            add(front, pop, st, 0.7)
-    last = -1.0
-    for t, *_ in game.pinches:                                     # 分かれるたびに(重なりすぎないように 間引く)
-        if t - last < 0.012 or t > end_t:
-            continue
-        last = t
-        add(front, bank[int(rng.integers(len(bank)))], t + rng.uniform(0, 0.09), rng.uniform(0.18, 0.34))
-    if not fail:                                                   # 器が はじける 音
-        t_ = np.arange(int(1.2 * SR)) / SR
-        boom = np.tanh(np.sin(2 * math.pi * 52 * t_) * np.exp(-t_ * 3.5) * 1.4
-                       + _lp(rng.standard_normal(len(t_)), 5) * np.exp(-t_ * 5))
-        add(front, boom, end_t, 0.9)
+            add(front, pop, st, 0.4)
+    groups = []                                                    # 潰れた 1個につき 1回。同じ瞬間の分は 少しずつ ずらす
+    for p in game.pinches:
+        if groups and p[0] - groups[-1][0] < 0.08:
+            groups[-1].append(p[0])
+        else:
+            groups.append([p[0]])
+    for g in groups:
+        step = min(0.028, 0.55 / len(g))
+        gain = 0.42 / max(1.0, len(g) / 6) ** 0.4
+        for k, t in enumerate(g):
+            add(front, bank[(k + int(rng.integers(3))) % len(bank)], g[0] + k * step + rng.uniform(0, 0.006), gain)
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / 0.1)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
