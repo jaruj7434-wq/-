@@ -39,11 +39,12 @@ export function makeProps(scene, atlas, U, camera) {
   pick.rotation.set(0, -0.4, 0.2); pick.position.set(0.05, 0.25, -0.05); armR.hand.add(pick);
   sword.rotation.set(0, -0.4, 0.15); sword.position.set(0.05, 0.3, -0.05); armR.hand.add(sword);
   blockFP.position.set(0, 0.05, -0.1); armR.hand.add(blockFP);
+  pickR.rotation.set(0, -0.4, 0.2); pickR.position.set(0.05, 0.25, -0.05); armR.hand.add(pickR);
   const setArm = (a, x, y, z, rx, ry = 0, rz = 0) => { a.visible = true; a.position.set(x, y, z); a.rotation.set(rx, ry, rz); };
 
   // ===== 森：パンチする木の幹（4 つ）と、落ちる原木 =====
   const pu = T('punch'), punchHits = repTimes(pu).map((r) => r + pu.period * 0.3);
-  const LOGS = [1, 0, 2, 3].map((dy, i) => ({ dy, tr: punchHits[i * 4 + 3], hits: punchHits.slice(i * 4, i * 4 + 3) }));
+  const PER = Math.floor(punchHits.length / 4), LOGS = [1, 0, 2, 3].map((dy, i) => ({ dy, tr: punchHits[i * PER + PER - 1], hits: punchHits.slice(i * PER, i * PER + PER - 1) }));
   const logM = LOGS.map((L) => { const m = M(cube('log_top', 'log_side')); m.position.set(PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5); scene.add(m); return m; });
   const logCrack = [1, 2, 3].map((k) => { const m = M(crackGeoF(k), entityMaterial(atlas, U, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })); scene.add(m); m.visible = false; return m; });
   const logItems = LOGS.map(() => { const m = M(cube('log_top', 'log_side', 'log_top', 0.28)); scene.add(m); return m; });
@@ -54,7 +55,7 @@ export function makeProps(scene, atlas, U, camera) {
     const it = M(extrude(canvas, cf.item, 0.7)); scene.add(it); return { ...cf, table, it, p: [tx + 0.5, gy + 1.2, tz + 0.5] }; });
   const hasItem = (name, t) => CRAFT.some((cf) => cf.item === name && t > cf.t + 2.4);
   // ===== 掘る壁（石のブロック・ひび）=====
-  const mn = T('mine'), digHits = repTimes(mn).map((r) => r + mn.period * 0.42);
+  const mn = T('mine'), digHits = repTimes(mn).map((r) => r + mn.period * 0.3);
   const DG = DIG.map(([x, y, z, s]) => { let tr = Infinity, prev = []; for (const h of digHits) { if (dCam(h) + 1.5 > s) { tr = h; break; } prev.push(h); } return { x, y, z, s, tr, prev: prev.slice(-2) }; });
   DG.forEach((d) => { d.ore = ((d.x * 73856093) ^ (d.y * 19349663) ^ (d.z * 83492791)) % 7 === 0; });
   const digMesh = new THREE.InstancedMesh(cube('stone'), mDig, Math.max(1, DG.length)); digMesh.frustumCulled = false; scene.add(digMesh);
@@ -88,9 +89,9 @@ export function makeProps(scene, atlas, U, camera) {
     if (ty === 'punch') { const u = rp.k >= 0 ? rp.u : 0, R_ = rp.k % 2 === 0, jab = rp.k >= 0 ? bell(u / 0.5) : 0;
       setArm(armR, 0.3 - 0.12 * (R_ ? jab : 0), -0.42 - low + (R_ ? 0.18 * jab : 0), -0.2 - (R_ ? 0.32 * jab : 0), 0.15 + (R_ ? 0.25 * jab : 0), -0.15, 0);
       setArm(armL, -0.3 + 0.12 * (!R_ ? jab : 0), -0.42 - low + (!R_ ? 0.18 * jab : 0), -0.2 - (!R_ ? 0.32 * jab : 0), 0.15 + (!R_ ? 0.25 * jab : 0), 0.15, 0); }
-    if (ty === 'mine') { const u = rp.k >= 0 ? rp.u : 0, right_ = rp.k % 2 === 0, sw = u < 0.42 ? ss(u / 0.42) : 1 - ss((u - 0.42) / 0.5), rise = u < 0.2 ? ss(u / 0.2) : 1;
-      const swing = (a, sx, active) => active ? setArm(a, sx * 0.34, -0.3 - low + 0.2 * (1 - sw) * rise, -0.25 - 0.1 * sw, 0.9 * rise - 1.3 * sw, -sx * 0.25, 0) : setArm(a, sx * 0.42, -0.55 - low, -0.3, 0.2, -sx * 0.1, 0);
-      swing(armR, 1, right_ && rp.k >= 0); swing(armL, -1, !right_ && rp.k >= 0); pick.visible = true; }
+    if (ty === 'mine') { const u = rp.k >= 0 ? rp.u : 0, R_ = rp.k % 2 === 0, jab = rp.k >= 0 ? bell(u / 0.5) : 0;   // つるはしを持ったまま、高速パンチで掘る
+      setArm(armR, 0.3 - 0.12 * (R_ ? jab : 0), -0.42 - low + (R_ ? 0.18 * jab : 0), -0.2 - (R_ ? 0.32 * jab : 0), 0.15 + (R_ ? 0.25 * jab : 0), -0.15, 0);
+      setArm(armL, -0.3 + 0.12 * (!R_ ? jab : 0), -0.42 - low + (!R_ ? 0.18 * jab : 0), -0.2 - (!R_ ? 0.32 * jab : 0), 0.15 + (!R_ ? 0.25 * jab : 0), 0.15, 0); pickR.visible = true; }
     if (ty === 'sword') { const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.25) a = i; const u = a < 0 ? 1 : clamp((t - ev[a] + 0.25) / 0.5), side = a < 0 ? 1 : a % 2 ? 1 : -1;
       const sw = ss(u); setArm(armR, 0.35, -0.35 - low, -0.3, 0.35, -side * lerp(-0.9, 0.9, sw), side * 0.3 * bell(u)); sword.visible = true; }
     // ---- 走るときは、作った道具を持つ ----
@@ -98,7 +99,7 @@ export function makeProps(scene, atlas, U, camera) {
     // ---- パンチする木 ----
     { let cur = -1; LOGS.forEach((L, i) => { logM[i].visible = t < L.tr; setL(logM[i].material, PUNCH_TREE.x, PUNCH_TREE.y + 1, PUNCH_TREE.z); if (cur < 0 && t < L.tr) cur = i; });
       logCrack.forEach((m) => (m.visible = false));
-      if (cur >= 0 && t > pu.t0 && t < pu.t1) { const L = LOGS[cur], nh = L.hits.filter((h) => t >= h).length; if (nh > 0) { const m = logCrack[nh - 1]; m.visible = true; m.position.copy(logM[cur].position); setL(m.material, PUNCH_TREE.x, PUNCH_TREE.y + 1, PUNCH_TREE.z); } }
+      if (cur >= 0 && t > pu.t0 && t < pu.t1) { const L = LOGS[cur], nh = L.hits.filter((h) => t >= h).length; if (nh > 0) { const m = logCrack[Math.min(2, Math.floor((nh - 1) * 3 / L.hits.length))]; m.visible = true; m.position.copy(logM[cur].position); setL(m.material, PUNCH_TREE.x, PUNCH_TREE.y + 1, PUNCH_TREE.z); } }
       LOGS.forEach((L, i) => { const d = t - L.tr, m = logItems[i]; m.visible = d > 0 && d < 1.3; if (!m.visible) return; const base = [PUNCH_TREE.x + 0.5, PUNCH_TREE.y + L.dy + 0.5, PUNCH_TREE.z + 0.5];
         const fly = ss((d - 0.7) / 0.6); m.position.set(lerp(base[0], c.x, fly), lerp(base[1] - 0.3 * ss(d / 0.3) + 0.12 * Math.sin(d * 8), c.y - 0.5, fly), lerp(base[2], c.z, fly)); m.rotation.y = d * 3; m.scale.setScalar(1 - 0.5 * fly); setL(m.material, base[0], base[1], base[2]); }); }
     // ---- 作業台と道具 ----

@@ -24,9 +24,9 @@ export function cameraState(t) {
   if (['run', 'dash', 'intro', 'jump', 'duck', 'stairs'].includes(ty) && v > 0.5) { const a = ty === 'dash' ? 0.07 : 0.05; y += a * Math.abs(Math.sin(ph)) - a * 0.5; roll += 0.012 * Math.sin(ph); x += rx * 0.03 * Math.sin(ph); z += rz * 0.03 * Math.sin(ph); if (ty === 'dash') fov = 80; }
   const rp = repPhase(sg, t), inS = ss((t - sg.t0) / 1.2), outS = 1 - ss((t - sg.t1 + 1.2) / 1.2);
   if (ty === 'punch') { yaw -= HP * inS * outS; x += rx * 0.55 * inS * outS; z += rz * 0.55 * inS * outS;
-    const PT = [-0.12, -0.75, 0.6, 0.95], kk = Math.max(0, rp.k + (rp.u > 0.6 ? 0.4 : 0)) / 4, i0 = Math.min(3, Math.floor(kk)), i1 = Math.min(3, i0 + 1), w = ss((kk - i0 - 0.85) / 0.15);
-    pitch = (lerp(PT[i0], PT[i1], w) * ss((t - sg.t0 - 1) / 1.2) - 0.04 * (rp.k >= 0 ? bell(rp.u / 0.4) : 0)) * outS; y += 0.03 * Math.abs(Math.sin(t * 2 * PI * 1.0)); }
-  if (ty === 'mine') { const sw = rp.k >= 0 ? bell(rp.u / 0.45) : 0; pitch = -0.05 - 0.05 * sw; y += 0.03 * Math.abs(Math.sin(t * 2 * PI * 1.4)); roll += 0.015 * sw * (rp.k % 2 ? 1 : -1); }
+    const PT = [-0.12, -0.75, 0.6, 0.95], PER = Math.floor(sg.reps / 4), kk = Math.max(0, rp.k + (rp.u > 0.6 ? 0.4 : 0)) / PER, i0 = Math.min(3, Math.floor(kk)), i1 = Math.min(3, i0 + 1), w = ss((kk - i0 - (1 - 1.5 / PER)) / (1.5 / PER));
+    pitch = (lerp(PT[i0], PT[i1], w) * ss((t - sg.t0 - 1) / 1.2) - 0.04 * (rp.k >= 0 ? bell(rp.u / 0.4) : 0)) * outS; y += 0.02 * Math.abs(Math.sin(t * 2 * PI * 1.4)); }
+  if (ty === 'mine') { const sw = rp.k >= 0 ? bell(rp.u / 0.5) : 0; pitch = -0.05 - 0.025 * sw; y += 0.02 * Math.abs(Math.sin(t * 2 * PI * 1.4)); roll += 0.008 * sw * (rp.k % 2 ? 1 : -1); }
   // ジャンプ：跳ぶ時刻 e にいちばん高く（川のすきま・砂漠の 1 段）
   if (ty === 'jump') { const hi = sg.set === 'D' ? 1.15 : 0.6; for (const e of sg.ev) { const u = (t - e + 0.4) / 0.8; if (u > 0 && u < 1) { y += hi * Math.sin(PI * u); pitch -= 0.06 * Math.sin(PI * u); } const l = t - e - 0.4; if (l > 0 && l < 0.25) y -= 0.12 * bell(l / 0.25); } }
   // しゃがみ：はりの下で体を低く

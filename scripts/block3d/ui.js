@@ -24,9 +24,9 @@ function panel(ctx, x, y, w, h, u, { a = 0.62, edge = 'rgba(255,255,255,0.18)' }
   ctx.strokeStyle = edge; ctx.lineWidth = 2 * u; ctx.stroke(); ctx.restore();
 }
 // 種目
-export const LABEL = { guide: 'エクササイズの説明', intro: 'ゾンビの夜', run: 'その場ランニング', dash: '全力ダッシュ', punch: '連続パンチ', jump: 'ジャンプ', duck: 'しゃがみ', side: '横ステップ',
-  stairs: 'ジャンプ', mine: '連続うでふり', sword: '連続うでふり', goal: '朝だ！', success: '生きのびた！', cooldown: 'ストレッチ' };
-const WHAT = { punch: '木をパンチして原木を集めろ！', mine: 'つるはしで石と鉄を掘れ！', dash: '全力ダッシュ！', duck: '低いはりを、しゃがんでくぐれ！', stairs: '段をジャンプでのぼれ！' };
+export const LABEL = { guide: 'エクササイズの説明', intro: 'ゾンビの夜', run: 'その場ランニング', dash: '全力ダッシュ', punch: '高速パンチ', jump: 'ジャンプ', duck: 'しゃがみ', side: '横ステップ',
+  stairs: 'ジャンプ', mine: '高速パンチ（掘る）', sword: '連続うでふり', goal: '朝だ！', success: '生きのびた！', cooldown: 'ストレッチ' };
+const WHAT = { punch: '高速パンチで木をこわせ！', mine: '高速パンチで石と鉄を掘れ！', dash: '全力ダッシュ！', duck: '低いはりを、しゃがんでくぐれ！', stairs: '段をジャンプでのぼれ！' };
 const WHAT2 = { R: 'こわれた橋を、ジャンプでわたれ！', D: 'ブロックを、ジャンプで飛びこえろ！', N: '火の柱を、横ステップでよけろ！', S: '氷の柱を、横ステップでよけろ！' };
 const ACC = { run: MINT, dash: RED, goal: GOLD, cooldown: MINT, success: GOLD };
 // お手本のポーズ
@@ -39,8 +39,8 @@ function poseFor(s, t) {
   switch (s.type) {
     case 'run': case 'intro': return cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
     case 'dash': return cyc(t, 2.0, POSE.sprint, mirror(POSE.sprint));
-    case 'punch': { const A = rp.k % 2 ? POSE.punchB : POSE.punchA; return rp.k < 0 ? POSE.guard : keys(rp.u, [[0, POSE.guard], [0.25, A], [0.45, A], [0.8, POSE.guard]]); }
-    case 'mine': { const U = rp.k % 2 ? mirror(mineUp) : mineUp, D = rp.k % 2 ? mirror(mineDn) : mineDn; return rp.k < 0 ? cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA)) : { ...keys(rp.u, [[0, D], [0.2, U], [0.42, D], [1, D]]), vArrow: rp.u > 0.2 && rp.u < 0.42 ? -1 : 0 }; }
+    case 'punch': case 'mine': { const A = rp.k % 2 ? POSE.punchB : POSE.punchA; return rp.k < 0 ? POSE.guard : keys(rp.u, [[0, POSE.guard], [0.25, A], [0.45, A], [0.8, POSE.guard]]); }
+    case 'mine_old': { const U = rp.k % 2 ? mirror(mineUp) : mineUp, D = rp.k % 2 ? mirror(mineDn) : mineDn; return rp.k < 0 ? cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA)) : { ...keys(rp.u, [[0, D], [0.2, U], [0.42, D], [1, D]]), vArrow: rp.u > 0.2 && rp.u < 0.42 ? -1 : 0 }; }
     case 'jump': case 'stairs': { const d = t - nearEv(s, t); if (d < -0.9 || d > 0.8) return run(t);
       return { ...keys(d, [[-0.9, POSE.stand], [-0.45, POSE.crouch], [-0.15, POSE.hop], [0.2, POSE.hop], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.6 && d < 0.1 ? 1 : 0 }; }
     case 'duck': { const d = t - nearEv(s, t); if (d < -1.0 || d > 0.9) return run(t);
@@ -55,7 +55,7 @@ function poseFor(s, t) {
   return POSE.stand;
 }
 // 消費カロリー（METs × 体重 60kg）
-const METS = { guide: 1.3, intro: 3, run: 8, dash: 10, punch: 7, jump: 8, duck: 7, side: 7.5, stairs: 8.5, mine: 6.5, sword: 7, goal: 3, success: 1.5, cooldown: 2 };
+const METS = { guide: 1.3, intro: 3, run: 8, dash: 10, punch: 8, jump: 8, duck: 7, side: 7.5, stairs: 8.5, mine: 8, sword: 7, goal: 3, success: 1.5, cooldown: 2 };
 const rate = (ty) => (METS[ty] ?? 2) * 60 * 1.05 / 3600;
 export const kcalAt = (t) => { let k = 0; for (const s of SEGS) { if (t <= s.t0) break; k += rate(s.type) * (Math.min(t, s.t1) - s.t0); } return k; };
 // 合図（画面中央の大きな文字）
@@ -119,9 +119,9 @@ function introCard(ctx, t, W, H, u) {
   txt(ctx, '自宅でできるエクササイズ', W / 2, H * 0.16, 30 * u, { fill: GOLD, alpha: a });
   txt(ctx, 'ゾンビの夜から逃げろ！', W / 2, H * 0.28, 74 * u, { font: HEAD, alpha: a });
   txt(ctx, 'テレビの前で、その場で走りながら、画面と同じ動きをしよう', W / 2, H * 0.4, 26 * u, { alpha: a });
-  const moves = ['punch', 'jump', 'duck', 'side', 'mine'], cols = 5;
+  const moves = ['punch', 'jump', 'duck', 'side', 'sword'], cols = 5;
   moves.forEach((m, i) => { const cx = W * (0.14 + 0.18 * (i % cols)), cy = H * 0.72, s = SEGS.find((q) => q.type === m), at = ss((t - 1.5 - i * 0.15) / 0.4) * a;
-    ctx.save(); ctx.globalAlpha = at; lineFigure(ctx, poseFor(s, s.ev ? s.ev[1] - 0.2 + 0.0 * t : s.t0 + 3 + (t % 4)), cx, cy, 90 * u, WHITE, 2.6 * u); ctx.restore(); txt(ctx, m === 'mine' ? '連続うでふり' : LABEL[m], cx, cy + 24 * u, 22 * u, { alpha: at, fill: GOLD, maxW: W * 0.17 }); });
+    ctx.save(); ctx.globalAlpha = at; lineFigure(ctx, poseFor(s, s.ev ? s.ev[1] - 0.2 + 0.0 * t : s.t0 + 3 + (t % 4)), cx, cy, 90 * u, WHITE, 2.6 * u); ctx.restore(); txt(ctx, LABEL[m], cx, cy + 24 * u, 22 * u, { alpha: at, fill: GOLD, maxW: W * 0.17 }); });
 }
 // 結果
 function resultUI(ctx, t, s, W, H, u) {

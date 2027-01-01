@@ -86,9 +86,10 @@ while t < GOAL['crumble']:
     t += float(rng.uniform(6, 11))
 # ---- 森：木をパンチ → 原木 → 作業台 ----
 pu = segs('punch')[0]
+PER = len(reps(pu)) // 4
 for k, tk in enumerate(reps(pu)):
-    hit = tk + 0.25 * pu['period']; place(short('punch', 0.4), hit, -2 if k % 4 == 3 else -5, 0.15 * (-1) ** k)
-    if k % 4 == 3: place(short('woodbreak', 1.2), hit + 0.02, -4); place(short('pickup', 0.6), hit + 0.55, -8)
+    hit = tk + 0.3 * pu['period']; place(short('punch', 0.3), hit, -2 if k % PER == PER - 1 else -7, 0.15 * (-1) ** k)
+    if k % PER == PER - 1: place(short('woodbreak', 1.2), hit + 0.02, -4); place(short('pickup', 0.6), hit + 0.55, -8)
 for cf in CRAFT:
     place(short('craft', 0.9), cf['t'] - 0.5, -6); place(short('craft', 0.9), cf['t'] + 0.1, -7)
     place(S['success'], cf['t'] + 0.8, -10); place(short('pickup', 0.6), cf['t'] + 1.6, -6)
@@ -104,8 +105,8 @@ for sg in SEGS:
 # ---- 洞窟：つるはしで掘る ----
 mn = segs('mine')[0]
 for k, tk in enumerate(reps(mn)):
-    hit = tk + 0.42 * mn['period']; place(short('pick', 0.5), hit, -5, 0.1 * (-1) ** k)
-    if k % 2 == 1: place(short('stonebreak', 1.0), hit + 0.03, -7)
+    hit = tk + 0.3 * mn['period']; place(short('pick', 0.3), hit, -7, 0.15 * (-1) ** k)
+    if k % 4 == 3: place(short('stonebreak', 1.0), hit + 0.03, -7)
 # ---- 砂漠：爆弾ブロック ----
 for i, tb in enumerate(PIT['boom']):
     place(short('fuse', 1.5), tb - 1.6, -8, 0.3 * (-1) ** i); place(S['boom'], tb, -2 + i * -1.5, 0.3 * (-1) ** i)
