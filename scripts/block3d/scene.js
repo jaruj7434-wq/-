@@ -5,13 +5,14 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { DUR, dayAt, meterAt, STORY, GOAL, segAt, T, PORTAL } from './timeline.js';
+import { DUR, dayAt, meterAt, STORY, GOAL, segAt, T, PORTAL, dangerAt } from './timeline.js';
 import { dCam, pathAt, yawAtS, PI, right, fwd } from './path.js';
 import { makeAtlas, TILE, tileUV } from './textures.js';
 import { voxelMaterial } from './voxel.js';
-import { W, ZS, TOWER } from './world.js';
+import { W, ZS } from './world.js';
 import { makeHorde } from './horde.js';
 import { makeProps } from './props.js';
+import { loadUI, drawUI } from './ui.js';
 import { cameraState } from './camera.js';
 import { clamp, ss, lerp, rng, fbm } from './lib.js';
 
@@ -90,7 +91,7 @@ function atmosphere(t, cam) {
   const inNether = cam.s > ZS.portalIn && cam.s < ZS.portalOut; sky.visible = !inNether; cloudG.visible = !inNether; scene.background = inNether ? new THREE.Color(0.2, 0.04, 0.03) : null;
   if (inNether) { U.uFog.value.setRGB(0.32, 0.07, 0.04); U.uFogHi.value.setRGB(0.18, 0.04, 0.03); U.uFogNear.value = 10; U.uFogFar.value = 85; U.uSky.value.setRGB(0.5, 0.25, 0.2); }
   // 太陽（夕方は西＝後ろ、朝は灯台の先＝北の海）と月
-  const sunDir = d < 1 ? new THREE.Vector3(0.2, 0.18 - 0.5 * d, 1).normalize() : new THREE.Vector3(-0.15, -0.25 + 0.42 * ss((t - GOAL.sun + 2) / 14), -1).normalize();
+  const sunDir = d < 1 ? new THREE.Vector3(0.2, 0.18 - 0.5 * d, 1).normalize() : new THREE.Vector3(1, -0.25 + 0.55 * ss((t - GOAL.sun + 4) / 22), 0.35).normalize();
   skyMat.uniforms.uSunDir.value.copy(sunDir);
   sun.position.copy(cam.p).addScaledVector(sunDir, 600); sun.lookAt(cam.p); sun.scale.setScalar(70); sun.material.color.setRGB(1.25, 1.05, 0.8); sun.visible = sunDir.y > -0.1 && !inNether;
   const md = new THREE.Vector3(-0.4, 0.55, -0.6).normalize(); moon.position.copy(cam.p).addScaledVector(md, 600); moon.lookAt(cam.p); moon.scale.setScalar(55); moon.visible = d > 0.4 && d < 1.7 && !inNether; moon.material.opacity = clamp(Math.min((d - 0.4) / 0.4, (1.7 - d) / 0.3));
@@ -124,15 +125,18 @@ function renderAt(t, withHud = true) {
   if (DBG.includes('nocloud')) cloudG.visible = false; if (DBG.includes('nomoon')) { moon.visible = false; sun.visible = false; }
   zombiesFrame(t, c);
   propsFrame(t, c);
-  sea.visible = c.s > ZS.hill0 - 30; sea.position.x = c.x; sea.position.z = c.z;
+  sea.visible = false;
   grade.uniforms.uTime.value = t; grade.uniforms.uTeal.value = Math.max(...[PORTAL.in, PORTAL.out].map((tp) => 0.92 * bell2((t - tp + 0.9) / 1.8)));
+  grade.uniforms.uRed.value = 0.55 * dangerAt(t) * (0.75 + 0.25 * Math.sin(t * 6));
   grade.uniforms.uBlack.value = Math.max(1 - ss(t / 1.0), ss((t - DUR + 1.4) / 1.4));
   composer.render();
   ctx.drawImage(glCanvas, 0, 0);
+  if (withHud && !DBG.includes('nohud')) drawUI(ctx, t, c, WD, HT);
   { lumCtx.drawImage(glCanvas, 0, 0, 32, 18); const px = lumCtx.getImageData(0, 0, 32, 18).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; window.LUM3D = sum / (px.length / 4); window.FADE = grade.uniforms.uBlack.value; }
 }
 function bell2(x) { return x > 0 && x < 1 ? Math.sin(Math.PI * x) ** 1.5 : 0; }
 window.renderAt = (t, withHud = true) => { renderAt(t, withHud); return out.toDataURL('image/jpeg', +(Q.get('jq') || 0.9)); };
 window.lum3d = () => [window.LUM3D, window.FADE];
+await loadUI();
 renderAt(0.5);
 window.READY = true;

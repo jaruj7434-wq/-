@@ -2,11 +2,11 @@
 import { SEGS, segAt, STORY, GOAL, T, DUR, PIT, PORTAL, repTimes } from './timeline.js';
 import { dCam, pathAt, yawAtS, EYE, PI, HP, fwd, right, speedAt, LV } from './path.js';
 import { clamp, ss, lerp } from './lib.js';
-import { TNTS, TOWER } from './world.js';
+import { TNTS } from './world.js';
 
 export const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
 // ふり返り（走っている途中で後ろのゾンビを見る）[時刻, 長さ]
-export const LOOKS = [[38, 2.4], [73, 2.2], [106, 2.4], [150, 2.2], [186, 2.2], [230, 2.2], [275, 2.4], [308, 2.4], [340, 2.2], [403, 2.4]];
+export const LOOKS = [[38, 2.4], [73, 2.2], [106, 2.4], [150, 2.2], [186, 2.2], [230, 2.2], [275, 2.4], [308, 2.4], [340, 2.2], [403, 2.4], [448, 2.4], [454, 2.2]];
 // 連続する出来事の「何回目か・その中の位置」
 export function repPhase(sg, t) { const R = repTimes(sg); if (!R.length) return { k: -1, u: 0, R }; let k = -1; for (let i = 0; i < R.length; i++) if (t >= R[i]) k = i; const P = sg.period ?? (R[1] - R[0] || 1.5); return { k, u: k < 0 ? 0 : clamp((t - R[k]) / P), R, P }; }
 // スケーター：左右こうごに着地
@@ -23,7 +23,9 @@ export function cameraState(t) {
   const hz = ty === 'dash' ? 2.9 : 2.5, ph = t * hz * 2 * PI;
   if (['run', 'dash', 'intro'].includes(ty) && v > 0.5) { const a = ty === 'dash' ? 0.07 : 0.05; y += a * Math.abs(Math.sin(ph)) - a * 0.5; roll += 0.012 * Math.sin(ph); x += rx * 0.03 * Math.sin(ph); z += rz * 0.03 * Math.sin(ph); if (ty === 'dash') fov = 80; }
   const rp = repPhase(sg, t), inS = ss((t - sg.t0) / 1.2), outS = 1 - ss((t - sg.t1 + 1.2) / 1.2);
-  if (ty === 'archer') { yaw += PI * inS * outS; const draw = rp.k >= 0 ? ss(rp.u / 0.55) * (1 - ss((rp.u - 0.62) / 0.08)) : 0; fov = 74 - 8 * draw * inS * outS; pitch = 0.02; y += 0.01 * Math.sin(t * 2); }
+  if (ty === 'punch') { yaw -= HP * inS * outS; x += rx * 0.55 * inS * outS; z += rz * 0.55 * inS * outS;
+    const PT = [-0.12, -0.75, 0.6, 0.95], kk = Math.max(0, rp.k + (rp.u > 0.6 ? 0.4 : 0)) / 4, i0 = Math.min(3, Math.floor(kk)), i1 = Math.min(3, i0 + 1), w = ss((kk - i0 - 0.85) / 0.15);
+    pitch = (lerp(PT[i0], PT[i1], w) * ss((t - sg.t0 - 1) / 1.2) - 0.04 * (rp.k >= 0 ? bell(rp.u / 0.4) : 0)) * outS; y += 0.03 * Math.abs(Math.sin(t * 2 * PI * 1.0)); }
   if (ty === 'row') { y = LV.river + 1 - 0.12 + 0.3 + 1.0 + 0.03 * Math.sin(t * 1.7); roll += 0.02 * Math.sin(t * 1.3); pitch = -0.28 + 0.03 * Math.sin(rp.u * 2 * PI); }
   if (ty === 'mine') { const sw = rp.k >= 0 ? bell(rp.u / 0.45) : 0; pitch = -0.05 - 0.05 * sw; y += 0.03 * Math.abs(Math.sin(t * 2 * PI * 1.4)); roll += 0.015 * sw * (rp.k % 2 ? 1 : -1); }
   if (ty === 'pump') { y += 0.6 + 0.04 * Math.sin(rp.u * 2 * PI); pitch = -0.04; roll += 0.01 * Math.sin(t * 7); fov = 74 + 7 * ss((v - 3) / 3); }
@@ -39,12 +41,12 @@ export function cameraState(t) {
     const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.6) a = i; const side = a < 0 ? 0 : a % 2 ? 1 : -1; const u = a < 0 ? 0 : clamp((t - ev[a] + 0.6) / 0.6);
     yaw += -0.5 * side * ss(u) * inS * outS; pitch = -0.08; }
   if (ty === 'push') { const u = ss((t - sg.t0 - 1.4) / 1.0) * (1 - ss((t - sg.t1 + 1.2) / 1.2)); yaw += PI * u; const p = rp.k >= 0 ? Math.max(0, Math.sin(rp.u * PI)) : 0; x += -fx * (0.45 * u + 0.12 * p * u); z += -fz * (0.45 * u + 0.12 * p * u); pitch = -0.06; }
-  if (ty === 'crank') { pitch = -0.2; y += 0.02 * Math.sin(rp.u * 2 * PI); }
-  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const u = ss((t - T('goal').t0) / 3); pitch = lerp(-0.2, -0.2, u);
-    // 灯台のてっぺんを回りこんで、海（北）の見える端へ
-    const w = ss((t - T('goal').t0 - 0.3) / 4.0), th = lerp(PI, 0, w), r = lerp(3.5, 3.3, w);
-    x = TOWER.x + fx * Math.cos(th) * r + rx * Math.sin(th) * r; z = TOWER.z + fz * Math.cos(th) * r + rz * Math.sin(th) * r; yaw += -0.9 * bell(w); }
+  // 朝：立ち止まって、ふり返る → 日に焼けてくずれるゾンビを見る → 朝日の草原
+  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const G = T('goal').t0, u = ss((t - G) / 1.6), back = ss((t - G - 0.3) / 1.6) * (1 - ss((t - G - 11) / 2.5));
+    yaw += PI * back; pitch = -0.04 + 0.08 * (1 - back) * ss((t - G - 11) / 2.5); y += 0.02 * Math.sin(t * 1.3) * (1 - u); }
   if (ty === 'guide') pitch = 0.02;
+  // はじめ：後ろ（ゾンビが出てくる草原）を見ている → ふり向いて走りだす
+  if (ty === 'guide' || ty === 'intro') { yaw += PI * (1 - ss((t - STORY.turn) / 1.3)); if (ty === 'intro') pitch = -0.08 * ss((t - STORY.rumble) / 2) * (1 - ss((t - STORY.turn) / 1.3)); }
   // 落とし穴：足もとがくずれて落ちる
   { const d = t - PIT.fall; if (d > 0 && d < 1.2) { const y0 = LV.desert + 1 + EYE, y1 = LV.pit + 1 + EYE; y = Math.max(y1, y0 - 0.5 * 24 * d * d); pitch -= 0.35 * bell(d / 1.2); roll += 0.06 * Math.sin(d * 20) * (1 - d); } }
   if (ty === 'pillar') { yaw += PI * ss((t - sg.t0) / 1.4) * (1 - ss((t - sg.t1 + 1.8) / 1.3)); }

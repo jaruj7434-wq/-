@@ -7,8 +7,8 @@ export const PI = Math.PI, HP = PI / 2;
 export const EYE = 1.62;
 export const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 // 速さ（m/秒）：はしご・ブロック積みは上へ、トロッコ・ボートは乗り物の速さ、その場の種目は 0
-export const SPEED = { run: 4.6, dash: 7.0, skater: 3.6, climb: 0.55, pillar: 0.42, mine: 0.5, pump: 6.2, row: 2.6, sneak: 1.1, archer: 0, sword: 0, push: 0, crank: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
-const VERT = ['climb', 'pillar'], STILL = ['archer', 'sword', 'crank', 'goal', 'success', 'cooldown', 'guide'];
+export const SPEED = { run: 4.6, dash: 7.0, skater: 3.6, climb: 0.55, pillar: 0.42, mine: 0.5, pump: 6.2, row: 2.6, sneak: 1.1, punch: 0, sword: 0, push: 0, crank: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
+const VERT = ['climb', 'pillar'], STILL = ['punch', 'sword', 'goal', 'success', 'cooldown', 'guide'];
 function spd(t) {
   const s = segAt(t), i = SEGS.indexOf(s), pv = SEGS[i - 1];
   let v = SPEED[s.type] ?? 1; const vp = pv ? SPEED[pv.type] ?? 1 : v;
@@ -50,14 +50,14 @@ const keyAt = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i 
 export const yawAtS = (s) => keyAt(YAWK, s);
 
 // ================= 高さ（道の床のブロックの y。立つ面はその +1）=================
-const ar = T('archer'), rw = T('row'), mn = T('mine'), sn = T('sneak'), pl = T('pillar'), skt = T('skater'), cl = T('climb'), cl2 = T('climb', 1);
-const RISE1 = Math.round(K(cl.t1) - K(cl.t0)), RISE2 = Math.round(K(cl2.t1) - K(cl2.t0)), PILL = 9;
-export const LV = { plains: 20, river: 20, cave: 23, nether: 40, desert: 23, pit: 23 - PILL, snow: 25, snowTop: 25 + RISE1, tower0: 25 + RISE1 + 3 };
-LV.tower1 = LV.tower0 + RISE2;
+const rw = T('row'), mn = T('mine'), sn = T('sneak'), pl = T('pillar'), skt = T('skater'), cl = T('climb'), sw2 = T('sword', 1);
+const RISE1 = Math.round(K(cl.t1) - K(cl.t0)), PILL = 9;
+export const LV = { plains: 20, river: 20, cave: 23, nether: 40, desert: 23, pit: 23 - PILL, snow: 25, snowTop: 25 + RISE1 };
+LV.hill = LV.snowTop + 4;
 export const GROUND = [
   [-80, 20], [K(rC.t0 + 2), 20], [K(rC.t1 - 1), 23], [K(PORTAL.in) - 0.5, 23], [K(PORTAL.in) + 0.5, LV.nether], [K(PORTAL.out) - 0.5, LV.nether], [K(PORTAL.out) + 0.5, LV.desert],
   [K(PIT.fall), LV.desert], [K(PIT.fall + 0.9), LV.pit], [K(pl.t0), LV.pit], [K(pl.t1), LV.desert], [K(T('dash', 2).t1), LV.desert], [K(skt.t0 - 1), LV.snow],
-  [K(cl.t0), LV.snow], [K(cl.t1), LV.snowTop], [K(rH.t0 + 2), LV.snowTop], [K(cl2.t0 - 2), LV.tower0], [K(cl2.t0), LV.tower0], [K(cl2.t1), LV.tower1], [S_END, LV.tower1],
+  [K(cl.t0), LV.snow], [K(cl.t1), LV.snowTop], [K(rH.t0 + 2), LV.snowTop], [K(sw2.t0 - 3), LV.hill], [S_END, LV.hill],
 ];
 const linKey = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (s <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, clamp((s - a) / (b - a))); } return keys[keys.length - 1][1]; };
 export const groundAtS = (s) => linKey(GROUND, s);

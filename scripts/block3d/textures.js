@@ -9,7 +9,7 @@ const NAMES = ['grass_top', 'grass_side', 'dirt', 'stone', 'cobble', 'sand', 'gr
   'hay_side', 'path_side', 'obsidian', 'mossy', 'ladder', 'iron', 'wool', 'zskin', 'zface', 'zshirt', 'zpants', 'zarm', 'zfeet', 'boat', 'sun', 'moon',
   'leaves_dark', 'log_dark', 'planks_dark', 'basalt', 'crate', 'fence', 'lantern', 'flower_y', 'glow',
   'snow_top', 'snow_side', 'ice', 'sstone_top', 'sstone_side', 'cactus_side', 'cactus_top', 'tnt_side', 'tnt_top', 'portal', 'nrack', 'nbrick', 'glowrock', 'spruce_log', 'spruce_leaves', 'bookshelf',
-  'bow', 'sword', 'pickaxe', 'arrow', 'parm', 'psleeve', 'crack1', 'crack2', 'crack3', 'sstone_carved', 'deadbush', 'fire'];
+  'bow', 'sword', 'pickaxe', 'arrow', 'parm', 'psleeve', 'crack1', 'crack2', 'crack3', 'sstone_carved', 'deadbush', 'fire', 'craft_top', 'craft_side', 'ore_fe', 'pick_wood', 'smoke'];
 NAMES.forEach((n, i) => { TILE[n] = i; });
 export const ROWS = Math.ceil(NAMES.length / COLS);
 
@@ -68,7 +68,7 @@ function drawTile(ctx, name, ox, oy, i) {
     case 'glass': ctx.clearRect(ox, oy, TS, TS); for (let i2 = 0; i2 < TS; i2++) { px(i2, 0, hex(0xdfeef2)); px(i2, 15, hex(0xdfeef2)); px(0, i2, hex(0xdfeef2)); px(15, i2, hex(0xdfeef2)); } px(4, 3, hex(0xffffff), 0.8); px(5, 4, hex(0xffffff), 0.8); px(10, 9, hex(0xffffff), 0.6); break;
     case 'brick_w': brick(ctx, ox, oy, P.brickw, 0xb9b3a8, S); break;
     case 'brick_r': brick(ctx, ox, oy, P.brickr, 0x7c2019, S); break;
-    case 'ore_cy': case 'ore_au': { fill(P.stone); const pal = name === 'ore_cy' ? [0x52e6e0, 0x8ff5f0, 0x2fbdb8] : [0xf4c430, 0xffdf6b, 0xd9a521]; for (let k = 0; k < 5; k++) { const x = 1 + (R() * 13 | 0), y = 1 + (R() * 13 | 0); px(x, y, hex(pal[0])); px(x + 1, y, hex(pal[1])); px(x, y + 1, hex(pal[2])); } break; }
+    case 'ore_cy': case 'ore_au': case 'ore_fe': { fill(P.stone); const pal = name === 'ore_cy' ? [0x52e6e0, 0x8ff5f0, 0x2fbdb8] : name === 'ore_fe' ? [0xd8a684, 0xecc2a2, 0xa87a5a] : [0xf4c430, 0xffdf6b, 0xd9a521]; for (let k = 0; k < 5; k++) { const x = 1 + (R() * 13 | 0), y = 1 + (R() * 13 | 0); px(x, y, hex(pal[0])); px(x + 1, y, hex(pal[1])); px(x, y + 1, hex(pal[2])); } break; }
     case 'rail': ctx.clearRect(ox, oy, TS, TS); for (let y = 1; y < TS; y += 4) for (let x = 1; x < 15; x++) { px(x, y, hex(0x6b4a2f)); px(x, y + 1, hex(0x5a3d25)); } for (let y = 0; y < TS; y++) { px(3, y, hex(0x9a9ea3)); px(12, y, hex(0x9a9ea3)); px(4, y, hex(0x6f7378)); px(11, y, hex(0x6f7378)); } break;
     case 'torch': ctx.clearRect(ox, oy, TS, TS); for (let y = 6; y < 16; y++) { px(7, y, hex(0x7a5636)); px(8, y, hex(0x5e4029)); } px(7, 5, hex(0xffd34d)); px(8, 5, hex(0xffb02e)); px(7, 4, hex(0xfff0a0)); px(8, 4, hex(0xffd34d)); px(7, 3, hex(0xffb02e)); break;
     case 'lamp': case 'glow': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15; px(x, y, e ? hex(0x6a4a20) : hex(pick([0xffe08a, 0xffd060, 0xfff0b8, 0xffc850], R()))); } break;
@@ -121,8 +121,14 @@ function drawTile(ctx, name, ox, oy, i) {
       for (let y = 2; y < 15; y++) px(4, y, hex(0xdddddd)); break;
     case 'sword': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 10; k++) { px(5 + k, 10 - k, hex(0xd8e2ea)); px(5 + k, 11 - k, hex(0x9aa6b0)); px(6 + k, 10 - k, hex(0xf2f6fa)); }
       px(3, 11, hex(0x6a4420)); px(4, 12, hex(0x6a4420)); px(2, 13, hex(0x5a3a1a)); px(3, 13, hex(0x5a3a1a)); for (let k = -2; k <= 2; k++) px(5 + k, 11 + k, hex(0x3a3a3a)); break;
-    case 'pickaxe': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 11; k++) { px(3 + k, 13 - k, hex(0x7a5232)); px(4 + k, 13 - k, hex(0x5a3a1e)); }
-      for (let k = -5; k <= 5; k++) { const x = 11 + k, y = 4 + k; px(x, y - Math.round(Math.abs(k) * 0.5) + (k < 0 ? 0 : 0), hex(0xa8b4be)); px(x, y + 1 - Math.round(Math.abs(k) * 0.5), hex(0x7a8690)); } break;
+    case 'craft_top': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const edge = x < 2 || y < 2 || x > 13 || y > 13; px(x, y, hex(edge ? pick([0x6a4a2a, 0x5a3e22], R()) : pick([0xb08850, 0xa07a44, 0xbc9458], R()))); }
+      for (let k = 4; k <= 11; k++) { px(k, 5, hex(0x4a3420)); px(k, 10, hex(0x4a3420)); } for (let k = 5; k <= 10; k++) { px(4, k, hex(0x4a3420)); px(11, k, hex(0x4a3420)); } break;
+    case 'craft_side': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, y < 3 ? hex(pick([0x6a4a2a, 0x5a3e22], R())) : hex(pick(P.wood, R())));
+      for (let k = 0; k < 7; k++) px(3, 5 + k, hex(0x3a2a18)); px(2, 5, hex(0x9aa4ac)); px(3, 5, hex(0x9aa4ac)); px(4, 5, hex(0x9aa4ac)); px(2, 6, hex(0x9aa4ac)); px(4, 6, hex(0x9aa4ac));
+      for (let k = 0; k < 7; k++) { px(9 + (k >> 1), 5 + k, hex(0xb8c0c8)); px(10 + (k >> 1), 5 + k, hex(0x8a949c)); } px(8, 4, hex(0x5a3a1e)); px(9, 4, hex(0x5a3a1e)); break;
+    case 'smoke': fill([0xe8e8e8, 0xd0d0d0, 0xf4f4f4, 0xbcbcbc]); break;
+    case 'pick_wood': case 'pickaxe': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 11; k++) { px(3 + k, 13 - k, hex(0x7a5232)); px(4 + k, 13 - k, hex(0x5a3a1e)); }
+      for (let k = -5; k <= 5; k++) { const x = 11 + k, y = 4 + k; px(x, y - Math.round(Math.abs(k) * 0.5), hex(name === 'pick_wood' ? 0xb88a50 : 0xa8b4be)); px(x, y + 1 - Math.round(Math.abs(k) * 0.5), hex(name === 'pick_wood' ? 0x8a6232 : 0x7a8690)); } break;
     case 'arrow': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 12; k++) px(2 + k, 13 - k, hex(0x8a6a40)); px(13, 2, hex(0xcccccc)); px(14, 1, hex(0xcccccc)); px(12, 2, hex(0xaaaaaa)); px(13, 3, hex(0xaaaaaa)); px(2, 13, hex(0xeeeeee)); px(1, 13, hex(0xeeeeee)); px(2, 14, hex(0xeeeeee)); break;
     // 自分の腕（オリジナル：肌色 ＋ オレンジのパーカーのそで）
     case 'parm': fill([0xe0ac84, 0xd8a27a, 0xe8b690]); break;

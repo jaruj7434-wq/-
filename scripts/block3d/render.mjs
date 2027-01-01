@@ -25,7 +25,8 @@ function serve() {
 
 async function openPage(browser, port, w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
-  page.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
+  page.on('pageerror', (e) => { console.error('PAGE ERROR:', e.message); });
+  page.on('requestfailed', (r) => console.error('REQ FAIL', r.url()));
   page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
   await page.goto(`http://127.0.0.1:${port}/${process.env.PAGE || 'index.html'}${(process.env.PAGE || '').includes('?') ? '&' : '?'}w=${w}&h=${h}`, { waitUntil: 'commit', timeout: 600000 });
   await page.waitForFunction(() => window.READY === true, null, { timeout: 3600000 });
