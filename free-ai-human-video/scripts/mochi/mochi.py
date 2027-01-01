@@ -28,9 +28,9 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 86.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 79.0))
 PERIOD = float(os.environ.get("PERIOD", 2.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
-GOAL = 500
+GOAL = 300
 BR = 16.0                                            # ボールの 半径(分かれても 小さくしない)
 CX, CY, R = 540.0, 1040.0, 430.0
 PIVOT = (CX, CY + 335)                               # ばねの 根元
