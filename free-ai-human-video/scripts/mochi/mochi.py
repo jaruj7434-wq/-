@@ -28,9 +28,8 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 36.0))
-SPLIT = int(os.environ.get("SPLIT", 2))              # つぶされた 1個が 何個に なるか
-PERIOD = float(os.environ.get("PERIOD", 2.4))        # 杵が 1往復する 時間(参考動画と 同じくらい)
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 54.5))
+PERIOD = float(os.environ.get("PERIOD", 2.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 500
 BR = 16.0                                            # ボールの 半径(分かれても 小さくしない)
 CX, CY, R = 540.0, 1040.0, 430.0
@@ -182,7 +181,7 @@ class Game:
         sp.on_collision(1, 2, pre_solve=self._on_head)
         sp.on_collision(1, 3, pre_solve=self._on_wall)
         self.balls = []
-        self.crushed, self.launches, self.last_side = {}, [], 1
+        self.launches = []
         self.t = 0.0
         self.count_log = [(0.0, 1)]
         self.slams, self.pinches, self.poofs = [], [], []
@@ -233,16 +232,19 @@ class Game:
             sp = math.hypot(vx, vy)
             if sp > 2100:
                 b.velocity = (vx * 2100 / sp, vy * 2100 / sp)
-            elif sp > 420:                                           # 飛び出した 勢いは 空気抵抗で おさまる
-                k = math.exp(-1.6 * dt)
-                b.velocity = (vx * k, vy * k)
             if near and s.th == self.tick and s.tw == self.tick and s.used != self.slam_id:   # 杵と 台に 挟まれた
                 s.used = self.slam_id
-                for _k in range(SPLIT - 1):
-                    if len(self.balls) + len(new) >= GOAL:
-                        break
-                    new.append((px + self.rng.uniform(-6, 6), py - 8, (0.0, 0.0), int(self.rng.integers(3)), s.used))
-                self.crushed[b] = self.last_side = 1 if u > 0 else -1
+                side = 1 if u > 0 else -1
+                p1, v1 = self.squirt(side)                           # 潰れた 瞬間に くぼみの 口から 飛び出す
+                p2, v2 = self.squirt(side)
+                b.position, b.velocity = p1, v1
+                if len(self.balls) + len(new) < GOAL:
+                    new.append((p2[0], p2[1], v2, int(self.rng.integers(3)), s.used))
+                if not self.launches or t - self.launches[-1][0] > 0.2:
+                    self.launches.append((t, side, 1))
+                else:
+                    lt, ls, num = self.launches[-1]
+                    self.launches[-1] = (lt, ls, num + 1)
                 self.pinches.append((t, px, py))
             if self.result != "success" and (math.hypot(px - CX, py - CY) > R - 4):   # はみ出たら 内側へ もどす
                 k = (R - BR - 8) / math.hypot(px - CX, py - CY)
@@ -257,16 +259,9 @@ class Game:
                 b.position = (float(p[0]), float(p[1]))
                 if vn < 0:
                     b.velocity = (v.x - 1.9 * vn * n[0], v.y - 1.9 * vn * n[1])
-        if self.crushed and abs(u) < 0.55:                         # 杵が どいた: いっせいに 真上へ はじけ飛ぶ
-            for body, side in self.crushed.items():
-                a_, v_ = -math.pi / 2 + side * 0.15 + self.rng.uniform(-0.55, 0.55), self.rng.uniform(1100, 2100)
-                body.velocity = (v_ * math.cos(a_), v_ * math.sin(a_))
-            self.launches.append((t, 1 if self.last_side > 0 else -1, len(self.crushed)))
-            self.crushed = {}
         for x_, y_, v, col, used in new:
             self.add(x_, y_, v, col)
             self.balls[-1].used = used
-            self.crushed[self.balls[-1].body] = 1 if u > 0 else -1
         if new:
             self.count_log.append((t, len(self.balls)))
         if self.result is None and len(self.balls) >= GOAL:
@@ -274,6 +269,18 @@ class Game:
             self.burst()
         if self.result is None and t >= TIME_LIMIT:
             self.result, self.result_t = "fail", t
+
+    def squirt(self, side):
+        """くぼみの 口(杵の すぐ外)の 位置と、くぼみの 向きに 扇形に 飛び出す 速さ。"""
+        x, y, _ = pose(side)
+        up = (-side * math.cos(END_A), -math.sin(END_A))
+        across = (-up[1], up[0])
+        d = (HW + 12) / 2 + BR + 4 + self.rng.uniform(0, 30)
+        w = self.rng.uniform(-60, 60)
+        pos = (x + up[0] * d + across[0] * w, y + up[1] * d + across[1] * w)
+        a = math.atan2(up[1], up[0]) + self.rng.uniform(-0.9, 0.9)
+        v = self.rng.uniform(950, 1900)
+        return pos, (v * math.cos(a), v * math.sin(a))
 
     def burst(self):
         """器が はじけて ボールが 飛び散る。"""

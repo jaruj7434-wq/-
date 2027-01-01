@@ -227,7 +227,6 @@ def render(seed):
              "-pix_fmt", "yuv420p", silent], stdin=subprocess.PIPE)
     ghost = cut = None
     fi, npin, sparks = 0, 0, []
-    born, known = {}, 1
     rs = np.random.default_rng(5)
     while True:
         t = (fi + 1) / FPS
@@ -256,9 +255,6 @@ def render(seed):
                                v_ * math.sin(a_), col, rs.uniform(3, 7)))
         npin = len(game.launches)
         sparks = [p for p in sparks if gt - p[0] < 0.35][-500:]
-        for i in range(known, len(game.balls)):
-            born[i] = gt
-        known = len(game.balls)
         if preview and not any(abs(t - p) < 0.5 / FPS for p in preview):
             continue
         if win:
@@ -281,18 +277,8 @@ def render(seed):
             draw_spring(ctx, gt)
             for i, s in enumerate(game.balls):
                 px, py = s.body.position
-                age = gt - born.get(i, -9.0)
-                if age < 0.18:                                       # 分かれた 直後は ぷくっと 大きい
-                    k = 1 + 0.6 * (1 - age / 0.18)
-                    ctx.save()
-                    ctx.translate(px, py)
-                    ctx.scale(k, k)
-                    ctx.set_source_surface(spr[i % len(spr)], -SS, -SS)
-                    ctx.paint()
-                    ctx.restore()
-                else:
-                    ctx.set_source_surface(spr[i % len(spr)], px - SS, py - SS)
-                    ctx.paint()
+                ctx.set_source_surface(spr[i % len(spr)], px - SS, py - SS)
+                ctx.paint()
             draw_kine(ctx, x, y, a)
             for st, px, py, vx, vy, c_, r_ in sparks:
                 u = (gt - st) / 0.35
