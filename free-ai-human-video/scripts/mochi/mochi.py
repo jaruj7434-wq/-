@@ -28,7 +28,7 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 54.5))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 69.5))
 PERIOD = float(os.environ.get("PERIOD", 2.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 500
 BR = 16.0                                            # ボールの 半径(分かれても 小さくしない)
@@ -188,7 +188,7 @@ class Game:
         self.result, self.result_t = None, None
         self.slam_id, self.last_u = 0, 0.0
         self.add(CX + self.rng.uniform(-200, 200), CY - self.rng.uniform(120, 300),
-                 (self.rng.uniform(-350, 350), self.rng.uniform(-100, 100)), 0)
+                 (self.rng.uniform(-220, 220), self.rng.uniform(-80, 80)), 0)
 
     def add(self, x, y, v, col):
         body = pymunk.Body(1.0, pymunk.moment_for_circle(1.0, 0, BR))
@@ -230,8 +230,8 @@ class Game:
             px, py = b.position
             vx, vy = b.velocity
             sp = math.hypot(vx, vy)
-            if sp > 2100:
-                b.velocity = (vx * 2100 / sp, vy * 2100 / sp)
+            if sp > 850:
+                b.velocity = (vx * 850 / sp, vy * 850 / sp)
             if near and s.th == self.tick and s.tw == self.tick and s.used != self.slam_id:   # 杵と 台に 挟まれた
                 s.used = self.slam_id
                 side = 1 if u > 0 else -1
@@ -279,7 +279,7 @@ class Game:
         w = self.rng.uniform(-60, 60)
         pos = (x + up[0] * d + across[0] * w, y + up[1] * d + across[1] * w)
         a = math.atan2(up[1], up[0]) + self.rng.uniform(-0.9, 0.9)
-        v = self.rng.uniform(950, 1900)
+        v = self.rng.uniform(420, 850)
         return pos, (v * math.cos(a), v * math.sin(a))
 
     def burst(self):
