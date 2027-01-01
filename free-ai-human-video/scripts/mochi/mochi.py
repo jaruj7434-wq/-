@@ -246,19 +246,18 @@ class Game:
                     lt, ls, num = self.launches[-1]
                     self.launches[-1] = (lt, ls, num + 1)
                 self.pinches.append((t, px, py))
-            if self.result != "success" and (math.hypot(px - CX, py - CY) > R - 4):   # はみ出たら 内側へ もどす
+            if math.hypot(px - CX, py - CY) > R - 4:   # はみ出たら 内側へ もどす
                 k = (R - BR - 8) / math.hypot(px - CX, py - CY)
                 b.position = (CX + (px - CX) * k, CY + (py - CY) * k)
                 b.velocity = (vx * 0.3, vy * 0.3)
-        if self.result != "success":
-            pos = np.array([tuple(s.body.position) for s in self.balls])
-            for i, (p, n) in push_out(pos).items():
-                b = self.balls[i].body
-                v = b.velocity
-                vn = v.x * n[0] + v.y * n[1]
-                b.position = (float(p[0]), float(p[1]))
-                if vn < 0:
-                    b.velocity = (v.x - 1.9 * vn * n[0], v.y - 1.9 * vn * n[1])
+        pos = np.array([tuple(s.body.position) for s in self.balls])
+        for i, (p, n) in push_out(pos).items():
+            b = self.balls[i].body
+            v = b.velocity
+            vn = v.x * n[0] + v.y * n[1]
+            b.position = (float(p[0]), float(p[1]))
+            if vn < 0:
+                b.velocity = (v.x - 1.9 * vn * n[0], v.y - 1.9 * vn * n[1])
         for x_, y_, v, col, used in new:
             self.add(x_, y_, v, col)
             self.balls[-1].used = used
@@ -266,7 +265,6 @@ class Game:
             self.count_log.append((t, len(self.balls)))
         if self.result is None and len(self.balls) >= GOAL:
             self.result, self.result_t = "success", t
-            self.burst()
         if self.result is None and t >= TIME_LIMIT:
             self.result, self.result_t = "fail", t
 
@@ -281,13 +279,6 @@ class Game:
         a = math.atan2(up[1], up[0]) + self.rng.uniform(-0.9, 0.9)
         v = self.rng.uniform(420, 850)
         return pos, (v * math.cos(a), v * math.sin(a))
-
-    def burst(self):
-        """器が はじけて ボールが 飛び散る。"""
-        self.space.remove(*self.static)
-        for s in self.balls:
-            d = s.body.position - (CX, CY + 80)
-            s.body.velocity = d.normalized() * self.rng.uniform(500, 1300) + (0, -250)
 
 
 def score(seed):

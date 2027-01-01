@@ -263,7 +263,6 @@ def render(seed):
             ghost.draw(surf, t - end_t)
         else:
             n = len(game.balls)
-            burst = over and not fail
             ctx.set_source_surface(bg, 0, 0)
             ctx.paint()
             hit = next(((gt - st, side) for st, side in reversed(game.slams) if st <= gt), None)
@@ -271,8 +270,7 @@ def render(seed):
             if hit and hit[0] < 0.22 and not over:                  # ドン! の ゆれ
                 q = 1 - hit[0] / 0.22
                 ctx.translate(math.sin(hit[0] * 90) * 10 * q, math.cos(hit[0] * 70) * 18 * q)
-            if not burst:
-                draw_floor(ctx)
+            draw_floor(ctx)
             x, y, a, _u = head_pose(gt)
             draw_spring(ctx, gt)
             for i, s in enumerate(game.balls):
@@ -287,23 +285,11 @@ def render(seed):
                 ctx.set_source_rgba(*c_, 1 - u)
                 ctx.fill()
             col = ring_col(n)
-            if not burst:
-                for wd, al in ((26, 0.12), (11, 0.3), (4, 1.0)):
-                    ctx.arc(CX, CY, R, 0, 2 * math.pi)
-                    ctx.set_source_rgba(*col, al)
-                    ctx.set_line_width(wd)
-                    ctx.stroke()
-            else:                                                  # 器の かけらが 飛び散る
-                u = gt - end_t
-                for k in range(36):
-                    a0 = 2 * math.pi * k / 36
-                    rr = R + u * (600 + 400 * (k * 7 % 5) / 5)
-                    ctx.arc(CX, CY, rr, a0 + u * (k % 3 - 1), a0 + 0.11 + u * (k % 3 - 1))
-                    ctx.set_source_rgba(1.0, 0.75, 0.35, max(0.0, 1 - u / 1.4))
-                    ctx.set_line_width(9)
-                    ctx.stroke()
-                ctx.set_source_rgba(1, 0.96, 0.85, max(0.0, 0.7 - u * 2.4))
-                ctx.paint()
+            for wd, al in ((26, 0.12), (11, 0.3), (4, 1.0)):
+                ctx.arc(CX, CY, R, 0, 2 * math.pi)
+                ctx.set_source_rgba(*col, al)
+                ctx.set_line_width(wd)
+                ctx.stroke()
             fl = game.launches[-1] if game.launches else None
             if fl and gt - fl[0] < 0.3 and not over:                  # はじけた 瞬間の 光
                 u = (gt - fl[0]) / 0.3
