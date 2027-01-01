@@ -3,9 +3,8 @@
 import { DUR, SEGS, segAt, segsOf, T, ID, STORY, GOAL, CRAFT, PORTAL, PIT, FINAL, NIGHT, dangerAt, repTimes } from './timeline.js';
 import { dCam } from './path.js';
 import { POSE, P, F, blend, keys, cyc, mirror, lineFigure, guideArrows } from './figure.js';
-import { figure3D } from './guide3d.js';
-const ITEM = { sword: 'sword', mine: 'pick', throw: 'tnt' };
-function person(ctx, s, pose, gx, gy, sc, lw) { figure3D(ctx, pose, gx, gy, sc, { item: ITEM[s.type] }); guideArrows(ctx, pose, gx, gy, sc, lw); }
+// お手本は線画の人形（3D はやめた）
+function person(ctx, s, pose, gx, gy, sc, lw) { lineFigure(ctx, pose, gx, gy, sc * 0.68, WHITE, lw); }
 import { ss, clamp, lerp, frac } from './lib.js';
 
 const HEAD = '"Dela Gothic One", sans-serif', BODY = '"M PLUS Rounded 1c", sans-serif';
