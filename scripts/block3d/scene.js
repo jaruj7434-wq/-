@@ -126,7 +126,7 @@ function renderAt(t, withHud = true) {
   zombiesFrame(t, c);
   propsFrame(t, c);
   sea.visible = false;
-  grade.uniforms.uTime.value = t; grade.uniforms.uTeal.value = Math.max(...[PORTAL.in, PORTAL.out].map((tp) => 0.92 * bell2((t - tp + 0.9) / 1.8)));
+  grade.uniforms.uTime.value = t; grade.uniforms.uTeal.value = 0;
   grade.uniforms.uRed.value = 0.55 * dangerAt(t) * (0.75 + 0.25 * Math.sin(t * 6));
   grade.uniforms.uBlack.value = Math.max(1 - ss(t / 1.0), ss((t - DUR + 1.4) / 1.4));
   composer.render();

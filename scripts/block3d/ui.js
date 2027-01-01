@@ -24,56 +24,55 @@ function panel(ctx, x, y, w, h, u, { a = 0.62, edge = 'rgba(255,255,255,0.18)' }
   ctx.strokeStyle = edge; ctx.lineWidth = 2 * u; ctx.stroke(); ctx.restore();
 }
 // 種目
-export const LABEL = { guide: 'エクササイズの説明', intro: 'ゾンビの夜', run: 'その場ランニング', dash: '全力ダッシュ', punch: '交互パンチ', row: 'ボートこぎ', mine: '片手ずつ振りおろし', pump: 'トロッコこぎ',
-  sneak: 'しゃがみ歩き', pillar: 'ジャンプ＆ブロック置き', skater: 'スケーター', climb: 'はしごのぼり', sword: '剣でなぎはらい', push: '扉を押さえる', goal: '朝だ！', success: '生きのびた！', cooldown: 'ストレッチ' };
-const WHAT = { punch: '木をパンチして原木を集めろ！', row: 'ボートをこいで川をわたれ！', mine: 'つるはしで石と鉄を掘れ！', pump: 'トロッコをこいで逃げろ！', sneak: 'しゃがんで細い橋をわたれ！', pillar: 'ブロックを積んで穴から出ろ！',
-  skater: '凍った湖を左右にすべれ！', climb: 'はしごをのぼれ！', push: '扉を押さえろ！', dash: '全力ダッシュ！' };
+export const LABEL = { guide: 'エクササイズの説明', intro: 'ゾンビの夜', run: 'その場ランニング', dash: '全力ダッシュ', punch: '連続パンチ', jump: 'ジャンプ', duck: 'しゃがみ', side: '横ステップ',
+  stairs: 'ジャンプ', mine: '連続うでふり', sword: '連続うでふり', goal: '朝だ！', success: '生きのびた！', cooldown: 'ストレッチ' };
+const WHAT = { punch: '木をパンチして原木を集めろ！', mine: 'つるはしで石と鉄を掘れ！', dash: '全力ダッシュ！', duck: '低いはりを、しゃがんでくぐれ！', stairs: '段をジャンプでのぼれ！' };
+const WHAT2 = { R: 'こわれた橋を、ジャンプでわたれ！', D: 'ブロックを、ジャンプで飛びこえろ！', N: '火の柱を、横ステップでよけろ！', S: '氷の柱を、横ステップでよけろ！' };
 const ACC = { run: MINT, dash: RED, goal: GOLD, cooldown: MINT, success: GOLD };
 // お手本のポーズ
 const mineUp = P(-2, [45, -50], [0, -2], [165, 20], [20, 40]), mineDn = P(22, [10, -10], [0, -2], [55, 5], [20, 40]);
-const pumpUp = F(0, [10, -20], [10, -20], [120, -40], [120, -40]), pumpDn = F(0, [30, -60], [30, -60], [60, -30], [60, -30]);
-const sneakA = P(26, [60, -95], [10, -45], [30, 50], [-10, 60]);
-const placeDn = P(34, [40, -70], [30, -60], [40, 10], [10, 30]);
 const slashR = F(0, [26, -30], [8, -10], [90, 10], [40, 90]);
+const nearEv = (s, t) => s.ev.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), s.ev[0]);
+const run = (t) => cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
 function poseFor(s, t) {
   const rp = (() => { const R = repTimes(s); let k = -1; for (let i = 0; i < R.length; i++) if (t >= R[i]) k = i; return { k, u: k < 0 ? 0 : clamp((t - R[k]) / (s.period || 1.5)) }; })();
   switch (s.type) {
     case 'run': case 'intro': return cyc(t, 1.55, POSE.jogA, mirror(POSE.jogA));
     case 'dash': return cyc(t, 2.0, POSE.sprint, mirror(POSE.sprint));
     case 'punch': { const A = rp.k % 2 ? POSE.punchB : POSE.punchA; return rp.k < 0 ? POSE.guard : keys(rp.u, [[0, POSE.guard], [0.25, A], [0.45, A], [0.8, POSE.guard]]); }
-    case 'row': return keys(rp.u, [[0, POSE.rowReach], [0.45, POSE.rowPull], [0.6, POSE.rowPull], [1, POSE.rowReach]]);
     case 'mine': { const U = rp.k % 2 ? mirror(mineUp) : mineUp, D = rp.k % 2 ? mirror(mineDn) : mineDn; return rp.k < 0 ? cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA)) : { ...keys(rp.u, [[0, D], [0.2, U], [0.42, D], [1, D]]), vArrow: rp.u > 0.2 && rp.u < 0.42 ? -1 : 0 }; }
-    case 'pump': return { ...keys(rp.u, [[0, pumpUp], [0.5, pumpDn], [1, pumpUp]]), vArrow: rp.u < 0.5 ? -1 : 1 };
-    case 'sneak': return cyc(t, 0.9, sneakA, mirror(sneakA));
-    case 'pillar': return rp.k < 0 ? POSE.stand : { ...keys(rp.u, [[0, POSE.stand], [0.15, POSE.crouch], [0.3, POSE.hop], [0.5, placeDn], [0.75, POSE.stand]]), vArrow: rp.u > 0.12 && rp.u < 0.35 ? 1 : 0 };
-    case 'skater': { let i = s.ev.findIndex((e) => e > t); if (i < 0) i = s.ev.length; const d = t - (s.ev[i - 1] ?? s.t0), dir = i % 2 ? 1 : -1;
+    case 'jump': case 'stairs': { const d = t - nearEv(s, t); if (d < -0.9 || d > 0.8) return run(t);
+      return { ...keys(d, [[-0.9, POSE.stand], [-0.45, POSE.crouch], [-0.15, POSE.hop], [0.2, POSE.hop], [0.45, POSE.crouch], [0.8, POSE.stand]]), vArrow: d > -0.6 && d < 0.1 ? 1 : 0 }; }
+    case 'duck': { const d = t - nearEv(s, t); if (d < -1.0 || d > 0.9) return run(t);
+      return { ...keys(d, [[-1.0, POSE.stand], [-0.5, POSE.duck], [0.45, POSE.duck], [0.9, POSE.stand]]), vArrow: d > -0.9 && d < -0.2 ? -1 : 0 }; }
+    case 'side': { let i = s.ev.findIndex((e) => e > t); if (i < 0) i = s.ev.length; const d = t - (s.ev[i - 1] ?? s.t0), dir = i % 2 ? 1 : -1;
       const wide = F(0, [28, 0], [6, 0], [35, 25], [20, 30], 0.02); return { ...keys(d, [[0, dir > 0 ? wide : mirror(wide)], [0.6, POSE.fStand]]), shift: 0.3 * dir * (1 - ss(d / 0.8)), arrow: dir }; }
-    case 'climb': return cyc(t, 0.5, POSE.ladderA, POSE.ladderB);
     case 'sword': { let a = -1; for (let i = 0; i < s.ev.length; i++) if (t >= s.ev[i] - 0.4) a = i; const side = a % 2 ? 1 : -1, d = a < 0 ? 9 : t - s.ev[a] + 0.4;
       const S = side > 0 ? slashR : mirror(slashR); return { ...keys(d, [[0, POSE.fStand], [0.3, S], [0.7, S], [1.2, POSE.fStand]]), arrow: d < 0.7 ? side : 0 }; }
-    case 'push': return keys(rp.u, [[0, POSE.pushIn], [0.4, POSE.pushOut], [0.7, POSE.pushOut], [1, POSE.pushIn]]);
     case 'goal': return cyc(t, 0.85, POSE.marchA, mirror(POSE.marchA));
     case 'cooldown': { const B = rp.k % 2 ? mirror(POSE.bendL) : POSE.bendL; return keys(rp.u, [[0, POSE.fStand], [0.35, B], [0.75, B], [1, POSE.fStand]]); }
   }
   return POSE.stand;
 }
 // 消費カロリー（METs × 体重 60kg）
-const METS = { guide: 1.3, intro: 3, run: 8, dash: 10, punch: 7, row: 6, mine: 6.5, pump: 7, sneak: 5, pillar: 7, skater: 7.5, climb: 7.5, sword: 7, push: 5, goal: 3, success: 1.5, cooldown: 2 };
+const METS = { guide: 1.3, intro: 3, run: 8, dash: 10, punch: 7, jump: 8, duck: 7, side: 7.5, stairs: 8.5, mine: 6.5, sword: 7, goal: 3, success: 1.5, cooldown: 2 };
 const rate = (ty) => (METS[ty] ?? 2) * 60 * 1.05 / 3600;
 export const kcalAt = (t) => { let k = 0; for (const s of SEGS) { if (t <= s.t0) break; k += rate(s.type) * (Math.min(t, s.t1) - s.t0); } return k; };
 // 合図（画面中央の大きな文字）
 const CUES = [];
-for (const s of SEGS) { if (WHAT[s.type]) CUES.push({ t: s.t0 + 0.2, s: WHAT[s.type], col: s.type === 'dash' ? RED : GOLD, d: 2.4 }); }
+for (const s of SEGS) { const w = WHAT[s.type] || ((s.type === 'jump' || s.type === 'side') && WHAT2[s.set]); if (w) CUES.push({ t: s.t0 + 0.2, s: w, col: s.type === 'dash' ? RED : GOLD, d: 2.4 }); }
+// ひとつずつの合図（ジャンプ！・しゃがめ！・横へ！）：動く 0.7 秒前から
+const BEATS = []; for (const s of SEGS) if (['jump', 'duck', 'side', 'stairs'].includes(s.type)) s.ev.forEach((e, i) => BEATS.push({ t: e, type: s.type, dir: i % 2 ? 1 : -1 }));
 { const f = segsOf('sword'); CUES.push({ t: f[0].t0 - 0.6, s: '囲まれた！ 剣でたおせ！', col: RED, d: 2.6 }, { t: f[1].t0 - 0.6, s: 'また囲まれた！ 全部たおせ！', col: RED, d: 2.6 }); }
 CUES.push({ t: CRAFT[0].t + 1.0, s: '木のつるはしを作った！', col: MINT, d: 2.4 }, { t: CRAFT[1].t + 1.0, s: '鉄の剣を作った！', col: MINT, d: 2.4 });
-CUES.push({ t: PORTAL.in - 0.2, s: 'ゲートに飛びこめ！', col: SKY, d: 1.8 }, { t: PIT.fall, s: '足もとがくずれた！', col: RED, d: 1.8 }, { t: PIT.boom[0] - 1.6, s: '爆発するぞ！ 走れ！', col: RED, d: 2.0 });
+CUES.push({ t: PORTAL.in - 2.5, s: '溶岩の洞窟だ…！', col: RED, d: 2.0 }, { t: PIT.boom[0] - 1.6, s: '爆発するぞ！ 走れ！', col: RED, d: 2.0 });
 CUES.push({ t: GOAL.sun + 1, s: '空が明るくなってきた… 走りつづけろ！', col: GOLD, d: 3.0 }, { t: GOAL.burn + 0.3, s: '朝だ！ ゾンビが燃えていく！', col: GOLD, d: 3.2 });
 CUES.push({ t: STORY.rumble, s: '地面がゆれている…', col: WHITE, d: 2.2 }, { t: STORY.look, s: 'ゾンビだ！', col: RED, d: 2.0 }, { t: STORY.turn, s: '朝まで逃げきれ！', col: GOLD, d: 2.4 });
 CUES.sort((a, b) => a.t - b.t);
 function cueUI(ctx, t, W, H, u) {
   let c = null; for (const q of CUES) if (t >= q.t && t < q.t + q.d) c = q; if (!c) return;
   const age = t - c.t, a = ss(age / 0.15) * (1 - ss((age - c.d + 0.3) / 0.3)), pop = 1 + 0.25 * (1 - ss(age / 0.2));
-  ctx.save(); ctx.translate(W / 2, H * 0.3); ctx.scale(pop, pop); txt(ctx, c.s, 0, 0, 58 * u, { font: HEAD, fill: c.col, alpha: a, maxW: W * 0.86 }); ctx.restore();
+  ctx.save(); ctx.translate(W / 2, H * 0.25); ctx.scale(pop, pop); txt(ctx, c.s, 0, 0, 50 * u, { font: HEAD, fill: c.col, alpha: a, maxW: W * 0.86 }); ctx.restore();
 }
 // 朝まで
 const MORNING = GOAL.burn;
@@ -120,9 +119,9 @@ function introCard(ctx, t, W, H, u) {
   txt(ctx, '自宅でできるエクササイズ', W / 2, H * 0.16, 30 * u, { fill: GOLD, alpha: a });
   txt(ctx, 'ゾンビの夜から逃げろ！', W / 2, H * 0.28, 74 * u, { font: HEAD, alpha: a });
   txt(ctx, 'テレビの前で、その場で走りながら、画面と同じ動きをしよう', W / 2, H * 0.4, 26 * u, { alpha: a });
-  const moves = ['punch', 'row', 'mine', 'pump', 'sneak', 'pillar', 'skater', 'climb', 'sword', 'push'], cols = 5;
-  moves.forEach((m, i) => { const cx = W * (0.14 + 0.18 * (i % cols)), cy = H * (0.6 + 0.26 * Math.floor(i / cols)), s = SEGS.find((q) => q.type === m), at = ss((t - 1.5 - i * 0.15) / 0.4) * a;
-    ctx.save(); ctx.globalAlpha = at; lineFigure(ctx, poseFor(s, s.t0 + 3 + (t % 4)), cx, cy, 70 * u, WHITE, 2.2 * u); ctx.restore(); txt(ctx, LABEL[m], cx, cy + 24 * u, 19 * u, { alpha: at, fill: GOLD, maxW: W * 0.17 }); });
+  const moves = ['punch', 'jump', 'duck', 'side', 'mine'], cols = 5;
+  moves.forEach((m, i) => { const cx = W * (0.14 + 0.18 * (i % cols)), cy = H * 0.72, s = SEGS.find((q) => q.type === m), at = ss((t - 1.5 - i * 0.15) / 0.4) * a;
+    ctx.save(); ctx.globalAlpha = at; lineFigure(ctx, poseFor(s, s.ev ? s.ev[1] - 0.2 + 0.0 * t : s.t0 + 3 + (t % 4)), cx, cy, 90 * u, WHITE, 2.6 * u); ctx.restore(); txt(ctx, m === 'mine' ? '連続うでふり' : LABEL[m], cx, cy + 24 * u, 22 * u, { alpha: at, fill: GOLD, maxW: W * 0.17 }); });
 }
 // 結果
 function resultUI(ctx, t, s, W, H, u) {
@@ -137,6 +136,18 @@ function cooldownUI(ctx, t, s, W, H, u) {
   const left = Math.max(0, s.t1 - t); txt(ctx, 'ゆっくり体をのばそう', W / 2, H * 0.2, 44 * u, { font: HEAD, fill: MINT });
   txt(ctx, `のこり ${Math.ceil(left)} 秒`, W / 2, H * 0.3, 28 * u);
 }
+function beatUI(ctx, t, W, H, u) {
+  let b = null; for (const q of BEATS) if (t > q.t - 0.75 && t < q.t + 0.15) b = q; if (!b) return;
+  const age = t - b.t + 0.75, a = ss(age / 0.12) * (1 - ss((t - b.t) / 0.15)), pop = 1 + 0.3 * (1 - ss(age / 0.15));
+  const word = b.type === 'duck' ? 'しゃがめ！' : b.type === 'side' ? '横へ！' : 'ジャンプ！', col = b.type === 'duck' ? SKY : b.type === 'side' ? MINT : GOLD;
+  ctx.save(); ctx.translate(W / 2, H * 0.47); ctx.scale(pop, pop); txt(ctx, word, 0, 0, 78 * u, { font: HEAD, fill: col, alpha: a }); ctx.restore();
+  // 大きな矢印：ジャンプは上、しゃがみは下、横ステップは動く方（画面の横）
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 6 * u; ctx.lineJoin = 'round';
+  const arrow = (x, y, ang, L) => { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(L / 2, 0); ctx.lineTo(0, -L * 0.45); ctx.lineTo(0, -L * 0.2); ctx.lineTo(-L / 2, -L * 0.2); ctx.lineTo(-L / 2, L * 0.2); ctx.lineTo(0, L * 0.2); ctx.lineTo(0, L * 0.45); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); };
+  if (b.type === 'side') arrow(W / 2 + b.dir * W * 0.3, H * 0.47, b.dir > 0 ? 0 : Math.PI, 150 * u);
+  else for (const sx of [-1, 1]) arrow(W / 2 + sx * W * 0.3, H * 0.47, b.type === 'duck' ? Math.PI / 2 : -Math.PI / 2, 130 * u);
+  ctx.restore();
+}
 export function drawUI(ctx, t, cam, W, H) {
   const u = W / 1280, s = segAt(t);
   if (s.type === 'guide') { introCard(ctx, t, W, H, u); return; }
@@ -144,6 +155,6 @@ export function drawUI(ctx, t, cam, W, H) {
   if (t > STORY.turn - 0.5) topUI(ctx, t, s, W, H, u);
   guideUI(ctx, t, s, W, H, u); fightUI(ctx, t, s, W, H, u);
   if (s.type === 'cooldown') cooldownUI(ctx, t, s, W, H, u);
-  cueUI(ctx, t, W, H, u);
+  beatUI(ctx, t, W, H, u); cueUI(ctx, t, W, H, u);
 }
 export { dangerAt };

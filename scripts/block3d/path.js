@@ -1,5 +1,5 @@
 // カメラ（＝視聴者の体）の通り道。距離 s ごとの「向き」と「高さ」で道を決める。
-// はしご・ブロック積みの区間は、まっすぐ上へ（向きはそのまま）。ゲートをくぐると、遠くの世界へ飛ぶ（JUMPS）。
+// 道はひと続き（場所が急に変わることはない）。段はジャンプで 1 段ずつのぼる（stairs）。
 import { DUR, SEGS, segAt, STORY, T, PORTAL, PIT } from './timeline.js';
 import { clamp, ss, lerp } from './lib.js';
 
@@ -7,18 +7,15 @@ export const PI = Math.PI, HP = PI / 2;
 export const EYE = 1.62;
 export const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 // 速さ（m/秒）：はしご・ブロック積みは上へ、トロッコ・ボートは乗り物の速さ、その場の種目は 0
-export const SPEED = { run: 4.6, dash: 7.0, skater: 3.6, climb: 0.55, pillar: 0.42, mine: 0.5, pump: 6.2, row: 2.6, sneak: 1.1, punch: 0, sword: 0, push: 0, crank: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
-const VERT = ['climb', 'pillar'], STILL = ['punch', 'sword', 'goal', 'success', 'cooldown', 'guide'];
+export const SPEED = { run: 4.6, dash: 7.0, jump: 3.8, duck: 3.6, side: 3.6, stairs: 2.4, mine: 0.5, punch: 0, sword: 0, goal: 0, success: 0, cooldown: 0, guide: 0, intro: 0 };
+const VERT = [], STILL = ['punch', 'sword', 'goal', 'success', 'cooldown', 'guide'];
 function spd(t) {
   const s = segAt(t), i = SEGS.indexOf(s), pv = SEGS[i - 1];
   let v = SPEED[s.type] ?? 1; const vp = pv ? SPEED[pv.type] ?? 1 : v;
   if (s.type === 'intro') return t > STORY.run - 0.3 ? 4.6 * ss((t - STORY.run + 0.3) / 0.8) : 0;
   if (VERT.includes(s.type)) return v * ss((t - s.t0) / 0.5) * (1 - ss((t - s.t1 + 0.5) / 0.5));
-  if (s.type === 'pump') return v * ss((t - s.t0) / 3) * (1 - ss((t - s.t1 + 2.5) / 2.5));
-  if (s.type === 'row') return v * ss((t - s.t0) / 2.5) * (1 - ss((t - s.t1 + 2) / 2));
-  if (s.type === 'push') return 3.0 * (t > s.t0 && t < s.t0 + 1.6 ? Math.sin(PI * (t - s.t0) / 1.6) : 0);
   if (s.type === 'mine') return v * ss((t - s.t0 - 1.5) / 1.0) * (1 - ss((t - s.t1 + 1.0) / 1.0));
-  if (pv && (VERT.includes(pv.type) || STILL.includes(pv.type) || ['pump', 'row', 'mine'].includes(pv.type))) return v * ss((t - s.t0) / 1.0);
+  if (pv && (VERT.includes(pv.type) || STILL.includes(pv.type) || pv.type === 'mine')) return v * ss((t - s.t0) / 1.0);
   if (STILL.includes(s.type)) return vp * (1 - ss((t - s.t0) / 0.8));
   return lerp(vp, v, ss((t - s.t0) / 1.2));
 }
@@ -32,11 +29,10 @@ export const S_END = dCam(DUR) + 260;
 // 上へのぼる区間 [s0, s1]
 export const CLIMBS = SEGS.filter((s) => VERT.includes(s.type)).map((s) => [K(s.t0), K(s.t1), s.type]);
 const inVert = (s) => CLIMBS.find(([a, b]) => s > a && s < b);
-// ゲート：この距離で、遠くへ飛ぶ
-export const JUMPS = [[K(PORTAL.in), 520, 0], [K(PORTAL.out), 520, 0]];
+export const JUMPS = [];
 
 // ================= 向き（北 -z が 0、東 +x が -π/2）=================
-const rF = T('run', 1), rC = T('run', 2), rM = T('run', 3), pm = T('pump'), rS = T('run', 6), rV = T('run', 8), rH = T('run', 9);
+const rF = T('run', 1), rC = T('run', 2), rM = T('run', 3), pm = T('duck'), rS = T('run', 6), rV = T('run', 8), rH = T('run', 10);
 const YAWK = [
   [-80, 0], [K(rF.t0 + 3), 0], [K(rF.t0 + 7), -HP],          // 森のあと右（東）へ → 川
   [K(rC.t0 + 3), -HP], [K(rC.t0 + 7), 0],                     // 川をわたったら左（北）へ → 山・洞窟
@@ -50,14 +46,14 @@ const keyAt = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i 
 export const yawAtS = (s) => keyAt(YAWK, s);
 
 // ================= 高さ（道の床のブロックの y。立つ面はその +1）=================
-const rw = T('row'), mn = T('mine'), sn = T('sneak'), pl = T('pillar'), skt = T('skater'), cl = T('climb'), sw2 = T('sword', 1);
-const RISE1 = Math.round(K(cl.t1) - K(cl.t0)), PILL = 9;
-export const LV = { plains: 20, river: 20, cave: 23, nether: 40, desert: 23, pit: 23 - PILL, snow: 25, snowTop: 25 + RISE1 };
+const skt = T('side', 1), cl = T('stairs'), sw2 = T('sword', 1);
+// 雪の崖の段：ジャンプのたびに 1 段（1m）上がる。段の角はカメラの少し前
+export const STEPS = cl.ev.map((e) => K(e) + 0.3);
+export const LV = { plains: 20, river: 20, cave: 23, nether: 23, desert: 23, snow: 25, snowTop: 25 + STEPS.length };
 LV.hill = LV.snowTop + 4;
 export const GROUND = [
-  [-80, 20], [K(rC.t0 + 2), 20], [K(rC.t1 - 1), 23], [K(PORTAL.in) - 0.5, 23], [K(PORTAL.in) + 0.5, LV.nether], [K(PORTAL.out) - 0.5, LV.nether], [K(PORTAL.out) + 0.5, LV.desert],
-  [K(PIT.fall), LV.desert], [K(PIT.fall + 0.9), LV.pit], [K(pl.t0), LV.pit], [K(pl.t1), LV.desert], [K(T('dash', 2).t1), LV.desert], [K(skt.t0 - 1), LV.snow],
-  [K(cl.t0), LV.snow], [K(cl.t1), LV.snowTop], [K(rH.t0 + 2), LV.snowTop], [K(sw2.t0 - 3), LV.hill], [S_END, LV.hill],
+  [-80, 20], [K(rC.t0 + 2), 20], [K(rC.t1 - 1), 23], [K(T('dash', 2).t1), LV.desert], [K(skt.t0 - 1), LV.snow],
+  ...STEPS.flatMap((sk, i) => [[sk - 0.01, LV.snow + i], [sk, LV.snow + i + 1]]), [K(rH.t0 + 2), LV.snowTop], [K(sw2.t0 - 3), LV.hill], [S_END, LV.hill],
 ];
 const linKey = (keys, s) => { if (s <= keys[0][0]) return keys[0][1]; for (let i = 1; i < keys.length; i++) if (s <= keys[i][0]) { const [a, va] = keys[i - 1], [b, vb] = keys[i]; return lerp(va, vb, clamp((s - a) / (b - a))); } return keys[keys.length - 1][1]; };
 export const groundAtS = (s) => linKey(GROUND, s);

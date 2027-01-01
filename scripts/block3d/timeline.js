@@ -3,18 +3,19 @@
 // 草原 → 森（木をパンチ → 作業台で木のつるはし）→ 川（ボート）→ 洞窟（石と鉄を掘る → 鉄の剣）→ 坑道（手こぎトロッコ）→ ゲート → 溶岩の世界（しゃがみ歩き）
 // → 砂漠の遺跡（砂の穴でブロック積み・爆弾ブロック）→ 雪山の凍った湖（スケーター）→ 雪の崖（はしご）→ 村（囲まれて剣で戦う → 扉を押さえる）
 // → 丘（最後の群れに囲まれて戦う）→ 走りつづけるうちに朝 → ゾンビは日に焼けてくずれる
+// 種目は、ランニング・連続パンチ・ジャンプ・しゃがみ・横ステップ・連続の腕ふり（掘る・剣）だけ。ジャンプは ev の時刻に跳ぶ
 // set = 場所：P 草原 / F 森 / R 川 / C 洞窟 / M 坑道 / N 溶岩の世界 / D 砂漠 / S 雪山 / V 村 / H 丘
 const SEG0 = [
   [12, 'guide', 'P'], [20, 'intro', 'P'], [14, 'run', 'P', { pace: 'ふつう' }],
   [22, 'punch', 'F', { reps: 16, period: 1.0, r0: 2.2 }], [12, 'run', 'F', { pace: 'ふつう' }],
-  [22, 'row', 'R', { reps: 12, period: 1.6, r0: 2.0 }], [12, 'run', 'C', { pace: 'ふつう' }], [10, 'dash', 'C', { pace: '全力' }],
+  [22, 'jump', 'R', { ev: [3.0, 19.0, 2.0] }], [12, 'run', 'C', { pace: 'ふつう' }], [10, 'dash', 'C', { pace: '全力' }],
   [22, 'mine', 'C', { reps: 16, period: 1.0, r0: 2.0 }], [10, 'run', 'M', { pace: 'ふつう' }],
-  [26, 'pump', 'M', { reps: 18, period: 1.25, r0: 2.0 }], [10, 'run', 'M', { pace: 'ふつう' }],
-  [22, 'sneak', 'N', {}], [12, 'dash', 'N', { pace: '全力' }], [10, 'run', 'D', { pace: 'ふつう' }],
-  [22, 'pillar', 'D', { reps: 9, period: 2.0, r0: 2.6 }], [12, 'dash', 'D', { pace: '全力' }], [12, 'run', 'S', { pace: 'ふつう' }],
-  [22, 'skater', 'S', { ev: [2.0, 20.4, 1.15] }], [12, 'run', 'S', { pace: 'ふつう' }],
-  [20, 'climb', 'S', { reps: 16, period: 1.05, r0: 1.6 }], [12, 'run', 'V', { pace: 'ふつう' }], [10, 'dash', 'V', { pace: '全力' }],
-  [22, 'sword', 'V', { ev: [2.4, 20.4, 1.5] }], [20, 'push', 'V', { reps: 10, period: 1.7, r0: 2.4 }], [12, 'run', 'H', { pace: 'ふつう' }], [10, 'dash', 'H', { pace: '全力' }],
+  [26, 'duck', 'M', { ev: [3.0, 23.0, 2.5] }], [10, 'run', 'M', { pace: 'ふつう' }],
+  [22, 'side', 'N', { ev: [2.5, 20.5, 1.8] }], [12, 'dash', 'N', { pace: '全力' }], [10, 'run', 'D', { pace: 'ふつう' }],
+  [22, 'jump', 'D', { ev: [2.5, 20.5, 2.0] }], [12, 'dash', 'D', { pace: '全力' }], [12, 'run', 'S', { pace: 'ふつう' }],
+  [22, 'side', 'S', { ev: [2.0, 20.0, 1.5] }], [12, 'run', 'S', { pace: 'ふつう' }],
+  [20, 'stairs', 'S', { ev: [2.0, 18.5, 1.5] }], [12, 'run', 'V', { pace: 'ふつう' }], [10, 'dash', 'V', { pace: '全力' }],
+  [22, 'sword', 'V', { ev: [2.4, 20.4, 1.5] }], [20, 'run', 'V', { pace: 'ふつう' }], [12, 'run', 'H', { pace: 'ふつう' }], [10, 'dash', 'H', { pace: '全力' }],
   [22, 'sword', 'H', { ev: [2.4, 20.4, 1.5] }], [16, 'run', 'H', { pace: 'ふつう' }],
   [20, 'goal', 'H'], [8, 'success', 'H'], [56, 'cooldown', 'H', { reps: 11, period: 4.6, r0: 2.0 }],
 ];
@@ -33,15 +34,15 @@ export const T = (type, n = 0) => segsOf(type)[n];
 // 導入：夕暮れの草原、家の前 → 地面がもこもこ → ゾンビの手 → 起き上がる → こっちを見る → 群れ → ふり向いて走る
 const I0 = T('intro').t0;
 export const STORY = { dusk: I0, rumble: I0 + 3.0, hand: I0 + 5.0, rise: I0 + 6.5, look: I0 + 10.0, horde: I0 + 12.5, turn: I0 + 16.5, run: I0 + 18.0 };
-// ゲート：坑道の終わりで入る → 溶岩の世界 → 出る → 砂漠
-export const PORTAL = { in: T('sneak').t0 - 1.2, out: T('dash', 1).t1 - 1.0 };
-// 砂漠：足もとがくずれる → 穴の底 → ブロックを積んで出る → 爆弾ブロックが光る → 爆発
-export const PIT = { fall: T('pillar').t0 - 1.4, boom: [T('dash', 2).t0 + 1.5, T('dash', 2).t0 + 4.2, T('dash', 2).t0 + 7.0] };
+// 溶岩の洞窟：坑道のトンネルがそのまま大きな洞窟へつづく（in）→ 出口のトンネルから砂漠へ（out）
+export const PORTAL = { in: T('side').t0 - 1.2, out: T('dash', 1).t1 - 1.0 };
+// 砂漠：ブロックをジャンプで飛びこえる → 爆弾ブロックが光る → 爆発
+export const PIT = { boom: [T('dash', 2).t0 + 1.5, T('dash', 2).t0 + 4.2, T('dash', 2).t0 + 7.0] };
 // 作る：森の終わりに作業台 → 木のつるはし、洞窟の終わりに作業台 → 鉄の剣
 export const CRAFT = [{ t: T('punch').t1 - 4.6, item: 'pick_wood' }, { t: T('mine').t1 - 4.2, item: 'sword' }];
 // 朝：最後の戦いのあと走りつづけるうちに空が明るくなる → ゾンビが日に焼ける → くずれる
 const G0 = T('goal').t0;
-export const GOAL = { sun: T('run', 10).t0, burn: G0 + 1.5, crumble: G0 + 7.0, done: G0 + 16.0 };
+export const GOAL = { sun: T('run', 11).t0, burn: G0 + 1.5, crumble: G0 + 7.0, done: G0 + 16.0 };
 export function dayAt(t) {
   if (t < 34) return 0.12;
   if (t < 90) return 0.12 + 0.88 * ss((t - 34) / 56);
@@ -57,5 +58,5 @@ export function meterAt(t) {
   return M[M.length - 1][1];
 }
 export const dangerAt = (t) => Math.min(1, Math.max(0, (16 - meterAt(t)) / 10)) * (1 - ss((t - GOAL.crumble) / 2));
-export const GUIDE_MOVES = ['run', 'punch', 'row', 'mine', 'pump', 'sneak', 'pillar', 'skater', 'climb', 'sword', 'push'];
+export const GUIDE_MOVES = ['run', 'punch', 'jump', 'duck', 'side', 'mine', 'sword'];
 function ss(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }

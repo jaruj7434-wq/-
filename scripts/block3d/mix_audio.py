@@ -16,13 +16,13 @@ reps = lambda s: [s['t0r'] + k * s['period'] for k in range(s['reps'])]
 def load(name, af=None):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{SFX}/{name}.mp3'] + (['-af', af] if af else []) + ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
-NAMES = ['night', 'groan', 'groan2', 'horde', 'growl', 'punch', 'woodbreak', 'pickup', 'craft', 'pick', 'stonebreak', 'row', 'cart', 'lava', 'portal', 'sand', 'place', 'fuse', 'boom',
-         'steps', 'snowsteps', 'skate', 'ladder', 'swing', 'hit', 'poof', 'doorbang', 'doorslam', 'rooster', 'sizzle', 'heart', 'success', 'dawn', 'cave', 'blizzard', 'drone', 'pulse', 'river', 'desert']
+NAMES = ['night', 'groan', 'groan2', 'horde', 'growl', 'punch', 'woodbreak', 'pickup', 'craft', 'pick', 'stonebreak', 'lava', 'sand', 'place', 'fuse', 'boom',
+         'steps', 'snowsteps', 'skate', 'swing', 'hit', 'poof', 'rooster', 'sizzle', 'heart', 'success', 'dawn', 'cave', 'blizzard', 'drone', 'pulse', 'river', 'desert']
 S = {n: load(n) for n in NAMES}
 S['groan_low'] = load('groan', 'asetrate=48000*0.85,aresample=48000')
 S['groan_hi'] = load('groan2', 'asetrate=48000*1.12,aresample=48000')
 S['boom_far'] = load('boom', 'lowpass=f=700')
-for n in ['night', 'horde', 'row', 'cart', 'lava', 'steps', 'snowsteps', 'skate', 'ladder', 'heart', 'dawn', 'cave', 'blizzard', 'drone', 'pulse', 'river', 'desert', 'sizzle']:
+for n in ['night', 'horde', 'lava', 'steps', 'snowsteps', 'skate', 'heart', 'dawn', 'cave', 'blizzard', 'drone', 'pulse', 'river', 'desert', 'sizzle']:
     x = S[n]; r = float(np.sqrt(np.mean(x[np.abs(x).max(1) > 1e-4] ** 2))); S[n] = (x * (0.1 / max(r, 1e-6))).astype(np.float32)
 out = np.zeros((N, 2), np.float32)
 db = lambda x: 10 ** (x / 20)
@@ -69,7 +69,7 @@ out += loop('pulse', N) * env * db(-10)
 out += loop('heart', N) * env * db(-12)
 # ---- 足音（走る区間） ----
 for s in SEGS:
-    if s['type'] in ('run', 'dash', 'goal') and s['t0'] >= ST['run'] - 2:
+    if s['type'] in ('run', 'dash', 'goal', 'jump', 'duck', 'side', 'stairs') and s['t0'] >= ST['run'] - 2:
         nm = 'snowsteps' if s['set'] in ('S', 'V', 'H') else 'steps'
         bed(nm, s['t0'] + 0.2, s['t1'] - 0.1, -12 if s['type'] == 'run' else -9, 0.4, 0.4, start=rng.uniform(0, 3))
 bed('steps', ST['run'] - 1.5, ST['run'] + 2, -12, 0.5, 0.1)
@@ -92,28 +92,23 @@ for k, tk in enumerate(reps(pu)):
 for cf in CRAFT:
     place(short('craft', 0.9), cf['t'] - 0.5, -6); place(short('craft', 0.9), cf['t'] + 0.1, -7)
     place(S['success'], cf['t'] + 0.8, -10); place(short('pickup', 0.6), cf['t'] + 1.6, -6)
-# ---- 川：ボート ----
-ro = segs('row')[0]; bed('row', ro['t0'] + 0.5, ro['t1'], -8, 0.8, 1.2)
+# ---- ジャンプ・しゃがみ・横ステップ（着地の音・風を切る音） ----
+for sg in SEGS:
+    if sg['type'] not in ('jump', 'duck', 'side', 'stairs'): continue
+    for i, e in enumerate(sg['ev']):
+        pan = 0.4 * (1 if i % 2 else -1)
+        if sg['type'] in ('jump', 'stairs'):
+            place(short('swing', 0.4), e - 0.35, -14); place(short('punch' if sg['set'] == 'R' else 'place', 0.4), e + 0.4, -5)
+        elif sg['type'] == 'duck': place(short('swing', 0.5), e - 0.2, -8)
+        else: place(fade(S['skate'][int(rng.uniform(0, 30) * SR):][:int(0.9 * SR)], 0.05, 0.3), e - 0.3, -9, pan) if sg['set'] == 'S' else place(short('swing', 0.4), e - 0.3, -10, pan)
 # ---- 洞窟：つるはしで掘る ----
 mn = segs('mine')[0]
 for k, tk in enumerate(reps(mn)):
     hit = tk + 0.42 * mn['period']; place(short('pick', 0.5), hit, -5, 0.1 * (-1) ** k)
     if k % 2 == 1: place(short('stonebreak', 1.0), hit + 0.03, -7)
-# ---- 坑道：トロッコ ----
-pm = segs('pump')[0]; bed('cart', pm['t0'] + 0.4, pm['t1'] - 0.2, -7, 0.6, 1.0)
-# ---- ゲート ----
-place(S['portal'], PORTAL['in'] - 1.0, -4); place(S['portal'], PORTAL['out'] - 1.0, -5)
-# ---- 砂の穴：落ちる → ブロックを積む → 爆弾 ----
-place(S['sand'], PIT['fall'] - 0.2, -2); place(S['boom_far'], PIT['fall'] + 0.9, -6)
-pl = segs('pillar')[0]
-for tk in reps(pl): place(short('place', 0.4), tk + 0.5 * pl['period'], -4)
+# ---- 砂漠：爆弾ブロック ----
 for i, tb in enumerate(PIT['boom']):
     place(short('fuse', 1.5), tb - 1.6, -8, 0.3 * (-1) ** i); place(S['boom'], tb, -2 + i * -1.5, 0.3 * (-1) ** i)
-# ---- 凍った湖：スケーター ----
-sk = segs('skater')[0]
-for i, e in enumerate(sk['ev']): place(fade(S['skate'][int(rng.uniform(0, 30) * SR):][:int(1.1 * SR)], 0.05, 0.4), e - 0.3, -8, 0.5 * (1 if i % 2 else -1))
-# ---- 崖のはしご ----
-cl = segs('climb')[0]; bed('ladder', cl['t0'] + 1.0, cl['t1'] - 0.5, -8, 0.4, 0.6)
 # ---- 囲まれて剣で戦う ----
 for f in segs('sword'):
     place(S['horde'], f['t0'] - 0.8, -6); place(S['growl'], f['t0'] + 0.5, -8, 0.4)
@@ -121,9 +116,6 @@ for f in segs('sword'):
         pan = 0.5 * (1 if j % 2 else -1)
         place(short('swing', 0.5), e - 0.18, -6, pan); place(short('hit', 0.6), e, -4, pan)
         place(fade(S['groan_hi'][:int(1.2 * SR)], 0.01, 0.4), e + 0.05, -10, pan); place(short('poof', 0.8), e + 0.5, -7, pan)
-# ---- 扉を押さえる ----
-ps = segs('push')[0]; place(short('doorslam', 1.2), ps['t0'] + 1.3, -3)
-for k, tk in enumerate(reps(ps)): place(short('doorbang', 0.7), tk + 0.15 * ps['period'], -5 - (k % 3), 0.2)
 # ---- 朝：ゾンビが燃えてくずれる ----
 place(S['rooster'], GOAL['burn'] - 1.0, -8); bed('sizzle', GOAL['burn'], GOAL['crumble'] + 3, -9, 0.5, 2)
 for i in range(6): place(short('poof', 0.8), GOAL['crumble'] + i * 0.45, -8, float(rng.uniform(-0.6, 0.6)))
