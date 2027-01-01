@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TILE, tileUV } from './textures.js';
 
 // 面ごとに模様をえらべる箱（+x, -x, +y, -y, +z(前), -z）
-function box(w, h, d, tiles, pivot = [0, 0, 0]) {
+export function box(w, h, d, tiles, pivot = [0, 0, 0]) {
   const g = new THREE.BoxGeometry(w, h, d); g.translate(pivot[0], pivot[1], pivot[2]);
   const uv = g.attributes.uv, sh = new Float32Array(uv.count);
   const shade = [0.66, 0.66, 1.0, 0.5, 0.82, 0.82];
@@ -11,10 +11,14 @@ function box(w, h, d, tiles, pivot = [0, 0, 0]) {
   g.setAttribute('shade', new THREE.BufferAttribute(sh, 1));
   return g;
 }
-export function entityMaterial(atlas, U) {
-  return new THREE.ShaderMaterial({
+export function entityMaterial(atlas, U, extra = {}) {
+  return new THREE.ShaderMaterial({ ...extra,
     uniforms: { map: { value: atlas }, ...U, uLight: { value: new THREE.Vector2(1, 0) }, uFlash: { value: 0 }, uOpacity: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } },
-    vertexShader: `attribute float shade; varying vec2 vUv; varying float vS; varying float vD; varying vec3 vW; void main(){ vUv=uv; vS=shade; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
+    vertexShader: `attribute float shade; varying vec2 vUv; varying float vS; varying float vD; varying vec3 vW; void main(){ vUv=uv; vS=shade; vec4 p0=vec4(position,1.); 
+#ifdef USE_INSTANCING
+ p0=instanceMatrix*p0; 
+#endif
+ vec4 w=modelMatrix*p0; vW=w.xyz; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `uniform sampler2D map; uniform vec3 uSky; uniform vec3 uBlk; uniform vec3 uFog; uniform vec3 uFogHi; uniform float uFogNear; uniform float uFogFar; uniform float uMinL; uniform vec2 uLight; uniform float uFlash; uniform float uOpacity; uniform vec3 uTint;
       varying vec2 vUv; varying float vS; varying float vD; varying vec3 vW;
       void main(){ vec4 c=texture2D(map,vUv); if(c.a<0.5) discard; float sk=pow(0.8,(1.-uLight.x)*15.), bl=pow(0.8,(1.-uLight.y)*15.);

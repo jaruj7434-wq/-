@@ -7,7 +7,9 @@ export const TILE = {};
 const NAMES = ['grass_top', 'grass_side', 'dirt', 'stone', 'cobble', 'sand', 'gravel', 'log_side', 'log_top', 'planks', 'leaves', 'water', 'lava', 'magma', 'glass', 'brick_w',
   'brick_r', 'ore_cy', 'ore_au', 'rail', 'torch', 'lamp', 'door_lo', 'door_hi', 'roof', 'path_top', 'deep', 'clay_o', 'clay_r', 'flower', 'tallgrass', 'hay_top',
   'hay_side', 'path_side', 'obsidian', 'mossy', 'ladder', 'iron', 'wool', 'zskin', 'zface', 'zshirt', 'zpants', 'zarm', 'zfeet', 'boat', 'sun', 'moon',
-  'leaves_dark', 'log_dark', 'planks_dark', 'basalt', 'crate', 'fence', 'lantern', 'flower_y', 'glow'];
+  'leaves_dark', 'log_dark', 'planks_dark', 'basalt', 'crate', 'fence', 'lantern', 'flower_y', 'glow',
+  'snow_top', 'snow_side', 'ice', 'sstone_top', 'sstone_side', 'cactus_side', 'cactus_top', 'tnt_side', 'tnt_top', 'portal', 'nrack', 'nbrick', 'glowrock', 'spruce_log', 'spruce_leaves', 'bookshelf',
+  'bow', 'sword', 'pickaxe', 'arrow', 'parm', 'psleeve', 'crack1', 'crack2', 'crack3', 'sstone_carved', 'deadbush', 'fire'];
 NAMES.forEach((n, i) => { TILE[n] = i; });
 export const ROWS = Math.ceil(NAMES.length / COLS);
 
@@ -97,6 +99,38 @@ function drawTile(ctx, name, ox, oy, i) {
     case 'zfeet': fill([0x2a2420, 0x332b26]); break;
     case 'sun': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, hex(pick([0xfff6c8, 0xffef9a, 0xffe36a], R() * 0.6 + (Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)) > 5.5 ? 0.4 : 0)))); break;
     case 'moon': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, hex(pick([0xe8ecf4, 0xd4d9e4, 0xc0c6d4], R() * 0.7 + ((x - 10) ** 2 + (y - 6) ** 2 < 6 || (x - 4) ** 2 + (y - 11) ** 2 < 4 ? 0.5 : 0)))); break;
+    case 'snow_top': fill([0xf2f6fa, 0xe6eef6, 0xfafcff, 0xdde7f0]); break;
+    case 'snow_side': fill(P.dirt); for (let x = 0; x < TS; x++) { const h = 3 + (R() < 0.5 ? 1 : 0) + (R() < 0.3 ? 1 : 0); for (let y = 0; y < h; y++) px(x, y, hex(pick([0xf2f6fa, 0xe6eef6, 0xdde7f0], R()))); } break;
+    case 'ice': fill([0x9cc8f0, 0xa8d2f6, 0x8ebee8, 0xb8dcfa]); for (let k = 0; k < 5; k++) { let x = R() * 16 | 0, y = R() * 16 | 0; for (let n = 0; n < 6; n++) { px(x & 15, y & 15, hex(0xe0f2ff)); x++; if (R() < 0.5) y++; } } break;
+    case 'sstone_top': fill([0xe0cc90, 0xd8c486, 0xe8d49c]); break;
+    case 'sstone_side': case 'sstone_carved': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, (y === 4 || y === 11) ? hex(0xb8a468) : hex(pick([0xe0cc90, 0xd8c486, 0xe8d49c, 0xcfba7c], R())));
+      if (name === 'sstone_carved') for (const [x, y] of [[7, 6], [8, 6], [6, 7], [9, 7], [6, 8], [9, 8], [7, 9], [8, 9], [5, 7], [10, 7]]) px(x, y, hex(0x9a8450)); break;
+    case 'cactus_side': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, (x === 1 || x === 14) ? hex(0x1f5a1a) : hex(pick([0x3a8a2a, 0x2f7a22, 0x46992f], R()))); for (let y = 1; y < 16; y += 4) { px(0, y, hex(0xe8e0a0)); px(15, y + 2 & 15, hex(0xe8e0a0)); px(6, y + 1 & 15, hex(0x1f5a1a)); } break;
+    case 'cactus_top': fill([0x46992f, 0x3a8a2a]); for (let i2 = 0; i2 < TS; i2++) { px(i2, 0, hex(0x1f5a1a)); px(i2, 15, hex(0x1f5a1a)); px(0, i2, hex(0x1f5a1a)); px(15, i2, hex(0x1f5a1a)); } break;
+    case 'tnt_side': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const band = y >= 5 && y <= 10; px(x, y, band ? hex(pick([0xf0ece0, 0xe4dfd0], R())) : hex(pick([0xc8281e, 0xd8342a, 0xb02018], R()))); }
+      for (let y = 6; y <= 9; y++) for (const x of [3, 7, 11]) px(x, y, hex(0x3a3a3a)); break;
+    case 'tnt_top': fill([0xc8281e, 0xd8342a]); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) px(x, y, hex(0x2a2a2a)); px(7, 5, hex(0xcccccc)); break;
+    case 'portal': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const v = 0.5 + 0.5 * Math.sin(x * 0.8 + y * 0.5 + Math.sin(y * 1.3 + x * 0.4) * 2.2); px(x, y, hex(pick([0x0a5a5a, 0x1a9a8a, 0x3ad8c0, 0x8af8e8], Math.min(0.999, v * 0.85 + R() * 0.2))), 0.85); } break;
+    case 'nrack': fill([0x6a2424, 0x7a2c2a, 0x5a1c1e, 0x8a3432, 0x4e1818]); break;
+    case 'nbrick': brick(ctx, ox, oy, [0x3a1a20, 0x44202a, 0x301418], 0x1c0c10, S); break;
+    case 'glowrock': fill([0xffd870, 0xffc850, 0xe8a830, 0xfff0a0, 0xc88a20]); break;
+    case 'spruce_log': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) px(x, y, hex(pick([0x3a2818, 0x4a3420, 0x2e2012], (x % 3 === 0 ? 0.4 : 0) + R() * 0.6))); break;
+    case 'spruce_leaves': ctx.clearRect(ox, oy, TS, TS); for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) if (R() < 0.85) px(x, y, hex(pick([0x2a4a2e, 0x1f3c24, 0x35583a, 0x446a48], R()))); break;
+    case 'bookshelf': for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) { const shelf = y === 0 || y === 7 || y === 8 || y === 15; px(x, y, shelf ? hex(pick(P.wood, R())) : hex([0x8a2a2a, 0x2a4a8a, 0x3a7a3a, 0x8a7a2a, 0x5a3a7a][(x >> 1) % 5])); } break;
+    case 'bow': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 14; k++) { const a = -1.15 + k * 0.165, x = Math.round(4 + Math.cos(a) * 9), y = Math.round(8 + Math.sin(a) * 7); px(x, y, hex(0x8a5a2a)); px(x - 1, y, hex(0x6a4420)); }
+      for (let y = 2; y < 15; y++) px(4, y, hex(0xdddddd)); break;
+    case 'sword': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 10; k++) { px(5 + k, 10 - k, hex(0xd8e2ea)); px(5 + k, 11 - k, hex(0x9aa6b0)); px(6 + k, 10 - k, hex(0xf2f6fa)); }
+      px(3, 11, hex(0x6a4420)); px(4, 12, hex(0x6a4420)); px(2, 13, hex(0x5a3a1a)); px(3, 13, hex(0x5a3a1a)); for (let k = -2; k <= 2; k++) px(5 + k, 11 + k, hex(0x3a3a3a)); break;
+    case 'pickaxe': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 11; k++) { px(3 + k, 13 - k, hex(0x7a5232)); px(4 + k, 13 - k, hex(0x5a3a1e)); }
+      for (let k = -5; k <= 5; k++) { const x = 11 + k, y = 4 + k; px(x, y - Math.round(Math.abs(k) * 0.5) + (k < 0 ? 0 : 0), hex(0xa8b4be)); px(x, y + 1 - Math.round(Math.abs(k) * 0.5), hex(0x7a8690)); } break;
+    case 'arrow': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 12; k++) px(2 + k, 13 - k, hex(0x8a6a40)); px(13, 2, hex(0xcccccc)); px(14, 1, hex(0xcccccc)); px(12, 2, hex(0xaaaaaa)); px(13, 3, hex(0xaaaaaa)); px(2, 13, hex(0xeeeeee)); px(1, 13, hex(0xeeeeee)); px(2, 14, hex(0xeeeeee)); break;
+    // 自分の腕（オリジナル：肌色 ＋ オレンジのパーカーのそで）
+    case 'parm': fill([0xe0ac84, 0xd8a27a, 0xe8b690]); break;
+    case 'psleeve': fill([0xe8842a, 0xf09434, 0xd87420, 0xf8a444]); break;
+    case 'crack1': case 'crack2': case 'crack3': { ctx.clearRect(ox, oy, TS, TS); const n = name === 'crack1' ? 2 : name === 'crack2' ? 5 : 9; const R2 = rng(999);
+      for (let k = 0; k < n; k++) { let x = 8, y = 8, dx = R2() < 0.5 ? 1 : -1, dy = R2() < 0.5 ? 1 : -1; for (let m = 0; m < 4 + n; m++) { px(x & 15, y & 15, hex(0x111111), 0.75); if (R2() < 0.5) x += dx; else y += dy; } } break; }
+    case 'deadbush': ctx.clearRect(ox, oy, TS, TS); for (let k = 0; k < 6; k++) { let x = 7, y = 15; const dx = k % 2 ? 1 : -1; for (let m = 0; m < 7; m++) { px(x, y, hex(0x7a5a30)); y--; if (m % 2) x += dx; } } break;
+    case 'fire': ctx.clearRect(ox, oy, TS, TS); for (let x = 0; x < TS; x++) { const h = 6 + (R() * 9 | 0); for (let y = 16 - h; y < 16; y++) px(x, y, hex(y > 16 - h * 0.4 ? 0xffd040 : y > 16 - h * 0.75 ? 0xff8a20 : 0xe04a10)); } break;
     default: fill(P.stone);
   }
 }

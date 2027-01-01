@@ -1,38 +1,57 @@
 // カメラ（視聴者の目）：道を進む＋種目ごとの体の動き
-import { SEGS, segAt, STORY, GOAL, T, DUR } from './timeline.js';
-import { dCam, pathAt, yawAtS, EYE, PI, HP, fwd, right, speedAt } from './path.js';
-import { STONES, ROOFS, DOOR, TOWER } from './world.js';
+import { SEGS, segAt, STORY, GOAL, T, DUR, PIT, PORTAL, repTimes } from './timeline.js';
+import { dCam, pathAt, yawAtS, EYE, PI, HP, fwd, right, speedAt, LV } from './path.js';
 import { clamp, ss, lerp } from './lib.js';
+import { TNTS, TOWER } from './world.js';
 
-const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
-const wrap = (a) => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
+export const bell = (x) => (x > 0 && x < 1 ? Math.sin(PI * x) : 0);
 // ふり返り（走っている途中で後ろのゾンビを見る）[時刻, 長さ]
-export const LOOKS = [[40, 2.4], [77, 2.2], [112, 2.4], [136, 2.2], [171, 2.2], [205, 2.2], [258, 2.4], [296, 2.4], [346, 2.4], [384, 2.2]];
-// スケーターの着地点：横のずれ（左右こうご）
-function hopOff(s, t, list) {
-  const ev = s.ev; let i = ev.findIndex((e) => e > t); if (i < 0) i = ev.length;
+export const LOOKS = [[38, 2.4], [73, 2.2], [106, 2.4], [150, 2.2], [186, 2.2], [230, 2.2], [275, 2.4], [308, 2.4], [340, 2.2], [403, 2.4]];
+// 連続する出来事の「何回目か・その中の位置」
+export function repPhase(sg, t) { const R = repTimes(sg); if (!R.length) return { k: -1, u: 0, R }; let k = -1; for (let i = 0; i < R.length; i++) if (t >= R[i]) k = i; const P = sg.period ?? (R[1] - R[0] || 1.5); return { k, u: k < 0 ? 0 : clamp((t - R[k]) / P), R, P }; }
+// スケーター：左右こうごに着地
+export function hopOff(sg, t) {
+  const ev = sg.ev; let i = ev.findIndex((e) => e > t); if (i < 0) i = ev.length;
   const side = (k) => (k < 0 ? 0 : k >= ev.length ? 0 : k % 2 ? 1 : -1);
-  const a = i - 1, ta = a >= 0 ? ev[a] : s.t0, tb = i < ev.length ? ev[i] : s.t1, u = clamp((t - ta) / (tb - ta));
-  const fly = 0.55, uu = clamp((u - (1 - fly)) / fly);   // 着地の少し前に跳ぶ
-  return { off: lerp(side(a), side(i), ss(uu)) * 0.95, up: 0.45 * bell(uu), land: Math.max(0, 1 - (t - ta) / 0.18) * (a >= 0 ? 1 : 0) };
+  const a = i - 1, ta = a >= 0 ? ev[a] : sg.t0, tb = i < ev.length ? ev[i] : sg.t1, u = clamp((t - ta) / (tb - ta));
+  const fly = 0.6, uu = clamp((u - (1 - fly)) / fly);
+  return { off: lerp(side(a), side(i), ss(uu)) * 1.3, up: 0.35 * bell(uu), land: Math.max(0, 1 - (t - ta) / 0.2) * (a >= 0 ? 1 : 0), side: side(i) };
 }
 export function cameraState(t) {
   const sg = segAt(t), s = dCam(t), [px, py, pz] = pathAt(s); let yaw = yawAtS(s), x = px, y = py + 1 + EYE, z = pz, pitch = 0, roll = 0, fov = 74;
-  const v = speedAt(t), ty = sg.type;
-  // 走るゆれ
-  const hz = ty === 'dash' ? 2.9 : ty === 'fastfeet' ? 4.2 : 2.5, ph = t * hz * 2 * PI;
-  if (['run', 'dash', 'intro'].includes(ty) && v > 0.5) { const a = ty === 'dash' ? 0.07 : 0.05; y += a * Math.abs(Math.sin(ph)) - a * 0.5; roll += 0.012 * Math.sin(ph); x += right(yaw)[0] * 0.03 * Math.sin(ph); z += right(yaw)[1] * 0.03 * Math.sin(ph); }
-  if (ty === 'skater' || ty === 'skater') { const h = hopOff(sg, t); const [rx, rz] = right(yaw); x += rx * h.off; z += rz * h.off; y += h.up - 0.12 * h.land; roll -= 0.06 * (h.off / 0.95) * 0; pitch -= 0.08; }
-  if (ty === 'climb') { const ph2 = ((t - sg.t0r) / sg.period) * 2 * PI; y += 0.03 * Math.sin(ph2); pitch = 0.18 + 0.05 * Math.sin(ph2) - 0.25 * ss((t - sg.t1 + 1.5) / 1.5); x -= fwd(yaw)[0] * 0.25; z -= fwd(yaw)[1] * 0.25; }
-  if (ty === 'shuffle') { yaw = yaw - HP * ss((t - sg.t0) / 1.2) * (1 - ss((t - sg.t1 + 1.0) / 1.0)); y += 0.025 * Math.abs(Math.sin(t * 2 * PI * 1.25)); pitch = -0.16; }
-  if (ty === 'fastfeet') { y += 0.02 * Math.sin(t * 2 * PI * 4.5) - 0.02; pitch = -0.12; }
-  if (ty === 'pump') { y += 0.55 + 0.04 * Math.sin(((t - sg.t0r) / sg.period) * 2 * PI); pitch = -0.04; roll += 0.01 * Math.sin(t * 7); fov = 74 + 6 * ss((v - 3) / 3); }
-  if (ty === 'row') { y = 21 - 0.12 + 0.35 + 1.0 + 0.04 * Math.sin(t * 1.7); roll += 0.025 * Math.sin(t * 1.3); pitch = -0.05; }
-  if (ty === 'push') { const u = ss((t - sg.t0) / 1.2) * (1 - ss((t - sg.t1 + 1.2) / 1.2)); yaw += PI * u; const k = ((t - sg.t0r) / sg.period); const p = Math.max(0, Math.sin(k * 2 * PI)); const [fx, fz] = fwd(yaw); x += fx * 0.12 * p * u; z += fz * 0.12 * p * u; pitch = -0.05; }
-  if (ty === 'crank') { pitch = -0.12; }
-  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const u = ss((t - T('goal').t0) / 3); yaw = lerp(yaw, yaw + 0.0, u); pitch = lerp(-0.12, 0.02, u); }
-  if (ty === 'guide') { pitch = 0.02; }
-  // ふり返り
+  const v = speedAt(t), ty = sg.type, [fx, fz] = fwd(yaw), [rx, rz] = right(yaw);
+  const hz = ty === 'dash' ? 2.9 : 2.5, ph = t * hz * 2 * PI;
+  if (['run', 'dash', 'intro'].includes(ty) && v > 0.5) { const a = ty === 'dash' ? 0.07 : 0.05; y += a * Math.abs(Math.sin(ph)) - a * 0.5; roll += 0.012 * Math.sin(ph); x += rx * 0.03 * Math.sin(ph); z += rz * 0.03 * Math.sin(ph); if (ty === 'dash') fov = 80; }
+  const rp = repPhase(sg, t), inS = ss((t - sg.t0) / 1.2), outS = 1 - ss((t - sg.t1 + 1.2) / 1.2);
+  if (ty === 'archer') { yaw += PI * inS * outS; const draw = rp.k >= 0 ? ss(rp.u / 0.55) * (1 - ss((rp.u - 0.62) / 0.08)) : 0; fov = 74 - 8 * draw * inS * outS; pitch = 0.02; y += 0.01 * Math.sin(t * 2); }
+  if (ty === 'row') { y = LV.river + 1 - 0.12 + 0.3 + 1.0 + 0.03 * Math.sin(t * 1.7); roll += 0.02 * Math.sin(t * 1.3); pitch = -0.28 + 0.03 * Math.sin(rp.u * 2 * PI); }
+  if (ty === 'mine') { const sw = rp.k >= 0 ? bell(rp.u / 0.45) : 0; pitch = -0.05 - 0.05 * sw; y += 0.03 * Math.abs(Math.sin(t * 2 * PI * 1.4)); roll += 0.015 * sw * (rp.k % 2 ? 1 : -1); }
+  if (ty === 'pump') { y += 0.6 + 0.04 * Math.sin(rp.u * 2 * PI); pitch = -0.04; roll += 0.01 * Math.sin(t * 7); fov = 74 + 7 * ss((v - 3) / 3); }
+  if (ty === 'sneak') { const k = ss((t - sg.t0) / 0.8) * (1 - ss((t - sg.t1 + 0.5) / 0.5)); y -= 0.38 * k; pitch = -0.3 * k; y += 0.02 * Math.abs(Math.sin(t * 2 * PI * 0.9)); roll += 0.02 * Math.sin(t * 1.9) * k; }
+  if (ty === 'pillar') { // 穴の底から：跳ぶ → 足もとにブロックを置く → 1 段上に立つ
+    const base = LV.pit + 1 + EYE, n = rp.k < 0 ? 0 : rp.k; const jump = rp.k >= 0 ? bell(rp.u / 0.5) : 0, placed = rp.k >= 0 && rp.u > 0.5 ? 1 : 0;
+    y = base + n + placed + 1.05 * jump * (1 - placed) - (rp.k >= 0 && rp.u > 0.5 ? 0.12 * bell((rp.u - 0.5) / 0.2) : 0);
+    y = Math.min(y, LV.desert + 1 + EYE); pitch = 0.32 - 0.8 * bell((rp.u - 0.15) / 0.55) * (rp.k >= 0 ? 1 : 0);
+    const [gx, , gz] = pathAt(s); x = gx; z = gz; if (t > sg.t1 - 0.6) y = lerp(y, LV.desert + 1 + EYE, ss((t - sg.t1 + 0.6) / 0.6)); }
+  if (ty === 'skater') { const h = hopOff(sg, t); x += rx * h.off; z += rz * h.off; y += h.up - 0.1 * h.land; roll = -0.08 * h.off / 1.3; pitch = -0.08; }
+  if (ty === 'climb') { const ph2 = rp.k >= 0 ? rp.u * 2 * PI : 0; y += 0.03 * Math.sin(ph2); pitch = 0.2 + 0.05 * Math.sin(ph2) - 0.25 * ss((t - sg.t1 + 1.5) / 1.5); x -= fx * 0.25; z -= fz * 0.25; }
+  if (ty === 'sword') { // 左右から来るゾンビに向いて、はらう
+    const ev = sg.ev; let a = -1; for (let i = 0; i < ev.length; i++) if (t >= ev[i] - 0.6) a = i; const side = a < 0 ? 0 : a % 2 ? 1 : -1; const u = a < 0 ? 0 : clamp((t - ev[a] + 0.6) / 0.6);
+    yaw += -0.5 * side * ss(u) * inS * outS; pitch = -0.08; }
+  if (ty === 'push') { const u = ss((t - sg.t0 - 1.4) / 1.0) * (1 - ss((t - sg.t1 + 1.2) / 1.2)); yaw += PI * u; const p = rp.k >= 0 ? Math.max(0, Math.sin(rp.u * PI)) : 0; x += -fx * (0.45 * u + 0.12 * p * u); z += -fz * (0.45 * u + 0.12 * p * u); pitch = -0.06; }
+  if (ty === 'crank') { pitch = -0.2; y += 0.02 * Math.sin(rp.u * 2 * PI); }
+  if (ty === 'goal' || ty === 'success' || ty === 'cooldown') { const u = ss((t - T('goal').t0) / 3); pitch = lerp(-0.2, -0.1, u);
+    // 灯台のてっぺんを回りこんで、海（北）の見える端へ
+    const w = ss((t - T('goal').t0 - 0.3) / 4.0), th = lerp(PI, 0, w), r = lerp(3.5, 3.3, w);
+    x = TOWER.x + fx * Math.cos(th) * r + rx * Math.sin(th) * r; z = TOWER.z + fz * Math.cos(th) * r + rz * Math.sin(th) * r; yaw += -0.9 * bell(w); }
+  if (ty === 'guide') pitch = 0.02;
+  // 落とし穴：足もとがくずれて落ちる
+  { const d = t - PIT.fall; if (d > 0 && d < 1.2) { const y0 = LV.desert + 1 + EYE, y1 = LV.pit + 1 + EYE; y = Math.max(y1, y0 - 0.5 * 24 * d * d); pitch -= 0.35 * bell(d / 1.2); roll += 0.06 * Math.sin(d * 20) * (1 - d); } }
+  if (ty === 'pillar') { yaw += PI * ss((t - sg.t0) / 1.4) * (1 - ss((t - sg.t1 + 1.8) / 1.3)); }
+  // 爆弾ブロック：ゆれ
+  for (const b of TNTS) { const d = t - b.t; if (d > 0 && d < 1.2) { const a = 0.12 * (1 - d / 1.2) ** 2; roll += a * Math.sin(d * 47); pitch += a * 0.6 * Math.sin(d * 39); y += a * Math.sin(d * 53); } }
+  // ゲート：くぐるとき、ゆらゆら
+  for (const tp of [PORTAL.in, PORTAL.out]) { const d = t - tp; if (Math.abs(d) < 1.2) { const a = bell((d + 1.2) / 2.4); roll += 0.15 * a * Math.sin(t * 5); fov += 25 * a; } }
   for (const [a, d] of LOOKS) if (t > a && t < a + d) { const u = bell((t - a) / d) ** 0.6; yaw += 2.6 * u; pitch -= 0.05 * u; }
   return { x, y, z, yaw, pitch, roll, fov, seg: sg, s, v };
 }

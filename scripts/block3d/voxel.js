@@ -18,6 +18,10 @@ def('path', t3('path_top', 'path_side', 'dirt')); def('deep', t3('deep')); def('
 def('flower', { ...t3('flower'), kind: 'cross', opaque: false }); def('flowery', { ...t3('flower_y'), kind: 'cross', opaque: false }); def('tallgrass', { ...t3('tallgrass'), kind: 'cross', opaque: false });
 def('hay', t3('hay_top', 'hay_side')); def('obsidian', t3('obsidian')); def('basalt', t3('basalt')); def('ladder', { ...t3('ladder'), kind: 'wall', opaque: false });
 def('iron', t3('iron')); def('wool', t3('wool')); def('crate', t3('crate')); def('lantern', { ...t3('lantern'), emit: 15, glow: 0.9 }); def('glow', { ...t3('glow'), emit: 15, glow: 1 });
+def('snowgrass', t3('snow_top', 'snow_side', 'dirt')); def('snow', t3('snow_top')); def('ice', t3('ice')); def('sstone', t3('sstone_top', 'sstone_side')); def('sstonec', t3('sstone_top', 'sstone_carved'));
+def('cactus', t3('cactus_top', 'cactus_side')); def('tnt', t3('tnt_top', 'tnt_side')); def('portal', { ...t3('portal'), kind: 'portal', opaque: false, emit: 11 }); def('nrack', t3('nrack')); def('nbrick', t3('nbrick'));
+def('glowrock', { ...t3('glowrock'), emit: 15, glow: 1 }); def('sprucelog', t3('log_top', 'spruce_log')); def('spruceleaves', { ...t3('spruce_leaves'), kind: 'leaves', opaque: false }); def('bookshelf', t3('planks', 'bookshelf'));
+def('deadbush', { ...t3('deadbush'), kind: 'cross', opaque: false }); def('fire', { ...t3('fire'), kind: 'cross', opaque: false, emit: 14 });
 
 // ---------- 保存 ----------
 const OX = 2048, OZ = 2048, YH = 128;
@@ -80,16 +84,16 @@ export class World {
     if (d.kind === 'cross' || d.kind === 'torch') return this.emitCross(x, y, z, d, B2(d.kind === 'torch' ? 'glow' : 'cut'));
     if (d.kind === 'flat') return this.emitFlat(x, y, z, d, B2('cut'));
     if (d.kind === 'wall') return this.emitWall(x, y, z, d, B2('cut'), this.wallDir.get(k) ?? 0);
-    const mat = d.kind === 'water' ? 'water' : d.kind === 'lava' ? 'lava' : d.kind === 'leaves' || d.kind === 'glass' ? 'cut' : d.glow ? 'glow' : 'solid';
+    const mat = d.kind === 'water' ? 'water' : d.kind === 'portal' ? 'portal' : d.kind === 'lava' ? 'lava' : d.ice ? 'ice' : d.kind === 'leaves' || d.kind === 'glass' ? 'cut' : d.glow ? 'glow' : 'solid';
     const buf = B2(mat);
     for (const f of FACES) { const nb = this.get(x + f.n[0], y + f.n[1], z + f.n[2]);
-      if (nb) { const nd = DEF[nb]; if (nd.opaque) continue; if (d.kind === 'water' && nd.kind === 'water') continue; if (d.kind === 'glass' && nd.kind === 'glass') continue; if (d.kind === 'leaves' && nd.kind === 'leaves' && f.n[1] === 0 && ((x + y + z) & 1)) continue; }
+      if (nb) { const nd = DEF[nb]; if (nd.opaque) continue; if (d.kind === 'water' && nd.kind === 'water') continue; if (d.kind === 'glass' && nd.kind === 'glass') continue; if (d.kind === 'portal' && nd.kind === 'portal') continue; if (d.kind === 'leaves' && nd.kind === 'leaves' && f.n[1] === 0 && ((x + y + z) & 1)) continue; }
       if (d.kind === 'water' && f.n[1] !== 1 && nb === 0 && this.get(x, y + 1, z) !== b && f.n[1] === -1) continue;
       const tile = f.n[1] === 1 ? d.top : f.n[1] === -1 ? d.bot : d.side; const [u0, v0, u1, v1] = tileUV(tile);
       const base = buf.p.length / 3, wy = d.kind === 'water' && f.n[1] === 1 && this.get(x, y + 1, z) !== b ? -0.12 : 0;
       const ls = []; for (let i = 0; i < 4; i++) { const c = f.c[i]; const px = x + c[0], py = y + c[1] + (c[1] ? wy : 0), pz = z + c[2]; buf.p.push(px, py, pz);
         buf.uv.push(i === 0 || i === 3 ? u0 : u1, i < 2 ? v0 : v1);
-        const L = this.vertLight(x, y, z, f, i, d.kind === 'lava' || d.glow); ls.push(L[0]); buf.l.push(L[0] * f.shade, L[1], L[2]); }
+        const L = this.vertLight(x, y, z, f, i, d.kind === 'lava' || d.glow || d.kind === 'portal'); ls.push(L[0]); buf.l.push(L[0] * f.shade, L[1], L[2]); }
       // AO の向きで三角形の切り方を変える（角の影がきれいに出る）
       if (ls[0] + ls[2] > ls[1] + ls[3]) buf.idx.push(base, base + 1, base + 2, base, base + 2, base + 3); else buf.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
     }
@@ -133,10 +137,11 @@ const FACES = [
 for (const f of FACES) { f.ax = f.c.map((c) => { const d = []; for (let a = 0; a < 3; a++) { if (f.n[a] !== 0) continue; const v = [0, 0, 0]; v[a] = c[a] ? 1 : -1; d.push(v); } return d; }); }
 
 // ---------- 材質（空の色・たいまつの色・霧をうけとる） ----------
-export function voxelMaterial(atlas, U, { cut = false, water = false, lava = false, glow = false } = {}) {
+export function voxelMaterial(atlas, U, { cut = false, water = false, lava = false, glow = false, portal = false, ice = false } = {}) {
+  if (portal) water = true;
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: atlas }, ...U, uAlpha: { value: water ? 0.72 : 1 } },
-    transparent: water, depthWrite: !water, side: cut ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: { map: { value: atlas }, ...U, uAlpha: { value: portal ? 0.85 : ice ? 0.9 : water ? 0.72 : 1 } },
+    transparent: water || ice, depthWrite: !water, side: cut ? THREE.DoubleSide : THREE.FrontSide,
     vertexShader: `attribute vec3 light; varying vec2 vUv; varying vec3 vL; varying float vD; varying vec3 vW; uniform float uTime;
       void main(){ vUv=uv; vL=light; vec3 p=position; ${water ? 'p.y += 0.03*sin(uTime*1.6+p.x*0.9+p.z*0.7);' : ''} vec4 w=modelMatrix*vec4(p,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vD=-mv.z; gl_Position=projectionMatrix*mv; }`,
     fragmentShader: `uniform sampler2D map; uniform vec3 uSky; uniform vec3 uBlk; uniform vec3 uFog; uniform float uFogNear; uniform float uFogFar; uniform float uAlpha; uniform float uTime; uniform float uMinL; uniform vec3 uFogHi; uniform float uGlowK;
@@ -146,9 +151,9 @@ export function voxelMaterial(atlas, U, { cut = false, water = false, lava = fal
         vec3 L = max(uSky*sk, uBlk*bl*1.15) + uMinL; L *= vL.x;
         vec3 col = c.rgb*L;
         ${lava ? 'col = c.rgb*(1.6+0.25*sin(uTime*2.+vW.x+vW.z));' : ''}
-        ${glow ? 'col = mix(col, c.rgb*1.5, uGlowK);' : ''}
+        ${glow ? 'col = mix(col, c.rgb*1.5, uGlowK);' : ''} ${portal ? 'col = c.rgb*(1.5+0.4*sin(uTime*3.+vW.y*2.+vW.x));' : ''}
         float f = smoothstep(uFogNear, uFogFar, vD); vec3 fc = mix(uFog, uFogHi, clamp((vW.y-20.)/40.,0.,1.));
         col = mix(col, fc, f);
-        gl_FragColor = vec4(col, ${water ? 'uAlpha' : '1.0'}); }`,
+        gl_FragColor = vec4(col, ${water || ice ? 'uAlpha' : '1.0'}); }`,
   });
 }
