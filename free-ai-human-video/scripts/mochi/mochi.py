@@ -2,8 +2,8 @@
 
 参考動画の 仕組みだけを 使う:丸い器の 中で、ばねに ついた 杵が 左右に 振れる。
 下の くぼみ(杵と 同じ形)に 杵が かっちり はまり、挟まれた お餅は 2つに 分かれる。
-重力は ほぼ無しで、お餅は はね返りながら 飛び回る。制限時間内に 1000個で 器が はじけて 成功。
-絵と音は すべて 自作(生成AIは 使わない)。
+重力は ほぼ無しで、お餅は はね返りながら 飛び回る。制限時間内に 500個で 器が はじけて 成功。
+杵・お餅・臼の木目は Higgs Field で 生成した 写真(fetch_assets.py)。音は 自作。
 
 使い方:
     python mochi.py search [-n 24]
@@ -28,13 +28,13 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 33.0))
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 29.5))
 PERIOD = float(os.environ.get("PERIOD", 3.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
-GOAL = 1000
-BR = 11.5                                            # お餅の 半径(分かれても 小さくしない)
+GOAL = 500
+BR = 16.0                                            # お餅の 半径(分かれても 小さくしない)
 CX, CY, R = 540.0, 1040.0, 430.0
 PIVOT = (CX, CY + 335)                               # ばねの 根元
-HW, HH = 232.0, 122.0                                # 杵の 頭(長さ, 太さ)
+HW, HH = 232.0, 108.0                                # 杵の 頭(長さ, 太さ)
 HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.6, 4.2, 1.25, 1.6, 7.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 HUE = [(0.97, 0.96, 0.92), (1.0, 0.68, 0.76), (0.66, 0.86, 0.50)]   # 白・桃・よもぎ
@@ -43,7 +43,7 @@ HUE = [(0.97, 0.96, 0.92), (1.0, 0.68, 0.76), (0.66, 0.86, 0.50)]   # 白・桃�
 def head_pose(t):
     """杵の 頭の 中心と かたむき。左右の 端へ 勢いよく 落ちて、はね返って もどる。"""
     s = math.sin(2 * math.pi * t / PERIOD - 0.9)
-    u = math.copysign(min(1.0, abs(s) * 1.08) ** 0.6, s)      # 端で 一瞬 はまったまま 止まる
+    u = math.copysign(min(1.0, abs(s) * 1.14) ** 0.6, s)      # 端で 一瞬 はまったまま 止まる
     x = CX + 250 * math.sin(u * math.pi / 2)
     y = PIVOT[1] - (368 - 182 * abs(u) ** 2.2)
     return x, y, u * math.radians(79), u
@@ -53,7 +53,7 @@ def _pocket():
     """下の 台の 左半分(器の中心から)。杵が 端まで 振れた時の 形に ぴったりの くぼみ。"""
     x, y, a, _ = head_pose((math.asin(-1) + 0.9) * PERIOD / (2 * math.pi) + PERIOD)
     c, sn = math.cos(a), math.sin(a)
-    hl, ht = (HW + 12) / 2 + 8, (HH + 12) / 2 + 8               # 杵の 大きさ + すきま
+    hl, ht = (HW + 12) / 2 + 2, (HH + 12) / 2 + 2               # 杵の 大きさ ぴったり(すきま ほぼ無し)
 
     def pt(lx, ly):
         return (x + lx * c - ly * sn - CX, y + lx * sn + ly * c - CY)

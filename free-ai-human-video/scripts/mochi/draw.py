@@ -7,27 +7,69 @@ import wave
 import cairo
 import numpy as np
 
-from mochi import (BR, CX, CY, FPS, GOAL, H, HH, HOLD, HUE, HW, OUT_DIR, OUTRO, PIVOT, PRE, R, SCARE_DUR, SR, SUB,
+from mochi import (BR, CX, CY, FPS, GOAL, H, HH, HOLD, HW, OUT_DIR, OUTRO, PIVOT, PRE, R, SCARE_DUR, SR, SUB,
                    TIME_LIMIT, W, WIN_DUR, Game, floor_lines, head_pose, spring_points)
 from render_bits import GhostScare, JoyaRainbow, RG, chic, failed_text, fail_music, horror, scream
 
-SS = 40                                                          # お餅の絵の 1辺の半分
+SS = 48                                                          # お餅の絵の 1辺の半分
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "source", "mochi")
 
 
-def mochi_sprite(col):
+def load(name, size, crop=True):
+    """写真を 読んで(透明な 余白は 切る)、size の 大きさの cairo の絵にする。"""
+    path = os.path.join(SRC, name)
+    if not os.path.exists(path):
+        raise SystemExit(f"写真がありません: {path}(python fetch_assets.py)")
+    w, h = map(int, subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width,height",
+                                             "-of", "csv=p=0", path]).decode().strip().split(","))
+    vf = []
+    if crop:
+        raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-f", "rawvideo", "-pix_fmt", "rgba", "-"])
+        ys, xs = np.nonzero(np.frombuffer(raw, np.uint8).reshape(h, w, 4)[..., 3] > 200)
+        vf.append(f"crop={xs.max() - xs.min() + 1}:{ys.max() - ys.min() + 1}:{xs.min()}:{ys.min()}")
+    tw, th = size
+    vf.append(f"scale={tw}:{th}:flags=lanczos")
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-vf", ",".join(vf), "-f", "rawvideo",
+                                   "-pix_fmt", "rgba", "-"])
+    a = np.frombuffer(raw, np.uint8).reshape(th, tw, 4)
+    al = a[..., 3:4].astype(np.float32) / 255
+    out = np.empty_like(a)
+    out[..., :3] = (a[..., 2::-1] * al).astype(np.uint8)
+    out[..., 3] = a[..., 3]
+    sf = cairo.ImageSurface.create_for_data(memoryview(out), cairo.FORMAT_ARGB32, tw, th, tw * 4)
+    _KEEP.append(out)
+    return sf
+
+
+_KEEP, PIC = [], {}
+
+
+def pics():
+    if not PIC:
+        PIC["kine"] = load("kine.png", (int(HW + 12), int(HH + 12)))
+        PIC["wood"] = load("wood.png", (900, 900), crop=False)
+        PIC["mochi"] = load("mochi.png", (int(BR * 2.30), int(BR * 2.04)))     # 少し ひらたい
+    return PIC
+
+
+def mochi_sprite():
+    """お餅:写真 + 下の やわらかい影(重なっても 1個ずつ 見える)。"""
     sf = cairo.ImageSurface(cairo.FORMAT_ARGB32, SS * 2, SS * 2)
     c = cairo.Context(sf)
-    r = BR * 1.12
-    g = cairo.RadialGradient(SS - r * 0.3, SS - r * 0.4, r * 0.1, SS, SS, r)
-    g.add_color_stop_rgb(0, *(min(1, v + 0.12) for v in col))
-    g.add_color_stop_rgb(0.65, *col)
-    g.add_color_stop_rgb(1, *(v * 0.66 for v in col))
-    c.arc(SS, SS, r, 0, 2 * math.pi)
+    p = pics()["mochi"]
+    w, h = p.get_width(), p.get_height()
+    c.save()
+    c.translate(SS, SS + 3)
+    c.scale(w / 2 + 3, h / 2 + 2)
+    g = cairo.RadialGradient(0, 0, 0.6, 0, 0, 1)
+    g.add_color_stop_rgba(0, 0, 0, 0, 0.55)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0)
+    c.arc(0, 0, 1, 0, 2 * math.pi)
     c.set_source(g)
     c.fill()
-    c.arc(SS - r * 0.34, SS - r * 0.38, r * 0.2, 0, 2 * math.pi)      # つや
-    c.set_source_rgba(1, 1, 1, 0.85)
-    c.fill()
+    c.restore()
+    c.set_source_surface(p, SS - w / 2, SS - h / 2)
+    c.paint()
     return sf
 
 
@@ -43,31 +85,44 @@ def background():
 
 
 def ring_col(n):
-    if n < 500:
+    if n < GOAL / 2:
         return (0.62, 0.84, 1.0)
-    return (1.0, 0.86, 0.5) if n < 800 else (1.0, 0.45, 0.2)
+    return (1.0, 0.86, 0.5) if n < GOAL * 0.8 else (1.0, 0.45, 0.2)
 
 
 def draw_floor(ctx):
+    """木の臼の 台(写真の 木目 + 面取りの つや + くぼみの 影)。"""
     left, right = floor_lines()
+
+    def path():
+        ctx.move_to(CX - R - 20, left[0][1])
+        for p in left + right[::-1]:
+            ctx.line_to(*p)
+        ctx.line_to(CX + R + 20, right[0][1])
+        ctx.line_to(CX + R + 20, CY + R + 20)
+        ctx.line_to(CX - R - 20, CY + R + 20)
+        ctx.close_path()
     ctx.save()
     ctx.arc(CX, CY, R - 2, 0, 2 * math.pi)
     ctx.clip()
-    ctx.move_to(CX - R - 20, left[0][1])
-    for p in left + right[::-1]:
-        ctx.line_to(*p)
-    ctx.line_to(CX + R + 20, right[0][1])
-    ctx.line_to(CX + R + 20, CY + R + 20)
-    ctx.line_to(CX - R - 20, CY + R + 20)
-    ctx.close_path()
-    g = cairo.LinearGradient(0, CY + 80, 0, CY + R)                # 木の 臼の 色
-    g.add_color_stop_rgb(0, 0.27, 0.17, 0.09)
-    g.add_color_stop_rgb(1, 0.10, 0.06, 0.035)
+    path()
+    ctx.save()
+    ctx.clip()
+    ctx.set_source_surface(pics()["wood"], CX - 450, CY - 420)
+    ctx.paint()
+    g = cairo.LinearGradient(0, CY, 0, CY + R)
+    g.add_color_stop_rgba(0, 1.0, 0.72, 0.42, 0.16)
+    g.add_color_stop_rgba(1, 0, 0, 0, 0.55)
     ctx.set_source(g)
-    ctx.fill_preserve()
-    ctx.set_source_rgba(0.86, 0.66, 0.42, 0.9)
-    ctx.set_line_width(5)
-    ctx.stroke()
+    ctx.paint()
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    for wd, col in ((34, (0, 0, 0, 0.28)), (20, (0, 0, 0, 0.25)), (11, (0.86, 0.58, 0.32, 0.85)),
+                    (4, (1.0, 0.86, 0.62, 0.9))):                      # ふちの 面取り
+        path()
+        ctx.set_source_rgba(*col)
+        ctx.set_line_width(wd)
+        ctx.stroke()
+    ctx.restore()
     ctx.restore()
 
 
@@ -79,15 +134,19 @@ def draw_spring(ctx, t):
     coil = pts + nrm * wave_ * 30
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    for w, col in ((17, (0.16, 0.17, 0.20)), (11, (0.55, 0.58, 0.64)), (4, (0.90, 0.92, 0.96))):
+    for w, col in ((22, (0.05, 0.05, 0.06)), (16, (0.25, 0.27, 0.30)), (9, (0.50, 0.53, 0.58)), (3, (0.88, 0.90, 0.94))):
         ctx.move_to(*coil[0])
         for p in coil[1:]:
             ctx.line_to(*p)
         ctx.set_source_rgb(*col)
         ctx.set_line_width(w)
         ctx.stroke()
-    ctx.rectangle(PIVOT[0] - 48, PIVOT[1] - 12, 96, 30)
-    ctx.set_source_rgb(0.35, 0.37, 0.42)
+    rrect(ctx, PIVOT[0] - 52, PIVOT[1] - 14, 104, 36, 10)          # 根元の 真ちゅうの 台座
+    g = cairo.LinearGradient(PIVOT[0] - 52, 0, PIVOT[0] + 52, 0)
+    for u, col in ((0, (0.18, 0.13, 0.08)), (0.35, (0.80, 0.64, 0.36)), (0.55, (0.55, 0.40, 0.20)),
+                   (1, (0.14, 0.10, 0.06))):
+        g.add_color_stop_rgb(u, *col)
+    ctx.set_source(g)
     ctx.fill()
 
 
@@ -101,47 +160,21 @@ def rrect(ctx, x, y, w, h, r):
 
 
 def draw_kine(ctx, x, y, a):
-    """木の 杵の 頭(丸太の 横向き。両はしが 打つ面)。"""
+    """杵の 頭(写真)。"""
     w, h = HW + 12, HH + 12
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(a)
-    ctx.rectangle(-30, h / 2 - 8, 60, 34)                         # ばねとの つなぎ
-    ctx.set_source_rgb(0.42, 0.26, 0.12)
-    ctx.fill()
-    rrect(ctx, -w / 2, -h / 2, w, h, 26)
-    g = cairo.LinearGradient(0, -h / 2, 0, h / 2)
-    for u, col in ((0, (0.55, 0.36, 0.18)), (0.25, (0.93, 0.72, 0.45)), (0.55, (0.76, 0.52, 0.28)),
-                   (1, (0.34, 0.20, 0.09))):
+    rrect(ctx, -34, h / 2 - 12, 68, 40, 8)                        # ばねを 差しこむ 口金
+    g = cairo.LinearGradient(-34, 0, 34, 0)
+    for u, col in ((0, (0.18, 0.13, 0.08)), (0.35, (0.80, 0.64, 0.36)), (0.55, (0.55, 0.40, 0.20)),
+                   (1, (0.14, 0.10, 0.06))):
         g.add_color_stop_rgb(u, *col)
     ctx.set_source(g)
-    ctx.fill_preserve()
-    ctx.save()
-    ctx.clip()
-    rng = np.random.default_rng(7)
-    for _ in range(16):                                           # 木目
-        yy = rng.uniform(-h / 2, h / 2)
-        ctx.move_to(-w / 2, yy)
-        ctx.curve_to(-w / 6, yy + rng.uniform(-9, 9), w / 6, yy + rng.uniform(-9, 9), w / 2, yy + rng.uniform(-5, 5))
-        ctx.set_source_rgba(0.38, 0.22, 0.08, rng.uniform(0.3, 0.65))
-        ctx.set_line_width(rng.uniform(1.5, 3.5))
-        ctx.stroke()
-    for sx in (-1, 1):                                            # 両はしの 打つ面(年輪)
-        ex = sx * (w / 2 - 17)
-        ctx.save()
-        ctx.translate(ex, 0)
-        ctx.scale(0.3, 1)
-        for k, rr in enumerate((h / 2, h * 0.36, h * 0.23, h * 0.11)):
-            ctx.new_sub_path()
-            ctx.arc(0, 0, rr, 0, 2 * math.pi)
-            ctx.set_source_rgb(*((0.91, 0.74, 0.50) if k % 2 == 0 else (0.71, 0.50, 0.29)))
-            ctx.fill()
-        ctx.restore()
-    ctx.restore()
-    rrect(ctx, -w / 2, -h / 2, w, h, 26)
-    ctx.set_source_rgb(0.24, 0.13, 0.05)
-    ctx.set_line_width(4)
-    ctx.stroke()
+    ctx.fill()
+    ctx.set_source_surface(pics()["kine"], -w / 2, -h / 2)
+    ctx.get_source().set_filter(cairo.FILTER_BILINEAR)
+    ctx.paint()
     ctx.restore()
 
 
@@ -155,7 +188,7 @@ def render(seed):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     ctx = cairo.Context(surf)
     bg = background()
-    spr = [mochi_sprite(c) for c in HUE]
+    spr = mochi_sprite()
     ff = None
     if not preview:
         ff = subprocess.Popen(
@@ -192,9 +225,9 @@ def render(seed):
             if i in pvel and not over:
                 dv = v - pvel[i]
                 if dv.length > 220:
-                    amp = min(0.22, dv.length / 2800)
+                    amp = min(0.18, dv.length / 3200)
                     j = jig.get(i)
-                    if j is None or amp > j[1] * math.exp(-7 * (t - j[0])):
+                    if j is None or amp > j[1] * math.exp(-6 * (t - j[0])):
                         jig[i] = (t, amp, math.atan2(dv.y, dv.x))
             pvel[i] = v
         if preview and not any(abs(t - p) < 0.5 / FPS for p in preview):
@@ -208,6 +241,11 @@ def render(seed):
             burst = over and not fail
             ctx.set_source_surface(bg, 0, 0)
             ctx.paint()
+            hit = next(((gt - st, side) for st, side in reversed(game.slams) if st <= gt), None)
+            ctx.save()
+            if hit and hit[0] < 0.22 and not over:                  # ドン! の ゆれ
+                q = 1 - hit[0] / 0.22
+                ctx.translate(math.sin(hit[0] * 90) * 7 * q, math.cos(hit[0] * 70) * 12 * q)
             if not burst:
                 draw_floor(ctx)
             x, y, a, _u = head_pose(gt)
@@ -219,11 +257,11 @@ def render(seed):
                 ctx.translate(px, py)
                 if j is not None and t - j[0] < 0.6:
                     age = t - j[0]
-                    sq = j[1] * math.exp(-7 * age) * math.cos(22 * age)
+                    sq = j[1] * math.exp(-6 * age) * math.cos(17 * age)
                     ctx.rotate(j[2])
                     ctx.scale(1 - sq, 1 + sq)
                     ctx.rotate(-j[2])
-                ctx.set_source_surface(spr[s.col], -SS, -SS)
+                ctx.set_source_surface(spr, -SS, -SS)
                 ctx.paint()
                 ctx.restore()
             draw_kine(ctx, x, y, a)
@@ -250,7 +288,18 @@ def render(seed):
                     ctx.stroke()
                 ctx.set_source_rgba(1, 0.96, 0.85, max(0.0, 0.7 - u * 2.4))
                 ctx.paint()
-            num_col = (1, 1, 1) if n < 500 else ring_col(n)
+            if hit and hit[0] < 0.4 and not over:                   # くぼみから 吹き出す 打ち粉
+                u = hit[0] / 0.4
+                px0, py0 = CX + hit[1] * 272, CY + 282
+                rng = np.random.default_rng(int(abs(hit[1] * 7 + len(game.slams))))
+                for _ in range(46):
+                    ang, sp_, rr = rng.uniform(-math.pi, 0), rng.uniform(60, 230), rng.uniform(2, 6)
+                    d = sp_ * (1 - (1 - u) ** 2)
+                    ctx.arc(px0 + math.cos(ang) * d * 1.2, py0 + math.sin(ang) * d, rr, 0, 2 * math.pi)
+                    ctx.set_source_rgba(1, 0.98, 0.93, 0.75 * (1 - u))
+                    ctx.fill()
+            ctx.restore()
+            num_col = (1, 1, 1) if n < GOAL / 2 else ring_col(n)
             chic(ctx, f"{n}", W / 2, 330, 150, rgb=num_col, weight="Bold")
             left = math.ceil(max(0.0, TIME_LIMIT - (end_t if over else gt)) * 10 - 1e-6) / 10
             chic(ctx, f"目標 お餅{GOAL}個", W / 2 - 160, 510, 52, rgb=(1, 0.90, 0.45), weight="Bold")
