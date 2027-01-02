@@ -38,7 +38,7 @@ BR = 16.0                                            # ボールの 半径(分�
 CX, CY, R = 540.0, 1040.0, 430.0
 PIVOT = (CX, CY + 335)                               # ばねの 根元
 HW, HH = 232.0, 108.0                                # 杵の 頭(長さ, 太さ)
-HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 1.6, 4.2, 1.25, 1.6, 7.0
+HOLD, OUTRO, SCARE_DUR, PRE, WIN_DUR = 0.2, 4.2, 1.25, 1.6, 7.0
 OUT_DIR = os.path.join(HERE, "..", "..", "assets", "output")
 HUE = [(0.97, 0.96, 0.92), (1.0, 0.68, 0.76), (0.66, 0.86, 0.50)]   # 白・桃・よもぎ
 
