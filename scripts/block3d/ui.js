@@ -88,14 +88,32 @@ function topUI(ctx, t, s, W, H, u) {
   panel(ctx, 24 * u, 22 * u, 430 * u, 92 * u, u);
   txt(ctx, s.pace ? `ペース：${s.pace}` : 'いまの種目', 44 * u, 44 * u, 20 * u, { align: 'left', fill: 'rgba(255,255,255,0.75)', stroke: false });
   txt(ctx, lab, 44 * u, 84 * u, 40 * u, { font: HEAD, align: 'left', fill: col, alpha: a, maxW: 390 * u });
-  if (s.reps && s.type !== 'cooldown') { const k = Math.max(0, Math.min(s.reps, Math.floor((t - s.t0r) / s.period) + 1)); txt(ctx, `${k} / ${s.reps}`, 434 * u, 44 * u, 20 * u, { align: 'right', fill: WHITE, stroke: false }); }
+  if (s.reps && !['cooldown', 'punch', 'mine'].includes(s.type)) { const k = Math.max(0, Math.min(s.reps, Math.floor((t - s.t0r) / s.period) + 1)); txt(ctx, `${k} / ${s.reps}`, 434 * u, 44 * u, 20 * u, { align: 'right', fill: WHITE, stroke: false }); }
   // 右上：朝まで・kcal
-  panel(ctx, W - 314 * u, 22 * u, 290 * u, 92 * u, u);
+  panel(ctx, W - 354 * u, 22 * u, 330 * u, 92 * u, u);
   const left = Math.min(NIGHT, Math.max(0, MORNING - t)), night = t < MORNING;
-  icon(ctx, W - 284 * u, 68 * u, 22 * u, night ? (t > GOAL.sun ? 'dawn' : 'moon') : 'sun');
-  txt(ctx, night ? '朝まで あと' : '朝になった！', W - 250 * u, 46 * u, 20 * u, { align: 'left', fill: 'rgba(255,255,255,0.8)', stroke: false });
-  if (night) txt(ctx, `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, W - 250 * u, 86 * u, 38 * u, { font: HEAD, align: 'left', fill: WHITE });
-  txt(ctx, `${Math.round(kcalAt(t))}`, W - 60 * u, 84 * u, 32 * u, { font: HEAD, align: 'right', fill: GOLD }); txt(ctx, 'kcal', W - 36 * u, 88 * u, 16 * u, { align: 'right', fill: GOLD, stroke: false });
+  icon(ctx, W - 324 * u, 68 * u, 22 * u, night ? (t > GOAL.sun ? 'dawn' : 'moon') : 'sun');
+  txt(ctx, night ? '朝まで あと' : '朝になった！', W - 290 * u, 46 * u, 20 * u, { align: 'left', fill: 'rgba(255,255,255,0.8)', stroke: false });
+  if (night) txt(ctx, `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, W - 290 * u, 86 * u, 38 * u, { font: HEAD, align: 'left', fill: WHITE });
+  txt(ctx, `${Math.round(kcalAt(t))}`, W - 84 * u, 84 * u, 32 * u, { font: HEAD, align: 'right', fill: GOLD }); txt(ctx, 'kcal', W - 38 * u, 86 * u, 16 * u, { align: 'right', fill: GOLD, stroke: false });
+  countUI(ctx, t, s, W, H, u);
+}
+// 右上の下：動作の残り（回数 or 秒数）
+const BY_SEC = ['dash', 'wallsit'];
+function countUI(ctx, t, s, W, H, u) {
+  const times = s.ev ? s.ev : s.reps && ['punch', 'mine'].includes(s.type) ? Array.from({ length: s.reps }, (_, k) => s.t0r + k * s.period) : null;
+  if (!times && !BY_SEC.includes(s.type)) return;
+  if (s.type === 'throw') return;
+  const a = ss((t - s.t0) / 0.3) * (1 - ss((t - s.t1 + 0.3) / 0.3));
+  let num, unit, done = false;
+  if (times) { const left = times.length - times.filter((e) => t >= e).length; num = left; unit = '回'; done = left === 0; }
+  else { const left = Math.max(0, Math.ceil(s.t1 - t)); num = left; unit = '秒'; }
+  const x = W - 354 * u, y = 250 * u, w = 330 * u, h = 96 * u;
+  panel(ctx, x, y, w, h, u);
+  if (done) { txt(ctx, 'クリア！', x + w / 2, y + h / 2 + 14 * u, 40 * u, { font: HEAD, fill: GOLD, alpha: a }); return; }
+  txt(ctx, 'あと', x + 30 * u, y + h / 2 + 10 * u, 28 * u, { align: 'left', fill: WHITE, stroke: false, alpha: a });
+  txt(ctx, `${num}`, x + 230 * u, y + h / 2 + 22 * u, 66 * u, { font: HEAD, align: 'right', fill: num <= 3 ? RED : GOLD, alpha: a });
+  txt(ctx, unit, x + 242 * u, y + h / 2 + 16 * u, 34 * u, { align: 'left', fill: WHITE, alpha: a });
 }
 function icon(ctx, x, y, r, kind) {
   ctx.save(); const sq = (cx, cy, s, c) => { ctx.fillStyle = c; ctx.fillRect(cx - s / 2, cy - s / 2, s, s); };

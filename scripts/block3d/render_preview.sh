@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 DUR=591
-OUT=/home/user/-/assets/output/block_zombie_night_v6_preview.mp4
+OUT=/home/user/-/assets/output/block_zombie_night_v7_preview.mp4
 DIR="$OUT.chunks"; mkdir -p "$DIR"
 CH=(); for ((a=0; a<DUR; a+=20)); do CH+=($a); done
 worker() {
@@ -30,7 +30,7 @@ for a in "${CH[@]}"; do [ -s "$DIR/n$(printf %04d $a).mp4" ] || { echo "missing 
 printf "file '%s'\n" $(for a in "${CH[@]}"; do echo "$DIR/n$(printf %04d $a).mp4"; done) > "$DIR/list.txt"
 ffmpeg -y -loglevel error -f concat -safe 0 -i "$DIR/list.txt" -c copy "$DIR/video.mp4"
 echo "VIDEO DONE $(date +%T)"
-S=/tmp/claude-0/s/609926870790/scratchpad/block_sfx_v5b; mkdir -p $S
+S=/tmp/claude-0/s/609926870790/scratchpad/block_sfx_v7; mkdir -p $S
 node export_timeline.mjs > $S/tl.json
 python3 mix_audio.py $S/tl.json /home/user/-/assets/source/sfx_block_v2 $S/sfx.wav
 ffmpeg -y -loglevel error -i "$DIR/video.mp4" -i $S/sfx.wav -map 0:v -map 1:a -c:v libx264 -preset medium -crf 24 -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -shortest -movflags +faststart "$OUT"
