@@ -17,7 +17,7 @@ const dV = ID('dV'), SURGE = [];
 { const v0 = K(dV.t0) + 8, v1 = K(dV.t1) + 2; for (let sh = ZS.village0 + 8; sh < ZS.hill0; sh += 13) { const sz = sh + 6.5; if (sz < v0 || sz > v1) continue; for (const side of [-1, 1]) SURGE.push({ sz, side, tApp: dV.t0 + (sz - 20 - K(dV.t0)) / 8.2 }); } }
 export function makeHorde(scene, atlas, U) {
   const ZN = 48, Z = [], R = rng(31); window.HORDE = Z;
-  for (let i = 0; i < ZN; i++) { const z = makeZombie(atlas, U, 0.96 + R() * 0.1); z.k = i; z.ph = R() * 6.28; z.off = i === 0 ? 0.2 : (R() - 0.5) * 4.4; z.back = i === 0 ? 0 : 1.1 + Math.min(i, 15) * 1.25 + R() * 1.1; z.rise = STORY.rise + (i === 0 ? 0 : 0.4 + R() * 5.5); z.sc0 = z.g.scale.x; scene.add(z.g); Z.push(z); }
+  for (let i = 0; i < ZN; i++) { const z = makeZombie(atlas, U, 0.96 + R() * 0.1); z.k = i; z.ph = R() * 6.28; z.off = i === 0 ? 0.2 : (R() - 0.5) * 4.4; z.back = i === 0 ? 0 : 1.1 + Math.min(i, 15) * 1.25 + R() * 1.1; z.rise = STORY.rise + (i === 0 ? 0 : 0.2 + R() * 2.4); z.sc0 = z.g.scale.x; scene.add(z.g); Z.push(z); }
   // くずれる・煙・炎のブロック
   const NB = ZN * 20, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), NB); bits.frustumCulled = false; scene.add(bits); bits.count = 0;
   bits.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NB * 3), 3);

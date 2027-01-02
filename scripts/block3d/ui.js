@@ -7,16 +7,18 @@ import { POSE, P, F, blend, keys, cyc, mirror, lineFigure, guideArrows } from '.
 function person(ctx, s, pose, gx, gy, sc, lw) { lineFigure(ctx, pose, gx, gy, sc * 0.68, WHITE, lw); }
 import { ss, clamp, lerp, frac } from './lib.js';
 
-const HEAD = '"Dela Gothic One", sans-serif', BODY = '"M PLUS Rounded 1c", sans-serif';
+// フォントはこれまでの動画と同じ Shippori Mincho（見出し 800・本文 500）
+const HEAD = '"Shippori Mincho", "Noto Serif CJK JP", serif', BODY = '"Shippori Mincho", "Noto Serif CJK JP", serif ';
 const WHITE = '#fbf8ef', GOLD = '#ffd23a', RED = '#ff3b30', MINT = '#7ef0b0', SKY = '#8fd3ff';
 export async function loadUI() {
-  for (const [fam, file] of [['Dela Gothic One', 'DelaGothicOne-Regular.ttf'], ['M PLUS Rounded 1c', 'MPLUSRounded1c-ExtraBold.ttf']]) { const f = new FontFace(fam, `url(./assets/fonts/${file})`); await f.load(); document.fonts.add(f); }
+  for (const [w, file] of [['500', 'ShipporiMincho-Medium.ttf'], ['800', 'ShipporiMincho-ExtraBold.ttf']]) { const f = new FontFace('Shippori Mincho', `url(./assets/fonts/${file})`, { weight: w }); await f.load(); document.fonts.add(f); }
 }
 function txt(ctx, s, x, y, size, { font = BODY, fill = WHITE, align = 'center', alpha = 1, stroke = true, maxW = 1e9 } = {}) {
-  if (!s) return; ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${font === BODY ? 800 : 400} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  if (!s) return; ctx.save(); ctx.globalAlpha *= alpha; ctx.font = `${font === HEAD ? 800 : 700} ${size}px ${font}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
   const mw = ctx.measureText(s).width; if (mw > maxW) { ctx.translate(x, y); ctx.scale(maxW / mw, maxW / mw); ctx.translate(-x, -y); }
-  if (stroke) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = size * 0.18; ctx.strokeText(s, x, y); }
-  ctx.fillStyle = fill; ctx.fillText(s, x, y); ctx.restore();
+  // 文字の影もこれまでの動画と同じ（ふちどりなし・やわらかい影）。大きい文字は影を二重にして読みやすく
+  ctx.fillStyle = fill; if (stroke) { ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = size * 0.25; ctx.fillText(s, x, y); }
+  ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.04; ctx.fillText(s, x, y); ctx.restore();
 }
 // ブロックの枠（角が段々の四角）
 function panel(ctx, x, y, w, h, u, { a = 0.62, edge = 'rgba(255,255,255,0.18)' } = {}) {
@@ -73,7 +75,7 @@ const BEATS = []; for (const s of SEGS) if (['jump', 'duck', 'side', 'stairs'].i
 CUES.push({ t: CRAFT[0].t + 1.0, s: '木のつるはしを作った！', col: MINT, d: 2.4 }, { t: CRAFT[1].t + 1.0, s: '鉄の剣を作った！', col: MINT, d: 2.4 });
 CUES.push({ t: PORTAL.in - 2.5, s: '溶岩の洞窟だ…！', col: RED, d: 2.0 }, { t: ID('rC').t0 - 1.5, s: '山の洞窟へ！', col: WHITE, d: 2.0 });
 CUES.push({ t: GOAL.sun + 1, s: '空が明るくなってきた… 走りつづけろ！', col: GOLD, d: 3.0 }, { t: GOAL.burn + 0.3, s: '朝だ！ ゾンビが燃えていく！', col: GOLD, d: 3.2 });
-CUES.push({ t: STORY.dusk + 0.6, s: '日が沈んでいく…', col: GOLD, d: 3.0 }, { t: STORY.night - 0.5, s: '夜になった…', col: SKY, d: 1.8 }, { t: STORY.rumble, s: '地面がゆれている…', col: WHITE, d: 1.8 }, { t: STORY.hand + 0.6, s: 'ゾンビがわいてきた！', col: RED, d: 2.4 }, { t: STORY.turn, s: '朝まで8分！ 逃げきれ！', col: GOLD, d: 2.6 });
+CUES.push({ t: STORY.night - 0.3, s: '夜になった…', col: SKY, d: 1.3 }, { t: STORY.hand, s: 'ゾンビがわいてきた！', col: RED, d: 2.6 }, { t: STORY.turn, s: '朝まで8分！ 逃げきれ！', col: GOLD, d: 2.6 });
 CUES.sort((a, b) => a.t - b.t);
 function cueUI(ctx, t, W, H, u) {
   let c = null; for (const q of CUES) if (t >= q.t && t < q.t + q.d) c = q; if (!c) return;

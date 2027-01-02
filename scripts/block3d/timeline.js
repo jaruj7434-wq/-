@@ -8,7 +8,7 @@
 // set = 場所：P 草原 / F 森 / R 川 / C 洞窟 / M 坑道 / N 溶岩の洞窟 / D 砂漠 / S 雪山 / V 村 / H 丘
 // id = ほかのファイルから区間を名前で呼ぶため
 const SEG0 = [
-  [12, 'guide', 'P'], [18, 'intro', 'P'],
+  [12, 'guide', 'P'], [7, 'intro', 'P'],
   [20, 'run', 'P', { pace: 'ふつう', id: 'rP' }],
   [8, 'run', 'F', { pace: 'ふつう', id: 'rF0' }], [18, 'punch', 'F', { reps: 40, period: 0.3, r0: 1.8 }], [14, 'run', 'F', { pace: 'ふつう', id: 'rF' }],
   [20, 'jump', 'R', { ev: [2.5, 18.1, 1.6] }], [14, 'run', 'R', { pace: 'ふつう', id: 'rR' }],
@@ -36,9 +36,9 @@ export const segsOf = (type) => SEGS.filter((s) => s.type === type);
 export const T = (type, n = 0) => segsOf(type)[n];
 export const ID = (id) => SEGS.find((s) => s.id === id);
 
-// 導入：夕日が草原の向こうに沈む → 夜 → 地面がもこもこ → ゾンビの手 → 起き上がる → こっちを見る → 群れ → ふり向いて走る
+// 導入：説明のあいだに日が沈む → 説明が終わるとすぐ夜 → ゾンビがわく → ふり向いて走る（説明のあとすぐ始まる）
 const I0 = T('intro').t0;
-export const STORY = { dusk: I0, night: I0 + 6.5, rumble: I0 + 7.5, hand: I0 + 9.0, rise: I0 + 10.0, look: I0 + 12.5, horde: I0 + 13.5, turn: I0 + 15.0, run: I0 + 16.5 };
+export const STORY = { dusk: T('guide').t0 + 2, night: I0 + 0.3, rumble: I0 + 0.5, hand: I0 + 1.2, rise: I0 + 1.8, look: I0 + 3.0, horde: I0 + 3.6, turn: I0 + 4.3, run: I0 + 5.5 };
 // 朝まで 8 分（走りだしてから）
 export const NIGHT = 480;
 // 溶岩の洞窟：坑道のトンネルがそのまま大きな洞窟へつづく（in）→ 出口のトンネルから砂漠へ（out）
