@@ -28,8 +28,9 @@ for d in ("..", "../common", "../joya", "../blade_wheel", "../press_one", "../si
 W, H = 1080, 1920
 FPS, SUB, SR = 60, 5, 48000
 GRAVITY = 40.0                                       # ほぼ無重力
-TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 27.5))
-ACC = float(os.environ.get("ACC", 15))              # 何秒で ハンマーの 速さが 2倍に なるか
+TIME_LIMIT = float(os.environ.get("TIME_LIMIT", 43.0))
+TOP = float(os.environ.get("TOP", 1.7))             # ハンマーの 最高の 速さ(最初の 何倍か)
+ACC = float(os.environ.get("ACC", 20))              # 何秒で ハンマーの 速さが 2倍に なるか
 VMAX = 850                                          # ボールの 最高速度
 PERIOD = float(os.environ.get("PERIOD", 2.0))        # 杵が 1往復する 時間(参考動画と 同じくらい)
 GOAL = 300
@@ -72,7 +73,8 @@ def pose(u):
 
 def head_pose(t):
     """時刻 t の 杵。端へ 勢いよく 落ちて、一瞬 はまって、もどる。"""
-    tt = t + t * t / (2 * ACC) if t < 2 * ACC else 4 * ACC + 3 * (t - 2 * ACC)   # だんだん 速くなる(最大3倍)
+    te = (TOP - 1) * ACC                                 # ここで 最高速
+    tt = t + t * t / (2 * ACC) if t < te else te + te * te / (2 * ACC) + TOP * (t - te)   # だんだん 速くなる
     s = math.sin(2 * math.pi * tt / PERIOD - 0.9)
     u = math.copysign(min(1.0, abs(s) * 1.14) ** 0.6, s)
     return (*pose(u), u)
@@ -246,19 +248,21 @@ class Game:
         hp = self.head.position
         self.head.velocity = ((x - hp.x) / dt, (y - hp.y) / dt)
         self.head.angular_velocity = (a - self.head.angle) / dt
+        slammed = False
         if abs(u) > 0.985 and abs(self.last_u) <= 0.985:          # ドン!
             self.slam_id += 1
+            slammed = True
             self.slams.append((t, 1 if u > 0 else -1))
         self.last_u = u
         self.space.step(dt)
         new = []
-        near = abs(u) > 0.9 and self.result is None
+        near = slammed and self.result is None
         for s in self.balls:
             b = s.body
             px, py = b.position
             vx, vy = b.velocity
             sp = math.hypot(vx, vy)
-            fast = min(3.0, 1 + t / ACC)                      # ハンマーが 速いほど ボールも 強く 打たれる
+            fast = min(TOP, 1 + t / ACC)                      # ハンマーが 速いほど ボールも 強く 打たれる
             if sp > VMAX * fast:
                 b.velocity = (vx * VMAX * fast / sp, vy * VMAX * fast / sp)
             if near and s.used != self.slam_id and in_pocket(px, py) and (px < CX) == (u < 0):   # くぼみの中で 挟まれた
@@ -314,7 +318,7 @@ class Game:
         w = self.rng.uniform(-60, 60)
         pos = (x + up[0] * d + across[0] * w, y + up[1] * d + across[1] * w)
         a = math.atan2(up[1], up[0]) + self.rng.uniform(-0.9, 0.9)
-        v = self.rng.uniform(420, 850) * min(3.0, 1 + self.t / ACC)
+        v = self.rng.uniform(420, 850) * min(TOP, 1 + self.t / ACC)
         return pos, (v * math.cos(a), v * math.sin(a))
 
 

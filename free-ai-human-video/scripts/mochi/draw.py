@@ -393,24 +393,15 @@ def sound(game, duration, wav):
     slam = don(rng)
     for t, _side in game.slams:
         if t < end_t:
-            add(front, slam, t, 0.7)
-    scale = [620, 700, 780, 860, 950, 1040, 1150, 1270, 1400, 1550]               # プッの 高さを 少しずつ 変える
+            add(front, slam, t, 0.3)                                # 杵の音は 控えめ(プチプチを 消さない)
+    scale = [620, 700, 780, 860, 950, 1040, 1150, 1270, 1400, 1550]      # プッの 高さを 少しずつ 変える
     bank = [puni(rng, f) for f in scale]
-    done = 0
-    groups = []                                                    # 潰れた 1個につき 1回。同じ瞬間の分は 少しずつ ずらす
-    for p in game.pinches:
-        if groups and p[0] - groups[-1][0] < 0.08:
-            groups[-1].append(p[0])
-        else:
-            groups.append([p[0]])
-    for g in groups:
-        step = min(0.028, 0.55 / len(g))
-        gain = 0.75 / max(1.0, len(g) / 6) ** 0.4
-        for k, t in enumerate(g):
-            lv = int(rng.integers(6))                                   # 1個ずつ ばらつかせる
-            add(front, bank[lv + (k % 5)], g[0] + k * step + rng.uniform(0, 0.005), gain * 0.8)
-            done += 1
-    front[:] = 0.7 * front + 0.3 * reverb(front)
+    for (t0, n0), (t, n1) in zip(game.count_log, game.count_log[1:]):    # 増えた 1個につき 1回、潰れた その瞬間から
+        num = n1 - n0
+        step = min(0.03, 0.18 / num)
+        gain = 0.85 / max(1.0, num / 5) ** 0.45
+        for k in range(num):
+            add(front, bank[int(rng.integers(len(bank)))], t + k * step, gain)
     front[int(stop * SR):] *= np.exp(-np.arange(n - int(stop * SR)) / SR / 0.1)
     if fail:
         add(extra, scream(SR), end_t, 1.0)
